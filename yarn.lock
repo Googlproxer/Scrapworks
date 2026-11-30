@@ -1244,52 +1244,52 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@babylonjs/addons@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/addons@npm:9.36.0"
+"@babylonjs/addons@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/addons@npm:9.38.0"
   peerDependencies:
     "@babylonjs/core": ^9.0.0
-  checksum: 10c0/b8cd21ad692d8f69ad5f300d2fccfb6af6c2c1b5f237b03b01a99f6fb4442603232e1fcf4eba19949f834f70800cb52cd65cb2fcf66f78ac390cc6541309f912
+  checksum: 10c0/37b4b9baae41ed7e1065eb382b83a8a64a3f8387c1c1fa1eff98199175ee6742815a08a4b7ac170295fdedb432be81a5f6e34edbfa7932cb6d22123898c3b1ca
   languageName: node
   linkType: hard
 
-"@babylonjs/core@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/core@npm:9.36.0"
-  checksum: 10c0/90f7641d3f87975a258e6edc16fc5e20e281ba01bdf4a4ba52ce71db11d2022e67320ef145b2766e54605cd27dfa67a3bc4289d07965477dc74cfc044bf7b5c6
+"@babylonjs/core@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/core@npm:9.38.0"
+  checksum: 10c0/4adc4ee51e2669f69e791ad508d12a35817f41dbbb6f43fabb87daeb0c9b2c57272413804224f20b7f22c4bf25caccf945c33394741c724de82ca006963b5cf2
   languageName: node
   linkType: hard
 
-"@babylonjs/gui-editor@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/gui-editor@npm:9.36.0"
+"@babylonjs/gui-editor@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/gui-editor@npm:9.38.0"
   peerDependencies:
     "@babylonjs/core": ^9.0.0
     "@babylonjs/gui": ^9.0.0
     "@types/react": ">=16.7.3"
     "@types/react-dom": ">=16.0.9"
-  checksum: 10c0/453dc34185978ba6020e29d9c9eb7eef6101e29513059a599e08517aa7c43f6f86df371349b597ae2a540457bb726dc22f341e25c24dc9c0ee54ee20f196f689
+  checksum: 10c0/c8eda36fc7278c037127a5ad721badca82be7f78781b6c5f4b5e4a8df849e7a97b2b9d9bdfebe29b22b214fa05f030d31528dcc139d88de7fdfeae5d9ec72354
   languageName: node
   linkType: hard
 
-"@babylonjs/gui@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/gui@npm:9.36.0"
+"@babylonjs/gui@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/gui@npm:9.38.0"
   peerDependencies:
     "@babylonjs/core": ^9.0.0
-  checksum: 10c0/c1f6cbb9317bd68f241b3d9b28393bf95627063b6bafc53cf06ca9c7f3f9d5b0a1e9e55d9da1038fddcb7a5f48e0ec4e86c17c6d1377dca6d5f5e39482907bae
+  checksum: 10c0/5849de91b522aed04f07440a15fe18cf22729b2de48529a3dae834a34382d9abc6de61ff358d4e9aa25be11b994fdacadd96f0e8b24bc596ba87189b44bd52bc
   languageName: node
   linkType: hard
 
-"@babylonjs/inspector@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/inspector@npm:9.36.0"
+"@babylonjs/inspector@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/inspector@npm:9.38.0"
   peerDependencies:
     "@babylonjs/addons": ^9.0.0
     "@babylonjs/core": ^9.0.0
     "@babylonjs/gui": ^9.0.0
     "@babylonjs/gui-editor": ^9.0.0
-    "@babylonjs/lite": ^1.38.1
+    "@babylonjs/lite": ^1.39.3
     "@babylonjs/loaders": ^9.0.0
     "@babylonjs/materials": ^9.0.0
     "@babylonjs/node-editor": ^9.0.0
@@ -1312,78 +1312,78 @@ __metadata:
       optional: true
   bin:
     babylon-inspector: bin/inspector-cli.mjs
-  checksum: 10c0/905dfdb83ad261574738dc815191cc762380d4bff1ed00866aff26d610d60b214a4878f819e90ad55b92af45910fcb817c111328e6887ab04084155098fbe100
+  checksum: 10c0/c2e1f1f87613a87a250c1dc79856c2a8ecceea4a266e0ff6892a35c11a00e7f7884bf4339c936e7aaf4e78dc57803134b8e494f6289c59a6040494db71585908
   languageName: node
   linkType: hard
 
-"@babylonjs/loaders@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/loaders@npm:9.36.0"
+"@babylonjs/loaders@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/loaders@npm:9.38.0"
   peerDependencies:
     "@babylonjs/core": ^9.0.0
     babylonjs-gltf2interface: ^9.0.0
-  checksum: 10c0/fc25a1922a71d08416532244c66894536ae682a8cf2c72eef936b6aafee287aa22f47581443ac7db108c291ae417cae5680b110bacbdc34e591429455f4291fa
+  checksum: 10c0/b0f78cb4ee800a4156f0b7cb47e4895be2df155dd988b19db922d227888378267b5bbc07f622b8a27452071ff87a9391599477ca3d82e2c090b9064e21791dbc
   languageName: node
   linkType: hard
 
-"@babylonjs/materials@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/materials@npm:9.36.0"
+"@babylonjs/materials@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/materials@npm:9.38.0"
   peerDependencies:
     "@babylonjs/core": ^9.0.0
-  checksum: 10c0/061548ec6a01ec9d6a8d819f19939c10b512b12885d7a4f0cd7f46cc660cbfe4be93859c200bd11259e1a0e66b91334c614ee381adc3b13a291eae4590fe4a1d
+  checksum: 10c0/17209a043a78c4529d4a727da5a18a6777ecfb3d05110342a8d6ef31bf3fdd600b4c8bdc43bc81e2a124efad80fa4bfcf4cc8d5a002122a10a5c463667a0cc9f
   languageName: node
   linkType: hard
 
-"@babylonjs/node-editor@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/node-editor@npm:9.36.0"
-  peerDependencies:
-    "@babylonjs/core": ^9.0.0
-    "@types/react": ">=16.7.3"
-    "@types/react-dom": ">=16.0.9"
-  checksum: 10c0/7d3b7d7a3c88b1f49113067a5e1ca1a7a4edb34a328391f319d60123825fb345b54daab7f1786a63f2ebf4bd81bedf9519ad8be9ba3b38c2821d53185d80aba0
-  languageName: node
-  linkType: hard
-
-"@babylonjs/node-geometry-editor@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/node-geometry-editor@npm:9.36.0"
+"@babylonjs/node-editor@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/node-editor@npm:9.38.0"
   peerDependencies:
     "@babylonjs/core": ^9.0.0
     "@types/react": ">=16.7.3"
     "@types/react-dom": ">=16.0.9"
-  checksum: 10c0/fbdefa3145c6fde738679c253dbfc4373d2aac9792f1201662f206b9f44652280b837f45cf0fc36c437d1d5332289d32bc1949815f4fafe64a5840b810dd01ef
+  checksum: 10c0/65d6d53c1cdd564499498a41177a00e5f0e1a2ca1e29dc5d346129fcfa51ac07ffc3494a3c4086905e240c431ed2fa8b23ed961bc432ac1095dacb0221b21f87
   languageName: node
   linkType: hard
 
-"@babylonjs/node-particle-editor@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/node-particle-editor@npm:9.36.0"
-  peerDependencies:
-    "@babylonjs/core": ^9.0.0
-  checksum: 10c0/9f708bce36200dae934c9062077baac6e9e7d0ee7e6d4bec55a1f2d948654b6ee049db104e5105522277362d180f665ad98fe4bff121a0a56e6065829bfbc4b8
-  languageName: node
-  linkType: hard
-
-"@babylonjs/node-render-graph-editor@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/node-render-graph-editor@npm:9.36.0"
+"@babylonjs/node-geometry-editor@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/node-geometry-editor@npm:9.38.0"
   peerDependencies:
     "@babylonjs/core": ^9.0.0
     "@types/react": ">=16.7.3"
     "@types/react-dom": ">=16.0.9"
-  checksum: 10c0/8033dfebc98c95840edc2676f8006ed4901b37a617faaf7cd0bdf3cae43771d91d271d7c9512bd1e46619be32a9a5377e4e7c95a5fba30989ade65ad443aea72
+  checksum: 10c0/286dc6f74a842ada9d554759ba47971860156e61f7e00e210665d0a807e8f904e1a0ec6240b87d43facfcf2a04786da8cde2febdbd20fc6eb2720e027114df48
   languageName: node
   linkType: hard
 
-"@babylonjs/serializers@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "@babylonjs/serializers@npm:9.36.0"
+"@babylonjs/node-particle-editor@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/node-particle-editor@npm:9.38.0"
+  peerDependencies:
+    "@babylonjs/core": ^9.0.0
+  checksum: 10c0/e82c7830f2e2b1350f6c2755dab69c24d5c851108ca8518e9fab1ef45be9e47ded36d3bfc591283936abc7a07644070e62741c0804e153a48556c0174f90e3d1
+  languageName: node
+  linkType: hard
+
+"@babylonjs/node-render-graph-editor@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/node-render-graph-editor@npm:9.38.0"
+  peerDependencies:
+    "@babylonjs/core": ^9.0.0
+    "@types/react": ">=16.7.3"
+    "@types/react-dom": ">=16.0.9"
+  checksum: 10c0/a5d7bbba9fdbe45592917996c113fe745a42f35ed5df35adcd33bd972aecb21d00c7db375c81c3c1abf6cec7a340a0f02219c1330e6cf786c9b5e8c19b5fc617
+  languageName: node
+  linkType: hard
+
+"@babylonjs/serializers@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "@babylonjs/serializers@npm:9.38.0"
   peerDependencies:
     "@babylonjs/core": ^9.0.0
     babylonjs-gltf2interface: ^9.0.0
-  checksum: 10c0/3683809eff5973ee4753a13d16d3e4099889bd57d7569ae9dc4b1bf5fc1149b29eee66d71724ebb1a2cdf30210ed30b49ef2bb6929d88f194a92f4c523de852e
+  checksum: 10c0/e307aabd5ea0296d169f887b5d52887f986c8ea8ec29d2b717e5e32755cbbf67accbd1baac1fddef90464e794da1407eea0a8a05917b645964b470b33b6f3904
   languageName: node
   linkType: hard
 
@@ -6335,9 +6335,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"babylonjs-editor-cli@npm:^5.5.4-alpha.1":
-  version: 5.5.4-alpha.1
-  resolution: "babylonjs-editor-cli@npm:5.5.4-alpha.1"
+"babylonjs-editor-cli@npm:^5.5.4-alpha.3":
+  version: 5.5.4-alpha.3
+  resolution: "babylonjs-editor-cli@npm:5.5.4-alpha.3"
   dependencies:
     "@aws-sdk/client-s3": "npm:3.975.0"
     chalk: "npm:5.6.2"
@@ -6353,21 +6353,21 @@ __metadata:
     typescript: "npm:7.0.2"
   bin:
     babylonjs-editor-cli: bin/babylonjs-editor-cli.js
-  checksum: 10c0/43418fa683294b5e4e6855a07b323f363d77c916f89c41e49c9ce117c331b7d995b6e38392b6840a6118078ecee0e0afc017187d2077eb30c79c7ed55d7d68ea
+  checksum: 10c0/0427f3cbdc26b6c9904fcd78b243b36bb059a0c0cf8282b90f01252c435e054b39f64a145f5b269c73b8cc95db57257a2e714db07144694a734574630ff22dd5
   languageName: node
   linkType: hard
 
-"babylonjs-editor-tools@npm:^5.5.4-alpha.1":
-  version: 5.5.4-alpha.1
-  resolution: "babylonjs-editor-tools@npm:5.5.4-alpha.1"
-  checksum: 10c0/13bdd5f2220978ec2b7c0756b6fd505c8ca1042897d2fe62c2504e2d30f5d0bf73e78a636460d1ae8335fe95a47eb3d20894e763c8205ff38a9a21b8758ffdd8
+"babylonjs-editor-tools@npm:^5.5.4-alpha.3":
+  version: 5.5.4-alpha.3
+  resolution: "babylonjs-editor-tools@npm:5.5.4-alpha.3"
+  checksum: 10c0/3b969e4d478f07a435fbc090b184e21c5ed4f127534d7287f5af8605ad23d85a9a978f1ae85bd54190490ae2ceeb20a70fc5c674f6b94a26d216b5d4a3e2cfde
   languageName: node
   linkType: hard
 
-"babylonjs-gltf2interface@npm:^9.36.0":
-  version: 9.36.0
-  resolution: "babylonjs-gltf2interface@npm:9.36.0"
-  checksum: 10c0/bff26d2a449e950b0739525e66093bfc54f6e5ff31dea3de4f0ccfe39956e57308fb66064f57962f79df334ee4a2efa6473abd8806b252100187399768738a5f
+"babylonjs-gltf2interface@npm:^9.38.0":
+  version: 9.38.0
+  resolution: "babylonjs-gltf2interface@npm:9.38.0"
+  checksum: 10c0/7931fd7e2512ab27680dfc231c844da1911688ebd62b945a6c8807ea83e63b49d7f222a7820ea86482cf513b578d2437cc5e0e30a5de3b6285d37134eeaabf72
   languageName: node
   linkType: hard
 
@@ -8949,18 +8949,18 @@ __metadata:
     "@angular/forms": "npm:^22.2.6"
     "@angular/platform-browser": "npm:^22.2.6"
     "@angular/router": "npm:^22.2.6"
-    "@babylonjs/addons": "npm:^9.36.0"
-    "@babylonjs/core": "npm:^9.36.0"
-    "@babylonjs/gui": "npm:^9.36.0"
-    "@babylonjs/gui-editor": "npm:^9.36.0"
-    "@babylonjs/inspector": "npm:^9.36.0"
-    "@babylonjs/loaders": "npm:^9.36.0"
-    "@babylonjs/materials": "npm:^9.36.0"
-    "@babylonjs/node-editor": "npm:^9.36.0"
-    "@babylonjs/node-geometry-editor": "npm:^9.36.0"
-    "@babylonjs/node-particle-editor": "npm:^9.36.0"
-    "@babylonjs/node-render-graph-editor": "npm:^9.36.0"
-    "@babylonjs/serializers": "npm:^9.36.0"
+    "@babylonjs/addons": "npm:^9.38.0"
+    "@babylonjs/core": "npm:^9.38.0"
+    "@babylonjs/gui": "npm:^9.38.0"
+    "@babylonjs/gui-editor": "npm:^9.38.0"
+    "@babylonjs/inspector": "npm:^9.38.0"
+    "@babylonjs/loaders": "npm:^9.38.0"
+    "@babylonjs/materials": "npm:^9.38.0"
+    "@babylonjs/node-editor": "npm:^9.38.0"
+    "@babylonjs/node-geometry-editor": "npm:^9.38.0"
+    "@babylonjs/node-particle-editor": "npm:^9.38.0"
+    "@babylonjs/node-render-graph-editor": "npm:^9.38.0"
+    "@babylonjs/serializers": "npm:^9.38.0"
     "@dimforge/rapier3d-compat": "npm:^0.21.0"
     "@eslint/js": "npm:^10.0.1"
     "@fluentui-contrib/react-resize-handle": "npm:^0.8.4"
@@ -8985,9 +8985,9 @@ __metadata:
     "@vitest/istanbul-lib-report": "npm:^2.1.0"
     angular-eslint: "npm:^22.7.0"
     axe-core: "npm:^4.14.0"
-    babylonjs-editor-cli: "npm:^5.5.4-alpha.1"
-    babylonjs-editor-tools: "npm:^5.5.4-alpha.1"
-    babylonjs-gltf2interface: "npm:^9.36.0"
+    babylonjs-editor-cli: "npm:^5.5.4-alpha.3"
+    babylonjs-editor-tools: "npm:^5.5.4-alpha.3"
+    babylonjs-gltf2interface: "npm:^9.38.0"
     bitecs: "npm:^0.4.0"
     dexie: "npm:^4.4.7"
     eslint: "npm:^10.15.0"
