@@ -5,7 +5,7 @@
   "compilerOptions": {
     "types": ["vitest/globals"],
     "noEmit": true,
-    "allowImportingTsExtensions": true
+    "rewriteRelativeImportExtensions": true
   },
   "include": ["src/**/*.d.ts", "src/**/*.spec.ts"]
 }
