@@ -4,6 +4,8 @@
 **Scope:** Construction, machinery footprints, placement, logistics and associated simulation systems  
 **Priority:** Before final machinery modelling and integration
 
+The 1 m construction grid requires a new game. Straight conveyor and pipe runs retain their crafting cost per metre. The proposed machinery dimensions remain provisional.
+
 ## 1. Background
 
 Scrapworks currently uses a restrictive 2m construction grid, with production machinery generally occupying a single grid cell.
@@ -70,42 +72,26 @@ The five-stage progression should remain primarily a visual, technological and f
 
 ## 4. Phase 1: Repository and architecture audit
 
-Before implementation, inspect the active project and identify every system that assumes a 2m grid, rectangular footprint or single-cell machine.
+The repository review on 4 December 2026 used `master` at `b06d755`. Angular owns application UI, Babylon owns presentation and picking, and the simulation worker owns the authoritative TypeScript world and Rapier collision. Recheck the target branch and capture the performance baseline before implementation.
 
-Confirm the target branch and runtime architecture before making changes.
+| Area | Finding and implementation consequence |
+|---|---|
+| Authored world and environment | The exported world uses one 20 × 20 grid of 2 m cells. Terrain, lake IDs and volumes, restoration indexing and terrain rendering depend on it. Derive construction coordinates at runtime while keeping the authored grid. See [world compilation](../../tools/world/README.md). |
+| Placement, occupancy and interaction | Factory placement validates one cell and derives the extractor target from that cell centre. Factory structural adds and removals are queued while subsequent commands can still read the current entities. Picking, inspection and reach also use single-cell assumptions. Use a shared footprint query and make accepted structural changes visible to each subsequent command. See [factory placement](../../src/simulation/factory-placement.ts), [worker step](../../src/simulation/ecs-runtime.ts) and [picking](../../src/game/views/selection-controller.ts). |
+| Logistics and rendering | Material and fluid connections use cardinal side names and anchor adjacency. Cable validation measures between machine positions, while Babylon draws from model terminals. Conveyor progress and transfer cooldown both use ten ticks. Resolve stable ports and use shared geometry for validation and presentation. See [transport settings](../../src/content/transport.ts), [fluid simulation](../../src/simulation/environment.ts) and [power validation](../../src/simulation/power-connection.ts). |
+| Save and native physics | The durable schema 2 envelope contains a version 3 gameplay snapshot. Load preflight checks exact authored-map identity and the worker validates native collider ownership and geometry. Committed backup export currently also calls live-world validation. The cutover needs a separate export path for intact pre-grid payloads. See [save resilience](../design/save-resilience.md) and [backup flow](../../src/persistence/save-coordinator.ts). |
 
-The audit must include:
+Verify the remaining callers and fixtures that depend on these assumptions.
 
-- World grid and coordinate conversions.
-- Construction placement.
-- Machinery definitions.
-- Entity occupancy.
-- Movement and collision.
-- Material transportation.
-- Fluid transportation.
-- Power connections.
-- Machine selection and interaction.
-- Construction previews.
-- Terrain and world authoring.
-- Environmental simulation.
-- Resource deposits.
-- Save/load and snapshot validation.
-- Developer tools and test fixtures.
-- Runtime machinery models.
-
-Identify constants and assumptions expressed in grid cells rather than physical metres.
-
-Record the affected systems and implementation approach before proceeding.
-
-Do not simply change the existing grid size constant from 2 to 1.
+- Commands and worker validation, including the developer test building, toolbar actions and machine inspection.
+- Entity publications, native collider reconciliation, snapshots and runtime machinery models.
+- Scene export, authored markers, controlled test layouts and developer diagnostics.
 
 ## 5. Phase 2: Construction grid
 
 ### 5.1 Grid resolution
 
-Introduce a construction grid using 1m × 1m cells.
-
-All placeable machinery and logistics infrastructure should use this grid.
+Introduce a 1 m × 1 m construction grid for machinery, conveyors and pipes. On the shipped map, derive 40 × 40 construction cells from the 20 × 20 authored grid. Both cover the same 40 m × 40 m world with the minimum X/Z corner at `(-10, -10)` metres.
 
 Preserve existing:
 
@@ -118,24 +104,14 @@ Preserve existing:
 - Resource distribution.
 - Environmental simulation scale.
 
-The world must not physically shrink as a result of increasing construction resolution.
-
 ### 5.2 Environmental grid separation
-
-Prefer maintaining separate construction and environmental grids.
 
 | Grid | Resolution | Responsibility |
 |---|---|---|
-| Construction | 1m | Placement, occupancy, logistics and machinery footprints |
-| Environmental | Existing resolution | Terrain classification, pollution, restoration, water bodies and environmental simulation |
+| Construction | 1 m | Placement, occupancy, local logistics and machinery footprints |
+| Authored and environmental | 2 m on the shipped map | Terrain classification and rendering, authored reservations, pollution, restoration and water bodies |
 
-Provide deterministic conversion between world positions and both grid systems.
-
-Where environmental cells remain 2m × 2m, each environmental cell should correspond to four aligned construction cells.
-
-Avoid increasing environmental simulation resolution unless the architecture requires it and the associated performance and balance implications have been assessed.
-
-If the grids cannot reasonably be separated, preserve physical environmental quantities and rates when changing resolution.
+Project each 2 m authored blocker or deposit footprint cell onto the four aligned construction cells it covers. Derive that reservation from the authored footprint and preserve the object's pose, physical collider, ID and quantity. Keep the authored map format, Editor markers, environmental cell indices and lake IDs. Resolve environmental effects and shoreline attachments through the authored grid, even when their owning machine uses a construction-grid anchor.
 
 ### 5.3 Coordinate handling
 
@@ -148,11 +124,15 @@ Provide shared utilities for:
 - Footprint translation.
 - Occupied-cell enumeration.
 - Footprint bounds.
-- Port coordinate transformations.
+- Machine-local offsets, port facings and 3D terminal positions transformed into world space.
 
-Use integer grid coordinates for placement and occupancy. Use physical world units for distances, collision and movement.
+Use integer X/Z cell coordinates for placement and occupancy and world-space metres for distances, collision and movement. Convert metres to Editor centimetres at the presentation and authoring boundary. Define cell bounds as inclusive at the minimum and exclusive at the maximum, including at the world edges.
 
-All coordinate transformations must be deterministic.
+### 5.4 Ground height and future infrastructure
+
+Give placement a shared ground-height query at a world-space X/Z position. Back it with the current flat surface at Y = 0. Resolve the foundation elevation during placement and store it in the placed transform so later ground changes can be handled explicitly. Keep ground occupancy, foundation elevation, physical collision and operational clearance separate. Terrain classification continues to use the authored cell lookup. See the preliminary [terrain elevation design](../design/terrain-elevation.md).
+
+Use world-space port positions and physical path lengths for infrastructure geometry. Shared-edge adjacency belongs to local material and fluid connections. Future station structures can use the construction footprint and port rules while track follows continuous world-space geometry. The preliminary designs own later decisions about heightfields, grading, inclined segments, rail routing and layered crossings. See the [future rail design](../design/future-rail-logistics.md).
 
 ## 6. Phase 3: Variable machinery footprints
 
@@ -205,7 +185,7 @@ Footprint definitions must be:
 - Free of duplicate cells.
 - Edge-connected for ordinary machinery.
 - Deterministic under rotation.
-- Defined relative to a documented local anchor.
+- Inclusive of the occupied anchor cell at local `(0, 0)`.
 
 Validate footprint definitions when loading machinery content.
 
@@ -218,13 +198,9 @@ Support four orientations:
 - 180 degrees.
 - 270 degrees.
 
-Rotating a machine must transform its occupied cells, collision geometry, connection points and presentation consistently.
+The placement anchor is the centre of the occupied local `(0, 0)` cell. At zero rotation, +X is east and +Z is north and forward. A positive quarter turn maps local X/Z offsets `(x, z)` to `(z, -x)`, with +Z rotating towards +X. Apply the same transform to occupied offsets, collider parts, attachments, port facings and model presentation.
 
-Define a stable anchor convention shared between gameplay and modelling.
-
-Four consecutive quarter-turn rotations must return the machine to its original configuration without coordinate drift.
-
-Do not introduce free-angle construction.
+The selected anchor stays fixed. Rotated offsets may lie on either side, so bounds come from the rotated occupied cells. Four successive quarter turns must return every offset and facing to its original value.
 
 ### 6.4 Occupancy tracking
 
@@ -234,9 +210,7 @@ An entity occupying multiple cells remains a single logical entity.
 
 All occupied cells must resolve to that entity for selection, inspection, interaction and removal.
 
-Placement and dismantling must update occupancy atomically.
-
-Avoid creating separate simulation entities for individual footprint cells.
+Use an indexed lookup for authored reservations and occupied building cells. Within a worker tick, an accepted placement or dismantle must be visible to the next command. Commit inventory, entity, occupancy and connection changes atomically and reconcile their colliders at the physics boundary. A rejected command leaves those state changes unapplied. Treat the index as derived state and rebuild it on world creation or restore.
 
 ## 7. Phase 4: Machinery footprint catalogue
 
@@ -302,41 +276,21 @@ Placement must reject machinery when:
 
 Placement must not be rejected merely because another entity occupies an unused cell inside the proposed bounding rectangle.
 
-Measure interaction and construction reach against the closest relevant part of the footprint rather than exclusively against its anchor.
-
-Preserve existing equipment, inventory and research requirements.
-
-The authoritative simulation must validate placement independently of the visual preview.
-
-Inventory consumption and entity creation must occur only after successful validation.
+Measure interaction and construction reach against the nearest occupied part of the footprint. Use shared footprint, terrain and reach queries for worker validation, preview, picking and inspection. Preserve equipment, inventory and research requirements. The worker evaluates commands against current state and consumes equipment only after successful validation.
 
 ### 8.1 Extractors
 
-Replace single-cell deposit assumptions with an explicit extraction attachment location or drilling cell.
-
-Extractors must still be associated with a valid resource deposit.
-
-Allow the intended drilling portion of an extractor to overlap the deposit without allowing unrelated machines to do so.
-
-Preserve resource quantities, extraction rates and deposit ownership rules.
+Define a local drill area and rotate it with the extractor. It must contain the complete projected reservation of one live, unclaimed deposit. The drill area is the only part of the extractor that may overlap that reservation. Resolve the deposit during validation and store its ID for production and snapshot validation. Preserve extraction rates, resource quantities and the existing ownership and depletion rules.
 
 ### 8.2 Shoreline infrastructure
 
-Water pumps and water returns must retain their shoreline placement requirements.
-
-Define a specific local intake or discharge connection that must face or intersect an appropriate water cell.
-
-The entire supporting machinery footprint must satisfy its land-placement requirements.
-
-Rotate these special placement requirements with the machine.
-
-Do not assume water is always adjacent to the machine's anchor.
+Give pumps and returns a local intake or discharge position and facing. Transform the attachment with the machine and use the same world-space position on the water side of the edge for placement validation and environmental lake lookup. Validate land support across the supporting footprint. Preserve the chosen lake's existing ID and accounting.
 
 ## 9. Phase 6: Connection and logistics systems
 
 ### 9.1 Explicit connection points
 
-Replace machine-side-only connection definitions with individually identifiable ports.
+Key each connection endpoint by entity ID and stable port ID. Use the same identifiers in commands, simulation, inspection and saves. For material and fluid links, require both ports to be on the same transformed construction-cell edge, face one another and have matching world-space height. Preserve existing per-port connection limits and resource compatibility.
 
 Each functional port should define:
 
@@ -345,7 +299,7 @@ Each functional port should define:
 - Facing direction.
 - Connection type.
 - Input or output designation.
-- Physical connection height.
+- Local connection height in metres above the foundation.
 - Applicable resource restrictions.
 
 An illustrative definition:
@@ -356,63 +310,35 @@ An illustrative definition:
   "type": "material",
   "direction": "output",
   "cell": [2, 0],
-  "facing": "east"
+  "facing": "east",
+  "heightMetres": 0.55
 }
 ```
 
-Ports must belong to occupied footprint cells and face an exposed cell edge, unless explicitly designed as a special connection.
-
-Support multiple independent ports along the same machine side.
-
-Retain existing resource compatibility and processing rules. Adding spatial support for additional ports must not automatically introduce new production functionality.
+Standard material and fluid ports belong to occupied cells and sit at the midpoint of an exposed edge. Multiple ports can use different exposed edges along the same machine face. The catalogue defines which ports participate in existing production and network rules. Shoreline attachments and power terminals use their own placement or connection rules.
 
 ### 9.2 Material transportation
 
-Conveyors should occupy individual 1m construction cells.
-
-Retain existing conveyor functionality, including straight sections, turns, sorting and explicit connections.
-
-Connections must use transformed port coordinates rather than comparing machine anchors.
-
-Adjacent compatible machines must continue to support direct connections where permitted.
-
-Preserve the ability to identify individual connections when inspecting machinery.
+Conveyors and sorters occupy individual 1 m construction cells. Preserve the conveyor's straight and turn configurations, the sorter's existing lanes and filters, and explicit direct links between compatible machines. Inspection identifies each link by its port.
 
 ### 9.3 Fluid transportation
 
-Straight pipes and pipe junctions should occupy individual 1m construction cells.
-
-Update fluid connections to use the same spatial port framework where practical.
-
-Preserve existing water quality, capacity, flow, treatment, overflow and source-attribution behaviour.
-
-Do not introduce a new fluid pressure simulation.
+Straight pipes and pipe junctions occupy individual 1 m construction cells. Use the same spatial port rules as material transport. Preserve the current pipe routing options, flow rates, treatment, overflow, equalisation and source accounting. Set buffer sizes as described in the transport balance below.
 
 ### 9.4 Power connections
 
-Power connection points must use explicit machine-relative positions.
-
-Update connection rendering and cable-distance validation to account for actual terminal positions.
-
-Power cables should remain independent of ground-cell occupancy unless existing gameplay rules require otherwise.
+Define power terminals as 3D machine-local positions. Apply the existing cable reach to the straight-line distance between transformed terminals. Draw the wire from those same endpoints. Cables remain outside ground-cell occupancy.
 
 ### 9.5 Transport balance
 
-Audit every logistics setting that implicitly depends on 2m segment lengths.
+| Measure | 1 m grid target |
+|---|---|
+| Conveyor travel | 4 m/s. A 1 m straight piece takes 0.25 s, or five ticks at 20 Hz. Derive travel timing from physical path length. |
+| Edge throughput | 2 items/s per edge. Retain the 0.5 s or ten-tick transfer interval, including the cooldown for a newly connected edge. |
+| Straight-run storage | Two items per ordinary conveyor and 6 L per straight pipe, preserving storage per metre. Keep four items per sorter lane and 12 L per pipe junction. |
+| Crafting and recovery | The existing conveyor and straight-pipe recipes each yield two pieces for the same inputs and work. Placing a segment consumes one piece. Halve the embodied and dismantling value per piece and raise those stack limits from 20 to 40. Sorters and junctions retain their per-device costs, yields and recovery. |
 
-Halving conveyor segment length must not inadvertently halve or double conveyor speed or throughput.
-
-Distinguish between:
-
-- Travel speed in metres per second.
-- Transfer throughput in items per second.
-- Storage capacity per segment or network.
-- Construction cost per metre.
-- Simulation transfer timing.
-
-Preserve existing gameplay behaviour over equivalent physical distances wherever practical.
-
-Any intentional balance changes must be documented separately.
+Preserve phase-start reservations, blocked-output recovery and sorter fairness. Verify that crafting and dismantling conserve material value, including when a machine or segment contains recoverable stock. Record any further balance changes separately.
 
 ## 10. Phase 7: Collision and clearance
 
@@ -426,11 +352,7 @@ Defines the ground cells reserved by machinery and prevents incompatible constru
 
 Defines the geometry that physically obstructs player movement.
 
-Support compound collision volumes for irregular machinery where required.
-
-Do not use a machine's complete bounding rectangle as an impassable collider when it contains legitimate open space.
-
-Preserve existing conveyor and pipe traversal behaviour.
+Use compound collision volumes where required by irregular machinery. Rotate their parts around the placement anchor and keep legitimate open space walkable where the player fits. Give native collider parts stable identities for save validation. Preserve conveyor and pipe traversal, and fit the prototype sorter's collider to its 1 m reservation.
 
 ### Operational clearance
 
@@ -462,11 +384,7 @@ The placement preview must show:
 - Fluid connection positions.
 - Special placement requirements where applicable.
 
-Valid cells should be clearly distinguishable from invalid cells.
-
-When placement fails, highlight the specific obstructed or unsuitable cells and provide an understandable rejection reason.
-
-Do not highlight unused bounding-box cells as occupied.
+Return the occupied cells, the invalid cells and a rejection reason from placement validation. Highlight only occupied or specifically affected cells. Provide a readable reason as well as colour and reserve space for the feedback so nearby controls stay anchored while the cursor or orientation changes.
 
 Rotation should immediately update the preview and its validation.
 
@@ -476,7 +394,7 @@ Clicking any occupied cell must select the associated machine.
 
 Dismantling must remove the entire entity and release all associated occupancy and connections.
 
-Preserve existing resource recovery behaviour.
+Keep the existing recovery transaction and apply the per-piece values in the transport balance.
 
 ## 12. Phase 9: Machinery model integration
 
@@ -486,12 +404,10 @@ Each machinery family should receive a technical top-down footprint reference co
 
 - Physical dimensions in metres.
 - Occupied construction cells.
-- Model origin.
-- Forward orientation.
-- Ground elevation.
-- Material connection coordinates.
-- Fluid connection coordinates.
-- Power terminal coordinates.
+- Model origin at the centre of local occupied cell `(0, 0)`.
+- Forward along +Z in gameplay at zero rotation, with the Blender-to-game axis and scale conversion recorded.
+- Ground contact at local Y = 0, with placement supplying the world foundation elevation.
+- Material, fluid and power terminal coordinates in local X/Y/Z metres, including stable IDs and applicable facings.
 - Collision envelope.
 - Operational clearance.
 
@@ -511,37 +427,15 @@ Final asset production remains a separate task.
 
 ### World preservation
 
-Maintain the existing physical world size and authored content positions wherever possible.
-
-Audit:
-
-- Resource deposit dimensions.
-- Terrain boundaries.
-- Authored obstacles.
-- Water bodies.
-- Player spawn locations.
-- Environmental influence radii.
-- Water capacity.
-- Terrain decoration.
-- Navigation and collision.
-
-Where existing 2m footprints are converted to 1m construction footprints, preserve their physical area unless an intentional redesign is documented.
+Preserve the authored world size, origin, spawn, terrain, water bodies, deposits, obstacles and their physical dimensions and positions. Verify that existing navigation and terrain decoration still use the authored space after projecting construction reservations.
 
 ### Save compatibility
 
-Review the active project's save compatibility policy before implementing migration.
+Require a new game for the modular grid. Introduce gameplay snapshot version 4 and a new modular-grid content version. Keep the version 1 authored map format and schema 2 durable envelope. Classify compatibility by gameplay snapshot and content, since the exact authored map can still match.
 
-If existing saves must be supported:
+Keep pre-grid revisions listed and exportable in their original format. Validate intact legacy exports at the stored envelope and payload boundary so backup downloads can bypass the current-world gameplay checks. Loading or importing a pre-grid save must show that the 1 m grid requires a new game before candidate worker reconstruction or any save writes. Existing revisions remain available for export and deliberate deletion.
 
-- Introduce an appropriately versioned save migration.
-- Convert positions and footprints deterministically.
-- Detect newly introduced overlaps.
-- Preserve entity IDs, inventories, research, production state and connections.
-- Reject impossible migrations rather than silently deleting or moving machinery.
-
-If existing prototype saves are explicitly disposable, increment the appropriate world or save version and provide a clear incompatibility message.
-
-Do not implement an elaborate migration system if the project's established compatibility policy does not require one.
+Validate new-grid placements, occupancy, stable connection endpoints and collider ownership before activating a restored candidate. Rebuild occupancy from the validated entity placements. Keep the existing native physics validation and candidate replacement flow.
 
 ### Environmental balance
 
@@ -574,63 +468,56 @@ Prefer:
 
 Do not introduce one rendered object or physics body per construction cell.
 
-Profile construction previews, large factories, movement, logistics and simulation performance.
-
-Compare results against the existing implementation using equivalent physical factory sizes and machine counts.
-
-Document any material performance regressions.
+Capture the 2 m baseline and compare preview updates, simulation steps, movement, running logistics and save capture/restore timings locally. Use equivalent physical factory sizes, machine counts and route lengths. Include a representative larger factory and document any material regressions.
 
 ## 15. Phase 12: Testing and acceptance criteria
 
+Use focused unit and component tests and bounded worker fixtures in the existing CI suites. Keep real-renderer, full and virtual gameplay, and performance diagnostics local and manually invoked. Follow the [CI runtime budget](../../AGENTS.md#ci-runtime-budget).
+
 ### Grid and geometry
 
-- A 1m construction grid is functional.
-- Physical world dimensions remain unchanged.
+- Both grids cover the same physical bounds. Picking behaves consistently at cell edges, including the negative world origin and the exclusive maximum bounds.
 - Multi-cell rectangular machinery can be placed.
 - L-shaped, T-shaped and other irregular machinery can be placed.
-- All four orientations produce correct footprints.
-- Four successive rotations return the original configuration.
+- Each of the four orientations transforms the occupied cells, collision parts, attachment positions and ports consistently. Four turns restore the original geometry with a fixed anchor.
 - Machinery cannot be placed partially outside world boundaries.
 - Overlapping occupied cells are rejected.
-- Unoccupied cells within bounding rectangles remain available.
+- Recessed cells remain buildable and walkable where there is clearance. Compound collider parts block the intended areas.
 
 ### Construction and interaction
 
 - Placement previews accurately display occupied cells.
-- Individual invalid cells are identifiable.
+- Individual invalid cells are identifiable and rejection text updates without shifting adjacent controls.
 - Placement cannot improperly intersect the player.
 - Reach checks work for large machinery.
 - Selecting any occupied cell resolves to the correct entity.
-- Dismantling releases every occupied cell.
-- Failed placement does not consume inventory.
+- Competing placements in the same worker tick give one accepted placement. A same-tick dismantle followed by a rebuild sees released cells and connections.
+- Failed placement or dismantling leaves inventory, occupancy and topology intact.
 
 ### Infrastructure
 
 - Single-cell conveyors and pipes function correctly.
-- Connections align across all machine orientations.
-- Multiple ports on one machine side are distinguishable.
+- Connections align across all machine orientations. Opposing faces at the same X/Z location with incompatible height are rejected.
+- Multiple ports on one machine face are independently addressable in commands, inspection and snapshots.
 - Direct machine connections remain functional.
 - Material sorting remains functional.
 - Fluid transportation retains existing behaviour.
-- Power connections use appropriate terminal positions.
+- Wires start and end at the terminals used for the 3D cable reach check.
+- Compare equal-length straight runs for crafting cost, recovery value, unblocked conveyor travel time and steady throughput, and pipe storage and steady flow.
 
 ### Special machinery
 
-- Extractors require valid deposits.
-- Water pumps require valid water access.
-- Water returns discharge into appropriate water bodies.
+- Extractors reserve exactly one live deposit through the rotated drill area. Competing claims and overlap outside that area are rejected.
+- Rotated pump and return attachments resolve the intended lake, including sites where the attachment and anchor are separated. Supporting cells remain on land.
 - Operational clearance restrictions behave consistently.
 - Upgrade stages remain spatially interchangeable.
 
 ### Persistence and regression
 
-- Saving and loading preserves rotated multi-cell footprints.
-- Occupancy is correctly reconstructed after loading.
-- Invalid saved overlaps are rejected.
-- Entity connections survive saving and loading.
+- Save and restore preserve rotated multi-cell footprints, foundation elevation, port connections, native collision and operating-state continuation. The occupancy index is rebuilt and invalid saved overlaps are rejected.
+- An intact pre-grid revision stays visible and exports in its original format. Loading or importing it reports the required new game before worker reconstruction or any storage write.
 - Existing production and research systems remain functional.
 - Existing environmental behaviour remains consistent.
-- Equivalent physical conveyor runs retain intended speed and throughput.
 - Existing automated tests pass after necessary fixture updates.
 
 ## 16. Prototype validation scenario
@@ -650,7 +537,7 @@ The scenario must demonstrate that machinery can interlock without overlapping, 
 
 Include both a loosely arranged factory and a compact factory using an equivalent selection of machinery.
 
-Use this scenario to evaluate placement usability before finalising machinery footprint dimensions.
+Before settling provisional catalogue dimensions, verify on the shipped map that the first production layout fits, can connect to its deposit and power, and can operate. Use the separate compact fixture to exercise recessed construction cells and player clearance.
 
 ## 17. Out of scope
 
@@ -660,6 +547,8 @@ Do not introduce the following as part of this change:
 - Multi-storey factory construction.
 - Underground logistics.
 - Elevated conveyor networks.
+- Continuous heightfields, terrain editing, adjustable foundations, inclined transport pieces, rail routing, bridges and tunnels.
+- Fluid pressure simulation.
 - Mandatory maintenance corridors.
 - Machinery breakdown or maintenance systems.
 - Artificial compactness bonuses.
@@ -673,20 +562,13 @@ The implementation should establish foundations that allow these features to be 
 
 ## 18. Recommended implementation sequence
 
-1. Audit the existing architecture and capture baseline performance.
-2. Implement construction-grid coordinate handling.
-3. Implement variable footprint definitions and rotation.
-4. Implement occupancy tracking.
-5. Update authoritative placement validation.
-6. Build the prototype placement scenario.
-7. Update collision and interaction.
-8. Implement explicit spatial connection points.
-9. Update material, fluid and power networks.
-10. Implement placement preview improvements.
-11. Populate the provisional machinery footprint catalogue.
-12. Update persistence and world authoring.
-13. Complete regression and performance testing.
-14. Update design and technical documentation.
+1. Confirm the audit against the target branch and capture the 2 m performance baseline.
+2. Derive construction coordinates and authored reservations. Introduce the flat ground query and shared placement transform.
+3. Build an end-to-end slice with a rectangular machine and an irregular machine. Exercise rotated footprints, indexed occupancy, same-tick command ordering, compound collision, picking and preview feedback.
+4. Add stable ports and geometry to material, fluid and power connections. Apply and verify the per-metre logistics balance.
+5. Integrate the provisional catalogue, including deposit and shoreline attachments. Verify the shipped-map opening layout and the compact fixture before settling prototype dimensions.
+6. Complete the new-game cutover, legacy export and new-grid save continuation checks.
+7. Run regression and performance checks and update the Blender spatial references and owning technical documentation. Run `yarn docs:check` after editing the plan.
 
 Keep intermediate implementation stages testable.
 
