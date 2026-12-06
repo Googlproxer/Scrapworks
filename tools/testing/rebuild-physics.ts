@@ -12,11 +12,14 @@ export function rebuildPhysics(snapshot: SimulationSnapshot): void {
       staticColliders(
         snapshot.definition,
         snapshot.entities.flatMap((entity) => (entity.building ? [entity.building] : [])),
-        snapshot.definition.deposits.map((deposit) => ({
-          ...deposit,
-          quantity:
-            snapshot.entities.find((entity) => entity.id === deposit.id)?.deposit?.quantity ?? 0,
-        })),
+        snapshot.definition.deposits.map((deposit) => {
+          const entity = snapshot.entities.find((candidate) => candidate.id === deposit.id);
+          return {
+            ...deposit,
+            position: entity?.transform?.position ?? deposit.position,
+            quantity: entity?.deposit?.quantity ?? 0,
+          };
+        }),
       ),
     );
     physics.syncBodies(

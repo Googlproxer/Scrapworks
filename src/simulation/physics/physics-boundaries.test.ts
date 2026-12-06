@@ -250,7 +250,7 @@ test('elevated salvage overflow captures, continues and supports deliberate pick
   const initial = setup.capture();
   setup.dispose();
   const player = initial.entities.find((e) => e.kind === 'player')!;
-  player.transform!.position = { x: 0, y: 0.6, z: 0 };
+  player.transform!.position = { x: 0.5, y: 0.6, z: 0.5 };
   player.inventory!.slots = Array.from({ length: 24 }, () => ({ item: 'scrap', quantity: 100 }));
   initial.entities.push({
     id: 'other-level',
@@ -341,7 +341,7 @@ test('presentation updates and removals invalidate only their own collection', (
   const setup = new Simulation(physicalWorld(), { developerFixture: true });
   assert.equal(
     setup.step(still, [
-      { type: 'place', buildingId: 'test-building', cell: { column: 6, row: 5 }, rotation: 0 },
+      { type: 'place', buildingId: 'test-building', cell: { column: 12, row: 10 }, rotation: 0 },
     ]).commandResults[0].accepted,
     true,
   );

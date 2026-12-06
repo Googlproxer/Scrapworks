@@ -16,7 +16,7 @@ test('private ECS movement and placement agree with the legacy plain-object orac
         const command: WorldCommand = {
           type: 'place',
           buildingId: 'test-building',
-          cell: { column: next() % 10, row: next() % 10 },
+          cell: { column: next() % 20, row: next() % 20 },
           rotation: (next() % 4) as QuarterTurn,
         };
         commands.push(command);

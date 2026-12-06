@@ -73,7 +73,7 @@ test('catch-up is bounded and pause clears held input, queued placement and left
   session.enqueue({
     type: 'place',
     buildingId: 'test-building',
-    cell: { column: 4, row: 6 },
+    cell: { column: 8, row: 12 },
     rotation: 0,
   });
   session.setPaused(true);
@@ -102,7 +102,7 @@ test('normal worlds cannot place test buildings; dev fixture validates and reche
   const command: WorldCommand = {
     type: 'place',
     buildingId: 'test-building',
-    cell: { column: 4, row: 6 },
+    cell: { column: 8, row: 12 },
     rotation: 0,
   };
   const rejectedBefore = normal.view;
@@ -122,10 +122,10 @@ test('normal worlds cannot place test buildings; dev fixture validates and reche
 
 test('placement validates the previous completed position before the player motor advances', () => {
   const simulation = new Simulation(
-    { ...definition(), spawn: { x: 1.2, y: 0, z: 0.97 } },
+    { ...definition(), spawn: { x: 2, y: 0, z: 1 } },
     { developerFixture: true },
   );
-  const cell = { column: 4, row: 6 };
+  const cell = { column: 8, row: 14 };
 
   const result = simulation.step({ x: 1, z: 0, sprint: false }, [
     { type: 'place', buildingId: 'test-building', cell, rotation: 0 },
@@ -133,8 +133,7 @@ test('placement validates the previous completed position before the player moto
   const view = mutable(simulation.view);
   assert.deepEqual(result.commandResults[0], { accepted: true, reason: null });
   assert.equal(view.buildings.length, 1);
-  const anchor = cellCenter(definition().grid, cell);
-  assert.ok(Math.hypot(anchor.x - view.player.position.x, anchor.z - view.player.position.z) > 3);
+  assert.ok(view.player.position.x > 2);
 });
 
 test('placement rejects invalid rotations, occupied cells, player overlap, reach and map edges', () => {
@@ -145,9 +144,9 @@ test('placement rejects invalid rotations, occupied cells, player overlap, reach
     validatePlacement(world, view, cell, rotation as QuarterTurn, true);
 
   assert.equal(check({ column: 0, row: 0 }, 4).reason, 'invalid-cell');
-  assert.equal(check({ column: 9, row: 9 }).reason, 'out-of-bounds');
-  assert.equal(check({ column: 5, row: 5 }).reason, 'player-overlap');
-  assert.equal(check({ column: 6, row: 4 }).reason, 'occupied');
+  assert.equal(check({ column: 19, row: 19 }).reason, 'out-of-bounds');
+  assert.equal(check({ column: 10, row: 10 }).reason, 'player-overlap');
+  assert.equal(check({ column: 12, row: 8 }).reason, 'occupied');
   assert.equal(check({ column: 0, row: 0 }).reason, 'out-of-reach');
-  assert.equal(check({ column: 4, row: 6 }).valid, true);
+  assert.equal(check({ column: 8, row: 12 }).valid, true);
 });

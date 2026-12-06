@@ -1,27 +1,29 @@
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
-import type { PlaceableKind } from '@contracts/factory';
-import { isTransportKind, materialPorts, portDirection } from '@content/transport';
+import type { BuildingView } from '@contracts/world';
+import { materialPorts } from '@content/transport';
 import { isPipe, fluidPorts } from '@content/environment';
+import {
+  buildingPort,
+  hasPowerTerminal,
+  MACHINERY_SPATIAL,
+  powerTerminalPosition,
+  shorelinePosition,
+} from '@content/machinery-spatial';
+import { metresToScene } from '@core/world-grid';
+import { CONVEYOR_PORT_MARKER_HEIGHT, createPortMarker } from './port-marker';
 
 /** Original editable procedural prototype silhouettes; centimetres, presentation only. */
 export function machineGeometry(
   scene: Scene,
-  kind: PlaceableKind,
+  kind: BuildingView['buildingId'],
   id: string,
   material: Material,
 ): Mesh {
-  const root = MeshBuilder.CreateBox(
-    `entity:${id}`,
-    {
-      width: 110,
-      height: kind === 'conveyor' || isPipe(kind) ? 10 : 40,
-      depth: kind === 'conveyor' ? 180 : 110,
-    },
-    scene,
-  );
+  const root = new Mesh(`entity:${id}`, scene);
+  const spatial = MACHINERY_SPATIAL[kind];
   root.material = material;
 
   const box = (
@@ -59,26 +61,37 @@ export function machineGeometry(
     return part;
   };
 
+  for (const [index, part] of spatial.solids.entries()) {
+    const height = kind === 'test-building' ? 120 : 22;
+    box(
+      `base-${index}`,
+      part.width * 100 - 6,
+      height,
+      part.depth * 100 - 6,
+      (part.column + (part.width - 1) / 2) * 100,
+      height / 2,
+      (part.row + (part.depth - 1) / 2) * 100,
+    );
+  }
+  if (kind === 'conveyor' || isPipe(kind)) box('base', 92, 8, 96, 0, 4, 0);
   switch (kind) {
     case 'pipe':
     case 'pipe-junction':
-      cylinder('water-pipe', 22, 180, 0, 15, 0).rotation.x = Math.PI / 2;
+      cylinder('water-pipe', 22, 100, 0, 15, 0).rotation.x = Math.PI / 2;
       if (kind === 'pipe-junction')
-        cylinder('split-pipe', 22, 180, 0, 15, 0).rotation.z = Math.PI / 2;
+        cylinder('split-pipe', 22, 100, 0, 15, 0).rotation.z = Math.PI / 2;
       break;
     case 'water-pump':
-      cylinder('pump-motor', 55, 70, 0, 50, 0);
-      box('lake-intake', 25, 25, 100, 0, 15, 70);
+      cylinder('pump-motor', 55, 70, 50, 50, 55);
       break;
     case 'water-return':
-      cylinder('return-mouth', 45, 80, 0, 20, 60).rotation.x = Math.PI / 2;
       break;
     case 'water-treatment':
       cylinder('filter-left', 35, 100, -25, 60, 0);
       cylinder('filter-right', 35, 100, 25, 60, 0);
       break;
     case 'water-tank':
-      cylinder('reservoir', 95, 120, 0, 70, 0);
+      cylinder('reservoir', 95, 120, 52, 70, 52);
       break;
     case 'battery':
       box('battery-bank', 95, 90, 70, 0, 60, 0);
@@ -98,14 +111,14 @@ export function machineGeometry(
       break;
     case 'conveyor':
       for (let i = -2; i <= 2; i++)
-        cylinder(`roller-${i}`, 14, 100, 0, 8, i * 30).rotation.z = Math.PI / 2;
+        cylinder(`roller-${i}`, 14, 92, 0, 15, i * 18).rotation.z = Math.PI / 2;
       break;
     case 'sorter':
       box('sorting-housing', 90, 75, 85, 0, 45, 0);
       cylinder('separator', 55, 25, 0, 95, 0);
-      box('left-chute', 55, 20, 35, -65, 15, 0);
-      box('right-chute', 55, 20, 35, 65, 15, 0);
-      box('unmatched-chute', 35, 20, 55, 0, 15, 65);
+      box('left-chute', 20, 20, 35, -39, 15, 0);
+      box('right-chute', 20, 20, 35, 39, 15, 0);
+      box('unmatched-chute', 35, 20, 20, 0, 15, 39);
       break;
     case 'solar-panel': {
       box('support', 15, 80, 15, 0, 50, 0);
@@ -125,13 +138,12 @@ export function machineGeometry(
       break;
     }
     case 'recycler':
-      cylinder('hopper', 85, 70, 0, 55, 0);
-      box('feed-mouth', 65, 16, 45, 0, 100, 0);
-      box('outlet', 60, 20, 35, 0, 15, 65);
+      cylinder('hopper', 85, 70, 75, 55, 55);
+      box('feed-mouth', 65, 16, 45, 75, 100, 55);
       break;
     case 'basic-fabricator':
-      box('press-frame', 90, 90, 85, 0, 60, 0);
-      box('press', 65, 20, 60, 0, 105, 0);
+      box('press-frame', 90, 90, 85, 50, 60, 60);
+      box('press', 65, 20, 60, 50, 105, 60);
       break;
     case 'medium-fabricator':
       box('housing', 100, 85, 90, 0, 60, 0);
@@ -150,30 +162,60 @@ export function machineGeometry(
       box('readout', 45, 35, 12, 0, 85, -35);
       break;
   }
-  // Distinct port shapes and an asymmetric outlet preserve orientation without relying on colour.
-  if (!isTransportKind(kind) && !isPipe(kind)) cylinder('power-terminal', 12, 25, -48, 35, -48);
+  const layout: BuildingView = {
+    id,
+    buildingId: kind,
+    cell: { column: 0, row: 0 },
+    position: { x: 0, y: 0, z: 0 },
+    rotation: 0,
+    footprint: spatial.footprint,
+  };
+  if (hasPowerTerminal(kind)) {
+    const { x, y, z } = metresToScene(powerTerminalPosition(layout));
+    cylinder('power-terminal', 12, 25, x, y - 12.5, z);
+  }
+  const shoreline = shorelinePosition(layout);
+  if (shoreline) {
+    const { x, z } = metresToScene(shoreline);
+    cylinder('shoreline-attachment', 25, 45, x, 18, z - 20).rotation.x = Math.PI / 2;
+  }
   const ports = materialPorts(kind);
-  for (const direction of ['input', 'output'] as const)
-    for (const port of ports[direction]) {
-      const d = portDirection({ rotation: 0 }, port);
-      box(
-        `${direction}-port-${port}`,
-        d.column ? 20 : 35,
-        18,
-        d.row ? 20 : 35,
-        d.column * 65,
-        0,
-        d.row * 65,
-      );
-    }
   const fluids = fluidPorts(kind);
+  const waterSides = new Set([...fluids.input, ...fluids.output]);
+  const materialSides = new Set([...ports.input, ...ports.output]);
+  const markerHeight =
+    kind === 'sorter'
+      ? 1.12
+      : kind === 'conveyor'
+        ? CONVEYOR_PORT_MARKER_HEIGHT
+        : isPipe(kind)
+          ? 0.28
+          : 0.23;
   for (const direction of ['input', 'output'] as const)
-    for (const port of fluids[direction]) {
-      const d = portDirection({ rotation: 0 }, port);
-      cylinder(`water-${direction}-${port}`, 18, 25, d.column * 70, 15, d.row * 70).rotation[
-        d.column ? 'z' : 'x'
-      ] = Math.PI / 2;
-    }
+    for (const port of ports[direction])
+      createPortMarker(
+        `${id}:${direction}-port-${port}`,
+        root,
+        buildingPort(layout, port, markerHeight)!,
+        direction,
+        'material',
+        waterSides.has(port) ? -23 : 0,
+      );
+  for (const port of waterSides) {
+    const flow = fluids.input.includes(port)
+      ? fluids.output.includes(port)
+        ? 'both'
+        : 'input'
+      : 'output';
+    createPortMarker(
+      `${id}:water-${flow}-${port}`,
+      root,
+      buildingPort(layout, port, markerHeight)!,
+      flow,
+      'water',
+      materialSides.has(port) ? 23 : 0,
+    );
+  }
   for (const part of [root, ...root.getChildMeshes()]) {
     part.metadata = { worldEntity: id };
     part.isPickable = true;

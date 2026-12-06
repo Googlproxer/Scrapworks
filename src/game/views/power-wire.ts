@@ -1,16 +1,14 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { WorldEntityDefinition } from '@contracts/world';
+import { powerTerminalPosition } from '@content/machinery-spatial';
+import { metresToScene } from '@core/world-grid';
 
 /** Matches the machine model's terminal, including its quarter-turn orientation. */
 export function powerTerminal(
   machine: Pick<WorldEntityDefinition, 'position' | 'rotation'>,
 ): Vector3 {
-  const angle = (machine.rotation * Math.PI) / 2;
-  return new Vector3(
-    machine.position.x * 100 - 48 * Math.cos(angle) - 48 * Math.sin(angle),
-    machine.position.y * 100 + 100,
-    machine.position.z * 100 + 48 * Math.sin(angle) - 48 * Math.cos(angle),
-  );
+  const { x, y, z } = metresToScene(powerTerminalPosition(machine));
+  return new Vector3(x, y, z);
 }
 
 export const powerWirePoints = (from: Vector3, to: Vector3): Vector3[] => [

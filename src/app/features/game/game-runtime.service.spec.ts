@@ -983,7 +983,7 @@ describe('GameRuntimeService', () => {
     const building = {
       id: 'machine-one',
       buildingId: 'recycler' as const,
-      cell: { column: 6, row: 5 },
+      cell: { column: 12, row: 10 },
       position: { x: 3, y: 0, z: 1 },
       rotation: 0 as const,
       footprint: { width: 1, depth: 1 },
@@ -1038,7 +1038,7 @@ describe('GameRuntimeService', () => {
     const building = {
       id: 'machine-one',
       buildingId: 'recycler' as const,
-      cell: { column: 9, row: 9 },
+      cell: { column: 16, row: 18 },
       position: { x: 9, y: 0, z: 9 },
       rotation: 0 as const,
       footprint: { width: 1, depth: 1 },

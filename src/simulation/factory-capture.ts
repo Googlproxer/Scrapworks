@@ -3,10 +3,13 @@ import { canFabricate, EQUIPMENT_BLUEPRINTS } from '@content/first-factory';
 import { OPENING_CONTENT, OPENING_RECIPES } from '@content/opening';
 import type { ItemStack, SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
-import { footprintCells, worldToCell } from '@core/world-grid';
 import { isTransportKind } from '@content/transport';
-import { isPipe } from '@content/environment';
 import { sameData } from '@core/data-equality';
+import { ConstructionIndex } from './construction';
+import { checkConstructionSite } from './factory-placement';
+import { powerConnectionDistance } from './power-connection';
+import { POWER_TERMINAL_ID } from '@contracts/factory';
+import { hasPowerTerminal } from '@content/machinery-spatial';
 
 const record = (v: unknown, keys: readonly string[]): Record<string, unknown> => {
   check(
@@ -60,26 +63,25 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
   const unlocked = Object.keys(save.resources.research).filter(
     (id) => save.resources.research[id].unlocked,
   );
-  const occupied = new Set<string>();
-  if (machines.length || save.entities.some((e) => e.transport))
-    for (const e of [
-      ...save.definition.blockers,
-      ...save.entities.flatMap((e) => (e.building ? [e.building] : [])),
-    ]) {
-      const anchor = worldToCell(save.definition.grid, e.position);
-      check(anchor, 'Factory outside grid');
-      for (const cell of footprintCells(anchor, e.footprint, e.rotation)) {
-        const key = `${cell.column},${cell.row}`;
-        check(
-          !occupied.has(key) &&
-            save.definition.terrain[cell.row * save.definition.grid.columns + cell.column] !==
-              'water',
-          'Overlapping/invalid factory footprint',
-        );
-        occupied.add(key);
-      }
-    }
+  const construction = new ConstructionIndex(save.definition);
+  const deposits = new Map(
+    save.entities.flatMap((entity) =>
+      entity.deposit ? [[entity.id, entity.deposit] as const] : [],
+    ),
+  );
   for (const entity of save.entities) {
+    if (entity.building) {
+      const site = checkConstructionSite(
+        construction,
+        entity.building,
+        (id) => (deposits.get(id)?.quantity ?? 0) > 0 || id === entity.machine?.deposit,
+      );
+      check(
+        site.valid && (site.deposit === undefined || site.deposit === entity.machine?.deposit),
+        'Overlapping/invalid factory footprint or deposit binding',
+      );
+      construction.add(entity.building);
+    }
     if (entity.building?.buildingId !== undefined && entity.building.buildingId !== 'test-building')
       check(
         isTransportKind(entity.building.buildingId)
@@ -111,15 +113,7 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
         (machine.deposit === null || typeof machine.deposit === 'string'),
       'Invalid machine configuration',
     );
-    check(
-      building.footprint.width === 1 &&
-        building.footprint.depth === 1 &&
-        (isPipe(kind)
-          ? building.collision === undefined
-          : sameData(building.collision, { shape: 'box', width: 1.2, depth: 1.2, height: 1.5 })) &&
-        sameData(entity.transform?.position, building.position),
-      'Invalid machine geometry',
-    );
+    check(sameData(entity.transform?.position, building.position), 'Invalid machine geometry');
     stock(machine.input, MACHINES[kind].inputSlots);
     stock(machine.output, MACHINES[kind].outputSlots);
     check(
@@ -155,15 +149,9 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
       'Invalid recycler sequence',
     );
     if (kind === 'extractor') {
-      const deposit = save.entities.find((e) => e.id === machine.deposit && e.deposit);
-      check(
-        deposit &&
-          !claimed.has(deposit.id) &&
-          deposit.transform?.position.x === building.position.x &&
-          deposit.transform.position.z === building.position.z,
-        'Invalid/exclusive extractor claim',
-      );
-      claimed.add(deposit.id);
+      const deposit = machine.deposit && deposits.get(machine.deposit);
+      check(deposit && !claimed.has(machine.deposit!), 'Invalid/exclusive extractor claim');
+      claimed.add(machine.deposit!);
     } else check(machine.deposit === null, 'Unexpected deposit claim');
     const tier =
       kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
@@ -230,7 +218,7 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
   const ids = new Set(save.entities.map((e) => e.id)),
     pairs = new Set<string>();
   for (const edge of edges) {
-    record(edge, ['id', 'from', 'to']);
+    record(edge, ['id', 'from', 'fromPort', 'to', 'toPort']);
     check(
       typeof edge.id === 'string' &&
         edge.id.length > 0 &&
@@ -242,13 +230,20 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
     const a = byId.get(edge.from),
       b = byId.get(edge.to);
     const pair = JSON.stringify([edge.from, edge.to].sort());
-    check(a && b && a !== b && !pairs.has(pair), 'Invalid/duplicate power endpoints');
+    check(
+      a &&
+        b &&
+        a !== b &&
+        !pairs.has(pair) &&
+        hasPowerTerminal(a.building!.buildingId) &&
+        hasPowerTerminal(b.building!.buildingId) &&
+        edge.fromPort === POWER_TERMINAL_ID &&
+        edge.toPort === POWER_TERMINAL_ID,
+      'Invalid/duplicate power endpoints',
+    );
     pairs.add(pair);
     check(
-      Math.hypot(
-        a.building!.position.x - b.building!.position.x,
-        a.building!.position.z - b.building!.position.z,
-      ) <= FACTORY_SETTINGS.cableReach,
+      powerConnectionDistance(a.building!, b.building!) <= FACTORY_SETTINGS.cableReach,
       'Power connection exceeds reach',
     );
   }

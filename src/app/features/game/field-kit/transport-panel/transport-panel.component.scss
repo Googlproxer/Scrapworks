@@ -2,6 +2,30 @@
   display: block;
   color: var(--sw-cream);
 }
+.port-legend > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: baseline;
+  margin-block: 0.25rem;
+}
+.port-legend dt {
+  font-weight: 700;
+}
+.port-legend dd {
+  margin: 0;
+}
+.port-arrow {
+  display: inline-block;
+  min-inline-size: 1.25em;
+  text-align: center;
+}
+.port-arrow-in {
+  color: #6de7d2;
+  transform: scaleX(-1);
+}
+.port-arrow-out {
+  color: #ffbf68;
+}
 label,
 select {
   display: block;

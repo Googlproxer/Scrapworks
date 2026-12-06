@@ -1,9 +1,20 @@
-@if (selected(); as entity) {
+@let entity = selected();
+@if (entity && (inputNames() || outputNames())) {
   <section aria-labelledby="material-transport-title">
     <h3 id="material-transport-title">Material transport</h3>
+    <dl class="port-legend">
+      <div>
+        <dt><span class="port-arrow port-arrow-in" aria-hidden="true">➜</span> Inputs</dt>
+        <dd>{{ inputNames() || 'None' }}</dd>
+      </div>
+      <div>
+        <dt><span class="port-arrow port-arrow-out" aria-hidden="true">➜</span> Outputs</dt>
+        <dd>{{ outputNames() || 'None' }}</dd>
+      </div>
+    </dl>
     <p>
-      Power-free · 2 units/s per connection. Ports face the neighbouring cell and rotate with the
-      building. Connections move local stock only.
+      Turquoise arrows mark inputs and amber arrows mark outputs. Facing ports across a shared tile
+      edge connect automatically.
     </p>
     @if (entity.transport; as transport) {
       <p class="transport-status">
@@ -11,9 +22,7 @@
         {{ transport.units.length }} units stored.
       </p>
       <p class="transport-advice">
-        If stock is waiting, check facing adjacent ports, destination recipe/filter and free buffer
-        space. A strict sorter keeps matched stock for its chosen route; other routes continue until
-        their own capacity fills. No power connection is needed.
+        If stock is waiting, check the destination’s filters, recipe and free buffer space.
       </p>
       @if (entity.building!.buildingId === 'conveyor') {
         <label for="conveyor-path">Conveyor path</label>
@@ -25,38 +34,31 @@
           </select></span
         >
         <p>
-          Back input → {{ config().turn === 'straight' ? 'front' : config().turn }} output.
-          Disconnect the old output before changing its side. Held units stay on this belt.
+          Back input → {{ config().turn === 'straight' ? 'front' : config().turn }} output. Through
+          traffic has priority over side feeds on a straight, connected belt line.
         </p>
       } @else {
         <p>
-          Back input → left/right exact-item filters; front is unmatched. Matched items wait for
-          their own route. Each route holds four units; shared upstream capacity can eventually
-          fill.
+          Item filters get first choice. Use Any to pass unmatched items or take overflow from a
+          backed-up exit. Items wait at the input when no eligible exit has room.
         </p>
-        <label for="sorter-left">Left output filter</label>
-        <span class="sw-select"
-          ><select id="sorter-left" [formField]="configFields.left">
-            <option value="">No filter</option>
-            @for (item of items; track item) {
-              <option [value]="item">{{ name(item) }}</option>
-            }
-          </select></span
-        >
-        <label for="sorter-right">Right output filter</label>
-        <span class="sw-select"
-          ><select id="sorter-right" [formField]="configFields.right">
-            <option value="">No filter</option>
-            @for (item of items; track item) {
-              <option [value]="item">{{ name(item) }}</option>
-            }
-          </select></span
-        >
+        @for (port of filterPorts; track port) {
+          <label [for]="'sorter-' + port">{{ portNames[port] }} output filter</label>
+          <span class="sw-select"
+            ><select [id]="'sorter-' + port" [formField]="configFields[port]">
+              <option value="">No items</option>
+              <option [value]="anyFilter">Any</option>
+              @for (item of items; track item) {
+                <option [value]="item">{{ name(item) }}</option>
+              }
+            </select></span
+          >
+        }
         <p class="transport-feedback">
           {{
             validFilters()
-              ? 'Drain or collect held units before changing filters.'
-              : 'Choose different item filters for the two outputs.'
+              ? 'Collect held items before changing the filter for their exit.'
+              : 'Choose a different item for each active output.'
           }}
         </p>
       }
@@ -74,8 +76,8 @@
                     ? 'Left'
                     : lane.lane === 1
                       ? 'Right'
-                      : 'Unmatched'
-              }}: {{ lane.count }}/{{ settings.capacity }} · {{ lane.items }}
+                      : 'Front'
+              }}: {{ lane.count }}/{{ capacity() }} · {{ lane.items }}
             </li>
           }
         }
@@ -95,67 +97,11 @@
         request leaves everything in place.
       </p>
     }
-    @if (ports().output.length) {
-      <label for="material-output">Source output port</label>
-      <span class="sw-select"
-        ><select id="material-output" [formField]="linkFields.output">
-          @for (port of ports().output; track port) {
-            <option [value]="port">{{ port }}</option>
-          }
-        </select></span
-      >
-      <label for="material-destination">Destination</label>
-      <span class="sw-select"
-        ><select id="material-destination" [formField]="linkFields.target">
-          <option value="">Choose a neighbouring input</option>
-          @for (target of targets(); track target.id) {
-            <option [value]="target.id">
-              {{ name(target.buildingId) }} · {{ target.cell.column + 1 }},
-              {{ target.cell.row + 1 }}
-            </option>
-          }
-        </select></span
-      >
-      <label for="material-input">Destination input port</label>
-      <span class="sw-select"
-        ><select id="material-input" [formField]="linkFields.input">
-          @for (port of inputs(); track port) {
-            <option [value]="port">{{ port }}</option>
-          }
-        </select></span
-      >
-      <p class="transport-feedback" role="status">
-        {{ link().output }} → {{ link().input }}:
-        {{
-          linkProblem() ??
-            'Facing adjacent free ports. Item compatibility is checked when transferring.'
-        }}
-      </p>
-      <button type="button" [disabled]="!validLink()" (click)="connect()">
-        Connect material ports
-      </button>
-    }
-    <ul>
+    <ul aria-label="Material connections">
       @for (c of connections(); track c.id) {
         <li>
-          {{ endpoint(c.from) }} {{ c.output }} → {{ endpoint(c.to) }} {{ c.input }}
-          <button
-            type="button"
-            [attr.data-material-edge]="c.id"
-            [attr.aria-label]="
-              'Disconnect ' +
-              endpoint(c.from) +
-              ' ' +
-              c.output +
-              ' to ' +
-              endpoint(c.to) +
-              ' ' +
-              c.input
-            "
-            (click)="disconnect(c.id)"
-          >
-            Disconnect
-          </button>
+          {{ endpoint(c.from) }} {{ portNames[c.output] }} → {{ endpoint(c.to) }}
+          {{ portNames[c.input] }}
         </li>
       } @empty {
         <li>No material connections.</li>

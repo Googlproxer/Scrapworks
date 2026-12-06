@@ -141,12 +141,14 @@
         pick up ground items · Tab for field kit · 1–8 selects a placeable · B builds · R rotates ·
         Escape for menu
       </p>
-      @if (gameRuntimeService.selectionLabel(); as selection) {
-        <p aria-live="polite">{{ selection }}</p>
-      }
-      @if (gameRuntimeService.placementLabel(); as feedback) {
-        <p aria-live="polite">{{ feedback }}</p>
-      }
+      @let selection = gameRuntimeService.selectionLabel();
+      @let feedback = gameRuntimeService.placementLabel();
+      <p class="selection-status" [class.empty-status]="!selection" aria-live="polite">
+        {{ selection }}
+      </p>
+      <p class="placement-status" [class.empty-status]="!feedback" aria-live="polite">
+        {{ feedback }}
+      </p>
       @if (developer) {
         @if (gameRuntimeService.world()?.bodies?.length) {
           <p>

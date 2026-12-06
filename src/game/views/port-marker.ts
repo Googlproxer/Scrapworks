@@ -1,0 +1,139 @@
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { GridCell, WorldPosition } from '@contracts/world';
+import { metresToScene } from '@core/world-grid';
+import { conveyorExit, portDirection } from '@content/transport';
+import type { ConveyorTurn } from '@contracts/transport';
+
+type PortFlow = 'input' | 'output' | 'both';
+
+interface PortEndpoint {
+  position: WorldPosition;
+  direction: GridCell;
+}
+
+const plate = Color3.FromHexString('#17252d');
+const materialIn = Color3.FromHexString('#6de7d2');
+const materialOut = Color3.FromHexString('#ffbf68');
+const waterPort = Color3.FromHexString('#85baff');
+
+export const CONVEYOR_PORT_MARKER_HEIGHT = 0.28;
+
+export function positionConveyorExit(marker: AbstractMesh, turn: ConveyorTurn): void {
+  const direction = portDirection({ rotation: 0 }, conveyorExit(turn));
+  positionPortMarker(
+    marker,
+    {
+      position: { x: direction.column / 2, y: CONVEYOR_PORT_MARKER_HEIGHT, z: direction.row / 2 },
+      direction,
+    },
+    'output',
+  );
+}
+
+/** Inset the marker onto its own side of the shared edge. The actual port stays on the edge. */
+export function positionPortMarker(
+  marker: AbstractMesh,
+  { position, direction }: PortEndpoint,
+  flow: PortFlow,
+  lateral = 0,
+): void {
+  const { x, y, z } = metresToScene(position);
+  const { column, row } = direction;
+  marker.position.set(x - column * 24 + row * lateral, y, z - row * 24 - column * lateral);
+  marker.rotation.y = Math.atan2(column, row) + (flow === 'input' ? Math.PI : 0);
+}
+
+/** A filled direction arrow on a dark plate, readable on both the body and the placement ghost. */
+export function createPortMarker(
+  name: string,
+  root: Mesh,
+  endpoint: PortEndpoint,
+  flow: PortFlow,
+  network: 'material' | 'water',
+  lateral = 0,
+): void {
+  const scene = root.getScene();
+  const marker = new Mesh(name, scene);
+  marker.parent = root;
+
+  const sharedName = 'logistics-port-markers';
+  let material = scene.getMaterialByName(sharedName);
+  if (!material) {
+    const unlit = new StandardMaterial(sharedName, scene);
+    unlit.disableLighting = true;
+    unlit.emissiveColor = Color3.White();
+    unlit.specularColor = Color3.Black();
+    unlit.backFaceCulling = false;
+    material = unlit;
+  }
+  marker.material = material;
+
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const colors: number[] = [];
+
+  const face = (points: readonly (readonly [number, number])[], y: number, color: Color3) => {
+    const start = positions.length / 3;
+    for (const [x, z] of points) {
+      positions.push(x, y, z);
+      colors.push(color.r, color.g, color.b, 1);
+    }
+    for (let i = 1; i < points.length - 1; i++) indices.push(start, start + i, start + i + 1);
+  };
+
+  const glyph = network === 'water' ? waterPort : flow === 'input' ? materialIn : materialOut;
+  const tail = flow === 'both' ? -4 : -16;
+  face(
+    [
+      [-21, -22],
+      [-21, 22],
+      [21, 22],
+      [21, -22],
+    ],
+    0,
+    plate,
+  );
+  face(
+    [
+      [-5, tail],
+      [-5, 5],
+      [5, 5],
+      [5, tail],
+    ],
+    1,
+    glyph,
+  );
+  face(
+    [
+      [-15, 4],
+      [0, 18],
+      [15, 4],
+    ],
+    1,
+    glyph,
+  );
+  if (flow === 'both')
+    face(
+      [
+        [-15, -4],
+        [15, -4],
+        [0, -18],
+      ],
+      1,
+      glyph,
+    );
+
+  const data = new VertexData();
+  const normals: number[] = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = normals;
+  data.colors = colors;
+  data.applyToMesh(marker);
+  positionPortMarker(marker, endpoint, flow, lateral);
+}

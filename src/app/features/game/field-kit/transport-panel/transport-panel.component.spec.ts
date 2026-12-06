@@ -5,6 +5,7 @@ import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
 import { Simulation } from '@simulation/simulation';
 import { emptyTransport } from '@content/transport';
+import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
 import { editableView } from '../../../../../testing/editable-view';
 import { GameRuntimeService } from '../../game-runtime.service';
 import { TransportPanelComponent } from './transport-panel.component';
@@ -69,30 +70,43 @@ describe('Transport inspection', () => {
       providers: [{ provide: GameRuntimeService, useValue: runtime }],
     });
   });
-  it('previews facing ports, retains a draft across worker publications and uses work-exit protection', async () => {
+  it('shows automatic edges and retains belt configuration drafts across worker publications', async () => {
     const fixture = TestBed.createComponent(TransportPanelComponent);
     await fixture.whenStable();
     const component = fixture.componentInstance;
-    component.link.update((d) => ({ ...d, target: 'sorter' }));
+    const view = editableView(world()!);
+    view.factory!.transport!.connections = [
+      {
+        id: 'edge',
+        from: 'belt',
+        output: 'front',
+        to: 'sorter',
+        input: 'back',
+        cooldown: 10,
+        lastItem: null,
+      },
+    ];
+    world.set(view);
+    component.config.update((d) => ({ ...d, turn: 'left' }));
     await fixture.whenStable();
-    expect(component.validLink()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Material connections"]')
+        ?.textContent,
+    ).toMatch(/Front\s*→.+Back/);
     inspection.update((d) => ({ ...d!, tick: 1, entity: structuredClone(d!.entity) }));
     await fixture.whenStable();
-    expect(component.link().target).toBe('sorter');
-    component.connect();
+    expect(component.config().turn).toBe('left');
+    component.configure();
     expect(runtime.requestWorkExit).toHaveBeenCalledOnce();
     expect(runtime.command).toHaveBeenCalledWith({
-      type: 'transport-connect',
-      from: 'belt',
-      output: 'front',
-      to: 'sorter',
-      input: 'back',
+      type: 'transport-configure',
+      target: 'belt',
+      turn: 'left',
+      filters: [null, null, null],
     });
-    component.link.update((d) => ({ ...d, output: 'left' }));
-    await fixture.whenStable();
-    expect(component.validLink()).toBe(false);
-    component.connect();
-    expect(runtime.command).toHaveBeenCalledTimes(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Connect material ports',
+    );
     expect((await axe.run(fixture.nativeElement as HTMLElement)).violations).toEqual([]);
   });
   it('preserves filter drafts, prevents duplicate filters and exposes stable collection/recovery controls', async () => {
@@ -115,15 +129,62 @@ describe('Transport inspection', () => {
     const fixture = TestBed.createComponent(TransportPanelComponent);
     await fixture.whenStable();
     const c = fixture.componentInstance;
-    c.config.update((d) => ({ ...d, left: 'scrap' }));
+    c.config.update((d) => ({ ...d, front: 'scrap' }));
     inspection.update((d) => ({ ...d!, tick: 2, entity: structuredClone(d!.entity) }));
     await fixture.whenStable();
-    expect(c.config().left).toBe('scrap');
-    c.config.update((d) => ({ ...d, left: 'wire' }));
+    expect(c.config().front).toBe('scrap');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#sorter-front')
+        ?.value,
+    ).toBe('scrap');
+    c.configure();
+    expect(runtime.command).toHaveBeenCalledWith({
+      type: 'transport-configure',
+      target: 'sorter',
+      turn: 'straight',
+      filters: ['plate', 'wire', 'scrap'],
+    });
+    c.config.update((d) => ({ ...d, front: 'wire' }));
     await fixture.whenStable();
     expect(c.validFilters()).toBe(false);
+    const panel = fixture.nativeElement as HTMLElement;
+    const front = panel.querySelector<HTMLSelectElement>('#sorter-front')!;
+    const any = Array.from(front.options).find((option) => option.textContent === 'Any')!;
+    front.value = any.value;
+    front.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    expect(c.validFilters()).toBe(true);
+    c.configure();
+    expect(runtime.command).toHaveBeenLastCalledWith({
+      type: 'transport-configure',
+      target: 'sorter',
+      turn: 'straight',
+      filters: ['plate', 'wire', ANY_TRANSPORT_FILTER],
+    });
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('blocked');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('1/4');
     expect((await axe.run(fixture.nativeElement as HTMLElement)).violations).toEqual([]);
+  });
+
+  it('names the recycler’s separate inputs and sole output and explains direct connections', async () => {
+    selected.set('recycler');
+    inspection.set({
+      id: 'recycler',
+      tick: 0,
+      entity: {
+        id: 'recycler',
+        kind: 'building',
+        building: { ...world()!.buildings[0], id: 'recycler', buildingId: 'recycler' },
+      },
+    });
+    const fixture = TestBed.createComponent(TransportPanelComponent);
+    await fixture.whenStable();
+    const panel = fixture.nativeElement as HTMLElement;
+    expect(Array.from(panel.querySelectorAll('dd'), (term) => term.textContent)).toEqual([
+      'Back, Back 2, Left, Right',
+      'Front',
+    ]);
+    expect(panel.textContent).toContain('connect automatically');
+    expect((await axe.run(panel)).violations).toEqual([]);
   });
 });

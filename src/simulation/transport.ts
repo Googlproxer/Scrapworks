@@ -2,25 +2,30 @@ import { OPENING_CONTENT, OPENING_SETTINGS } from '@content/opening';
 import { isMachineKind } from '@content/factory';
 import { machineMaterials } from '@content/machine-materials';
 import {
-  facingPorts,
   lanePort,
   materialPorts,
-  sorterLane,
+  matchesTransportFilter,
+  transportCapacity,
+  transportTravelTicks,
+  uniqueTransportFilters,
   TRANSPORT_SETTINGS as settings,
 } from '@content/transport';
+import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
 import type {
   MaterialConnection,
-  MaterialPort,
+  ConveyorTurn,
+  PortFacing,
   TransitUnit,
   TransportCommand,
   TransportSummary,
 } from '@contracts/transport';
-import type { EntityData, InventoryData, ItemStack } from '@contracts/simulation';
-import type { CommandResult } from '@contracts/world';
-import { distanceToCell } from '@core/world-grid';
+import type { InventoryData, ItemStack } from '@contracts/simulation';
+import type { BuildingView, CommandResult } from '@contracts/world';
+import { buildingDistance } from './construction';
 import type { FactoryContext } from './factory';
 import type { SimulationEntity } from './opening-context';
 import { planTransaction, transact } from './domain/inventory';
+import { automaticMaterialRoutes, materialRouteKey } from './transport-topology';
 
 const result = (reason: CommandResult['reason'] = null): CommandResult => ({
   accepted: reason === null,
@@ -29,44 +34,13 @@ const result = (reason: CommandResult['reason'] = null): CommandResult => ({
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Geometry validation is shared with player-facing connection previews and untrusted saves. */
-export function materialConnectionProblem(
-  entities: readonly (Pick<EntityData, 'id' | 'building'> & {
-    transport?: { readonly turn: import('@contracts/transport').ConveyorTurn };
-  })[],
-  connections: readonly Readonly<MaterialConnection>[],
-  from: string,
-  output: MaterialPort,
-  to: string,
-  input: MaterialPort,
-): string | null {
-  const a = entities.find((e) => e.id === from),
-    b = entities.find((e) => e.id === to);
-  if (!a?.building) return 'Choose a placed source.';
-  if (!b?.building) return 'Choose a placed destination.';
-  if (!materialPorts(a.building.buildingId, a.transport?.turn).output.includes(output))
-    return 'This side has no output port.';
-  if (!materialPorts(b.building.buildingId, b.transport?.turn).input.includes(input))
-    return 'This side has no input port.';
-  if (!facingPorts(a.building, output, b.building, input))
-    return 'Ports must face each other on neighbouring cells.';
-  if (connections.some((c) => c.from === from && c.output === output))
-    return 'The source output already has a connection.';
-  if (connections.some((c) => c.to === to && c.input === input))
-    return 'The destination input already has a connection.';
-  return null;
-}
-
-export function materialConnectionValid(
-  ...args: Parameters<typeof materialConnectionProblem>
-): boolean {
-  return materialConnectionProblem(...args) === null;
-}
-
 /** Same worker/clock/stock authority as production. No renderer, storage, RxJS or wall clock. */
 export class TransportSystem {
+  private layout: { building: BuildingView; turn?: ConveyorTurn }[] = [];
+
   public constructor(private readonly context: FactoryContext) {
     context.resources.factory!.transport ??= { connections: [], cursors: {} };
+    this.refreshTopology();
   }
 
   private get state() {
@@ -77,13 +51,43 @@ export class TransportSystem {
     return [...this.context.machines].filter((e) => e.building).sort((a, b) => compare(a.id, b.id));
   }
 
+  public refreshTopology(entities: readonly SimulationEntity[] = this.entities()): void {
+    if (
+      this.layout.length === entities.length &&
+      entities.every(
+        (entity, i) =>
+          this.layout[i].building === entity.building &&
+          this.layout[i].turn === entity.transport?.turn,
+      )
+    )
+      return;
+
+    this.layout = entities.map((entity) => ({
+      building: entity.building!,
+      turn: entity.transport?.turn,
+    }));
+    const previous = new Map(this.state.connections.map((edge) => [materialRouteKey(edge), edge]));
+    this.state.connections = automaticMaterialRoutes(entities).map(
+      (route) =>
+        previous.get(materialRouteKey(route)) ?? {
+          ...route,
+          id: this.context.allocateId('material'),
+          cooldown: settings.intervalTicks,
+          lastItem: null,
+        },
+    );
+    const retained = new Set(this.state.connections.map((edge) => edge.id));
+    for (const [target, edge] of Object.entries(this.state.cursors))
+      if (!retained.has(edge)) delete this.state.cursors[target];
+  }
+
   private near(e: SimulationEntity) {
     return (
       !!e.building &&
-      distanceToCell(
-        this.context.definition.grid,
+      buildingDistance(
+        this.context.definition,
         this.context.player.transform!.position,
-        e.building.cell,
+        e.building,
       ) <=
         OPENING_SETTINGS.reach + 1e-9
     );
@@ -100,102 +104,55 @@ export class TransportSystem {
     const { player, resources } = this.context;
     if (player.opening!.handcraft) return result('busy');
     if (!resources.research['sorting-logistics']?.unlocked) return result('locked');
-    if (command.type === 'transport-connect') {
-      const from = this.context.get(command.from),
-        to = this.context.get(command.to);
-      if (!from || !to || !this.near(from) || !this.near(to)) return result('out-of-reach');
+    const target = this.context.get(command.target);
+    if (!target?.transport || !this.near(target)) return result('out-of-reach');
+    const transport = target.transport;
+    if (command.type === 'transport-configure') {
       if (
-        !materialConnectionValid(
-          this.entities(),
-          this.state.connections,
-          command.from,
-          command.output,
-          command.to,
-          command.input,
+        command.filters.some(
+          (item) =>
+            item !== null &&
+            item !== ANY_TRANSPORT_FILTER &&
+            !Object.hasOwn(OPENING_CONTENT.items, item),
+        ) ||
+        !uniqueTransportFilters(command.filters)
+      )
+        return result('invalid-request');
+      if (
+        target.building!.buildingId === 'conveyor' &&
+        command.filters.some((item) => item !== null)
+      )
+        return result('invalid-request');
+      if (target.building!.buildingId === 'sorter' && command.turn !== 'straight')
+        return result('invalid-request');
+      // A filter edit can add an exit while other lanes are occupied, but held items keep their route.
+      if (
+        target.building!.buildingId === 'sorter' &&
+        JSON.stringify(transport.filters) !== JSON.stringify(command.filters) &&
+        transport.units.some(
+          (unit) => !matchesTransportFilter(command.filters[unit.lane], unit.item),
         )
       )
-        return result('invalid-request');
-      // Configured machine compatibility is enforced again for every offered item at commit.
-      if (
-        from.machine &&
-        to.machine &&
-        !machineMaterials(
-          from.building!.buildingId as import('@contracts/factory').MachineKind,
-          from.machine.recipe,
-        ).output.some((item) => this.accepts(to, item))
-      )
-        return result('invalid-request');
-      this.state.connections.push({
-        id: this.context.allocateId('material'),
-        from: command.from,
-        output: command.output,
-        to: command.to,
-        input: command.input,
-        // Reconnecting cannot reset the port into an immediate extra transfer.
-        cooldown: settings.intervalTicks,
-        lastItem: null,
-      });
-    } else if (command.type === 'transport-disconnect') {
-      const edge = this.state.connections.find((c) => c.id === command.connection);
-      if (
-        !edge ||
-        ![edge.from, edge.to].some((id) => {
-          const e = this.context.get(id);
-          return e && this.near(e);
-        })
-      )
-        return result('out-of-reach');
-      this.state.connections = this.state.connections.filter((c) => c !== edge);
-      for (const [target, id] of Object.entries(this.state.cursors))
-        if (id === edge.id) delete this.state.cursors[target];
+        return result('busy');
+      transport.turn = command.turn;
+      transport.filters = [...command.filters];
     } else {
-      const target = this.context.get(command.target);
-      if (!target?.transport || !this.near(target)) return result('out-of-reach');
-      const transport = target.transport;
-      if (command.type === 'transport-configure') {
-        if (
-          command.filters.some(
-            (item) => item !== null && !Object.hasOwn(OPENING_CONTENT.items, item),
-          ) ||
-          (command.filters[0] !== null && command.filters[0] === command.filters[1])
-        )
-          return result('invalid-request');
-        if (
-          target.building!.buildingId === 'conveyor' &&
-          command.filters.some((item) => item !== null)
-        )
-          return result('invalid-request');
-        if (target.building!.buildingId === 'sorter' && command.turn !== 'straight')
-          return result('invalid-request');
-        // Held units keep their destination. Empty before changing filters; no silent rerouting.
-        if (
-          transport.units.length &&
-          JSON.stringify(transport.filters) !== JSON.stringify(command.filters)
-        )
-          return result('busy');
-        const ports = materialPorts(target.building!.buildingId, command.turn);
-        if (
-          this.state.connections.some(
-            (c) => c.from === target.id && !ports.output.includes(c.output),
-          )
-        )
-          return result('busy');
-        transport.turn = command.turn;
-        transport.filters = [...command.filters];
-      } else {
-        const contents = transport.units.map((u) => ({ item: u.item, quantity: 1 }));
-        if (!contents.length) return result('missing-input');
-        if (!transact(player.inventory!, [], contents, OPENING_CONTENT)) return result('capacity');
-        transport.units = [];
-      }
-      this.context.mark(target, true);
+      const contents = transport.units.map((u) => ({ item: u.item, quantity: 1 }));
+      if (!contents.length) return result('missing-input');
+      if (!transact(player.inventory!, [], contents, OPENING_CONTENT)) return result('capacity');
+      transport.units = [];
     }
+    this.context.mark(target, true);
     this.context.mark(player, true);
     return result();
   }
 
   private accepts(target: SimulationEntity, item: string): boolean {
-    if (target.transport) return true;
+    if (target.transport)
+      return (
+        target.building!.buildingId === 'conveyor' ||
+        target.transport.filters.some((filter) => matchesTransportFilter(filter, item))
+      );
     const kind = target.building?.buildingId;
     return (
       !!target.machine &&
@@ -207,26 +164,60 @@ export class TransportSystem {
   public step(): void {
     const entities = this.entities(),
       byId = new Map(entities.map((e) => [e.id, e]));
+    this.refreshTopology(entities);
     const taken = new Set<TransitUnit>();
     const incoming = new Map<string, TransitUnit[]>();
     const sourceBags = new Map<string, InventoryData>();
     const destBags = new Map<string, InventoryData>();
     const served = new Set<string>();
+    const stalledSorters = new Set<string>();
+
+    const travel = (entity: SimulationEntity) =>
+      transportTravelTicks(entity.transport!.turn, this.context.resources.stepSeconds);
+
     // Progress advances only on already-owned units. New arrivals cannot be offered this phase.
     for (const e of entities)
-      for (const u of e.transport?.units ?? [])
-        u.progress = Math.min(settings.travelTicks, u.progress + 1);
-    for (const c of this.state.connections) c.cooldown = Math.max(0, c.cooldown - 1);
+      for (const u of e.transport?.units ?? []) u.progress = Math.min(travel(e), u.progress + 1);
     const groups = new Map<string, MaterialConnection[]>();
+    const outgoingByEntity = new Map<string, MaterialConnection[]>();
     for (const edge of [...this.state.connections].sort((a, b) => compare(a.id, b.id))) {
+      edge.cooldown = Math.max(0, edge.cooldown - 1);
       const group = groups.get(edge.to) ?? [];
       group.push(edge);
       groups.set(edge.to, group);
+      const outgoing = outgoingByEntity.get(edge.from) ?? [];
+      outgoing.push(edge);
+      outgoingByEntity.set(edge.from, outgoing);
     }
+
+    const sorterLanes = (sorter: SimulationEntity, item: string): number[] => {
+      const lanes: number[] = [];
+      const exits = outgoingByEntity.get(sorter.id) ?? [];
+      sorter.transport!.filters.forEach((filter, lane) => {
+        if (!matchesTransportFilter(filter, item)) return;
+        const edge = exits.find((candidate) => candidate.output === lanePort(lane));
+        if (!edge || !this.accepts(byId.get(edge.to)!, item)) return;
+        if (filter === ANY_TRANSPORT_FILTER) lanes.push(lane);
+        else lanes.unshift(lane);
+      });
+      return lanes;
+    };
+
     for (const [id, edges] of [...groups].sort(([a], [b]) => compare(a, b))) {
       const last = edges.findIndex((e) => e.id === this.state.cursors[id]);
       const ordered = [...edges.slice(last + 1), ...edges.slice(0, last + 1)];
       const target = byId.get(id)!;
+      const targetKind = target.building!.buildingId;
+
+      const isMerge = (edge: MaterialConnection) =>
+        targetKind === 'conveyor' &&
+        (edge.input === 'left' || edge.input === 'right') &&
+        byId.get(edge.from)?.building?.buildingId === 'conveyor';
+
+      const through = edges.some(isMerge)
+        ? ordered.find((edge) => edge.input === 'back')
+        : undefined;
+      if (through) ordered.unshift(...ordered.splice(ordered.indexOf(through), 1));
       for (const edge of ordered) {
         if (edge.cooldown) continue;
         const source = byId.get(edge.from)!;
@@ -234,7 +225,7 @@ export class TransportSystem {
           ? source.transport.units
               .filter(
                 (u) =>
-                  u.progress >= settings.travelTicks &&
+                  u.progress >= travel(source) &&
                   !taken.has(u) &&
                   (source.building!.buildingId === 'conveyor' || lanePort(u.lane) === edge.output),
               )
@@ -243,9 +234,18 @@ export class TransportSystem {
               .sort(compare)
               .map((item) => ({ item, unit: undefined }));
         const lastItem = candidates.findIndex((c) => c.item === edge.lastItem);
-        const offers = [...candidates.slice(lastItem + 1), ...candidates.slice(0, lastItem + 1)];
+        // Keep each sorter lane in order, including when its input is a belt with mixed stock.
+        const offers =
+          source.building!.buildingId === 'sorter' ||
+          (source.building!.buildingId === 'conveyor' && targetKind === 'sorter')
+            ? candidates.slice(0, 1)
+            : [...candidates.slice(lastItem + 1), ...candidates.slice(0, lastItem + 1)];
         for (const offer of offers) {
-          if (!this.accepts(target, offer.item)) continue;
+          const lanes = targetKind === 'sorter' ? sorterLanes(target, offer.item) : [0];
+          if (!lanes.length || (targetKind !== 'sorter' && !this.accepts(target, offer.item))) {
+            if (targetKind === 'sorter') stalledSorters.add(target.id);
+            continue;
+          }
           const bundle: ItemStack[] = [{ item: offer.item, quantity: 1 }];
           let deduction: (ItemStack | null)[] | null = null;
           if (source.machine) {
@@ -254,17 +254,30 @@ export class TransportSystem {
             if (!deduction) continue;
           }
           const arrivals = incoming.get(id) ?? [];
-          const lane =
-            target.building!.buildingId === 'sorter'
-              ? sorterLane(target.transport!.filters, offer.item)
-              : 0;
+          let lane = 0;
           let addition: (ItemStack | null)[] | null = null;
           if (target.transport) {
-            if (
-              [...target.transport.units, ...arrivals].filter((u) => u.lane === lane).length >=
-              settings.capacity
-            )
-              continue;
+            // Reserve the last slot for through traffic even while its edge is cooling down.
+            let reserved = 0;
+            if (through && isMerge(edge)) {
+              const feeder = byId.get(through.from)!;
+              const hasThroughStock = feeder.transport
+                ? feeder.transport.units.some(
+                    (u) =>
+                      !taken.has(u) &&
+                      (feeder.building!.buildingId === 'conveyor' ||
+                        lanePort(u.lane) === through.output),
+                  )
+                : (sourceBags.get(feeder.id) ?? feeder.machine!.output).slots.some(Boolean);
+              if (hasThroughStock) reserved = 1;
+            }
+            const held = [...target.transport.units, ...arrivals];
+            const capacity = transportCapacity(targetKind) - reserved;
+            lane =
+              lanes.find(
+                (candidate) => held.filter((u) => u.lane === candidate).length < capacity,
+              ) ?? -1;
+            if (lane < 0) continue;
           } else {
             const bag = destBags.get(id) ?? structuredClone(target.machine!.input);
             addition = planTransaction(bag, [], bundle, OPENING_CONTENT);
@@ -273,7 +286,10 @@ export class TransportSystem {
           if (source.machine) sourceBags.set(source.id, { slots: deduction! });
           if (offer.unit) taken.add(offer.unit);
           if (target.transport) {
-            arrivals.push({ item: offer.item, lane, progress: 0 });
+            const unit: TransitUnit = { item: offer.item, lane, progress: 0 };
+            if (targetKind === 'conveyor' && edge.input !== 'back')
+              unit.entry = edge.input as PortFacing;
+            arrivals.push(unit);
             incoming.set(id, arrivals);
           } else destBags.set(id, { slots: addition! });
           edge.cooldown = settings.intervalTicks;
@@ -293,9 +309,9 @@ export class TransportSystem {
           ...e.transport.units.filter((u) => !taken.has(u)),
           ...(incoming.get(e.id) ?? []),
         ];
-        const outgoing = this.state.connections.filter((c) => c.from === e.id);
+        const outgoing = outgoingByEntity.get(e.id) ?? [];
         const transport = e.transport;
-        const waiting = transport.units.filter((u) => u.progress >= settings.travelTicks);
+        const waiting = transport.units.filter((u) => u.progress >= travel(e));
         const incompatible = waiting.some((u) => {
           const port =
             e.building!.buildingId === 'sorter'
@@ -303,32 +319,40 @@ export class TransportSystem {
               : materialPorts('conveyor', transport.turn).output[0];
           const edge = outgoing.find((c) => c.output === port),
             target = edge && byId.get(edge.to);
-          return target && !this.accepts(target, u.item);
+          return (
+            target &&
+            (target.building!.buildingId === 'sorter'
+              ? sorterLanes(target, u.item).length === 0
+              : !this.accepts(target, u.item))
+          );
         });
-        transport.status = !transport.units.length
-          ? 'idle'
-          : !outgoing.length
-            ? 'disconnected'
-            : incompatible
-              ? 'incompatible'
-              : transport.units.some(
-                    (u) =>
-                      u.progress >= settings.travelTicks &&
-                      !served.has(
-                        `${e.id}:${e.building!.buildingId === 'sorter' ? lanePort(u.lane) : materialPorts('conveyor', transport.turn).output[0]}`,
-                      ),
-                  )
-                ? 'blocked'
-                : 'moving';
+        transport.status = stalledSorters.has(e.id)
+          ? 'incompatible'
+          : !transport.units.length
+            ? 'idle'
+            : !outgoing.length
+              ? 'disconnected'
+              : incompatible
+                ? 'incompatible'
+                : transport.units.some(
+                      (u) =>
+                        u.progress >= travel(e) &&
+                        !served.has(
+                          `${e.id}:${e.building!.buildingId === 'sorter' ? lanePort(u.lane) : materialPorts('conveyor', transport.turn).output[0]}`,
+                        ),
+                    )
+                  ? 'blocked'
+                  : 'moving';
       }
       if (e.transport || sourceBags.has(e.id) || destBags.has(e.id)) this.context.mark(e, true);
     }
   }
 
   public summary(): TransportSummary {
+    const entities = this.entities();
     return {
       connections: this.state.connections.map((c) => ({ ...c })),
-      segments: this.entities().flatMap((e) =>
+      segments: entities.flatMap((e) =>
         e.transport ? [{ id: e.id, ...structuredClone(e.transport) }] : [],
       ),
     };

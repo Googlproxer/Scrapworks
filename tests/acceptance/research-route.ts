@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import type { SaveSnapshot } from '../../src/contracts/save.ts';
+import { saveThroughUi } from './manual-save.ts';
 
 /** Built-production UI/IndexedDB acceptance. Fixture injection is owned by save-browser.ts. */
 export async function checkResearchRoute(
   page: Page,
-  readSlot: () => Promise<SaveSnapshot | undefined>,
   output: string,
   root: string,
   contentVersion: string,
@@ -16,17 +15,7 @@ export async function checkResearchRoute(
     await page.getByRole('button', { name: /^Open field kit/ }).click();
     await page.getByRole('tab', { name: 'Research', exact: true }).click();
   };
-  const save = async () => {
-    const previous = (await readSlot())?.token;
-    await page.getByRole('button', { name: 'Save progress', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'Game saved.' }).waitFor();
-    for (let n = 0; n < 100; n++) {
-      const slot = await readSlot();
-      if (slot && slot.token !== previous) return slot;
-      await page.waitForTimeout(50);
-    }
-    throw new Error('Research save did not commit a new token');
-  };
+  const save = () => saveThroughUi(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await openResearch();
   const current = page.locator('.research-queue [role="status"]');
@@ -129,7 +118,6 @@ export async function checkResearchRoute(
     JSON.stringify(
       {
         passed: true,
-        legacyContent: 'opening-1',
         loadedContent: removed.contentVersion,
         retainedWork: 3.5,
         completedWork: 6,
@@ -142,6 +130,6 @@ export async function checkResearchRoute(
     ),
   );
   console.log(
-    'Production shared research queue, M4 compatibility, retained progress, IndexedDB reload and desktop/mobile AXE passed.',
+    'Production shared research queue, retained progress, IndexedDB reload and desktop/mobile AXE passed.',
   );
 }

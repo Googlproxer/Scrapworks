@@ -3,12 +3,16 @@ import {
   isConveyorTurn,
   isMaterialPort,
   isTransportKind,
-  sorterLane,
+  MATERIAL_PORTS,
+  matchesTransportFilter,
   TRANSPORT_SETTINGS,
+  transportCapacity,
+  transportTravelTicks,
+  uniqueTransportFilters,
 } from '@content/transport';
 import { requireInvariant as check, type SimulationSnapshot } from '@contracts/simulation';
-import { MACHINE_COLLISION } from '@content/factory';
-import { materialConnectionValid } from './transport';
+import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
+import { automaticMaterialRoutes, materialRouteKey } from './transport-topology';
 import { sameData } from '@core/data-equality';
 
 function record(value: unknown, keys: readonly string[]): void {
@@ -46,12 +50,6 @@ export function assertTransportSnapshot(save: SimulationSnapshot): void {
         sameData(e.transform?.position, b.position),
       'Invalid transport geometry',
     );
-    check(
-      b.buildingId === 'conveyor'
-        ? b.collision === undefined
-        : sameData(b.collision, MACHINE_COLLISION),
-      'Invalid transport collision',
-    );
     record(t, ['turn', 'filters', 'units', 'status']);
     check(
       isConveyorTurn(t.turn) && (b.buildingId !== 'sorter' || t.turn === 'straight'),
@@ -59,9 +57,9 @@ export function assertTransportSnapshot(save: SimulationSnapshot): void {
     );
     check(
       Array.isArray(t.filters) &&
-        t.filters.length === 2 &&
-        t.filters.every((f) => f === null || item(f)) &&
-        (t.filters[0] === null || t.filters[0] !== t.filters[1]),
+        (t.filters.length === 2 || t.filters.length === 3) &&
+        t.filters.every((f) => f === null || f === ANY_TRANSPORT_FILTER || item(f)) &&
+        uniqueTransportFilters(t.filters),
       'Invalid sorter filters',
     );
     check(b.buildingId !== 'conveyor' || t.filters.every((f) => f === null), 'Filters on conveyor');
@@ -71,23 +69,30 @@ export function assertTransportSnapshot(save: SimulationSnapshot): void {
     );
     check(
       Array.isArray(t.units) &&
-        t.units.length <= TRANSPORT_SETTINGS.capacity * (b.buildingId === 'sorter' ? 3 : 1),
+        t.units.length <= transportCapacity(b.buildingId) * (b.buildingId === 'sorter' ? 3 : 1),
       'Invalid transit capacity',
     );
     const counts = [0, 0, 0];
     for (const u of t.units) {
-      record(u, ['item', 'progress', 'lane']);
+      record(u, ['item', 'progress', 'lane', 'entry']);
       check(
         item(u.item) &&
-          integer(u.progress, TRANSPORT_SETTINGS.travelTicks) &&
+          integer(u.progress, transportTravelTicks(t.turn, save.resources.stepSeconds)) &&
           integer(u.lane, b.buildingId === 'sorter' ? 2 : 0),
         'Invalid transit unit',
       );
       check(
-        b.buildingId !== 'sorter' || u.lane === sorterLane(t.filters, u.item),
-        'Misrouted held material',
+        u.entry === undefined || (b.buildingId === 'conveyor' && MATERIAL_PORTS.includes(u.entry)),
+        'Invalid transit entry side',
       );
-      check(++counts[u.lane] <= TRANSPORT_SETTINGS.capacity, 'Overfull transport lane');
+      if (b.buildingId === 'sorter') {
+        check(
+          matchesTransportFilter(t.filters[u.lane], u.item) ||
+            (t.filters.length === 2 && u.lane === 2 && !t.filters.includes(u.item)),
+          'Misrouted held material',
+        );
+      }
+      check(++counts[u.lane] <= transportCapacity(b.buildingId), 'Overfull transport lane');
     }
   }
   const state = save.resources.factory?.transport;
@@ -105,7 +110,10 @@ export function assertTransportSnapshot(save: SimulationSnapshot): void {
     ...save.entities.map((e) => e.id),
     ...(save.resources.factory?.connections.map((c) => c.id) ?? []),
   ]);
-  const accepted: typeof state.connections = [];
+  const aligned = new Set(automaticMaterialRoutes(save.entities).map(materialRouteKey));
+  const inputs = new Set<string>(),
+    outputs = new Set<string>();
+  const destinations = new Map<string, string>();
   for (const c of state.connections) {
     record(c, ['id', 'from', 'output', 'to', 'input', 'cooldown', 'lastItem']);
     check(
@@ -113,10 +121,14 @@ export function assertTransportSnapshot(save: SimulationSnapshot): void {
       'Invalid material edge ID',
     );
     ids.add(c.id);
+    const input = JSON.stringify([c.to, c.input]),
+      output = JSON.stringify([c.from, c.output]);
     check(
       isMaterialPort(c.output) &&
         isMaterialPort(c.input) &&
-        materialConnectionValid(save.entities, accepted, c.from, c.output, c.to, c.input),
+        !outputs.has(output) &&
+        !inputs.has(input) &&
+        aligned.has(materialRouteKey(c)),
       'Invalid material endpoints',
     );
     check(
@@ -124,11 +136,10 @@ export function assertTransportSnapshot(save: SimulationSnapshot): void {
         (c.lastItem === null || item(c.lastItem)),
       'Invalid material service state',
     );
-    accepted.push(c);
+    inputs.add(input);
+    outputs.add(output);
+    destinations.set(c.id, c.to);
   }
   for (const [target, id] of Object.entries(state.cursors))
-    check(
-      state.connections.some((c) => c.id === id && c.to === target),
-      'Invalid material arbitration cursor',
-    );
+    check(destinations.get(id) === target, 'Invalid material arbitration cursor');
 }

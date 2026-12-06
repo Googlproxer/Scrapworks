@@ -6,6 +6,8 @@ import { TransportViews } from './transport-views';
 import { Simulation } from '@simulation/simulation';
 import { editableView } from '../../testing/editable-view';
 import { emptyTransport } from '@content/transport';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { machineGeometry } from './machine-geometry';
 
 function fixture() {
   const engine = new NullEngine(),
@@ -26,8 +28,8 @@ function fixture() {
     {
       id: 'belt',
       buildingId: 'conveyor',
-      cell: { column: 1, row: 1 },
-      position: { x: 3, y: 0, z: 3 },
+      cell: { column: 3, row: 3 },
+      position: { x: 3.5, y: 0, z: 3.5 },
       rotation: 1,
       footprint: { width: 1, depth: 1 },
     },
@@ -35,7 +37,7 @@ function fixture() {
   view.factory!.transport = {
     connections: [],
     segments: [
-      { id: 'belt', ...emptyTransport(), units: [{ item: 'plate', lane: 0, progress: 5 }] },
+      { id: 'belt', ...emptyTransport(), units: [{ item: 'plate', lane: 0, progress: 2 }] },
     ],
   };
   return {
@@ -56,8 +58,8 @@ function network() {
   f.view.buildings.push({
     ...structuredClone(f.view.buildings[0]),
     id: 'destination',
-    cell: { column: 2, row: 1 },
-    position: { x: 5, y: 0, z: 3 },
+    cell: { column: 4, row: 3 },
+    position: { x: 4.5, y: 0, z: 3.5 },
   });
   transport.segments.push({ id: 'destination', ...emptyTransport() });
   transport.connections.push({
@@ -77,19 +79,60 @@ it('projects bounded transit with directional cues and clears resources after wo
   try {
     views.sync(view);
     const mesh = scene.getMeshByName('transit:belt:0')!;
-    expect(mesh.position.x).toBe(300);
+    expect(mesh.position.x).toBe(340);
     expect(mesh.isPickable).toBe(false);
     expect(scene.getMeshByName('material:belt:front')).not.toBeNull();
-    view.factory!.transport!.segments[0].units[0].progress = 10;
+    view.factory!.transport!.segments[0].units[0].progress = 5;
     views.sync(view);
     expect(scene.getMeshByName('transit:belt:0')).toBe(mesh);
-    expect(mesh.position.x).toBe(375);
+    expect(mesh.position.x).toBe(400);
     view.factory!.transport!.segments = [];
     views.sync(view);
     expect(mesh.isDisposed()).toBe(true);
     expect(scene.getMeshByName('material:belt:front')).toBeNull();
     views.dispose();
     expect(scene.materials.filter((m) => m.name.startsWith('transit-material:'))).toHaveLength(0);
+  } finally {
+    dispose();
+  }
+});
+
+it('moves the outgoing port arrow to the configured side of a bent conveyor', () => {
+  const { scene, views, view, dispose } = fixture();
+  try {
+    const root = machineGeometry(scene, 'conveyor', 'belt', new StandardMaterial('belt', scene));
+    root.rotation.y = Math.PI / 2;
+    const outlet = scene.getMeshByName('belt:output-port-front')!;
+    view.factory!.transport!.segments[0].turn = 'left';
+    views.sync(view);
+    expect(outlet.position.x).toBe(-26);
+    expect(outlet.position.y).toBeCloseTo(28);
+    expect(outlet.position.z).toBe(0);
+    expect(outlet.rotation.y).toBeCloseTo(-Math.PI / 2);
+    view.factory!.transport!.segments[0].turn = 'right';
+    views.sync(view);
+    expect(outlet.position.x).toBe(26);
+    expect(outlet.position.z).toBe(0);
+    expect(outlet.rotation.y).toBeCloseTo(Math.PI / 2);
+  } finally {
+    dispose();
+  }
+});
+
+it('projects a side-loaded item from its actual entry edge', () => {
+  const { scene, views, view, dispose } = fixture();
+  try {
+    const unit = view.factory!.transport!.segments[0].units[0];
+    unit.entry = 'right';
+    unit.progress = 0;
+    views.sync(view);
+    const item = scene.getMeshByName('transit:belt:0')!;
+    expect(item.position.x).toBe(350);
+    expect(item.position.z).toBe(300);
+    unit.progress = 5;
+    views.sync(view);
+    expect(item.position.x).toBe(400);
+    expect(item.position.z).toBe(350);
   } finally {
     dispose();
   }
@@ -137,7 +180,7 @@ it('reuses arrows and geometry across status-only publications while updating wa
         if (marker) expect(current).toBe(marker);
         marker = current;
         expect(marker!.isEnabled()).toBe(blocked);
-        expect(marker!.position.asArray()).toEqual([300, 80, 300]);
+        expect(marker!.position.asArray()).toEqual([350, 80, 350]);
         expect(marker!.isPickable).toBe(false);
       } else expect(current).toBeNull();
     }
@@ -163,19 +206,19 @@ it('updates changed endpoints and turns without replacing retained arrows, then 
       marker = scene.getMeshByName('transport-waiting:belt')!;
 
     // A replacement world can reuse IDs with different positions, rotations and routes.
-    view.buildings[1].cell = { column: 1, row: 2 };
-    view.buildings[1].position = { x: 3, y: 0, z: 5 };
+    view.buildings[1].cell = { column: 3, row: 4 };
+    view.buildings[1].position = { x: 3.5, y: 0, z: 4.5 };
     view.buildings[1].rotation = 0;
     transport.segments[0].turn = 'left';
     transport.connections[0].output = 'left';
     views.sync(structuredClone(view));
     expect(scene.getMeshByName('material:edge')).toBe(edge);
     expect([...edge.getVerticesData('position')!.slice(0, 6)]).toEqual([
-      300, 35, 360, 300, 35, 440,
+      350, 55, 382, 350, 55, 418,
     ]);
     expect(scene.getMeshByName('material:destination:front')).toBe(destination);
     expect([...destination.getVerticesData('position')!.slice(0, 6)]).toEqual([
-      300, 55, 500, 300, 55, 580,
+      350, 55, 450, 350, 75, 500,
     ]);
     expect(oldOutlet.isDisposed()).toBe(true);
     expect(scene.getMeshByName('material:belt:front')).toBeNull();

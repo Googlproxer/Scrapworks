@@ -69,13 +69,24 @@ describe('EntityViews completed publication changes', () => {
         requested: 120,
         used: 120,
         curtailed: 255,
-        connections: [{ id: 'wire', from: a.id, to: b.id }],
+        connections: [{ id: 'wire', from: a.id, fromPort: 'power', to: b.id, toPort: 'power' }],
       },
     });
     const before = JSON.stringify(frame.view);
     views.pulse();
     expect(scene.getMeshByName('wind:mast')).toBeTruthy();
     expect(scene.getMeshByName('recycler:hopper')).toBeTruthy();
+    const rearPorts = ['back', 'back-2'].map((port) =>
+      scene.getMeshByName(`recycler:input-port-${port}`)!,
+    );
+    const outlet = scene.getMeshByName('recycler:output-port-front')!;
+    expect(rearPorts.map((port) => port.position.x)).toEqual([100, 0]);
+    expect(rearPorts[0].position.z).toBe(-26);
+    expect(Math.cos(rearPorts[0].rotation.y)).toBeCloseTo(1);
+    expect(Math.cos(outlet.rotation.y)).toBeCloseTo(1);
+    expect(outlet.position.z).toBe(126);
+    expect(rearPorts[0].getVerticesData('color')).not.toEqual(outlet.getVerticesData('color'));
+    expect(scene.getMeshByName('recycler:outlet')).toBeNull();
     const wire = scene.getMeshByName('power:wire')!;
     expect(wire).toBeTruthy();
     expect(wire.isPickable).toBe(false);
@@ -178,7 +189,7 @@ describe('EntityViews completed publication changes', () => {
     expect(old.isDisposed()).toBe(true);
     expect([...views.values()]).toHaveLength(2);
     expect(scene.getMeshByName('entity:new')!.position.x).toBeCloseTo(123.4, 8);
-    expect(scene.getMeshByName('entity:new')!.position.z).toBeCloseTo(445.6, 8);
+    expect(scene.getMeshByName('entity:new')!.position.z).toBeCloseTo(345.6, 8);
     expect(fullSync).toHaveBeenCalledOnce();
     frame.view = view({ worldGeneration: 2, publication: 5 });
     views.pulse();
@@ -198,7 +209,7 @@ describe('EntityViews completed publication changes', () => {
       session.enqueue({
         type: 'place',
         buildingId: 'test-building',
-        cell: { column: 1, row: 0 },
+        cell: { column: 2, row: 0 },
         rotation: 0,
       });
       session.advance(0.05);

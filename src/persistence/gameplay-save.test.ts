@@ -6,7 +6,7 @@ import { preparePlayerSave } from '../simulation/player-save';
 import { GameSession } from '../session/game-session';
 import { InlineSimulationPort } from '../../tools/testing/inline-simulation-port';
 import { worldFixture } from '../../tests/support/world-fixture';
-import { OPENING_CONTENT, OPENING_TECHNOLOGIES } from '../content/opening';
+import { OPENING_TECHNOLOGIES } from '../content/opening';
 import type { SaveSnapshot } from '../contracts/save';
 import { decodeSave } from './save-codec';
 import { MemorySaveRepository, SaveConflictError } from './memory-save-repository';
@@ -84,7 +84,12 @@ test('JSON member order does not affect machine, deposit, physical-body or commi
   owned.push(placed);
   assert(
     placed.step(still, [
-      { type: 'factory-place', equipment: 'solar-panel', cell: { column: 4, row: 5 }, rotation: 0 },
+      {
+        type: 'factory-place',
+        equipment: 'solar-panel',
+        cell: { column: 8, row: 12 },
+        rotation: 0,
+      },
     ]).commandResults[0].accepted,
   );
   assert(
@@ -108,8 +113,8 @@ test('JSON member order does not affect machine, deposit, physical-body or commi
   }
   assert(sameData(placed.capture(), restored.capture()));
   const changed = structuredClone(reordered.world);
-  changed.entities.find((entity) => entity.building)!.building!.collision!.height += 0.1;
-  assert.throws(() => preparePlayerSave(changed), /geometry/);
+  changed.entities.find((entity) => entity.building)!.building!.footprint.width += 1;
+  assert.throws(() => preparePlayerSave(changed), /footprint/);
   assert(
     !sameData(
       [
@@ -900,95 +905,25 @@ test('synthetic migration contracts are sequential, detached and never promise p
   assert.throws(() => migrateEnvelope({ schema: 999 }), /newer unsupported/);
 });
 
-function legacyEnvelope(source: Simulation, target: string | null = null) {
-  const current = envelope(source),
-    old = current.world;
-  const ids = new Set(OPENING_TECHNOLOGIES.slice(0, 5).map((technology) => technology.id));
-  delete old.resources.factory;
-  old.resources.research = Object.fromEntries(
-    Object.entries(old.resources.research).filter(([id]) => ids.has(id)),
-  );
-  return {
-    ...current,
-    contentVersion: 'opening-1',
-    world: {
-      ...old,
-      contentVersion: 'opening-1',
-      entities: old.entities.map((entity) => {
-        if (!entity.opening) return entity;
-        const { researchQueue, ...opening } = entity.opening;
-        assert.equal(researchQueue.length, 0);
-        return { ...entity, opening: { ...opening, fieldTechnology: target } };
-      }),
-    },
+test('pre-grid revisions remain listed and export unchanged, with no candidate load or import', async () => {
+  const h = harness();
+  const legacy = envelope(simulation(true), 'old-run', 'old-token');
+  const stored: SaveSnapshot = {
+    ...legacy,
+    contentVersion: 'restoration-1',
+    world: { ...legacy.world, version: 3, contentVersion: 'restoration-1' },
   };
-}
-
-test('compatible M4 saves preserve committed handcraft, MiniFab buffers, native state and identity without mutating storage', () => {
-  const source = simulation(true),
-    legacy = legacyEnvelope(source),
-    before = structuredClone(legacy);
-  const decoded = decodeSave(legacy),
-    migrated = preparePlayerSave(decoded.world);
-  assert.equal(migrated.contentVersion, OPENING_CONTENT.version);
-  assert.deepEqual(migrated.physics, legacy.world.physics);
-  const player = migrated.entities.find((entity) => entity.kind === 'player')!;
-  assert.deepEqual(player.opening!.researchQueue, []);
-  assert.deepEqual(
-    player.opening!.handcraft,
-    legacy.world.entities.find((entity) => entity.kind === 'player')!.opening!.handcraft,
-  );
-  assert.equal(decoded.runId, legacy.runId);
-  assert.equal(decoded.token, legacy.token);
-  const restored = new Simulation(migrated.definition, { snapshot: migrated });
-  owned.push(restored);
-  for (let n = 0; n < 100; n++) {
-    source.step(still);
-    restored.step(still);
-  }
-  assert.deepEqual(restored.view.inventory, source.view.inventory);
-  assert.deepEqual(restored.capture().physics, source.capture().physics);
-  assert.deepEqual(legacy, before);
-});
-
-test('M4 active research becomes the sole queue head and continues partial paid work without repayment', () => {
-  const source = simulation(),
-    legacy = legacyEnvelope(source, 'improvised-tools');
-  legacy.world.resources.research['improvised-tools'] = {
-    consumed: { scrap: 2 },
-    work: 3.5,
-    unlocked: false,
-  };
-  legacy.world.resources.extractionTotals['scrap'] = 100;
-  const player = legacy.world.entities.find((entity) => entity.kind === 'player')!;
-  player.inventory!.slots[0] = { item: 'scrap', quantity: 2 };
-  player.opening!.fieldEnabled = true;
-  const before = structuredClone(legacy),
-    migrated = preparePlayerSave(decodeSave(legacy).world);
-  const restored = new Simulation(migrated.definition, { snapshot: migrated });
-  owned.push(restored);
-  assert.deepEqual(restored.view.opening!.state.researchQueue, ['improvised-tools']);
-  assert.equal(restored.view.opening!.ledgers['improvised-tools'].work, 3.5);
-  for (let n = 0; n < 60; n++) restored.step(still);
-  assert(restored.view.research.includes('improvised-tools'));
-  assert.equal(restored.view.inventory['scrap'] ?? 0, 0);
-  assert.equal(restored.view.opening!.ledgers['improvised-tools'].consumed['scrap'], 4);
-  assert.deepEqual(legacy, before);
-});
-
-test('legacy content cannot smuggle new technologies, kit stock or ambiguous queue state into the compatibility path', () => {
-  const source = simulation();
-  const newer = legacyEnvelope(source);
-  newer.world.resources.research['solar-power'] = { consumed: {}, work: 0, unlocked: false };
-  assert.throws(() => preparePlayerSave(decodeSave(newer).world), /legacy technology/);
-  const kit = legacyEnvelope(source);
-  kit.world.entities.find((entity) => entity.kind === 'player')!.inventory!.slots[0] = {
-    item: 'research-kit',
-    quantity: 1,
-  };
-  assert.throws(() => preparePlayerSave(decodeSave(kit).world), /legacy item/);
-  const malformed = legacyEnvelope(source);
-  const player = malformed.world.entities.find((entity) => entity.kind === 'player')!;
-  Object.assign(player.opening!, { researchQueue: [] });
-  assert.throws(() => preparePlayerSave(decodeSave(malformed).world), /legacy research state/);
+  await h.repository.save(stored, null);
+  await h.coordinator.refresh();
+  assert(h.coordinator.status.revisions.some((revision) => revision.token === stored.token));
+  assert.deepEqual(await h.coordinator.backup(stored.token), stored);
+  const before = h.current().capture();
+  await h.coordinator.load(stored.token);
+  assert.match(h.coordinator.status.message, /requires a new game/);
+  await h.coordinator.inspect(JSON.stringify(stored));
+  assert.match(h.coordinator.status.message, /requires a new game/);
+  assert.equal(h.coordinator.status.inspected, null);
+  assert.deepEqual(h.current().capture(), before);
+  assert.deepEqual(await h.repository.load(stored.token), stored);
+  assert.throws(() => preparePlayerSave(stored.world), /requires a new game/);
 });

@@ -147,7 +147,7 @@ export const OPENING_TECHNOLOGIES: readonly OpeningTechnology[] = [
 ];
 
 export const OPENING_CONTENT: ContentDefinition = {
-  version: 'restoration-1',
+  version: 'modular-grid-1',
   items: {
     ...EQUIPMENT_ITEMS,
     scrap: { stackLimit: 100, solidValue: 1 },

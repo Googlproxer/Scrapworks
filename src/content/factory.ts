@@ -27,15 +27,6 @@ export const FACTORY_SETTINGS = Object.freeze({
   extractionQuantity: 4,
 });
 
-export const MACHINE_FOOTPRINT = Object.freeze({ width: 1, depth: 1 });
-
-export const MACHINE_COLLISION = Object.freeze({
-  shape: 'box' as const,
-  width: 1.2,
-  depth: 1.2,
-  height: 1.5,
-});
-
 export const MACHINES: Readonly<
   Record<
     MachineKind,
@@ -69,12 +60,15 @@ const values: Readonly<Record<string, number>> = {
   'electrical-part': 4,
 };
 
+const pieceYield = (id: string): number => (id === 'conveyor' || id === 'pipe' ? 2 : 1);
+
 export const EQUIPMENT_ITEMS = Object.fromEntries(
   EQUIPMENT_BLUEPRINTS.map((b) => [
     b.id,
     {
-      stackLimit: b.id === 'power-connection' || b.id === 'conveyor' || b.id === 'pipe' ? 20 : 5,
-      solidValue: b.inputs.reduce((sum, s) => sum + values[s.item] * s.quantity, 0),
+      stackLimit: pieceYield(b.id) === 2 ? 40 : b.id === 'power-connection' ? 20 : 5,
+      solidValue:
+        b.inputs.reduce((sum, s) => sum + values[s.item] * s.quantity, 0) / pieceYield(b.id),
     },
   ]),
 );
@@ -84,7 +78,7 @@ export const EQUIPMENT_RECIPES: readonly OpeningRecipe[] = EQUIPMENT_BLUEPRINTS.
   name: b.name,
   technology: b.technology,
   inputs: b.inputs,
-  outputs: [{ item: b.id, quantity: 1 }],
+  outputs: [{ item: b.id, quantity: pieceYield(b.id) }],
   seconds: b.id === 'power-connection' ? 3 : b.id === 'conveyor' || b.id === 'pipe' ? 4 : 12,
   handcraft: true,
   minifab: true,

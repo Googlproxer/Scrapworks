@@ -39,16 +39,15 @@ test('box contact uses its surface and the unchanged player radius', () => {
   }
 });
 
-test('cylinder permits entering its reserved cell while placement still respects the footprint', () => {
-  const definition = { ...shapedWorld(), spawn: { x: -5, y: 0, z: 1 } };
+test('the deposit cylinder stops the player at its centred surface and reserves its tile', () => {
+  const definition = { ...shapedWorld(), spawn: { x: -5, y: 0, z: 1.5 } };
   const world = new Simulation(definition);
   const cache = new PresentationCache();
   try {
     for (let tick = 0; tick < 40; tick++) world.step({ x: 1, z: 0, sprint: true });
-    assert.ok(Math.abs(world.view.player.position.x - (-3 - 0.25 - PLAYER_RADIUS)) < 0.005);
-    assert.ok(world.view.player.position.x > -4, 'Player enters the occupied grid cell');
+    assert.ok(Math.abs(world.view.player.position.x - (-2.5 - 0.25 - PLAYER_RADIUS)) < 0.005);
     assert.equal(
-      validatePlacement(definition, world.view, { column: 3, row: 5 }, 0, true).reason,
+      validatePlacement(definition, world.view, { column: 6, row: 10 }, 0, true).reason,
       'occupied',
     );
     cache.apply(world.publish(new Set(['player']), true), 1);
@@ -70,7 +69,7 @@ test('clearing a cylinder deposit removes its collider, including after restore'
   const source = shapedWorld();
   const definition = {
     ...source,
-    spawn: { x: -5, y: 0, z: 1 },
+    spawn: { x: -5, y: 0, z: 1.5 },
     deposits: source.deposits.map((entity) => ({ ...entity, quantity: 1 })),
   };
   const world = new Simulation(definition);
@@ -143,7 +142,7 @@ test('Rapier prevents sprinting through shapes from either direction', () => {
 });
 
 test('rounded box corners and cylindrical sides allow close passes without intersecting', () => {
-  const definition = { ...shapedWorld(), spawn: { x: -5, y: 0, z: 1.61 } };
+  const definition = { ...shapedWorld(), spawn: { x: -5, y: 0, z: 2.11 } };
   const world = new Simulation(definition);
   try {
     for (let tick = 0; tick < 30; tick++) world.step({ x: 1, z: 0, sprint: true });

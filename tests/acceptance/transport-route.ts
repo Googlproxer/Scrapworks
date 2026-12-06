@@ -1,10 +1,14 @@
-import { SCRAP_RETURN_ROUTE, TRANSPORT_CONVEYOR_COUNT } from '../support/transport-layout.ts';
+import {
+  OPENING_RETURN_ROUTE,
+  OPENING_FEED_ROWS,
+  OPENING_CONVEYOR_COUNT,
+} from '../support/transport-layout.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import type { PlaceableKind, MachineKind } from '../../src/contracts/factory.ts';
-import type { MaterialPort, ConveyorTurn } from '../../src/contracts/transport.ts';
+import type { PlaceableKind } from '../../src/contracts/factory.ts';
+import type { MaterialPort } from '../../src/contracts/transport.ts';
 import type { BuildingView, QuarterTurn } from '../../src/contracts/world.ts';
 import type { OpeningRecipe } from '../../src/content/opening.ts';
 import type { FactoryRouteProbe } from './factory-route.ts';
@@ -13,7 +17,8 @@ import type { ContentDefinition } from '../../src/contracts/simulation.ts';
 
 interface TransportRoutePorts {
   content: ContentDefinition;
-  obstacles(): Promise<readonly { minX: number; maxX: number; minZ: number; maxZ: number }[]>;
+  approach(from: BuildingView, to?: BuildingView): Promise<void>;
+  approachCell(column: number, row: number): Promise<void>;
   resumed?: boolean;
   page: Page;
   output: string;
@@ -30,92 +35,27 @@ interface TransportRoutePorts {
   close(): Promise<void>;
   walk(x: number, z: number): Promise<void>;
   place(kind: PlaceableKind, column: number, row: number, rotation?: QuarterTurn): Promise<void>;
-  wire(from: MachineKind, to: string): Promise<void>;
+  wire(from: string, to: string): Promise<void>;
 }
 
 /** Local/manual earned UI continuation after M6; optional resume uses an earned save, never stock grants. */
 export async function checkTransportRoute(
   p: TransportRoutePorts,
-): Promise<{ sorter: string; plateTarget: string; blockedEdge: string; segments: number }> {
+): Promise<{ sorter: string; plateTarget: string; plateEdge: string; segments: number }> {
   const { page, read, until, open, close, craft } = p;
   const amount = (v: FactoryRouteProbe, item: string) =>
     v.opening.bag.slots.reduce((n, s) => n + (s?.item === item ? s.quantity : 0), 0);
-  const position = (column: number, row: number) => ({ x: column * 2 - 9, z: row * 2 - 9 });
   const buildings = async () => (await read()).buildings ?? [];
-  // Read-only geometry guides ordinary movement through the gaps between authored bodies.
-  const approach = async (a: { column: number; row: number }, b = a, placing = false) => {
-    await close();
-    const current = await read(),
-      placed = await buildings();
-    const rectangles = [...(await p.obstacles())];
-    for (const building of placed.filter((e) => e.buildingId !== 'conveyor'))
-      rectangles.push({
-        minX: building.position.x - 0.6,
-        maxX: building.position.x + 0.6,
-        minZ: building.position.z - 0.6,
-        maxZ: building.position.z + 0.6,
-      });
-    rectangles.push({ minX: 2.25, maxX: 3.75, minZ: -1.75, maxZ: -0.25 });
-    if (placing) {
-      const c = position(a.column, a.row);
-      rectangles.push({ minX: c.x - 0.6, maxX: c.x + 0.6, minZ: c.z - 0.6, maxZ: c.z + 0.6 });
-    }
-    const point = (x: number, z: number) => ({ x: x * 0.5 - 9.5, z: z * 0.5 - 9.5 });
-    const clear = (c: { x: number; z: number }) =>
-      !rectangles.some(
-        (r) =>
-          c.x > r.minX - 0.31 && c.x < r.maxX + 0.31 && c.z > r.minZ - 0.31 && c.z < r.maxZ + 0.31,
-      );
-    const reachable = (c: { x: number; z: number }, cell: { column: number; row: number }) => {
-      const target = position(cell.column, cell.row);
-      return (
-        Math.hypot(
-          Math.max(0, Math.abs(c.x - target.x) - 1),
-          Math.max(0, Math.abs(c.z - target.z) - 1),
-        ) <= 1.9
-      );
-    };
-    const start = {
-      x: Math.round((current.position.x + 9.5) * 2),
-      z: Math.round((current.position.z + 9.5) * 2),
-    };
-    const queue = [{ ...start, path: [] as { x: number; z: number }[] }],
-      seen = new Set<string>();
-    for (let index = 0; index < queue.length; index++) {
-      const next = queue[index],
-        key = next.x + ',' + next.z;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const c = point(next.x, next.z);
-      if (clear(c) && reachable(c, a) && reachable(c, b)) {
-        const path = [...next.path, { x: next.x, z: next.z }],
-          corners = path.filter(
-            (p, i) =>
-              i === path.length - 1 ||
-              (i > 0 &&
-                (p.x - path[i - 1].x !== path[i + 1]?.x - p.x ||
-                  p.z - path[i - 1].z !== path[i + 1]?.z - p.z)),
-          );
-        for (const corner of corners) {
-          const target = point(corner.x, corner.z);
-          await p.walk(target.x, target.z);
-        }
-        return;
-      }
-      for (const [dx, dz] of [
-        [0, 1],
-        [1, 0],
-        [0, -1],
-        [-1, 0],
-      ]) {
-        const x = next.x + dx,
-          z = next.z + dz;
-        if (x < 0 || z < 0 || x > 38 || z > 38 || seen.has(x + ',' + z) || !clear(point(x, z)))
-          continue;
-        queue.push({ x, z, path: [...next.path, { x: next.x, z: next.z }] });
-      }
-    }
-    throw Error('No reachable transport interaction at ' + JSON.stringify([a, b]));
+  const approach = async (a: BuildingView['cell'], b = a) => {
+    const placed = await buildings();
+    const from = placed.find(
+      (building) => building.cell.column === a.column && building.cell.row === a.row,
+    );
+    const to = placed.find(
+      (building) => building.cell.column === b.column && building.cell.row === b.row,
+    );
+    assert(from && to, 'Approach targets must be placed buildings');
+    await p.approach(from, to);
   };
   const select = async (b: BuildingView) => {
     await p.inspect(b);
@@ -145,7 +85,7 @@ export async function checkTransportRoute(
   };
   await checkpoint('earned-factory-checkpoint.json');
   const required = [
-    ['conveyor', TRANSPORT_CONVEYOR_COUNT],
+    ['conveyor', OPENING_CONVEYOR_COUNT],
     ['sorter', 1],
     ['basic-fabricator', 1],
     ['medium-fabricator', 1],
@@ -159,7 +99,7 @@ export async function checkTransportRoute(
     0,
   );
   if (amount(currentStock, 'scrap') < missingValue) {
-    await approach({ column: 3, row: 5 });
+    await p.approachCell(8, 10);
     // Manual salvage uses centre distance, whereas factory commands use footprint reach.
     await p.walk(-1.2, 1);
     await page.keyboard.press('KeyG');
@@ -182,13 +122,12 @@ export async function checkTransportRoute(
     row: number,
     rotation: QuarterTurn = 0,
   ) => {
-    await approach({ column, row }, { column, row }, true);
-    await p.place(kind, column + 1, row + 1, rotation);
+    await p.place(kind, column, row, rotation);
     return (await buildings()).find((b) => b.cell.column === column && b.cell.row === row)!;
   };
-  const sorter = await place('sorter', 4, 7),
-    basic = await place('basic-fabricator', 3, 7),
-    medium = await place('medium-fabricator', 5, 7);
+  const sorter = await place('sorter', 6, 18),
+    basic = await place('basic-fabricator', 4, 18),
+    medium = await place('medium-fabricator', 7, 17);
   await approach(basic.cell);
   await select(basic);
   await page.getByLabel('Fabrication recipe', { exact: true }).selectOption('mechanical-part');
@@ -218,63 +157,57 @@ export async function checkTransportRoute(
   await approach(wind.cell);
   await p.wire('wind-turbine', basic.id);
   await p.wire('wind-turbine', medium.id);
-  const connect = async (
+  const awaitLink = async (
     a: BuildingView,
     b: BuildingView,
     output: MaterialPort = 'front',
     input: MaterialPort = 'back',
   ) => {
-    await approach(a.cell, b.cell);
-    await select(a);
-    await page.getByLabel('Source output port', { exact: true }).selectOption(output);
-    await page.getByLabel('Destination', { exact: true }).selectOption(b.id);
-    await page.getByLabel('Destination input port', { exact: true }).selectOption(input);
-    await page.getByRole('button', { name: 'Connect material ports', exact: true }).click();
     await until(
-      (v) => !!v.factory?.transport?.connections.some((c) => c.from === a.id && c.to === b.id),
-      'material edge committed',
-    );
-  };
-  const configure = async (b: BuildingView, turn: ConveyorTurn) => {
-    if (turn === 'straight') return;
-    await approach(b.cell);
-    await select(b);
-    await page.getByLabel('Conveyor path', { exact: true }).selectOption(turn);
-    await page.getByRole('button', { name: 'Apply transport configuration', exact: true }).click();
-    await until(
-      (v) => v.factory?.transport?.segments.find((s) => s.id === b.id)?.turn === turn,
-      'conveyor corner',
+      (v) =>
+        !!v.factory?.transport?.connections.some(
+          (c) => c.from === a.id && c.to === b.id && c.output === output && c.input === input,
+        ),
+      'automatic material edge published',
     );
   };
   await approach(sorter.cell);
   await select(sorter);
   await page.getByLabel('Left output filter', { exact: true }).selectOption('plate');
   await page.getByLabel('Right output filter', { exact: true }).selectOption('wire');
+  await page.getByLabel('Front output filter', { exact: true }).selectOption('scrap');
   await page.getByRole('button', { name: 'Apply transport configuration', exact: true }).click();
   await until(
-    (v) => v.factory?.transport?.segments.find((s) => s.id === sorter.id)?.filters[0] === 'plate',
+    (v) => v.factory?.transport?.segments.find((s) => s.id === sorter.id)?.filters[2] === 'scrap',
     'sorter configuration',
   );
   const recycler = (await buildings()).find((b) => b.buildingId === 'recycler')!,
     extractor = (await buildings()).find((b) => b.buildingId === 'extractor')!;
-  const feed = await place('conveyor', 3, 6);
-  await configure(feed, 'right');
-  await connect(extractor, feed);
-  await connect(feed, recycler, 'right', 'left');
-  await connect(recycler, sorter);
-  await connect(sorter, basic, 'left', 'right');
-  await connect(sorter, medium, 'right', 'left');
-  const route = SCRAP_RETURN_ROUTE;
+  let source = extractor;
+  for (const row of OPENING_FEED_ROWS) {
+    const belt = await place('conveyor', 6, row);
+    await awaitLink(source, belt);
+    source = belt;
+  }
+  await awaitLink(source, recycler);
+  await awaitLink(recycler, sorter);
+  await awaitLink(sorter, basic, 'left', 'right');
+  await awaitLink(sorter, medium, 'right', 'left');
+  const route = OPENING_RETURN_ROUTE;
   let last = sorter,
     lastOutput: MaterialPort = 'front';
   for (const [col, row, rotation, turn] of route) {
-    const next = await place('conveyor', col, row, rotation);
-    await configure(next, turn);
-    await connect(last, next, lastOutput);
+    const exit = ((rotation + (turn === 'right' ? 1 : turn === 'left' ? 3 : 0)) % 4) as QuarterTurn;
+    const next = await place('conveyor', col, row, exit);
+    await awaitLink(last, next, lastOutput);
+    assert.equal(
+      (await read()).factory?.transport?.segments.find((segment) => segment.id === next.id)?.turn,
+      turn,
+    );
     last = next;
     lastOutput = turn === 'straight' ? 'front' : turn;
   }
-  await connect(last, recycler, lastOutput, 'back');
+  await awaitLink(last, recycler, lastOutput, 'back-2');
   await until(
     (v) =>
       !!v.factory?.transport?.connections.find(
@@ -309,26 +242,19 @@ export async function checkTransportRoute(
   const plateEdge = (await read()).factory!.transport!.connections.find(
     (c) => c.from === sorter.id && c.to === basic.id,
   )!;
-  await page.locator(`[data-material-edge="${plateEdge.id}"]`).click();
-  await until(
-    (v) => !v.factory?.transport?.connections.some((c) => c.id === plateEdge.id),
-    'blocked plate destination disconnected',
-  );
-  const electrical = (await read()).production['electrical-part'] ?? 0;
   await until(
     (v) =>
-      v.factory?.transport?.segments
-        .find((s) => s.id === sorter.id)
-        ?.units.filter((u) => u.lane === 0).length === 4 &&
-      (v.production['electrical-part'] ?? 0) > electrical,
-    'blocked plates retain four while wire continues',
+      !!v.factory?.transport?.connections.some(
+        (c) => c.from === sorter.id && c.to === medium.id && c.lastItem === 'wire',
+      ),
+    'sorted wire flows through the automatic link',
     180000,
   );
   const proof = {
     sorter: sorter.id,
     plateTarget: basic.id,
-    blockedEdge: plateEdge.id,
-    segments: TRANSPORT_CONVEYOR_COUNT + 1,
+    plateEdge: plateEdge.id,
+    segments: OPENING_CONVEYOR_COUNT + 1,
   };
   await fs.writeFile(
     path.join(p.output, 'transport-proof.json'),
@@ -338,11 +264,10 @@ export async function checkTransportRoute(
         emptyHandedUi: !p.resumed,
         resumedSavedFactory: !!p.resumed,
         powerFree: true,
-        strictBlockedLane: true,
-        wireFabricationContinues: true,
+        automaticPlateAndWireRoutes: true,
         returnedScrapFullLoop: true,
         noCollectionHistory: true,
-        conveyors: TRANSPORT_CONVEYOR_COUNT,
+        conveyors: OPENING_CONVEYOR_COUNT,
         sorters: 1,
         ...proof,
       },

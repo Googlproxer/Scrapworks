@@ -10,12 +10,14 @@ import type { QuarterTurn } from '../../src/contracts/world.ts';
 import { checkTransportRoute } from './transport-route.ts';
 import { checkRestorationRoute } from './restoration-route.ts';
 import type { BuildingView, WorldPosition } from '../../src/contracts/world.ts';
-import { readManualSave, saveThroughUi } from './manual-save.ts';
+import { saveThroughUi } from './manual-save.ts';
 import type { OpeningRecipe } from '../../src/content/opening.ts';
 import type { Inspection, ContentDefinition } from '../../src/contracts/simulation.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import type { EngineStore } from '@babylonjs/core';
 import type { BuildMetadata } from '../../tools/shared.ts';
+import { constructionApproach, groundRectangle } from './construction-walk.ts';
+import { cellCenter, centredDeposit, constructionGrid } from '../../src/core/world-grid.ts';
 
 export interface FactoryRouteProbe {
   opening: OpeningView;
@@ -30,6 +32,7 @@ export interface FactoryRouteProbe {
 interface RoutePorts {
   restoration?: boolean;
   transport?: boolean;
+  resumeFactory?: boolean;
   resumeTransport?: boolean;
   resumeRestoration?: boolean;
   restorationDirect?: boolean;
@@ -59,12 +62,22 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   });
   let recipes: readonly OpeningRecipe[];
   let content: ContentDefinition;
+  let construction: typeof import('../../src/simulation/construction.ts');
+  let spatial: typeof import('../../src/content/machinery-spatial.ts');
+  let authoredCollision: typeof import('../../src/core/world-collision.ts');
   try {
     const catalogue = (await modules.ssrLoadModule(
       '/src/content/opening.ts',
     )) as typeof import('../../src/content/opening.ts');
     recipes = catalogue.OPENING_RECIPES;
     content = catalogue.OPENING_CONTENT;
+    construction = (await modules.ssrLoadModule(
+      '/src/simulation/construction.ts',
+    )) as typeof construction;
+    spatial = (await modules.ssrLoadModule('/src/content/machinery-spatial.ts')) as typeof spatial;
+    authoredCollision = (await modules.ssrLoadModule(
+      '/src/core/world-collision.ts',
+    )) as typeof authoredCollision;
   } finally {
     await modules.close();
   }
@@ -82,6 +95,10 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   const authored = JSON.parse(
     await fs.readFile(path.join(root, 'public/scene/worlds/game.json'), 'utf8'),
   ) as WorldDefinition;
+  const fixedObstacles = [
+    ...authored.blockers,
+    ...authored.deposits.map((deposit) => centredDeposit(authored.grid, deposit)),
+  ].map((entity) => groundRectangle(authoredCollision.entityCollider(authored.grid, entity)));
   const obstacles = async () => {
     const bodies = await page.evaluate(async (file) => {
       const module: Record<string, unknown> = await import(new URL(file, document.baseURI).href);
@@ -129,6 +146,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     return bodies;
   };
   const pointAt = async (x: number, z: number, entityId?: string) => {
+    let lastPick: { point: { x: number; y: number }; selected: number[] | undefined } | undefined;
     for (let attempt = 0; attempt < 12; attempt++) {
       const point = await page.evaluate(
         async ({ file, x, z, entityId, attempt }) => {
@@ -184,6 +202,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
           .getMeshByName('cell-selection')
           ?.position.asArray();
       }, engineChunk);
+      lastPick = { point, selected };
       if (
         selected &&
         Math.abs(selected[0] / 100 - x) < 0.01 &&
@@ -191,7 +210,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       )
         return point;
     }
-    throw new Error(`Cannot point at world footprint ${x},${z}`);
+    throw new Error(`Cannot point at world footprint ${x},${z}: ${JSON.stringify(lastPick)}`);
   };
   const open = async (tab = 'Factory') => {
     const inspectionClose = page.getByRole('button', {
@@ -216,13 +235,20 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     }
     await page.locator('canvas').focus();
   };
+  const openEquipable = async () => {
+    await open('Inventory & Crafting');
+    const inventory = page.getByRole('button', { name: 'Inventory', exact: true });
+    if (await inventory.isVisible()) await inventory.click();
+    if (!(await page.getByLabel('Toolbar slot', { exact: true }).isVisible()))
+      await page.getByText('Equipable and material recovery', { exact: true }).click();
+  };
   const walk = async (x: number, z: number) => {
     await close();
     for (let attempt = 0; attempt < 500; attempt++) {
       const p = await read(),
         dx = x - p.position.x,
         dz = z - p.position.z;
-      if (Math.hypot(dx, dz) < 0.13) return;
+      if (Math.hypot(dx, dz) < 0.09) return;
       const key =
         Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'KeyD' : 'KeyA') : dz > 0 ? 'KeyW' : 'KeyS';
       await page.keyboard.down(key);
@@ -243,8 +269,58 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       `Cannot reach factory waypoint ${x},${z}; ${JSON.stringify((await read()).position)}`,
     );
   };
+  const planBuilding = (
+    kind: PlaceableKind,
+    column: number,
+    row: number,
+    rotation: QuarterTurn = 0,
+  ) => construction.makeBuilding(authored, 'preview', kind, { column, row }, rotation);
+  const approach = async (a: BuildingView, b = a, placing = false) => {
+    await close();
+    const view = await read();
+    const rectangles = [
+      ...(await obstacles()),
+      ...fixedObstacles,
+      ...(view.buildings ?? []).flatMap((building) =>
+        spatial.buildingColliders(building).map(groundRectangle),
+      ),
+      ...(placing ? spatial.buildingColliders(a).map(groundRectangle) : []),
+    ];
+    const { origin, columns, metresPerCell } = authored.grid;
+    for (const [i, tile] of authored.terrain.entries()) {
+      if (tile !== 'water') continue;
+      const minX = origin.x + (i % columns) * metresPerCell;
+      const minZ = origin.z + Math.floor(i / columns) * metresPerCell;
+      rectangles.push({ minX, maxX: minX + metresPerCell, minZ, maxZ: minZ + metresPerCell });
+    }
+    for (const point of constructionApproach(
+      authored,
+      view.position,
+      rectangles,
+      [a, b],
+      construction.buildingDistance,
+    ))
+      await walk(point.x, point.z);
+  };
+  const approachCell = (column: number, row: number) =>
+    approach(planBuilding('conveyor', column, row));
   await page.setViewportSize({ width: 1280, height: 900 });
-  if (!ports.prepared && !ports.resumeTransport) {
+  const equipment = [
+    ['solar-panel', 1],
+    ['wind-turbine', 1],
+    ['recycler', 1],
+    ['basic-fabricator', 1],
+    ['medium-fabricator', 1],
+    ['extractor', 1],
+    ['laboratory', 2],
+    ['power-connection', 8],
+  ] as const;
+  const initial = await read();
+  const needsBootstrap =
+    !ports.prepared &&
+    !ports.resumeTransport &&
+    !equipment.every(([item, count]) => amount(initial, item) >= count);
+  if (needsBootstrap) {
     // Return to the opening deposit before building; gather every material through normal salvage.
     await walk(-1.2, 1);
     await page.keyboard.press('KeyG');
@@ -347,16 +423,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       }
       await research(name, id);
     }
-    for (const [item, count] of [
-      ['solar-panel', 1],
-      ['wind-turbine', 1],
-      ['recycler', 1],
-      ['basic-fabricator', 1],
-      ['medium-fabricator', 1],
-      ['extractor', 1],
-      ['laboratory', 2],
-      ['power-connection', 8],
-    ] as const) {
+    for (const [item, count] of equipment) {
       if (
         ports.restorationDirect &&
         !['solar-panel', 'wind-turbine', 'power-connection'].includes(item)
@@ -370,14 +437,26 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   if ((await read()).opening.state.fieldEnabled)
     await page.getByRole('button', { name: 'Pause field research', exact: true }).click();
   await until((p) => !p.opening.state.fieldEnabled, 'field research disabled before factory work');
+  if (!ports.prepared && !ports.resumeTransport && !ports.restorationDirect) {
+    const checkpoint = await saveThroughUi(page);
+    await fs.writeFile(path.join(output, 'earned-factory-ready.json'), JSON.stringify(checkpoint));
+  }
+  // Reach is measured from the nearest occupied cell. The anchor can be farther away.
+  await close();
+  await page.keyboard.down('Minus');
+  try {
+    await page.evaluate(() => window.testEvents.frames(100));
+  } finally {
+    await page.keyboard.up('Minus');
+  }
   const placements = [
-    ['wind-turbine', 5, 5, -1, 0.8],
-    ['extractor', 4, 6, -1.2, 1],
-    ['recycler', 5, 7, -1, 1.2],
-    ['basic-fabricator', 6, 7, 1, 1.2],
-    ['medium-fabricator', 7, 7, 3, 1.2],
-    ['laboratory', 8, 7, 5, 1.2],
-    ['laboratory', 9, 7, 7, 1.2],
+    ['wind-turbine', 8, 8],
+    ['extractor', 5, 9],
+    ['recycler', 5, 16],
+    ['basic-fabricator', 10, 16],
+    ['medium-fabricator', 13, 17],
+    ['laboratory', 9, 6],
+    ['laboratory', 13, 4],
   ] as const;
   const placed: { id: string; kind: PlaceableKind; column: number; row: number }[] = [];
   if (ports.resumeTransport)
@@ -386,17 +465,19 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
         placed.push({
           id: b.id,
           kind: b.buildingId,
-          column: b.cell.column + 1,
-          row: b.cell.row + 1,
+          column: b.cell.column,
+          row: b.cell.row,
         });
   let placementRotation = 0;
   const place = async (
     kind: PlaceableKind,
     column: number,
     row: number,
-    rotation: QuarterTurn = kind === 'wind-turbine' ? 1 : 0,
+    rotation: QuarterTurn = 0,
   ) => {
-    await open('Inventory & Crafting');
+    const proposed = planBuilding(kind, column, row, rotation);
+    await approach(proposed, proposed, true);
+    await openEquipable();
     const before = (await read()).buildings?.length ?? 0;
     const slot =
       kind === 'conveyor'
@@ -431,34 +512,32 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       await page.evaluate(() => window.testEvents.frames(2));
     }
     placementRotation = rotation;
-    const pointer = await pointAt(column * 2 - 11, row * 2 - 11);
+    const cursor = spatial.placementCursor(proposed);
+    const cursorPosition = cellCenter(constructionGrid(authored.grid), cursor);
+    const pointer = await pointAt(cursorPosition.x, cursorPosition.z);
     await page.getByText('Placement available', { exact: true }).waitFor();
     await page.mouse.click(pointer.x, pointer.y);
     const p = await until((p) => (p.buildings?.length ?? 0) === before + 1, `place ${kind}`);
-    const b = p.buildings!.find((b) => b.cell.column === column - 1 && b.cell.row === row - 1)!;
+    const b = p.buildings!.find((b) => b.cell.column === column && b.cell.row === row)!;
     assert.equal(b.buildingId, kind);
+    const turn = p.factory?.transport?.segments.find((segment) => segment.id === b.id)?.turn;
+    const exit = (b.rotation + (turn === 'right' ? 1 : turn === 'left' ? 3 : 0)) % 4;
     assert.equal(
-      b.rotation,
+      exit,
       rotation,
-      'Each rotation press must cross a sampled frame before placement',
+      'The placed exit or machine orientation follows the selected rotation',
     );
-    if (kind === 'wind-turbine') assert.equal(b.rotation, 1);
     await page.keyboard.press('KeyB');
     placed.push({ id: b.id, kind, column, row });
     console.log(JSON.stringify({ factoryPlaced: kind, column, row }));
   };
   if (!ports.resumeTransport && !ports.restorationDirect)
-    for (const [kind, col, row, x, z] of placements) {
-      await walk(x, z);
-      await place(kind, col, row);
-    }
+    for (const [kind, col, row] of placements) await place(kind, col, row);
   if (!ports.resumeTransport && !ports.restorationDirect) {
-    await walk(7, -3);
-    await walk(-5, -2.8);
-    await place('solar-panel', 3, 5);
+    await place('solar-panel', 2, 8);
   }
   const inspect = async (building: BuildingView) => {
-    await close();
+    await approach(building);
     await interactWithMachine(page, engineChunk, building);
   };
   const select = async (kind: MachineKind, index = 0) => {
@@ -468,10 +547,13 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await page.getByRole('button', { name: 'Disable machine', exact: true }).waitFor();
     return m;
   };
-  const wire = async (from: MachineKind, toId: string) => {
-    const source = placed.find((b) => b.kind === from)!;
-    const target = placed.find((b) => b.id === toId)!;
-    await open('Inventory & Crafting');
+  const wire = async (from: string, toId: string) => {
+    const buildings = (await read()).buildings!;
+    const source =
+      buildings.find((b) => b.id === from) ?? buildings.find((b) => b.buildingId === from)!;
+    const target = buildings.find((b) => b.id === toId)!;
+    await approach(source);
+    await openEquipable();
     await page.getByLabel('Toolbar slot', { exact: true }).selectOption('7');
     await page.getByRole('button', { name: 'Assign Power connection', exact: true }).click();
     await until(
@@ -484,7 +566,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     const count = (await read()).factory?.connections.length ?? 0;
     const stock = amount(await read(), 'power-connection');
     await page.keyboard.press('KeyB');
-    const first = await pointAt(source.column * 2 - 11, source.row * 2 - 11, source.id);
+    const first = await pointAt(source.position.x, source.position.z, source.id);
     await page.getByText('Click a machine to start a power connection.', { exact: true }).waitFor();
     await page.mouse.click(first.x, first.y);
     await page.getByText('Click again to cancel this connection.', { exact: true }).waitFor();
@@ -498,7 +580,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       await page.mouse.click(first.x, first.y);
       await page.getByText('Click again to cancel this connection.', { exact: true }).waitFor();
     }
-    const second = await pointAt(target.column * 2 - 11, target.row * 2 - 11, target.id);
+    const second = await pointAt(target.position.x, target.position.z, target.id);
     await page.getByText('Click to connect; first cell again cancels.', { exact: true }).waitFor();
     assert.equal(amount(await read(), 'power-connection'), stock);
     if (count === 0)
@@ -509,10 +591,8 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await page.keyboard.press('KeyB');
   };
   if (ports.restorationDirect) {
-    await walk(-1, 0.8);
-    await place('wind-turbine', 5, 5);
-    await walk(-5, -3);
-    await place('solar-panel', 3, 5);
+    await place('wind-turbine', 8, 8);
+    await place('solar-panel', 2, 8);
     await wire('solar-panel', placed.find((b) => b.kind === 'wind-turbine')!.id);
   }
   if (ports.resumeRestoration || ports.restorationDirect) {
@@ -530,8 +610,8 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       wire,
       recipes,
       content,
-      definition: authored,
-      obstacles,
+      approach,
+      approachCell,
       output,
     });
     return;
@@ -539,10 +619,6 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   // Connect the spare eighth edge at the solar source, then the star from the turbine.
   if (!ports.resumeTransport) {
     await wire('solar-panel', placed.find((b) => b.kind === 'recycler')!.id);
-    await walk(-5, -3);
-    await walk(1, -3);
-    await walk(1, 1.2);
-    await walk(-1, 0.8);
     for (const target of placed.filter((b) => b.kind !== 'wind-turbine'))
       await wire('wind-turbine', target.id);
   }
@@ -554,8 +630,6 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await until((p) => amount(p, item) === before - count, 'local transfer processed');
   };
   if (!ports.resumeTransport) {
-    await select('recycler');
-    await walk(-1, 1.2);
     await select('recycler');
     await load('scrap', 80);
     const refined = async (item: string, min: number) => {
@@ -610,12 +684,10 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
         await until((p) => amount(p, item) === previous + 1, 'fabricated output committed to bag');
       }
     };
-    await walk(1, 1.2);
     await select('basic-fabricator');
     await configure('mechanical-part');
     await load('plate', 8);
     await collectFour('mechanical-part', 'Mechanical part');
-    await walk(3, 1.2);
     await select('medium-fabricator');
     await configure('electrical-part');
     await load('plate', 4);
@@ -629,11 +701,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await load('mechanical-part', 4);
     await load('electrical-part', 4);
     await collectFour('research-kit', 'Basic research kit');
-    for (const [index, x] of [
-      [0, 5],
-      [1, 7],
-    ] as const) {
-      await walk(x, 1.2);
+    for (const index of [0, 1]) {
       await select('laboratory', index);
       await load('research-kit', 2);
     }
@@ -662,7 +730,8 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
         wire,
         recipes,
         content,
-        obstacles,
+        approach,
+        approachCell,
         output,
         resumed: ports.resumeTransport,
       })
@@ -673,7 +742,6 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   await close();
   await page.screenshot({ path: path.join(output, 'factory-world.png'), fullPage: true });
   await open();
-  const readSlot = () => readManualSave(page);
   const saved = await saveThroughUi(page);
   assert(saved);
   assert.equal(saved.contentVersion, content.version);
@@ -682,9 +750,9 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   if (transportProof) {
     assert.equal(saved.world.entities.filter((e) => e.transport).length, 20);
     assert(
-      saved.world.entities
-        .find((e) => e.id === transportProof.sorter)!
-        .transport!.units.some((u) => u.lane === 0),
+      saved.world.resources.factory!.transport!.connections.some(
+        (edge) => edge.id === transportProof.plateEdge,
+      ),
     );
   }
   const savedToolbar = saved.world.entities.find((e) => e.opening)!.opening!.toolbar;
@@ -706,22 +774,27 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   await page.addScriptTag({ path: path.join(root, 'node_modules/axe-core/axe.min.js') });
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await open();
-  await page
-    .getByRole('button', { name: /^Laboratory ·/ })
-    .first()
-    .waitFor();
-  assert.equal(
-    await page.locator('[aria-labelledby="machines-title"] button').count(),
-    saved.world.entities.filter((e) => e.building).length,
-  );
+  const restoredCounts = new Map<string, number>();
+  for (const { building } of saved.world.entities)
+    if (building)
+      restoredCounts.set(building.buildingId, (restoredCounts.get(building.buildingId) ?? 0) + 1);
+  const equipmentList = page.locator('[aria-labelledby="machine-counts-title"]');
+  for (const [kind, count] of restoredCounts) {
+    const recipe = recipes.find((candidate) => candidate.id === `assemble-${kind}`)!;
+    await equipmentList.getByText(`${recipe.name}: ${count}`, { exact: true }).waitFor();
+  }
+  assert.equal(await equipmentList.getByRole('listitem').count(), restoredCounts.size);
   if (transportProof) {
-    await page.getByRole('button', { name: 'Sorter · 5, 8', exact: true }).click();
+    const view = await until(
+      (p) => !!p.buildings?.some((b) => b.id === transportProof.sorter),
+      'restored sorter',
+    );
+    await inspect(view.buildings!.find((b) => b.id === transportProof.sorter)!);
     await page.getByLabel('Left output filter', { exact: true }).waitFor();
     assert.equal(
       await page.getByLabel('Left output filter', { exact: true }).inputValue(),
       'plate',
     );
-    await page.getByText(/Left: 4\/4/).waitFor();
   }
   assert.equal(page.workers().length, 1);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -730,10 +803,15 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   assert.deepEqual(await page.evaluate(async () => (await axe.run()).violations), []);
   await page.screenshot({ path: path.join(output, 'factory-mobile.png'), fullPage: true });
-  const loaded = await readSlot();
-  assert.equal(loaded!.runId, beforeReload.runId);
-  assert.deepEqual(loaded!.world.resources.factory!.connections, beforeReload.connections);
-  assert.deepEqual(loaded!.world.entities.find((e) => e.opening)!.opening!.toolbar, savedToolbar);
+  await open();
+  const loaded = await saveThroughUi(page);
+  assert.equal(loaded.runId, beforeReload.runId);
+  assert.deepEqual(loaded.world.resources.factory!.connections, beforeReload.connections);
+  assert.deepEqual(
+    loaded.world.entities.filter((e) => e.machine).map((e) => e.id),
+    beforeReload.ids,
+  );
+  assert.deepEqual(loaded.world.entities.find((e) => e.opening)!.opening!.toolbar, savedToolbar);
   await close();
   assert.equal(
     await page.getByRole('toolbar', { name: 'Placeable toolbar' }).getByRole('button').count(),
@@ -747,10 +825,11 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     JSON.stringify(
       {
         passed: true,
-        emptyHandedUi: !ports.prepared && !ports.resumeTransport,
+        emptyHandedUi: !ports.prepared && !ports.resumeFactory && !ports.resumeTransport,
+        resumedEarnedFactorySave: !!ports.resumeFactory,
         resumedEarnedM6Save: !!ports.resumeTransport,
         preparedFixture: !!ports.prepared,
-        provisionalBootstrapGathered: ports.prepared ? 0 : 550,
+        bootstrapScrapTarget: needsBootstrap ? 550 : null,
         machines: transportProof ? 10 : 8,
         connections: transportProof ? 10 : 8,
         transport: transportProof,
@@ -787,8 +866,8 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       wire,
       recipes,
       content,
-      definition: authored,
-      obstacles,
+      approach,
+      approachCell,
       output,
     });
 }

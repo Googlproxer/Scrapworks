@@ -11,6 +11,7 @@ import { machineGeometry } from './machine-geometry';
 import { isMachineKind } from '@content/factory';
 import { isTransportKind } from '@content/transport';
 import type { BuildingView } from '@contracts/world';
+import { buildingColliders } from '@content/machinery-spatial';
 
 /** A scene resource owner, identified by a detached simulation entity ID. */
 export class EntityView {
@@ -22,7 +23,7 @@ export class EntityView {
   public constructor(
     scene: Scene,
     item: WorldEntityDefinition,
-    building: boolean,
+    private readonly building: boolean,
     private readonly grid: GridDefinition,
     template?: AbstractMesh | null,
   ) {
@@ -57,7 +58,7 @@ export class EntityView {
       this.material.specularColor = Color3.Black();
     }
     this.mesh =
-      building && (isMachineKind(kind) || isTransportKind(kind))
+      building && (kind === 'test-building' || isMachineKind(kind) || isTransportKind(kind))
         ? machineGeometry(scene, kind, item.id, this.material!)
         : building
           ? MeshBuilder.CreateBox(
@@ -79,30 +80,34 @@ export class EntityView {
     this.mesh.setEnabled(true);
     this.sync(item);
     this.debug = attachDebugDraw(this.mesh, { category: 'collision', space: 'world' }, (draw) => {
-      const collider = entityCollider(this.grid, this.item);
+      const colliders = this.building
+        ? buildingColliders(this.item as BuildingView)
+        : [entityCollider(this.grid, this.item)];
       const color = '#ff9900';
-      if (collider.shape === 'box') {
-        draw.box('bounds', {
-          center: collider.center,
-          dimensions: { x: collider.width, y: collider.height, z: collider.depth },
-          color,
-        });
-      } else {
-        const bottom = { ...collider.center, y: collider.center.y - collider.height / 2 };
-        const top = { ...bottom, y: bottom.y + collider.height };
-        draw.circle('bottom', { center: bottom, radius: collider.radius, color });
-        draw.circle('top', { center: top, radius: collider.radius, color });
-        for (const [index, x, z] of [
-          [0, collider.radius, 0],
-          [1, -collider.radius, 0],
-          [2, 0, collider.radius],
-          [3, 0, -collider.radius],
-        ] as const)
-          draw.line(`side-${index}`, {
-            start: { ...bottom, x: bottom.x + x, z: bottom.z + z },
-            end: { ...top, x: top.x + x, z: top.z + z },
+      for (const [part, collider] of colliders.entries()) {
+        if (collider.shape === 'box') {
+          draw.box(`bounds-${part}`, {
+            center: collider.center,
+            dimensions: { x: collider.width, y: collider.height, z: collider.depth },
             color,
           });
+        } else {
+          const bottom = { ...collider.center, y: collider.center.y - collider.height / 2 };
+          const top = { ...bottom, y: bottom.y + collider.height };
+          draw.circle('bottom', { center: bottom, radius: collider.radius, color });
+          draw.circle('top', { center: top, radius: collider.radius, color });
+          for (const [index, x, z] of [
+            [0, collider.radius, 0],
+            [1, -collider.radius, 0],
+            [2, 0, collider.radius],
+            [3, 0, -collider.radius],
+          ] as const)
+            draw.line(`side-${index}`, {
+              start: { ...bottom, x: bottom.x + x, z: bottom.z + z },
+              end: { ...top, x: top.x + x, z: top.z + z },
+              color,
+            });
+        }
       }
     });
   }
@@ -110,6 +115,11 @@ export class EntityView {
   public sync(item: WorldEntityDefinition & { quantity?: number }): void {
     this.item = item;
     this.mesh.setEnabled(item.quantity === undefined || item.quantity > 0);
+    this.mesh.rotation.y = (item.rotation * Math.PI) / 2;
+    if (this.building) {
+      this.mesh.position.set(item.position.x * 100, item.position.y * 100, item.position.z * 100);
+      return;
+    }
     const width = item.rotation % 2 ? item.footprint.depth : item.footprint.width;
     const depth = item.rotation % 2 ? item.footprint.width : item.footprint.depth;
     this.mesh.position.set(
@@ -118,7 +128,6 @@ export class EntityView {
         this.mesh.getBoundingInfo().boundingBox.minimum.y * this.mesh.scaling.y,
       (item.position.z + ((depth - 1) * this.grid.metresPerCell) / 2) * 100,
     );
-    this.mesh.rotation.y = (item.rotation * Math.PI) / 2;
   }
 
   public dispose(): void {

@@ -23,6 +23,7 @@ import { preparePlayerSave } from './player-save';
 import { PresentationCache } from '../session/presentation-cache';
 import { decodeSave } from '../persistence/save-codec';
 import type { SimulationSnapshot } from '../contracts/simulation';
+import { makeBuilding } from './construction';
 import { validateFactoryPlacement } from './factory-placement';
 import { emptyToolbar } from '../contracts/toolbar';
 import { validatePowerConnection } from './power-connection';
@@ -38,7 +39,7 @@ test('factory reach uses the nearest footprint and player overlap uses the real 
       deposits: [],
       player: { position: { x: -1.9, y: 0, z: 1 }, facing: 0, moving: false, sprinting: false },
     },
-    cell = { column: 5, row: 5 };
+    cell = { column: 10, row: 10 };
 
   const preview = (x: number, z: number) =>
     validateFactoryPlacement(
@@ -52,13 +53,11 @@ test('factory reach uses the nearest footprint and player overlap uses the real 
       0,
     );
 
-  assert(preview(-1.9, 1).valid); // The centre is 2.9 m away; the footprint is 1.9 m away.
-  assert(preview(-1.4, -1.4).valid); // A corner of the footprint intersects the reach circle.
+  assert(preview(-1.9, 1).valid);
+  assert(preview(-1.4, -1.4).valid);
   assert.equal(preview(-2.01, 1).reason, 'out-of-reach');
-  assert(preview(-0.36, 1).valid); // Entire capsule is outside the cell.
-  assert(preview(-0.01, 1).valid); // Inside the cell margin, outside the 1.2 m body.
-  assert(preview(0.05, 1).valid); // Tangency is not penetration.
-  assert.equal(preview(0.051, 1).reason, 'player-overlap');
+  assert(preview(-0.35, 1).valid); // Tangency is not penetration.
+  assert.equal(preview(-0.34, 1).reason, 'player-overlap');
 });
 
 test('toolbar assignments reference bag items, build uses the sequenced active slot, and depleted assignments survive saves', () => {
@@ -70,14 +69,14 @@ test('toolbar assignments reference bag items, build uses the sequenced active s
   const results = sim.step(still, [
     { type: 'toolbar-assign', slot: 2, item: 'solar-panel' },
     { type: 'toolbar-select', slot: 2 },
-    { type: 'factory-place-active', cell: { column: 6, row: 5 }, rotation: 1 },
+    { type: 'factory-place-active', cell: { column: 12, row: 14 }, rotation: 1 },
   ]).commandResults;
   assert(results.every((r) => r.accepted));
   assert.equal(sim.view.inventory['solar-panel'] ?? 0, 0);
   assert.equal(sim.view.buildings.find((b) => b.buildingId === 'solar-panel')!.rotation, 1);
   assert.equal(sim.view.opening!.state.toolbar!.slots[2], 'solar-panel');
   assert.equal(
-    sim.step(still, [{ type: 'factory-place-active', cell: { column: 6, row: 6 }, rotation: 0 }])
+    sim.step(still, [{ type: 'factory-place-active', cell: { column: 12, row: 10 }, rotation: 0 }])
       .commandResults[0].reason,
     'missing-input',
   );
@@ -173,7 +172,7 @@ test('power connection preview and execution validate endpoints, length, either-
   assert.equal(quantity(f.player.inventory!, 'power-connection'), 1);
 });
 
-test('pre-toolbar factory-1 saves default detached assignments while retaining machine/native state', () => {
+test('current-grid captures with a missing toolbar default assignments while retaining machine and native state', () => {
   const sim = realFactory(),
     old = sim.capture();
   delete old.entities.find((e) => e.opening)!.opening!.toolbar;
@@ -244,22 +243,15 @@ function fixture(kinds: readonly MachineKind[]) {
     transform: { position: { x: -3, y: 0, z: 1 }, facing: 0, moving: false, sprinting: false },
   });
   const machines = kinds.map((kind, i): SimulationEntity => {
-    const position = kind === 'extractor' ? { x: -3, y: 0, z: 1 } : { x: 1 + i * 2, y: 0, z: 3 };
     const id = `building:${i + 1}`;
+    const cell = kind === 'extractor' ? { column: 5, row: 9 } : { column: 10 + i * 2, row: 12 };
     const entity: SimulationEntity = {
       id,
       kind: 'building',
       slot: i + 1,
       generation: 0,
       dirty: 0,
-      building: {
-        id,
-        buildingId: kind,
-        position,
-        footprint: { width: 1, depth: 1 },
-        rotation: 0,
-        cell: kind === 'extractor' ? { column: 3, row: 5 } : { column: 5 + i, row: 6 },
-      },
+      building: makeBuilding(definition, id, kind, cell, 0),
       machine: newMachine(kind, id, kind === 'extractor' ? 'scrap' : null),
     };
     entities.set(id, entity);
@@ -296,7 +288,9 @@ function fixture(kinds: readonly MachineKind[]) {
     resources.factory!.connections.push({
       id: `connection:${resources.nextEntityId++}`,
       from: machines[a].id,
+      fromPort: 'power',
       to: machines[b].id,
+      toPort: 'power',
     });
 
   const give = (item: string, n: number) =>
@@ -775,8 +769,8 @@ function realFactory(): Simulation {
     assert(transact(bag, [], [{ item, quantity: n }], OPENING_CONTENT));
   const sim = own(new Simulation(snapshot.definition, { snapshot }));
   for (const command of [
-    { type: 'factory-place', equipment: 'wind-turbine', cell: { column: 5, row: 4 }, rotation: 0 },
-    { type: 'factory-place', equipment: 'recycler', cell: { column: 4, row: 5 }, rotation: 0 },
+    { type: 'factory-place', equipment: 'wind-turbine', cell: { column: 8, row: 8 }, rotation: 0 },
+    { type: 'factory-place', equipment: 'recycler', cell: { column: 8, row: 12 }, rotation: 0 },
     { type: 'factory-connect', from: 'building-2', to: 'building-1' },
     {
       type: 'factory-transfer',
@@ -833,21 +827,14 @@ test('factory save validation rejects altered random results, duplicate graph ed
   assert.throws(() => preparePlayerSave(missing));
 });
 
-test('known M5 saves upgrade detached and reject invented new equipment in the historical namespace', () => {
-  const sim = own(new Simulation(worldFixture())),
-    snapshot = sim.capture();
+test('known pre-grid saves keep their envelope and fail with the new-game message', () => {
+  const snapshot = own(new Simulation(worldFixture())).capture();
+  snapshot.version = 3;
   snapshot.contentVersion = 'research-1';
   delete snapshot.resources.factory;
-  const before = structuredClone(snapshot),
-    upgraded = preparePlayerSave(durableWorld(snapshot));
-  assert.equal(upgraded.contentVersion, OPENING_CONTENT.version);
-  assert.deepEqual(snapshot, before);
-  assert.deepEqual(upgraded.physics, snapshot.physics);
-  snapshot.entities.find((e) => e.inventory)!.inventory!.slots[0] = {
-    item: 'recycler',
-    quantity: 1,
-  };
-  assert.throws(() => preparePlayerSave(snapshot));
+  const stored = durableWorld(snapshot);
+  assert.deepEqual(stored, snapshot);
+  assert.throws(() => preparePlayerSave(stored), /requires a new game/);
 });
 
 test('blocked manufactured output retains its result and history through the durable save boundary', () => {
@@ -918,16 +905,16 @@ test('extractor placement requires its live deposit and claims it atomically wit
     f.factory.command({
       type: 'factory-place',
       equipment: 'extractor',
-      cell: { column: 4, row: 4 },
+      cell: { column: 8, row: 8 },
       rotation: 0,
     }).reason,
-    'unavailable',
+    'deposit-required',
   );
   assert.equal(quantity(f.player.inventory!, 'extractor'), 2);
   const command = {
     type: 'factory-place',
     equipment: 'extractor',
-    cell: { column: 3, row: 5 },
+    cell: { column: 5, row: 9 },
     rotation: 0,
   } as const;
   assert(f.factory.command(command).accepted);
@@ -979,7 +966,7 @@ test('every machine recovers its complete paid solid value once, including space
       quantity: 1,
     }));
     f.player.inventory!.slots[0] = { item: equipment, quantity: 1 };
-    const cell = equipment === 'extractor' ? { column: 3, row: 5 } : { column: 4, row: 4 };
+    const cell = equipment === 'extractor' ? { column: 5, row: 9 } : { column: 8, row: 12 };
     assert(f.factory.command({ type: 'factory-place', equipment, cell, rotation: 0 }).accepted);
     assert.equal(f.player.inventory!.slots[0], null);
     const target = f.machines[0].id;
@@ -1036,19 +1023,19 @@ test('simultaneous native factory jobs, extraction and partial shared lab work c
   const player = snapshot.entities.find((e) => e.kind === 'player')!;
   player.opening!.fieldEnabled = false;
   const placements = [
-    ['wind-turbine', -1, -1],
-    ['solar-panel', -5, -1],
-    ['extractor', -3, 1],
-    ['recycler', -1, 3],
-    ['basic-fabricator', 1, 3],
-    ['medium-fabricator', 3, 3],
-    ['laboratory', 5, 3],
-    ['laboratory', 7, 3],
+    ['wind-turbine', 8, 7],
+    ['solar-panel', 4, 7],
+    ['extractor', 5, 9],
+    ['recycler', 9, 13],
+    ['basic-fabricator', 12, 13],
+    ['medium-fabricator', 14, 13],
+    ['laboratory', 16, 9],
+    ['laboratory', 13, 16],
   ] as const;
-  placements.forEach(([kind, x, z], i) => {
-    const id = `building-${i + 1}`,
-      position = { x, y: 0, z },
-      machine = newMachine(kind, id, kind === 'extractor' ? 'scrap' : null);
+  placements.forEach(([kind, column, row], i) => {
+    const id = 'building-' + (i + 1);
+    const building = makeBuilding(snapshot.definition, id, kind, { column, row }, 0);
+    const machine = newMachine(kind, id, kind === 'extractor' ? 'scrap' : null);
     if (kind === 'recycler')
       transact(machine.input, [], [{ item: 'scrap', quantity: 80 }], OPENING_CONTENT);
     if (kind === 'basic-fabricator') {
@@ -1072,23 +1059,17 @@ test('simultaneous native factory jobs, extraction and partial shared lab work c
     snapshot.entities.push({
       id,
       kind: 'building',
-      transform: { position, facing: 0, moving: false, sprinting: false },
-      building: {
-        id,
-        buildingId: kind,
-        position,
-        cell: { column: (x + 9) / 2, row: (z + 9) / 2 },
-        rotation: 0,
-        footprint: { width: 1, depth: 1 },
-        collision: { shape: 'box', width: 1.2, depth: 1.2, height: 1.5 },
-      },
+      transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+      building,
       machine,
     });
     if (i)
       snapshot.resources.factory!.connections.push({
         id: `connection-${i + 20}`,
         from: 'building-1',
+        fromPort: 'power',
         to: id,
+        toPort: 'power',
       });
   });
   rebuildPhysics(snapshot);
@@ -1130,8 +1111,14 @@ test('manual salvage wins the final scrap unit before an extractor commits in th
   player.transform!.position = { x: -1, y: 0, z: 1 };
   player.opening!.fieldEnabled = false;
   player.opening!.salvage = { target: deposit.id, remaining: 0.05 };
-  const position = { ...deposit.transform!.position },
-    machine = newMachine('extractor', 'building-1', deposit.id);
+  const building = makeBuilding(
+    snapshot.definition,
+    'building-1',
+    'extractor',
+    { column: 5, row: 9 },
+    0,
+  );
+  const machine = newMachine('extractor', 'building-1', deposit.id);
   machine.job = {
     recipe: 'extract-scrap',
     remaining: 0,
@@ -1142,16 +1129,8 @@ test('manual salvage wins the final scrap unit before an extractor commits in th
   snapshot.entities.push({
     id: 'building-1',
     kind: 'building',
-    transform: { position: { ...position }, facing: 0, moving: false, sprinting: false },
-    building: {
-      id: 'building-1',
-      buildingId: 'extractor',
-      position,
-      cell: { column: 3, row: 5 },
-      rotation: 0,
-      footprint: { width: 1, depth: 1 },
-      collision: { shape: 'box', width: 1.2, depth: 1.2, height: 1.5 },
-    },
+    transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+    building,
     machine,
   });
   rebuildPhysics(snapshot);
