@@ -317,6 +317,61 @@ function fixture(kinds: readonly MachineKind[]) {
   return { factory, context, resources, player, machines, entities, connect, give, feed, tick };
 }
 
+test('opening line evidence follows delivered extractor scrap through recycler work and outages', () => {
+  for (const scenario of ['manual', 'connected', 'broken', 'solar-night'] as const) {
+    const { machines, factory, resources, connect, feed, tick } = fixture([
+      scenario === 'solar-night' ? 'solar-panel' : 'wind-turbine',
+      'extractor',
+      'recycler',
+    ]);
+    const [, extractor, recycler] = machines;
+
+    const layout = (aligned: boolean) => {
+      extractor.building = makeBuilding(
+        worldFixture(),
+        extractor.id,
+        'extractor',
+        { column: 5, row: 5 },
+        0,
+      );
+      recycler.building = makeBuilding(
+        worldFixture(),
+        recycler.id,
+        'recycler',
+        { column: aligned ? 5 : 10, row: 8 },
+        0,
+      );
+    };
+
+    layout(scenario !== 'manual');
+    connect(0, 1);
+    connect(0, 2);
+    if (scenario === 'manual') feed(2, 'scrap', 8);
+    if (scenario === 'solar-night') {
+      resources.tick = 3000;
+      tick(30);
+      assert.equal(extractor.machine!.status, 'no-power');
+      assert(!factory.summary(true).opening!.extractedScrap);
+      resources.tick = 4800;
+    }
+    if (scenario === 'broken') {
+      for (let n = 0; n < 240 && !recycler.machine!.job; n++) tick();
+      assert(recycler.machine!.job);
+      assert(factory.summary(true).opening!.deliveredScrap);
+      layout(false);
+    }
+    tick(450);
+    assert(recycler.machine!.output.slots.some(Boolean), scenario);
+    const evidence = factory.summary(true).opening!;
+    assert(evidence.extractedScrap);
+    assert.equal(evidence.deliveredScrap, scenario !== 'manual');
+    assert.equal(
+      evidence.recycledDeliveredScrap,
+      scenario === 'connected' || scenario === 'solar-night',
+    );
+  }
+});
+
 test('equipment catalogue bootstraps paid assemblies and every random outcome conserves value', () => {
   validateOpeningCatalogue();
   assert.equal(OPENING_RECIPES.filter((r) => r.id.startsWith('assemble-')).length, 20);
@@ -751,7 +806,7 @@ test('Basic/Medium enforce arity and locked recipes; active work cannot be reint
 });
 
 function realFactory(): Simulation {
-  const initial = own(new Simulation(worldFixture())),
+  const initial = own(new Simulation(worldFixture(), { contentVersion: OPENING_CONTENT.version })),
     snapshot = initial.capture();
   for (const t of OPENING_TECHNOLOGIES)
     snapshot.resources.research[t.id] = {
@@ -828,7 +883,9 @@ test('factory save validation rejects altered random results, duplicate graph ed
 });
 
 test('known pre-grid saves keep their envelope and fail with the new-game message', () => {
-  const snapshot = own(new Simulation(worldFixture())).capture();
+  const snapshot = own(
+    new Simulation(worldFixture(), { contentVersion: OPENING_CONTENT.version }),
+  ).capture();
   snapshot.version = 3;
   snapshot.contentVersion = 'research-1';
   delete snapshot.resources.factory;
@@ -1008,7 +1065,7 @@ test('finished blocked output is credited in its bounded pending buffer once, su
 
 test('simultaneous native factory jobs, extraction and partial shared lab work continue identically after durable restore', async () => {
   const { rebuildPhysics } = await import('../../tools/testing/rebuild-physics');
-  const initial = own(new Simulation(worldFixture())),
+  const initial = own(new Simulation(worldFixture(), { contentVersion: OPENING_CONTENT.version })),
     snapshot = initial.capture();
   for (const t of OPENING_TECHNOLOGIES.filter((t) => t.id !== 'sorting-logistics'))
     snapshot.resources.research[t.id] = {
@@ -1096,7 +1153,7 @@ test('simultaneous native factory jobs, extraction and partial shared lab work c
 
 test('manual salvage wins the final scrap unit before an extractor commits in the same native tick', async () => {
   const { rebuildPhysics } = await import('../../tools/testing/rebuild-physics');
-  const initial = own(new Simulation(worldFixture())),
+  const initial = own(new Simulation(worldFixture(), { contentVersion: OPENING_CONTENT.version })),
     snapshot = initial.capture(),
     player = snapshot.entities.find((e) => e.kind === 'player')!,
     deposit = snapshot.entities.find((e) => e.id === 'scrap')!;

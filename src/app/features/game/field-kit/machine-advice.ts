@@ -1,4 +1,4 @@
-import { OPENING_TECHNOLOGIES } from '@content/opening';
+import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
 
@@ -87,7 +87,9 @@ export function machineAdvice(
       return MACHINE_ADVICE.scrubber;
     case 'laboratory': {
       const opening = world?.opening;
-      const technology = OPENING_TECHNOLOGIES.find((t) => t.id === opening?.state.researchQueue[0]);
+      const technology = (
+        openingCatalogue(opening?.contentVersion) ?? LEGACY_OPENING
+      ).technologies.find((t) => t.id === opening?.state.researchQueue[0]);
       if (!technology || opening?.ledgers[technology.id]?.unlocked) return MACHINE_ADVICE.labQueue;
       if (!technology.requires.every((id) => opening?.ledgers[id]?.unlocked))
         return MACHINE_ADVICE.labPrerequisites;

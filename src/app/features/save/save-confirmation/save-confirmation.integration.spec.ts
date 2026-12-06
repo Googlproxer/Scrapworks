@@ -10,7 +10,7 @@ import { InlineSimulationPort } from '../../../../../tools/testing/inline-simula
 import { worldFixture } from '../../../../../tests/support/world-fixture';
 import { saveFixture } from '../../../../../tests/support/save-fixture';
 import { Simulation } from '@simulation/ecs-runtime';
-import { OPENING_TECHNOLOGIES } from '@content/opening';
+import { REVISED_OPENING } from '@content/opening';
 import { MemorySaveRepository } from '../../../../persistence/memory-save-repository';
 import { GameRuntimeService } from '../../game/game-runtime.service';
 import { GAME_CLIENT_LOADER } from '../../game/game-client-factory';
@@ -45,7 +45,7 @@ describe('Controller save confirmation integration', () => {
     const initial = new Simulation(definition);
     const seed = initial.capture();
     initial.dispose();
-    for (const technology of OPENING_TECHNOLOGIES)
+    for (const technology of REVISED_OPENING.technologies)
       seed.resources.research[technology.id] = {
         unlocked: true,
         work: technology.seconds,

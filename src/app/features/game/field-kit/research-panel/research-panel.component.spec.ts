@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import axe from 'axe-core';
-import { OPENING_TECHNOLOGIES } from '@content/opening';
+import { REVISED_OPENING } from '@content/opening';
 import { Simulation } from '@simulation/simulation';
 import { editableView } from '../../../../../testing/editable-view';
 import { GameRuntimeService } from '../../game-runtime.service';
@@ -43,7 +43,9 @@ describe('Technology tree', () => {
     expect(initial.width).toBeGreaterThan(root.clientWidth * 0.65);
     expect(initial.height).toBeGreaterThan(root.clientHeight * 0.7);
     const queued = editableView(world());
-    queued.opening!.state.researchQueue = OPENING_TECHNOLOGIES.map((technology) => technology.id);
+    queued.opening!.state.researchQueue = REVISED_OPENING.technologies.map(
+      (technology) => technology.id,
+    );
     world.set(queued);
     await fixture.whenStable();
     expect(viewport.getBoundingClientRect().height).toBe(initial.height);
@@ -157,11 +159,13 @@ describe('Technology tree', () => {
   it('renders every prerequisite, selects locked tech and gates queuing independently of inputs/history', async () => {
     const { fixture, root, world, command } = setup();
     await fixture.whenStable();
-    expect(root.querySelectorAll('[data-technology]')).toHaveLength(OPENING_TECHNOLOGIES.length);
-    expect(root.querySelectorAll('[data-prerequisite]')).toHaveLength(
-      OPENING_TECHNOLOGIES.reduce((n, technology) => n + technology.requires.length, 0),
+    expect(root.querySelectorAll('[data-technology]')).toHaveLength(
+      REVISED_OPENING.technologies.length,
     );
-    for (const technology of OPENING_TECHNOLOGIES)
+    expect(root.querySelectorAll('[data-prerequisite]')).toHaveLength(
+      REVISED_OPENING.technologies.reduce((n, technology) => n + technology.requires.length, 0),
+    );
+    for (const technology of REVISED_OPENING.technologies)
       for (const prerequisite of technology.requires)
         expect(
           root.querySelector(

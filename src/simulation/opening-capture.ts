@@ -1,9 +1,4 @@
-import {
-  OPENING_CONTENT,
-  OPENING_RECIPES,
-  OPENING_TECHNOLOGIES,
-  chargeCapacity,
-} from '@content/opening';
+import { chargeCapacity, personalWorkSeconds, type OpeningCatalogue } from '@content/opening';
 import type { OpeningData } from '@contracts/opening';
 import type { InventoryData } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
@@ -18,6 +13,7 @@ export function assertOpening(
   value: unknown,
   bag: InventoryData,
   tool: string | null,
+  { content, recipes, technologies }: OpeningCatalogue,
 ): asserts value is OpeningData {
   const record = (v: unknown, keys?: readonly string[]): Record<string, unknown> => {
     check(!!v && typeof v === 'object' && !Array.isArray(v), 'Invalid opening record');
@@ -50,7 +46,7 @@ export function assertOpening(
       const s = record(item, ['item', 'quantity']);
       check(
         typeof s['item'] === 'string' &&
-          Object.hasOwn(OPENING_CONTENT.items, s['item']) &&
+          Object.hasOwn(content.items, s['item']) &&
           number(s['quantity'], true) > 0,
         'Invalid opening buffer item',
       );
@@ -63,8 +59,11 @@ export function assertOpening(
       typeof job['id'] === 'string' && job['id'].length > 0 && job['id'].length < 256,
       'Invalid opening job identity',
     );
-    const recipe = OPENING_RECIPES.find((entry) => entry.id === job['recipe']);
-    check(recipe && number(job['remaining']) <= recipe.seconds, 'Invalid opening work');
+    const recipe = recipes.find((entry) => entry.id === job['recipe']);
+    check(
+      recipe && number(job['remaining']) <= personalWorkSeconds(recipe),
+      'Invalid opening work',
+    );
     return recipe;
   };
 
@@ -95,11 +94,9 @@ export function assertOpening(
     check(typeof state[key] === 'boolean', 'Invalid opening flag');
   check(
     Array.isArray(state['researchQueue']) &&
-      state['researchQueue'].length <= OPENING_TECHNOLOGIES.length &&
+      state['researchQueue'].length <= technologies.length &&
       new Set(state['researchQueue']).size === state['researchQueue'].length &&
-      state['researchQueue'].every((id) =>
-        OPENING_TECHNOLOGIES.some((technology) => technology.id === id),
-      ),
+      state['researchQueue'].every((id) => technologies.some((technology) => technology.id === id)),
     'Invalid research queue',
   );
   if (state['salvage'] !== null) {
@@ -119,13 +116,13 @@ export function assertOpening(
       sameData(job['inputs'], recipe.inputs) &&
         number(job['unitsLeft'], true) > 0 &&
         Number(job['unitsLeft']) <=
-          (recipe.outputs[0] ? OPENING_CONTENT.items[recipe.outputs[0].item].stackLimit : 1) &&
+          (recipe.outputs[0] ? content.items[recipe.outputs[0].item].stackLimit : 1) &&
         state['handcraftVisible'],
       'Invalid handcraft ownership',
     );
     check(
-      planTransaction(bag, [], recipe.inputs, OPENING_CONTENT) &&
-        planTransaction(bag, [], handcraftBagOutput(recipe, tool), OPENING_CONTENT),
+      planTransaction(bag, [], recipe.inputs, content) &&
+        planTransaction(bag, [], handcraftBagOutput(recipe, tool), content),
       'Unprotected handcraft capacity',
     );
   }
@@ -171,11 +168,11 @@ export function assertOpening(
   stacks(mini['output']);
   if (mini['request'] !== null) {
     const request = record(mini['request'], ['recipe', 'left']);
-    const recipe = OPENING_RECIPES.find((entry) => entry.id === request['recipe']);
+    const recipe = recipes.find((entry) => entry.id === request['recipe']);
     check(
       recipe?.minifab &&
         number(request['left'], true) > 0 &&
-        Number(request['left']) <= OPENING_CONTENT.items[recipe.outputs[0].item].stackLimit,
+        Number(request['left']) <= content.items[recipe.outputs[0].item].stackLimit,
       'Invalid MiniFab request',
     );
   }
@@ -196,7 +193,7 @@ export function assertOpening(
   }
   check(
     mini['outputRecipe'] === null ||
-      OPENING_RECIPES.some((recipe) => recipe.minifab && recipe.id === mini['outputRecipe']),
+      recipes.some((recipe) => recipe.minifab && recipe.id === mini['outputRecipe']),
     'Invalid MiniFab output identity',
   );
   check(
@@ -213,9 +210,11 @@ export function assertOpening(
   for (const item of input) {
     const maximum = Math.max(
       0,
-      ...OPENING_RECIPES.filter((recipe) => recipe.minifab).flatMap((recipe) =>
-        recipe.inputs.filter((entry) => entry.item === item.item).map((entry) => entry.quantity),
-      ),
+      ...recipes
+        .filter((recipe) => recipe.minifab)
+        .flatMap((recipe) =>
+          recipe.inputs.filter((entry) => entry.item === item.item).map((entry) => entry.quantity),
+        ),
     );
     check(
       input
@@ -224,7 +223,7 @@ export function assertOpening(
       'Overfull MiniFab input',
     );
   }
-  const outputRecipe = OPENING_RECIPES.find((recipe) => recipe.id === mini['outputRecipe']);
+  const outputRecipe = recipes.find((recipe) => recipe.id === mini['outputRecipe']);
   check((output.length === 0) === (mini['outputRecipe'] === null), 'Invalid held output identity');
   for (const item of output)
     check(

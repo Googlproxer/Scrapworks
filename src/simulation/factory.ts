@@ -1,17 +1,19 @@
-import { EQUIPMENT_BLUEPRINTS, canFabricate, RESEARCH_LAB_RULES } from '@content/first-factory';
+import { canFabricate, RESEARCH_LAB_RULES } from '@content/first-factory';
 import {
   FACTORY_SETTINGS as settings,
   MACHINES,
   RECYCLER_OUTCOMES,
   isPlaceable,
 } from '@content/factory';
-import {
-  OPENING_CONTENT,
-  OPENING_RECIPES,
-  OPENING_SETTINGS,
-  OPENING_TECHNOLOGIES,
-} from '@content/opening';
-import type { FactoryCommand, FactorySummary, MachineData, MachineKind } from '@contracts/factory';
+import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
+import type {
+  FactoryCommand,
+  FactoryJob,
+  FactorySummary,
+  MachineData,
+  MachineKind,
+  OpeningMachineSummary,
+} from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
 import type { ItemStack, WorldResources } from '@contracts/simulation';
 import type { CommandResult, WorldDefinition } from '@contracts/world';
@@ -91,15 +93,75 @@ export class FactorySystem {
   private energyUsed = 0;
   private available = 0;
   private requested = 0;
+  private extractedScrap = false;
+  private collectedExtractorOutput = false;
+  private deliveredScrap = false;
+  private recycledDeliveredScrap = false;
+  private collectedRecyclerOutput = false;
+  private extractor?: SimulationEntity;
+  private recycler?: SimulationEntity;
+  private readonly deliveredBySource = new WeakMap<MachineData, Map<string, number>>();
+  private readonly recyclerJobSources = new WeakMap<FactoryJob, readonly string[]>();
 
   public constructor(private readonly context: FactoryContext) {
     this.construction = new ConstructionIndex(
       context.definition,
       [...context.machines].flatMap((entity) => (entity.building ? [entity.building] : [])),
     );
-    this.transport = new TransportSystem(context);
+    this.transport = new TransportSystem(context, (entity, source) => {
+      this.extractedScrap = this.deliveredScrap = true;
+      if (this.recycledDeliveredScrap) return;
+      const machine = entity.machine!;
+      const amounts = this.deliveredBySource.get(machine) ?? new Map<string, number>();
+      amounts.set(source, (amounts.get(source) ?? 0) + 1);
+      this.deliveredBySource.set(machine, amounts);
+    });
     this.environment = new EnvironmentSystem(context);
     this.energy = new EnergySystem(context, this.environment);
+    this.openingMachines(this.list());
+  }
+
+  private openingMachines(machines: readonly SimulationEntity[]): void {
+    this.extractor = machines.find(
+      (entity) =>
+        entity.building!.buildingId === 'extractor' &&
+        this.context.get(entity.machine!.deposit!)?.deposit?.kind === 'scrap',
+    );
+    this.recycler = machines.find((entity) => entity.building!.buildingId === 'recycler');
+  }
+
+  private forgetWithdrawnScrap(machine: MachineData, count: number): void {
+    const amounts = this.deliveredBySource.get(machine);
+    for (const [origin, amount] of amounts ?? []) {
+      // Slots merge identical items. Keep only the quantity guaranteed to remain.
+      if (amount <= count) amounts!.delete(origin);
+      else amounts!.set(origin, amount - count);
+    }
+  }
+
+  private connectedExtractor(recycler: string, origins: readonly string[]): boolean {
+    if (!origins.length) return false;
+    const upstream = new Map<string, string[]>();
+    for (const edge of this.state.transport?.connections ?? []) {
+      const feeds = upstream.get(edge.to) ?? [];
+      feeds.push(edge.from);
+      upstream.set(edge.to, feeds);
+    }
+    const seen = new Set([recycler]);
+    const visit = [recycler];
+    for (const target of visit) {
+      for (const source of upstream.get(target) ?? []) {
+        if (origins.includes(source)) return true;
+        if (seen.has(source) || !this.context.get(source)?.transport) continue;
+        seen.add(source);
+        visit.push(source);
+      }
+    }
+    return false;
+  }
+
+  private get catalogue() {
+    return this.context.catalogue ?? LEGACY_OPENING;
   }
 
   private get bag() {
@@ -150,7 +212,7 @@ export class FactorySystem {
       });
     }
     if (command.type === 'factory-place') {
-      const blueprint = EQUIPMENT_BLUEPRINTS.find((b) => b.id === command.equipment)!;
+      const blueprint = this.catalogue.blueprints.find((b) => b.id === command.equipment)!;
       if (!resources.research[blueprint.technology]?.unlocked) return result('locked');
       const liveDeposits = new Set(
         this.context
@@ -167,7 +229,9 @@ export class FactorySystem {
         (id) => liveDeposits.has(id),
       );
       if (!placement.valid) return result(placement.reason);
-      if (!transact(this.bag, [{ item: command.equipment, quantity: 1 }], [], OPENING_CONTENT))
+      if (
+        !transact(this.bag, [{ item: command.equipment, quantity: 1 }], [], this.catalogue.content)
+      )
         return result('missing-input');
       const id = this.context.allocateId('building');
       const belt =
@@ -223,7 +287,9 @@ export class FactorySystem {
       if (!validation.valid)
         return result(validation.reason === 'already-connected' ? 'busy' : 'out-of-reach');
       if (!resources.research['electrical-engineering']?.unlocked) return result('locked');
-      if (!transact(this.bag, [{ item: 'power-connection', quantity: 1 }], [], OPENING_CONTENT))
+      if (
+        !transact(this.bag, [{ item: 'power-connection', quantity: 1 }], [], this.catalogue.content)
+      )
         return result('missing-input');
       this.state.connections.push({
         id: this.context.allocateId('connection'),
@@ -243,8 +309,13 @@ export class FactorySystem {
         !transact(
           this.bag,
           [],
-          [{ item: 'scrap', quantity: OPENING_CONTENT.items['power-connection'].solidValue }],
-          OPENING_CONTENT,
+          [
+            {
+              item: 'scrap',
+              quantity: this.catalogue.content.items['power-connection'].solidValue,
+            },
+          ],
+          this.catalogue.content,
         )
       )
         return result('capacity');
@@ -260,11 +331,11 @@ export class FactorySystem {
             [
               {
                 item: 'scrap',
-                quantity: OPENING_CONTENT.items[target.building!.buildingId].solidValue,
+                quantity: this.catalogue.content.items[target.building!.buildingId].solidValue,
               },
               ...target.transport.units.map((u) => ({ item: u.item, quantity: 1 })),
             ],
-            OPENING_CONTENT,
+            this.catalogue.content,
           )
         )
           return result('capacity');
@@ -280,7 +351,7 @@ export class FactorySystem {
       const machine = target.machine,
         kind = target.building!.buildingId as MachineKind;
       if (command.type === 'factory-configure') {
-        const recipe = OPENING_RECIPES.find((r) => r.id === command.recipe);
+        const recipe = this.catalogue.recipes.find((r) => r.id === command.recipe);
         const tier =
           kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
         if (
@@ -300,41 +371,51 @@ export class FactorySystem {
       } else if (command.type === 'factory-collect-output') {
         const contents = stacks(machine.output);
         if (!contents.length) return result('missing-input');
-        const bag = planTransaction(this.bag, [], contents, OPENING_CONTENT);
+        const bag = planTransaction(this.bag, [], contents, this.catalogue.content);
         if (!bag) return result('capacity');
         this.bag.slots = bag;
         machine.output.slots = machine.output.slots.map(() => null);
+        if (kind === 'extractor' && contents.some(({ item }) => item === 'scrap'))
+          this.collectedExtractorOutput = true;
+        if (kind === 'recycler' && this.recycledDeliveredScrap) this.collectedRecyclerOutput = true;
       } else if (command.type === 'factory-transfer') {
-        if (!Object.hasOwn(OPENING_CONTENT.items, command.item)) return result('invalid-request');
+        if (!Object.hasOwn(this.catalogue.content.items, command.item))
+          return result('invalid-request');
         const buffer = machine[command.buffer],
           bundle = [{ item: command.item, quantity: command.quantity }];
         if (command.direction === 'load') {
           if (
             command.buffer !== 'input' ||
-            !machineMaterials(kind, machine.recipe).input.includes(command.item)
+            !machineMaterials(kind, machine.recipe, this.catalogue).input.includes(command.item)
           )
             return result('invalid-request');
-          const bag = planTransaction(this.bag, bundle, [], OPENING_CONTENT);
-          const dest = planTransaction(buffer, [], bundle, OPENING_CONTENT);
+          const bag = planTransaction(this.bag, bundle, [], this.catalogue.content);
+          const dest = planTransaction(buffer, [], bundle, this.catalogue.content);
           if (!bag) return result('missing-input');
           if (!dest) return result('capacity');
           this.bag.slots = bag;
           buffer.slots = dest;
         } else {
-          const source = planTransaction(buffer, bundle, [], OPENING_CONTENT),
-            bag = planTransaction(this.bag, [], bundle, OPENING_CONTENT);
+          const source = planTransaction(buffer, bundle, [], this.catalogue.content),
+            bag = planTransaction(this.bag, [], bundle, this.catalogue.content);
           if (!source) return result('missing-input');
           if (!bag) return result('capacity');
           buffer.slots = source;
           this.bag.slots = bag;
+          if (kind === 'recycler' && command.buffer === 'input' && command.item === 'scrap')
+            this.forgetWithdrawnScrap(machine, command.quantity);
+          if (kind === 'extractor' && command.buffer === 'output' && command.item === 'scrap')
+            this.collectedExtractorOutput = true;
+          if (kind === 'recycler' && command.buffer === 'output' && this.recycledDeliveredScrap)
+            this.collectedRecyclerOutput = true;
         }
       } else {
         const edges = this.state.connections.filter(
           (c) => c.from === target.id || c.to === target.id,
         );
         const material =
-          OPENING_CONTENT.items[kind].solidValue +
-          edges.length * OPENING_CONTENT.items['power-connection'].solidValue;
+          this.catalogue.content.items[kind].solidValue +
+          edges.length * this.catalogue.content.items['power-connection'].solidValue;
         // Extraction's prospective result still belongs to its deposit until the output commit.
         const contents = [
           ...stacks(machine.input),
@@ -350,7 +431,7 @@ export class FactorySystem {
             this.bag,
             [],
             [{ item: 'scrap', quantity: material }, ...contents],
-            OPENING_CONTENT,
+            this.catalogue.content,
           )
         )
           return result('capacity');
@@ -369,7 +450,9 @@ export class FactorySystem {
 
   private labReady(machine: MachineData): boolean {
     const { resources, player } = this.context;
-    const technology = OPENING_TECHNOLOGIES.find((t) => t.id === player.opening!.researchQueue[0]);
+    const technology = this.catalogue.technologies.find(
+      (t) => t.id === player.opening!.researchQueue[0],
+    );
     if (
       !technology ||
       resources.research[technology.id]?.unlocked ||
@@ -392,6 +475,7 @@ export class FactorySystem {
     this.environment.begin(delta);
     this.energyUsed = this.available = this.requested = 0;
     const machines = this.list();
+    this.openingMachines(machines);
     const parents = new Map(machines.map((e) => [e.id, e.id]));
 
     const root = (id: string): string => {
@@ -511,12 +595,13 @@ export class FactorySystem {
             seconds: settings.recyclerSeconds,
             inputs: [{ item: 'scrap', quantity: settings.recyclerInput }],
           }
-        : OPENING_RECIPES.find((r) => r.id === machine.recipe);
+        : this.catalogue.recipes.find((r) => r.id === machine.recipe);
     if (!recipe || !recipe.inputs.every((s) => quantity(machine.input, s.item) >= s.quantity)) {
       machine.status = 'missing-input';
       return false;
     }
-    if (!transact(machine.input, recipe.inputs, [], OPENING_CONTENT)) return false;
+    const recyclerStock = kind === 'recycler' ? quantity(machine.input, 'scrap') : 0;
+    if (!transact(machine.input, recipe.inputs, [], this.catalogue.content)) return false;
     machine.job = {
       recipe: recipe.id,
       remaining: recipe.seconds,
@@ -525,8 +610,16 @@ export class FactorySystem {
       outputs:
         kind === 'recycler'
           ? nextOutcome(machine)
-          : OPENING_RECIPES.find((r) => r.id === recipe.id)!.outputs.map((s) => ({ ...s })),
+          : this.catalogue.recipes.find((r) => r.id === recipe.id)!.outputs.map((s) => ({ ...s })),
     };
+    if (kind === 'recycler' && !this.recycledDeliveredScrap) {
+      const leftover = recyclerStock - settings.recyclerInput;
+      const provenSources = [...(this.deliveredBySource.get(machine) ?? [])]
+        .filter(([, amount]) => amount > leftover)
+        .map(([source]) => source);
+      if (provenSources.length) this.recyclerJobSources.set(machine.job, provenSources);
+      this.forgetWithdrawnScrap(machine, settings.recyclerInput);
+    }
     return true;
   }
 
@@ -544,9 +637,10 @@ export class FactorySystem {
       }
       job.outputs = [{ item: deposit!.deposit!.kind, quantity: count }];
     }
-    if (!transact(machine.output, [], job.outputs, OPENING_CONTENT)) return false;
+    if (!transact(machine.output, [], job.outputs, this.catalogue.content)) return false;
     for (const stack of job.outputs) {
       if (extraction) {
+        if (stack.item === 'scrap') this.extractedScrap = true;
         deposit!.deposit!.quantity -= stack.quantity;
         this.context.resources.extractionTotals[stack.item] =
           (this.context.resources.extractionTotals[stack.item] ?? 0) + stack.quantity;
@@ -563,16 +657,32 @@ export class FactorySystem {
     if (job.outputCommitted) return;
     // The one-operation pending buffer owns finished output even when the main buffer is full.
     job.outputCommitted = true;
+    if (this.connectedExtractor(entity.id, this.recyclerJobSources.get(job) ?? []))
+      this.recycledDeliveredScrap = true;
     for (const stack of job.outputs)
       if (stack.item !== 'scrap')
         this.context.resources.productionTotals[stack.item] =
           (this.context.resources.productionTotals[stack.item] ?? 0) + stack.quantity;
   }
 
-  public summary(): FactorySummary {
+  public summary(includeOpening = false): FactorySummary {
     const factors = weatherFactors(this.environment.state.weather, this.context.resources.tick);
     const used = this.energyUsed / 0.05;
     return {
+      ...(includeOpening
+        ? {
+            opening: {
+              extractedScrap: this.extractedScrap,
+              collectedExtractorOutput: this.collectedExtractorOutput,
+              deliveredScrap: this.deliveredScrap,
+              recycledDeliveredScrap: this.recycledDeliveredScrap,
+              collectedRecyclerOutput: this.collectedRecyclerOutput,
+              resumedWorkingLine: this.resumedWorkingLine(),
+              extractor: this.openingMachine(this.extractor),
+              recycler: this.openingMachine(this.recycler),
+            },
+          }
+        : {}),
       environment: this.environment.summary(),
       transport: this.transport.summary(),
       ...factors,
@@ -582,6 +692,32 @@ export class FactorySystem {
       curtailed: Math.max(0, this.environment.renewableAvailable - this.environment.renewableUsed),
       connections: this.state.connections.map((c) => ({ ...c })),
     };
+  }
+
+  private openingMachine(entity: SimulationEntity | undefined): OpeningMachineSummary | null {
+    if (!entity) return null;
+    const machine = entity.machine!;
+    return {
+      id: entity.id,
+      status: machine.status,
+      requested: machine.requested,
+      allocated: machine.allocated,
+      hasOutput: machine.output.slots.some(Boolean) || !!machine.job?.outputCommitted,
+    };
+  }
+
+  private resumedWorkingLine(): boolean {
+    const extractor = this.extractor;
+    const recycler = this.recycler;
+    if (!this.context.resumed || this.recycledDeliveredScrap || !extractor || !recycler)
+      return false;
+    const machine = recycler.machine!;
+    const processed =
+      machine.output.slots.some(Boolean) ||
+      machine.job?.outputCommitted ||
+      machine.random.cursor > 1 ||
+      (machine.random.cursor > 0 && !machine.job);
+    return !!processed && this.connectedExtractor(recycler.id, [extractor.id]);
   }
 
   public finishStep(delta: number): void {

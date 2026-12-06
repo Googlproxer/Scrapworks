@@ -1,6 +1,6 @@
 import type { EquipmentId, MachineKind } from '../contracts/factory';
 import type { OpeningRecipe } from './opening';
-import { EQUIPMENT_BLUEPRINTS } from './first-factory';
+import { EQUIPMENT_BLUEPRINTS, type EquipmentBlueprint } from './first-factory';
 import { isTransportKind } from './transport';
 import { UTILITIES } from './environment';
 import type { UtilityKind } from '../contracts/environment';
@@ -62,16 +62,20 @@ const values: Readonly<Record<string, number>> = {
 
 const pieceYield = (id: string): number => (id === 'conveyor' || id === 'pipe' ? 2 : 1);
 
-export const EQUIPMENT_ITEMS = Object.fromEntries(
-  EQUIPMENT_BLUEPRINTS.map((b) => [
-    b.id,
-    {
-      stackLimit: pieceYield(b.id) === 2 ? 40 : b.id === 'power-connection' ? 20 : 5,
-      solidValue:
-        b.inputs.reduce((sum, s) => sum + values[s.item] * s.quantity, 0) / pieceYield(b.id),
-    },
-  ]),
-);
+export function equipmentItems(blueprints: readonly EquipmentBlueprint[]) {
+  return Object.fromEntries(
+    blueprints.map((b) => [
+      b.id,
+      {
+        stackLimit: pieceYield(b.id) === 2 ? 40 : b.id === 'power-connection' ? 20 : 5,
+        solidValue:
+          b.inputs.reduce((sum, s) => sum + values[s.item] * s.quantity, 0) / pieceYield(b.id),
+      },
+    ]),
+  );
+}
+
+export const EQUIPMENT_ITEMS = equipmentItems(EQUIPMENT_BLUEPRINTS);
 
 export const EQUIPMENT_RECIPES: readonly OpeningRecipe[] = EQUIPMENT_BLUEPRINTS.map((b) => ({
   id: `assemble-${b.id}`,

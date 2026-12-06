@@ -1,81 +1,426 @@
 import type { WorldView } from '@contracts/world';
+import type { OpeningMachineSummary } from '@contracts/factory';
+import { ITEM_NAMES, OPENING_SETTINGS } from '@content/opening';
+import { catalogueFor, type MaterialGoal, type OpeningDestination } from './opening-plan';
+import { activeResearchStatus } from './research-status';
 
-export const GUIDE_STEPS = [
-  [
-    'movement',
-    'Find your footing',
-    'Move with your movement controls. Approach the scrap deposit; salvage works within two metres.',
-  ],
-  [
-    'tools',
-    'Research your first tool',
-    'Collect four scrap, then queue Improvised tools in Research. Gather more while field work runs. Research unlocks the recipe; handcraft a scrap prybar to equip it.',
-  ],
-  [
-    'materials',
-    'Recover useful materials',
-    'Research Material recovery, then Mechanical and Electrical assembly. Handcraft plates, wire and both parts. Research payments consume stock; keep materials for the equipment itself.',
-  ],
-  [
-    'minifab',
-    'Build your Mini Fabricator',
-    'Research Mini fabrication, then hand-assemble the MiniFab from plates, wire and both parts. Request a final item in Inventory & Crafting; compatible precursors are made for you. It works without power while you explore.',
-  ],
-  [
-    'industry',
-    'Build a renewable workshop',
-    'Research solar/wind power, recycling, fabrication and laboratories. Craft the equipment, assign it under Equipable, choose its toolbar slot and press B to build. Connect crafted power cables with two clicks; click the first endpoint again to cancel. Interact with a nearby machine using E / click to configure it and transfer materials.',
-  ],
-  [
-    'transport',
-    'Connect your production',
-    'Research Sorting and conveyors to build belts and sorters. Aim each new belt’s output arrow. A feeding belt forms a corner automatically. Assign sorter filters for plates, wire and returned scrap. Transport needs no power.',
-  ],
-  [
-    'water',
-    'Bring water to the land',
-    'Research Energy storage and Water treatment, then Greenhouse restoration. Place a pump at the lake edge, treatment and a tank. Interact with utility machines to connect facing water ports, then supply powered greenhouses with clean water.',
-  ],
-  [
-    'restoration',
-    'Restore every land and water cell',
-    'Supply greenhouses with clean piped water and renewable power. Health persists and spreads as nearby cells fill. Inspect health and weather in Factory. Batteries cover shortages; coal is optional. Restore all 400 cells to 100%; there is no game over.',
-  ],
-  [
-    'complete',
-    'Restoration checkpoint complete',
-    'Every land and water cell reached full health. Keep playing: experiment with optional coal and mitigation, recover from pollution, or refine the factory. Completion stays earned even if health later falls.',
-  ],
-] as const;
+export interface GuideObjective {
+  readonly title: string;
+  readonly instruction: string;
+  readonly reason?: string;
+  readonly action?: OpeningDestination;
+  readonly goal?: MaterialGoal;
+}
 
-/** View-derived guidance only. No tutorial flags, payments or gameplay authority. */
-export function guideStep(world: WorldView | null): (typeof GUIDE_STEPS)[number] {
+export interface GuideControls {
+  readonly move: string;
+  readonly salvage: string;
+  readonly toggle: string;
+  readonly build: string;
+  readonly rotate: string;
+  readonly confirm: string;
+  readonly interact: string;
+}
+
+export function guideStep(world: WorldView | null, controls?: GuideControls): GuideObjective {
   const opening = world?.opening;
-  if (!world || !opening) return GUIDE_STEPS[0];
+  if (!world || !opening)
+    return { title: 'Find your footing', instruction: 'Approach a live scrap deposit.' };
+
+  const catalogue = catalogueFor(world);
+  const evidence = world.factory?.opening;
 
   const unlocked = (id: string) => !!opening.ledgers[id]?.unlocked;
 
-  const has = (id: string) => world.buildings.some((b) => b.buildingId === id);
+  const placed = (id: string) => world.buildings.some((building) => building.buildingId === id);
 
-  if (world.factory?.environment?.completed) return GUIDE_STEPS[8];
-  if (unlocked('greenhouse') || has('greenhouse')) return GUIDE_STEPS[7];
-  if (unlocked('water-treatment') || unlocked('storage') || has('water-pump'))
-    return GUIDE_STEPS[6];
-  if (unlocked('sorting-logistics') || has('conveyor') || has('sorter')) return GUIDE_STEPS[6];
-  if (unlocked('laboratory-research') || has('laboratory')) return GUIDE_STEPS[5];
-  if (opening.state.minifab.owned || world.buildings.length) return GUIDE_STEPS[4];
-  if (unlocked('mini-fabrication')) return GUIDE_STEPS[3];
-  if (unlocked('mechanical-assembly') && unlocked('electrical-assembly')) return GUIDE_STEPS[3];
-  if (unlocked('material-recovery')) return GUIDE_STEPS[2];
-  if (unlocked('improvised-tools') && opening.tool) return GUIDE_STEPS[2];
-  if (opening.state.moved || (opening.extracted['scrap'] ?? 0) > 0) return GUIDE_STEPS[1];
-  return GUIDE_STEPS[0];
+  const stock = (item: string) => world.inventory[item] ?? 0;
+
+  const history = (item: string) => world.productionTotals[item] ?? 0;
+
+  const extractor = evidence?.extractor;
+  const recycler = evidence?.recycler;
+  const wind = unlocked('wind-power') || opening.state.researchQueue.includes('wind-power');
+  const solar = unlocked('solar-power') || opening.state.researchQueue.includes('solar-power');
+  const generator =
+    placed('solar-panel') || stock('solar-panel') || (solar && !wind)
+      ? 'solar-panel'
+      : 'wind-turbine';
+  const extractionGoal = { kind: 'workshop', stage: 'extraction', generator } as const;
+  const lineGoal = { kind: 'workshop', stage: 'line', generator } as const;
+  const miniGoal = { kind: 'workshop', stage: 'minifab' } as const;
+
+  const research = (id: string, reason: string, goal?: MaterialGoal): GuideObjective => {
+    const tech = catalogue.technologies.find((t) => t.id === id)!;
+    const position = opening.state.researchQueue.indexOf(id);
+    const missing = tech.requires.find(
+      (required) => !unlocked(required) && !opening.state.researchQueue.includes(required),
+    );
+    if (missing) return research(missing, reason, goal);
+    const instruction =
+      position === 0
+        ? activeResearchStatus(world, tech)
+        : position > 0
+          ? 'Queued. Earlier research must finish first.'
+          : `Open Research and queue ${tech.name}. The work can continue while you explore.`;
+    return {
+      title: `Research ${tech.name}`,
+      instruction,
+      reason,
+      action: { kind: 'research', id },
+      goal,
+    };
+  };
+
+  const craft = (
+    id: string,
+    title: string,
+    reason: string,
+    goal?: MaterialGoal,
+  ): GuideObjective => {
+    const recipe = catalogue.recipes.find((entry) => entry.id === id)!;
+    if (!unlocked(recipe.technology)) return research(recipe.technology, reason, goal);
+    return {
+      title,
+      instruction: opening.state.minifab.owned
+        ? `Request ${recipe.name} from the MiniFab.`
+        : `Open Crafting and handcraft ${recipe.name}.`,
+      reason,
+      action: { kind: 'craft', id, quantity: 1 },
+      goal,
+    };
+  };
+
+  const build = (id: string, title: string, reason: string, goal: MaterialGoal): GuideObjective =>
+    stock(id)
+      ? {
+          title,
+          instruction: `Assign ${ITEM_NAMES[id]} to a toolbar slot in Equipable. Select it, enter build mode with ${controls?.build ?? 'Build'}, rotate with ${controls?.rotate ?? 'Rotate'}, then place with ${controls?.confirm ?? 'Confirm'}.`,
+          reason,
+          action: { kind: 'equipable' },
+          goal,
+        }
+      : craft('assemble-' + id, title, reason, goal);
+
+  const salvage = () => {
+    let nearest = Infinity;
+    for (const deposit of world.deposits)
+      if (deposit.kind === 'scrap' && deposit.quantity > 0)
+        nearest = Math.min(
+          nearest,
+          Math.hypot(
+            deposit.position.x - world.player.position.x,
+            deposit.position.z - world.player.position.z,
+          ),
+        );
+    if (!Number.isFinite(nearest)) return 'Look for another scrap deposit.';
+    if (nearest > OPENING_SETTINGS.reach)
+      return `Move with ${controls?.move ?? 'your movement controls'} toward live scrap, about ${Math.ceil(nearest)} m away.`;
+    return `Hold ${controls?.salvage ?? 'Salvage'} or use ${controls?.toggle ?? 'Toggle salvage'} to gather scrap.`;
+  };
+
+  const wire = (machine: string, goal: MaterialGoal): GuideObjective =>
+    stock('power-connection')
+      ? {
+          title: `Power the ${machine}`,
+          instruction: `Assign a power connection in Equipable. Select it and enter build mode with ${controls?.build ?? 'Build'}. Use ${controls?.confirm ?? 'Confirm'} on the generator, then the ${machine}.`,
+          reason: 'Each machine needs its own path to renewable power.',
+          action: { kind: 'equipable' },
+          goal,
+        }
+      : craft(
+          'assemble-power-connection',
+          `Make a cable for the ${machine}`,
+          'The power connection is a crafted placeable.',
+          goal,
+        );
+
+  const status = (
+    machine: OpeningMachineSummary,
+    label: string,
+    goal: MaterialGoal,
+  ): GuideObjective | null => {
+    if (machine.status === 'depleted')
+      return {
+        title: 'Find a live scrap deposit',
+        instruction: 'Move the extractor to a deposit with scrap remaining.',
+        goal,
+      };
+    if (machine.status === 'disabled')
+      return {
+        title: `Enable the ${label}`,
+        instruction: `Use ${controls?.interact ?? 'Interact'} nearby to open its controls and enable it.`,
+        goal,
+      };
+    if (machine.status === 'blocked')
+      return {
+        title: `Clear the ${label} output`,
+        instruction: `Use ${controls?.interact ?? 'Interact'} to open the machine and collect its output.`,
+        goal,
+      };
+    if (
+      machine.status === 'no-power' ||
+      (machine.requested > 0 && machine.allocated < machine.requested)
+    ) {
+      if (
+        !world.factory?.connections.some(
+          (edge) => edge.from === machine.id || edge.to === machine.id,
+        )
+      )
+        return wire(label, goal);
+      return {
+        title: `Check power to the ${label}`,
+        instruction: `This machine is receiving ${Math.round(machine.allocated)} of ${Math.round(machine.requested)} W. Check its cables and renewable supply in Factory. Wait for better conditions or add generation if needed.`,
+        reason: 'Solar depends on daylight. Weather can reduce either source.',
+        action: { kind: 'factory' },
+        goal,
+      };
+    }
+    return null;
+  };
+
+  if (world.factory?.environment?.completed)
+    return {
+      title: 'Restoration checkpoint complete',
+      instruction:
+        'Every land and water cell reached full health. Keep experimenting with the factory.',
+    };
+  if (unlocked('greenhouse') || placed('greenhouse'))
+    return {
+      title: 'Restore every land and water cell',
+      instruction:
+        'Supply powered greenhouses with clean piped water. Inspect health and weather in Factory.',
+      action: { kind: 'factory' },
+    };
+  if (
+    unlocked('water-treatment') ||
+    unlocked('storage') ||
+    placed('water-pump') ||
+    unlocked('sorting-logistics')
+  )
+    return {
+      title: 'Bring water to the land',
+      instruction:
+        'Research Energy storage and Water treatment, then Greenhouse restoration. Pipe clean water from the lake to the greenhouse.',
+    };
+  if (unlocked('laboratory-research') || placed('laboratory'))
+    return research(
+      'sorting-logistics',
+      'Sorters direct mixed recycler output into useful material streams.',
+    );
+
+  const advanced =
+    !!extractor ||
+    !!recycler ||
+    placed('wind-turbine') ||
+    placed('solar-panel') ||
+    ['extraction', 'wind-power', 'solar-power', 'mixed-recycling'].some(unlocked);
+  if (!advanced && !opening.state.minifab.owned && !history('minifab')) {
+    const progressed =
+      unlocked('material-recovery') ||
+      unlocked('mechanical-assembly') ||
+      unlocked('electrical-assembly');
+    if (!progressed && !history('prybar') && !opening.tool && !stock('prybar')) {
+      const tool = catalogue.recipes.find((entry) => entry.id === 'scrap-prybar')!;
+      const toolTech = catalogue.technologies.find((entry) => entry.id === tool.technology)!;
+      const payment = unlocked(tool.technology)
+        ? 0
+        : toolTech.costs[0].quantity - (opening.ledgers[tool.technology]?.consumed['scrap'] ?? 0);
+      const remaining = Math.max(
+        0,
+        payment +
+          tool.inputs[0].quantity -
+          stock('scrap') -
+          (opening.state.handcraft?.recipe === tool.id ? tool.inputs[0].quantity : 0),
+      );
+      const committed = opening.state.handcraft?.recipe === tool.id;
+      if (committed)
+        return {
+          title: 'Finish the prybar',
+          instruction: 'Keep Crafting open until the prybar is complete.',
+          reason: 'Your first prybar equips automatically.',
+        };
+      if (
+        payment > 0 &&
+        stock('scrap') >= payment &&
+        !opening.state.researchQueue.includes(tool.technology)
+      )
+        return research(
+          tool.technology,
+          `${remaining} more scrap for research and crafting. You can salvage while Field Research runs.`,
+        );
+      if ((!opening.state.moved && !opening.extracted['scrap']) || remaining > 0)
+        return {
+          title: 'Gather scrap for your first prybar',
+          instruction: salvage(),
+          reason: `${remaining} more scrap for research and crafting. The prybar makes salvage faster.`,
+        };
+      return craft(
+        tool.id,
+        'Craft and equip the prybar',
+        'Crafting the first prybar equips it automatically.',
+      );
+    }
+    if (!progressed && !opening.tool && stock('prybar'))
+      return {
+        title: 'Equip the prybar',
+        instruction: 'Open Equipable and equip your prybar.',
+        action: { kind: 'equipable' },
+      };
+    if (
+      !progressed &&
+      opening.tool &&
+      opening.observations &&
+      !opening.observations.resumed &&
+      !opening.observations.usedPrybar
+    )
+      return {
+        title: 'Try your prybar',
+        instruction: salvage(),
+        reason: 'With the prybar, scrap takes one second to extract.',
+      };
+    if (!unlocked('material-recovery'))
+      return research('material-recovery', 'Recover plates and wire for your first workshop.');
+    for (const [recipe, item, label] of [
+      ['metal-plate', 'plate', 'metal plates'],
+      ['recovered-wire', 'wire', 'recovered wire'],
+      ['mechanical-part', 'mechanical-part', 'mechanical parts'],
+      ['electrical-part', 'electrical-part', 'electrical parts'],
+    ])
+      if (!history(item))
+        return craft(
+          recipe,
+          `Make ${label}`,
+          'These are ingredients for personal and factory equipment.',
+        );
+    return craft(
+      'base-minifab',
+      'Assemble your Mini Fabricator',
+      'It crafts in the background and makes compatible precursors.',
+      miniGoal,
+    );
+  }
+  if (
+    !advanced &&
+    opening.state.minifab.owned &&
+    opening.observations &&
+    !opening.observations.resumed &&
+    !opening.observations.completedMiniFabRequest &&
+    !opening.state.researchQueue.some((id) =>
+      ['electrical-engineering', 'extraction', 'wind-power', 'solar-power'].includes(id),
+    ) &&
+    !unlocked('electrical-engineering')
+  ) {
+    const request = opening.state.minifab.request;
+    return {
+      title: 'Run your first MiniFab request',
+      instruction: request
+        ? 'Keep exploring while the MiniFab completes your request.'
+        : 'Request a mechanical part and return to the world.',
+      reason: 'The MiniFab makes missing plates first and runs without power. Winding is optional.',
+      action: { kind: 'craft', id: request?.recipe ?? 'mechanical-part', quantity: 1 },
+    };
+  }
+
+  if (!placed('wind-turbine') && !placed('solar-panel'))
+    return build(
+      generator,
+      'Build a renewable workshop',
+      'Wind is usually steady; solar needs daylight. The extractor and recycler each draw 120 W.',
+      extractionGoal,
+    );
+  if (!extractor && (evidence || !placed('extractor')))
+    return build(
+      'extractor',
+      'Build an extractor',
+      'Any tile under its 3 × 3 footprint can claim a live scrap deposit.',
+      extractionGoal,
+    );
+  if (extractor && !evidence?.extractedScrap && !extractor.hasOutput) {
+    const problem = status(extractor, 'extractor', extractionGoal);
+    if (problem) return problem;
+    return {
+      title: 'Wait for extracted scrap',
+      instruction: 'Let the connected extractor finish its first cycle.',
+      goal: extractionGoal,
+    };
+  }
+  if (
+    extractor?.hasOutput &&
+    !recycler &&
+    !evidence?.deliveredScrap &&
+    !evidence?.collectedExtractorOutput
+  )
+    return {
+      title: 'Collect your first extracted scrap',
+      instruction: `Use ${controls?.interact ?? 'Interact'} next to the extractor and collect its output.`,
+      reason:
+        'The buffer holds produced scrap until you collect it or an attached machine takes it.',
+      goal: lineGoal,
+    };
+  const beltTech = catalogue.technologies.some((technology) => technology.id === 'basic-logistics');
+  const finished = evidence?.recycledDeliveredScrap || evidence?.resumedWorkingLine;
+  if (finished) {
+    if (recycler?.hasOutput && !evidence.collectedRecyclerOutput)
+      return {
+        title: 'Collect your first recycler output',
+        instruction:
+          'Inspect the recycler and collect the mixed output. Later you can use sorters to empty its buffer automatically.',
+      };
+    return {
+      title: 'Expand your workshop',
+      instruction:
+        'Basic fabrication, powered labs and sorting are available as your next projects.',
+      action: unlocked('basic-fabrication')
+        ? { kind: 'research', id: 'medium-fabrication' }
+        : { kind: 'research', id: 'basic-fabrication' },
+    };
+  }
+  if (!recycler && !placed('recycler'))
+    return build(
+      'recycler',
+      'Build a mixed-output recycler',
+      'Feed scrap from the extractor for plates, wire and returned scrap.',
+      lineGoal,
+    );
+  if (recycler) {
+    const problem = status(recycler, 'recycler', lineGoal);
+    if (problem) return problem;
+    if (
+      !world.factory?.connections.some(
+        (edge) => edge.from === recycler.id || edge.to === recycler.id,
+      )
+    )
+      return wire('recycler', lineGoal);
+  }
+  const direct =
+    extractor &&
+    recycler &&
+    world.factory?.transport?.connections.some(
+      (edge) => edge.from === extractor.id && edge.to === recycler.id,
+    );
+  if (!direct && !evidence?.deliveredScrap && beltTech && !placed('conveyor'))
+    return build(
+      'conveyor',
+      'Lay the first belt',
+      'Point the belt toward the recycler input. Adjacent facing ports connect automatically, with no cable needed for belts.',
+      lineGoal,
+    );
+  return {
+    title: 'Run the extractor-to-recycler line',
+    instruction:
+      'Face the extractor output into a belt or a recycler input. Inspect the recycler for delivered scrap and wait for it to finish a batch.',
+    reason: beltTech
+      ? 'One assembled conveyor batch provides two pieces. Adjacent machines can also connect directly.'
+      : 'This workshop can start with a direct connection. Conveyor research comes later, after laboratory research.',
+    goal: lineGoal,
+  };
 }
 
 export const FIELD_MANUAL = [
   {
     title: 'Move, salvage and build',
-    text: 'WASD / left stick moves; Shift / stick press sprints. Right drag / right stick orbits. Approach scrap within two metres; hold F or toggle G to salvage. E / click inspects nearby machines and picks up ground items. Tab opens the field kit. Assign crafted placeables under Equipable, select 1–8, B builds and R rotates. Use Controls to review or rebind your inputs.',
+    text: 'Review or rebind movement, orbit, salvage, interact and build in Controls. Approach live scrap to salvage. Interact with nearby machines to inspect them. Assign crafted placeables under Equipable, select their toolbar slot, rotate and build.',
   },
   {
     title: 'Crafting and the MiniFab',
@@ -83,11 +428,11 @@ export const FIELD_MANUAL = [
   },
   {
     title: 'Research payments and shared work',
-    text: 'Historical extraction/production totals establish eligibility; they are not spendable materials. Field Research pays from available bag stock; labs pay from their own input buffers. Contributed materials are spent permanently. Field work and powered, supplied labs advance one shared queue. Field Research starts enabled. Queue only technologies whose prerequisites are researched; yellow means those prerequisites are met even when inputs are missing. Reordering/removing a technology retains its payments and partial work; queue it again to resume.',
+    text: 'Historical extraction/production totals establish eligibility; they are not spendable materials. Field Research pays from available bag stock; labs pay from their own input buffers. Contributed materials are spent permanently. Field work and powered, supplied labs advance one shared queue. Field Research starts enabled. Queue a technology when its prerequisites are complete or planned earlier in the queue. Reordering/removing a technology retains its payments and partial work; queue it again to resume.',
   },
   {
     title: 'Machine and transport recovery',
-    text: 'Interact with a machine within two metres to open its controls; Factory shows global statistics. Missing input: load the selected recipe’s materials. No power: connect a generator and check supply/demand. Blocked: collect output or make room downstream. Disabled: enable the machine. Idle: choose a researched recipe supported by its input count. Depleted: use another deposit. Facing adjacent ports are required for materials/water. Sorters try matching item filters first, then Any exits for unmatched items or overflow. Dismantling returns solid value and unconsumed infrastructure water to its sources.',
+    text: 'Interact with a machine within two metres to open its controls; Factory shows global statistics. Missing input: load the selected recipe’s materials. No power: connect a generator and check supply/demand. Blocked: collect output or make room downstream. Disabled: enable the machine. Idle: choose a researched recipe supported by its input count. Depleted: use another deposit. Facing material ports connect automatically. Belts need no power. Power cables require two selected endpoints. Connect facing water ports in the utility inspector. Sorters try matching item filters first, then Any exits for unmatched items or overflow. Dismantling returns solid value and unconsumed infrastructure water to its sources.',
   },
   {
     title: 'Water, weather and peaceful restoration',

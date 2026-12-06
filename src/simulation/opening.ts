@@ -1,8 +1,7 @@
 import type { OpeningRecipe } from '@content/opening';
 import {
-  OPENING_CONTENT,
-  OPENING_RECIPES,
-  OPENING_TECHNOLOGIES,
+  LEGACY_OPENING,
+  personalWorkSeconds,
   chargeCapacity,
   OPENING_SETTINGS as settings,
   turnsToFull,
@@ -17,7 +16,8 @@ import { emptyToolbar, TOOLBAR_SLOTS } from '@contracts/toolbar';
 import { isPlaceable } from '@content/factory';
 import { handcraftBagOutput } from './domain/work';
 import { advanceResearch, type ResearchSource } from './domain/research';
-import { researchPrerequisitesMet } from '@core/research-prerequisites';
+import { researchRemovalGroup, validResearchQueue } from '@core/research-prerequisites';
+import { sameData } from '@core/data-equality';
 import type { OpeningContext, SimulationEntity } from './opening-context';
 
 const copy = (items: readonly ItemStack[]): ItemStack[] => items.map((item) => ({ ...item }));
@@ -29,9 +29,6 @@ const distance = (a: WorldPosition, b: WorldPosition): number => Math.hypot(a.x 
 
 const pileDistance = (a: WorldPosition, b: WorldPosition): number =>
   Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-
-const recipeById = (id: string): OpeningRecipe | undefined =>
-  OPENING_RECIPES.find((recipe) => recipe.id === id);
 
 const take = (items: readonly ItemStack[], requested: readonly ItemStack[]): ItemStack[] => {
   const counts = new Map<string, number>();
@@ -70,6 +67,9 @@ export function newOpening(): OpeningData {
 export class OpeningSystem {
   public collisionChanged = false;
   private events: OpeningEvent[] = [];
+  private usedPrybar = false;
+  private completedMiniFabRequest = false;
+  private researchWork: NonNullable<OpeningView['observations']>['researchWork'] = null;
 
   public drainEvents(): OpeningEvent[] {
     const events = this.events;
@@ -92,7 +92,16 @@ export class OpeningSystem {
   public constructor(context: OpeningContext) {
     this.context = context;
     this.state.toolbar ??= emptyToolbar();
-    validateOpeningCatalogue();
+    const { recipes, technologies } = this.catalogue;
+    validateOpeningCatalogue(recipes, technologies, this.catalogue);
+  }
+
+  private get catalogue() {
+    return this.context.catalogue ?? LEGACY_OPENING;
+  }
+
+  private recipeById(id: string): OpeningRecipe | undefined {
+    return this.catalogue.recipes.find((recipe) => recipe.id === id);
   }
 
   private get player(): SimulationEntity {
@@ -182,7 +191,12 @@ export class OpeningSystem {
           return this.result('out-of-reach');
         const count = this.fitting(target.pile.item, target.pile.quantity);
         if (!count) return this.result('capacity');
-        transact(this.bag, [], [{ item: target.pile.item, quantity: count }], OPENING_CONTENT);
+        transact(
+          this.bag,
+          [],
+          [{ item: target.pile.item, quantity: count }],
+          this.catalogue.content,
+        );
         target.pile.quantity -= count;
         if (target.pile.quantity) this.context.mark(target);
         else this.context.remove(target.id);
@@ -199,7 +213,7 @@ export class OpeningSystem {
             this.bag,
             command.item ? [{ item: command.item, quantity: 1 }] : [],
             current ? [{ item: current, quantity: 1 }] : [],
-            OPENING_CONTENT,
+            this.catalogue.content,
           )
         )
           return this.result('capacity');
@@ -211,35 +225,41 @@ export class OpeningSystem {
         state.fieldEnabled = command.enabled;
         break;
       case 'research-queue': {
-        const technology = OPENING_TECHNOLOGIES.find((entry) => entry.id === command.technology);
-        if (!technology) return this.result('invalid-request');
-        const index = state.researchQueue.indexOf(technology.id);
+        const { technology } = command;
+        const { technologies } = this.catalogue;
+        const ledgers = this.context.resources.research;
+        if (!technologies.some((entry) => entry.id === technology))
+          return this.result('invalid-request');
+        const queue = [...state.researchQueue];
+        const index = queue.indexOf(technology);
         if (command.action === 'add') {
-          if (
-            this.context.resources.research[technology.id]?.unlocked ||
-            !researchPrerequisitesMet(technology, this.context.resources.research)
-          )
-            return this.result('locked');
           if (index !== -1) return this.result('busy');
-          state.researchQueue.push(technology.id);
-          this.context.resources.research[technology.id] ??= {
+          queue.push(technology);
+        } else if (command.action === 'move') {
+          if (
+            index === -1 ||
+            !Number.isSafeInteger(command.index) ||
+            command.index < 0 ||
+            command.index >= queue.length
+          )
+            return this.result('invalid-request');
+          queue.splice(index, 1);
+          queue.splice(command.index, 0, technology);
+        } else {
+          const group = researchRemovalGroup(technology, queue, technologies, ledgers);
+          if (!group.length || !sameData(group, command.group ?? [technology]))
+            return this.result('invalid-request');
+          const remaining = queue.filter((id) => !group.includes(id));
+          queue.splice(0, queue.length, ...remaining);
+        }
+        if (!validResearchQueue(queue, technologies, ledgers)) return this.result('locked');
+        state.researchQueue = queue;
+        if (command.action === 'add')
+          ledgers[technology] ??= {
             consumed: {},
             work: 0,
             unlocked: false,
           };
-        } else {
-          if (
-            index === -1 ||
-            (command.action === 'move' &&
-              (!Number.isSafeInteger(command.index) ||
-                command.index < 0 ||
-                command.index >= state.researchQueue.length))
-          )
-            return this.result('invalid-request');
-          state.researchQueue.splice(index, 1);
-          if (command.action === 'move')
-            state.researchQueue.splice(command.index, 0, technology.id);
-        }
         break;
       }
       case 'handcraft-ui':
@@ -248,7 +268,7 @@ export class OpeningSystem {
         if (!command.visible) this.cancelHandcraft();
         break;
       case 'craft': {
-        const recipe = recipeById(command.recipe);
+        const recipe = this.recipeById(command.recipe);
         if (!recipe || !this.validBatch(recipe, command.quantity))
           return this.result('invalid-request');
         if (!this.unlocked(recipe)) return this.result('locked');
@@ -260,7 +280,7 @@ export class OpeningSystem {
             this.bag,
             recipe.inputs,
             handcraftBagOutput(recipe, this.player.equipment!.tool),
-            OPENING_CONTENT,
+            this.catalogue.content,
           )
         )
           return this.result(
@@ -282,7 +302,7 @@ export class OpeningSystem {
           );
           break;
         }
-        const recipe = recipeById(command.recipe);
+        const recipe = this.recipeById(command.recipe);
         if (!recipe?.minifab || !this.validBatch(recipe, command.quantity))
           return this.result('invalid-request');
         if (!this.unlocked(recipe) || !this.validChain(recipe)) return this.result('locked');
@@ -320,13 +340,13 @@ export class OpeningSystem {
               this.bag,
               [],
               [{ item: 'scrap', quantity: 14 }, ...mini.input, ...mini.output],
-              OPENING_CONTENT,
+              this.catalogue.content,
             )
           )
             return this.result('capacity');
           state.minifab = newOpening().minifab;
         } else {
-          const item = OPENING_CONTENT.items[command.item];
+          const item = this.catalogue.content.items[command.item];
           if (!item || command.item === 'scrap' || command.item === 'coal')
             return this.result('invalid-request');
           const equipped = this.player.equipment!.tool === command.item;
@@ -335,7 +355,7 @@ export class OpeningSystem {
               this.bag,
               equipped ? [] : [{ item: command.item, quantity: 1 }],
               [{ item: 'scrap', quantity: item.solidValue }],
-              OPENING_CONTENT,
+              this.catalogue.content,
             )
           )
             return this.result('capacity');
@@ -350,7 +370,9 @@ export class OpeningSystem {
   }
 
   private validBatch(recipe: OpeningRecipe, count: number): boolean {
-    const limit = recipe.outputs[0] ? OPENING_CONTENT.items[recipe.outputs[0].item].stackLimit : 1;
+    const limit = recipe.outputs[0]
+      ? this.catalogue.content.items[recipe.outputs[0].item].stackLimit
+      : 1;
     return Number.isSafeInteger(count) && count > 0 && count <= limit;
   }
 
@@ -358,7 +380,7 @@ export class OpeningSystem {
     if (visiting.has(recipe.id) || !this.unlocked(recipe)) return false;
     const next = new Set(visiting).add(recipe.id);
     return recipe.inputs.every((input) => {
-      const precursor = OPENING_RECIPES.find(
+      const precursor = this.catalogue.recipes.find(
         (entry) => entry.minifab && entry.outputs.some((output) => output.item === input.item),
       );
       return !precursor || this.validChain(precursor, next);
@@ -374,7 +396,7 @@ export class OpeningSystem {
   }
 
   private fitting(item: string, count: number): number {
-    const limit = OPENING_CONTENT.items[item].stackLimit;
+    const limit = this.catalogue.content.items[item].stackLimit;
     return Math.min(
       count,
       this.bag.slots.reduce(
@@ -392,12 +414,12 @@ export class OpeningSystem {
   }
 
   private beginHandcraft(recipe: OpeningRecipe, unitsLeft: number): void {
-    transact(this.bag, recipe.inputs, [], OPENING_CONTENT);
+    transact(this.bag, recipe.inputs, [], this.catalogue.content);
     this.state.salvage = null;
     this.state.handcraft = {
       id: this.id(),
       recipe: recipe.id,
-      remaining: recipe.seconds,
+      remaining: personalWorkSeconds(recipe),
       inputs: copy(recipe.inputs),
       unitsLeft,
     };
@@ -406,7 +428,7 @@ export class OpeningSystem {
   private cancelHandcraft(): void {
     const job = this.state.handcraft;
     if (!job) return;
-    if (!transact(this.bag, [], job.inputs, OPENING_CONTENT))
+    if (!transact(this.bag, [], job.inputs, this.catalogue.content))
       throw new Error('Handcraft refund capacity invariant violated');
     this.state.handcraft = null;
     this.events.push({ kind: 'handcraft-ended', recipe: job.recipe, reason: 'cancelled' });
@@ -430,10 +452,10 @@ export class OpeningSystem {
     }
     job.remaining = Math.max(0, job.remaining - delta);
     if (job.remaining > 1e-9) return;
-    const recipe = recipeById(job.recipe)!;
+    const recipe = this.recipeById(job.recipe)!;
     const bagOutput = handcraftBagOutput(recipe, this.player.equipment!.tool);
     const equipFirst = recipe.outputs.length > 0 && bagOutput.length === 0;
-    if (!transact(this.bag, [], bagOutput, OPENING_CONTENT))
+    if (!transact(this.bag, [], bagOutput, this.catalogue.content))
       throw new Error('Handcraft output capacity invariant violated');
     if (equipFirst) this.player.equipment!.tool = 'prybar';
     if (recipe.id === 'base-minifab') {
@@ -449,7 +471,7 @@ export class OpeningSystem {
         this.bag,
         recipe.inputs,
         handcraftBagOutput(recipe, this.player.equipment!.tool),
-        OPENING_CONTENT,
+        this.catalogue.content,
       )
     )
       this.beginHandcraft(recipe, left);
@@ -478,8 +500,9 @@ export class OpeningSystem {
     task.remaining -= delta;
     if (task.remaining > 1e-9) return;
     const resource = target.deposit.kind;
+    if (resource === 'scrap' && this.player.equipment!.tool === 'prybar') this.usedPrybar = true;
     const count = this.fitting(resource, 1);
-    if (count) transact(this.bag, [], [{ item: resource, quantity: 1 }], OPENING_CONTENT);
+    if (count) transact(this.bag, [], [{ item: resource, quantity: 1 }], this.catalogue.content);
     else {
       const position = this.player.transform!.position;
       const pile = Array.from(this.context.piles).find(
@@ -515,7 +538,7 @@ export class OpeningSystem {
     const mini = this.state.minifab;
     if (
       this.state.handcraft ||
-      !transact(this.bag, [], [...mini.input, ...mini.output], OPENING_CONTENT)
+      !transact(this.bag, [], [...mini.input, ...mini.output], this.catalogue.content)
     )
       return;
     mini.input = [];
@@ -546,7 +569,7 @@ export class OpeningSystem {
         .filter((item) => item.item === input.item)
         .reduce((sum, item) => sum + item.quantity, 0);
       if (available(this.bag, input.item) + buffered >= input.quantity) continue;
-      const precursor = OPENING_RECIPES.find(
+      const precursor = this.catalogue.recipes.find(
         (entry) => entry.minifab && entry.outputs.some((output) => output.item === input.item),
       );
       return precursor && this.unlocked(precursor) ? this.nextRecipe(precursor, next) : null;
@@ -557,7 +580,7 @@ export class OpeningSystem {
   private supplyMini(): boolean {
     const mini = this.state.minifab;
     if (!mini.request) return false;
-    const recipe = this.nextRecipe(recipeById(mini.request.recipe)!);
+    const recipe = this.nextRecipe(this.recipeById(mini.request.recipe)!);
     if (!recipe) {
       this.setMiniStatus('ingredients');
       return false;
@@ -594,7 +617,7 @@ export class OpeningSystem {
       return false;
     }
     const remainingOutput = take(mini.output, fromOutput);
-    let nextSlots = planTransaction(this.bag, fromBag, [], OPENING_CONTENT);
+    let nextSlots = planTransaction(this.bag, fromBag, [], this.catalogue.content);
     if (!nextSlots) {
       this.setMiniStatus('ingredients');
       return false;
@@ -606,7 +629,7 @@ export class OpeningSystem {
     ) {
       const afterDelivery =
         !this.state.handcraft &&
-        planTransaction({ slots: nextSlots }, [], remainingOutput, OPENING_CONTENT);
+        planTransaction({ slots: nextSlots }, [], remainingOutput, this.catalogue.content);
       if (!afterDelivery) {
         this.setMiniStatus('output-full');
         return false;
@@ -619,7 +642,7 @@ export class OpeningSystem {
     if (!mini.output.length) mini.outputRecipe = null;
     const residue = take(mini.input, fromInput);
     mini.input = [...residue, ...copy(recipe.inputs)];
-    mini.job = { id: this.id(), recipe: recipe.id, remaining: recipe.seconds };
+    mini.job = { id: this.id(), recipe: recipe.id, remaining: personalWorkSeconds(recipe) };
     this.setMiniStatus('making');
     return true;
   }
@@ -633,7 +656,7 @@ export class OpeningSystem {
       if (
         mini.output.length &&
         !this.state.handcraft &&
-        transact(this.bag, [], mini.output, OPENING_CONTENT)
+        transact(this.bag, [], mini.output, this.catalogue.content)
       ) {
         mini.output = [];
         mini.outputRecipe = null;
@@ -650,7 +673,7 @@ export class OpeningSystem {
       if (!mini.job && !this.supplyMini()) break;
       deliver();
       const job = mini.job!,
-        recipe = recipeById(job.recipe)!;
+        recipe = this.recipeById(job.recipe)!;
       const charged = mini.charge > 1e-10;
       const speed = charged ? 2 : 1;
       const interval = Math.min(remaining, job.remaining / speed, charged ? mini.charge : Infinity);
@@ -664,6 +687,7 @@ export class OpeningSystem {
       this.record(recipe);
       mini.job = null;
       if (mini.request?.recipe === recipe.id && --mini.request.left === 0) {
+        this.completedMiniFabRequest = true;
         mini.request = null;
         this.setMiniStatus('completed');
       }
@@ -674,18 +698,29 @@ export class OpeningSystem {
 
   private research(delta: number, labs: readonly ResearchSource[]): void {
     const state = this.state;
+    this.researchWork = null;
+    const head = state.researchQueue[0];
+    if (!head) return;
+    const work = { technology: head, field: false, lab: false };
+    const sources: ResearchSource[] = [...labs];
+    if (state.fieldEnabled)
+      sources.push({ id: 'player-field', kind: 'field', inventory: this.bag, rate: 1 });
     const completed = advanceResearch(
       state.researchQueue,
       this.context.resources.research,
-      [
-        ...labs,
-        ...(state.fieldEnabled
-          ? [{ id: 'player-field', kind: 'field' as const, inventory: this.bag, rate: 1 }]
-          : []),
-      ],
+      sources.map((source) => ({
+        ...source,
+        onWork: (seconds) => {
+          if (seconds > 0) work[source.kind] = true;
+          source.onWork?.(seconds);
+        },
+      })),
       (item) => this.history(item),
       delta,
+      this.catalogue.technologies,
+      this.catalogue.content,
     );
+    if (work.field || work.lab) this.researchWork = work;
     if (completed) this.events.push({ kind: 'research-completed', technology: completed });
   }
 
@@ -703,8 +738,19 @@ export class OpeningSystem {
     this.context.mark(this.player, true);
   }
 
-  public view(): OpeningView {
+  public view(includeObservations = false): OpeningView {
     return structuredClone({
+      contentVersion: this.catalogue.content.version,
+      ...(includeObservations
+        ? {
+            observations: {
+              resumed: !!this.context.resumed,
+              usedPrybar: this.usedPrybar,
+              completedMiniFabRequest: this.completedMiniFabRequest,
+              researchWork: this.researchWork,
+            },
+          }
+        : {}),
       state: this.state,
       bag: this.bag,
       tool: this.player.equipment!.tool,

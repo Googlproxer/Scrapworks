@@ -6,7 +6,7 @@ import { defaultProfile } from '@contracts/input';
 import type { WorldView } from '@contracts/world';
 import type { OpeningCommand } from '@contracts/opening';
 import { Simulation } from '@simulation/simulation';
-import { OPENING_TECHNOLOGIES } from '@content/opening';
+import { REVISED_OPENING } from '@content/opening';
 import { GameRuntimeService } from '../game-runtime.service';
 import { editableView } from '../../../../testing/editable-view';
 import { FieldKitComponent } from './field-kit.component';
@@ -63,7 +63,7 @@ describe('Field kit opening UI', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('.bag li')).toHaveLength(24);
     expect(root.textContent).toContain('Bare hands');
-    expect(root.textContent).toContain('Move with your movement controls');
+    expect(root.textContent).toContain('8 more scrap for research and crafting');
     expect(root.querySelector('[aria-labelledby="nearby-title"]')).toBeNull();
     expect(getComputedStyle(root.querySelector('#research-panel')!).display).toBe('none');
     root.querySelector<HTMLButtonElement>('#research-tab')!.click();
@@ -103,7 +103,7 @@ describe('Field kit opening UI', () => {
 
   it('exposes one active queue, keyboard reorder/removal controls, retained progress and stable focus', async () => {
     const view = editableView(world()!);
-    for (const technology of OPENING_TECHNOLOGIES.slice(0, 2))
+    for (const technology of REVISED_OPENING.technologies.slice(0, 2))
       view.opening!.ledgers[technology.id] = {
         consumed: {},
         work: technology.seconds,
@@ -126,13 +126,13 @@ describe('Field kit opening UI', () => {
       'Current: Mechanical assembly',
     );
     expect(root.querySelector('.research-queue .research-requirements')?.textContent).toContain(
-      '4 Metal plate',
+      '2 Metal plate',
     );
     expect(
       root.querySelector(
         '[aria-labelledby="technology-mechanical-assembly"] .research-requirements',
       )?.textContent,
-    ).toContain('15 s fully supplied');
+    ).toContain('6 s fully supplied');
     const move = root.querySelector<HTMLButtonElement>(
       '[aria-label="Move down: Mechanical assembly"]',
     )!;
@@ -158,7 +158,7 @@ describe('Field kit opening UI', () => {
     world.set(updated);
     await fixture.whenStable();
     expect(root.querySelector('.research-queue [role="status"]')?.textContent).toContain(
-      'Waiting for cumulative extraction / production',
+      'more Metal plate produced',
     );
     expect(
       root.querySelector('[aria-labelledby="technology-mechanical-assembly"]')?.textContent,
@@ -415,6 +415,16 @@ describe('Field kit opening UI', () => {
     const view = editableView(world()!);
     view.opening!.state.moved = false;
     view.opening!.state.minifab.owned = true;
+    for (const technology of REVISED_OPENING.technologies.filter((entry) =>
+      ['wind-power', 'mixed-recycling', 'basic-logistics', 'mechanical-assembly'].includes(
+        entry.id,
+      ),
+    ))
+      view.opening!.ledgers[technology.id] = {
+        unlocked: true,
+        consumed: {},
+        work: technology.seconds,
+      };
     world.set(view);
     runtime.fieldKitOpen.set(false);
     const fixture = TestBed.createComponent(FieldKitComponent);
@@ -426,8 +436,9 @@ describe('Field kit opening UI', () => {
     view.opening!.ledgers['laboratory-research'] = { unlocked: true, work: 45, consumed: {} };
     world.set(editableView(view));
     await fixture.whenStable();
-    expect(root.querySelector('.guide-copy')?.textContent).toContain(
-      OPENING_TECHNOLOGIES.find((technology) => technology.id === 'sorting-logistics')!.name,
+    expect(root.querySelector('[data-objective-title]')?.textContent).toContain(
+      REVISED_OPENING.technologies.find((technology) => technology.id === 'sorting-logistics')!
+        .name,
     );
     const toggle = root.querySelector<HTMLButtonElement>('.guide-toggle')!;
     toggle.click();

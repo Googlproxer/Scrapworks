@@ -8,6 +8,8 @@ export interface SimulationEntity extends EntityData {
 }
 
 export interface OpeningContext {
+  readonly catalogue?: import('@content/opening').OpeningCatalogue;
+  readonly resumed?: boolean;
   readonly player: SimulationEntity;
   readonly piles: Iterable<SimulationEntity>;
   readonly resources: Pick<WorldResources, 'research' | 'productionTotals' | 'extractionTotals'>;

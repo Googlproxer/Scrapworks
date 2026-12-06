@@ -8,7 +8,7 @@ const { PresentationCache } = await import('../../session/presentation-cache.ts'
 const { SimulationRuntime } = await import('../../session/runtime.ts');
 const captureModule = await import('../capture.ts');
 const assertSnapshot: typeof captureModule.assertSnapshot = captureModule.assertSnapshot;
-const { OPENING_CONTENT } = await import('../../content/opening.ts');
+const { REVISED_OPENING } = await import('../../content/opening.ts');
 const { WorldPhysics } = await import('./world-physics.ts');
 
 const still = { x: 0, z: 0, sprint: false };
@@ -211,7 +211,7 @@ test('native physics capture survives JSON and continues contact, rotation and p
   try {
     for (let tick = 0; tick < 45; tick++) world.step({ x: 0, z: 1, sprint: false });
     const snapshot = JSON.parse(JSON.stringify(world.capture()));
-    assertSnapshot(snapshot, OPENING_CONTENT);
+    assertSnapshot(snapshot, REVISED_OPENING.content);
     restored = new Simulation(definition(), { snapshot });
     assert.deepEqual(restored.view, world.view);
     for (let tick = 0; tick < 1000; tick++) {
@@ -355,10 +355,10 @@ test('native engine version and byte corruption fail validation and fresh world 
     world.step(still);
     const snapshot = world.capture();
     assert.throws(
-      () => assertSnapshot({ ...snapshot, version: 2 }, OPENING_CONTENT),
+      () => assertSnapshot({ ...snapshot, version: 2 }, REVISED_OPENING.content),
       /Unsupported snapshot/,
     );
-    assertSnapshot(snapshot, OPENING_CONTENT);
+    assertSnapshot(snapshot, REVISED_OPENING.content);
     world.dispose();
     world.dispose();
     assert.throws(() => world.step(still), /Disposed/);
@@ -370,7 +370,7 @@ test('native engine version and byte corruption fail validation and fresh world 
       () =>
         assertSnapshot(
           { ...snapshot, physics: { ...snapshot.physics, format: 2 } },
-          OPENING_CONTENT,
+          REVISED_OPENING.content,
         ),
       /physics snapshot/,
     );
@@ -378,7 +378,7 @@ test('native engine version and byte corruption fail validation and fresh world 
       () =>
         assertSnapshot(
           { ...snapshot, physics: { ...snapshot.physics, engineVersion: 'unknown' } },
-          OPENING_CONTENT,
+          REVISED_OPENING.content,
         ),
       /physics snapshot/,
     );
@@ -386,7 +386,7 @@ test('native engine version and byte corruption fail validation and fresh world 
       () =>
         assertSnapshot(
           { ...snapshot, physics: { ...snapshot.physics, bytes: [999] } },
-          OPENING_CONTENT,
+          REVISED_OPENING.content,
         ),
       /bytes/,
     );

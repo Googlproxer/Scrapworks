@@ -1,6 +1,6 @@
 # Milestone 5 research catalogue
 
-Implemented 8 November 2026. Quantities, durations, lab rates and construction costs below are **provisional playtest balance**. [Fibery](balance/README.md) owns connected authoring; the reviewed runtime data is [first-factory.ts](../../src/content/first-factory.ts), composed with the five-technology opening in [opening.ts](../../src/content/opening.ts). Milestone 5 delivered 14 paid technologies and seven recipes. Milestone 6 adds eight paid equipment assemblies and physical factory/lab operation, bringing the runtime to 15 recipes; see the [factory catalogue](factory-catalogue.md). Sorting/conveyor execution remains Milestone 7.
+The table applies to new runs. Current-grid saves retain their original catalogue and research-gating rules. The [TypeScript catalogue](../../src/content/opening.ts) owns balance and stable IDs. See the [factory catalogue](factory-catalogue.md) for separate equipment construction costs.
 
 ## Paid continuation
 
@@ -8,19 +8,20 @@ Each listed payment also requires the same lifetime **produced** quantities. The
 
 | Technology | Prerequisites | Payment / lifetime eligibility | Fully supplied field work |
 | --- | --- | --- | --- |
-| Electrical engineering | Mechanical assembly, Electrical assembly | 2 mechanical parts + 2 electrical parts | 30 s |
-| Solar power | Electrical engineering | 6 plates + 4 wire + 2 electrical parts | 40 s |
-| Wind power | Electrical engineering | 6 plates + 3 mechanical parts + 1 electrical part | 40 s |
-| Mixed recycling | Mechanical assembly, Electrical assembly | 6 plates + 3 mechanical parts + 2 electrical parts | 45 s |
-| Basic fabrication | Mechanical assembly | 4 plates + 2 mechanical parts | 25 s |
+| Electrical engineering | Mechanical assembly, Electrical assembly | 1 mechanical part + 1 electrical part | 12 s |
+| Solar power | Electrical engineering | 2 plates + 2 wire + 1 electrical part | 15 s |
+| Wind power | Electrical engineering | 2 plates + 1 mechanical part + 1 electrical part | 15 s |
+| Mixed recycling | Mechanical assembly, Electrical assembly | 2 plates + 1 mechanical part + 1 electrical part | 18 s |
+| Basic fabrication | Mechanical assembly | 2 plates + 1 mechanical part | 12 s |
 | Medium fabrication | Basic fabrication, Electrical assembly | 2 mechanical parts + 2 electrical parts | 35 s |
-| Extraction | Mechanical assembly | 4 plates + 3 mechanical parts | 35 s |
+| Extraction | Mechanical assembly | 2 plates + 1 mechanical part | 12 s |
 | Laboratory research | Medium fabrication, Electrical assembly | 2 mechanical parts + 3 electrical parts | 45 s |
-| Sorting and conveyors | Mixed recycling, Mechanical assembly, Laboratory research | 4 Basic research kits | 60 s |
+| Basic logistics | Mechanical assembly | 1 plate + 1 mechanical part | 10 s |
+| Sorting logistics | Basic logistics, Mixed recycling, Mechanical assembly, Laboratory research | 4 Basic research kits | 60 s |
 
 Laboratory research also unlocks the Basic research kit recipe. Its recipe is **1 mechanical part + 1 electrical part → 1 kit in 8 seconds**. It is safe to handcraft or request from the power-free MiniFab, including automatic eligible precursors. Stack limit is 50 and solid value is 8 scrap, exactly its embodied inputs. Future Medium fabrication supports its two distinct ingredient types. Basic accepts exactly one input type; Medium exactly two; future Advanced three/four only. General fabrication cannot bypass mixed recycling by executing the personal plate/wire recovery recipes.
 
-The kit-funded Sorting and conveyors technology demonstrates the next research-cost stage. Its existing authoring identity `future.logistics` is preserved, with Laboratory research added as a prerequisite so kits are reachable first. Milestone 7 implements its paid conveyors and sorter.
+Basic logistics unlocks conveyors early. Sorting logistics retains its runtime and source IDs and unlocks the sorter. Legacy current-grid saves use Sorting and conveyors to unlock both.
 
 ## Restoration continuation
 
@@ -33,12 +34,12 @@ These are separate, provisional construction costs displayed with the unlock. Re
 | Blueprint | Construction inputs |
 | --- | --- |
 | Power connection | 1 plate + 2 wire |
-| Solar panel | 4 plates + 2 wire + 2 electrical parts |
-| Wind turbine | 4 plates + 3 mechanical parts + 1 electrical part |
-| Mixed-output recycler | 6 plates + 3 mechanical parts + 2 electrical parts |
-| Basic Fabricator | 4 plates + 2 mechanical parts |
+| Solar panel | 2 plates + 2 wire + 1 electrical part |
+| Wind turbine | 2 plates + 1 mechanical part + 1 electrical part |
+| Mixed-output recycler | 3 plates + 1 mechanical part + 1 electrical part |
+| Basic Fabricator | 2 plates + 1 mechanical part |
 | Medium Fabricator | 4 plates + 2 mechanical parts + 2 electrical parts |
-| Extractor | 4 plates + 3 mechanical parts + 1 electrical part |
+| Extractor | 2 plates + 1 mechanical part + 1 electrical part |
 | Laboratory | 4 plates + 2 wire + 2 mechanical parts + 3 electrical parts |
 
 The first Medium Fabricator, lab and their research/kit unlocks require only existing components. No machine needs its own output, research kit or coal to unlock/build itself. All eight equipment assemblies remain available by hand and through the MiniFab. The catalogue validator audits technology/recipe cycles, unique IDs, positive priced work/costs, material conservation and resource/unlock reachability, including these construction inputs.
@@ -47,7 +48,7 @@ The [Milestone 6 implementation](../plans/milestone-06-first-working-machines.md
 
 ## Shared queue and source coordination
 
-New games start with Field Research enabled and an empty queue; loading preserves the saved enable/pause choice. The player owns one ordered queue and every field/lab source follows its head. Add/remove/move commands validate IDs, completed/duplicate entries and bounds before mutation. Adding a technology requires every prerequisite to be researched already; queued ancestors do not qualify. Reject locked additions before creating ledgers or mutating the queue. Stock and cumulative extraction/production history do not prevent queuing; a head that lacks those inputs/history waits in order. Empty queues are idle.
+New games start with Field Research enabled and an empty queue; loading preserves the saved enable/pause choice. The player owns one ordered queue and every field/lab source follows its head. Add/remove/move commands validate IDs, completed/duplicate entries and bounds before mutation. Plan a technology after its outstanding prerequisites appear in valid earlier queue positions. Validate the entire order on adds and moves. Removal previews dependent entries and requires confirmation of the exact group. The worker still requires completed prerequisites before the head advances. Stock and cumulative extraction/production history do not prevent queuing; a head that lacks those inputs/history waits in order. Empty queues are idle.
 
 All technology ledgers survive removal/reordering, including the current task. Re-adding resumes consumed-material investment, completed work and partial cycle time. Completion grants the unlock once, removes the head and stops research for that simulation step; remaining source time is discarded rather than spilling into another technology. Field enable/pause controls only bag contributions. The UI provides native keyboard-operable move/remove buttons, stable focus and text states alongside progress indicators.
 

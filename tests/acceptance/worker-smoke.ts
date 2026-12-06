@@ -9,14 +9,16 @@ import { readJson, type BuildMetadata } from '../../tools/shared.ts';
 import { worldFixture } from '../support/world-fixture.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const metadata = await readJson<BuildMetadata>(
-  path.join(root, 'dist/scrapworks/browser-stats.json'),
-);
+const buildArgument = process.argv
+  .find((arg) => arg.startsWith('--build-dir='))
+  ?.slice('--build-dir='.length);
+const buildRoot = path.resolve(root, buildArgument ?? 'dist/scrapworks');
+const metadata = await readJson<BuildMetadata>(path.join(buildRoot, 'browser-stats.json'));
 const entries = Object.entries(metadata.outputs).filter(
   ([, output]) => output.entryPoint?.replaceAll('\\', '/') === 'src/workers/simulation.worker.ts',
 );
 assert.equal(entries.length, 1, 'Expected exactly one built simulation worker');
-const server = staticPreview(path.join(root, 'dist/scrapworks/browser'));
+const server = staticPreview(path.join(buildRoot, 'browser'));
 await new Promise<void>((resolve, reject) => {
   server.once('error', reject);
   server.listen(0, '127.0.0.1', resolve);

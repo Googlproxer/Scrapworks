@@ -19,7 +19,7 @@ import { SaveConfirmationComponent } from './save-confirmation/save-confirmation
 import { backupFilename, MAX_SAVE_BYTES } from '../../../persistence/save-codec';
 import { UiDialogRegistry } from '../ui/ui-dialog-registry';
 import { UiService } from '../ui/ui.service';
-import { OPENING_TECHNOLOGIES } from '@content/opening';
+import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 
 export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
   'Gameplay save repository',
@@ -70,7 +70,10 @@ export class GameplaySaveService {
     const removed = this.status().removedResearch;
     if (!removed.length) return '';
     const names = removed.map(
-      (id) => OPENING_TECHNOLOGIES.find((technology) => technology.id === id)?.name ?? id,
+      (id) =>
+        (
+          openingCatalogue(this.runtime.world()?.opening?.contentVersion) ?? LEGACY_OPENING
+        ).technologies.find((technology) => technology.id === id)?.name ?? id,
     );
     return `Removed queued research with unmet prerequisites: ${names.join(', ')}. All research investment and progress remain. Save to keep the adjusted queue.`;
   });

@@ -3,7 +3,7 @@
     Inventory <span>{{ usedSlots() }}/24 slots</span>
   </h3>
   <app-inventory-slots [slots]="opening.bag.slots" label="Bag slots" />
-  <details>
+  <details data-equipable>
     <summary>Equipable and material recovery</summary>
     <app-equipable-panel />
     <details>

@@ -30,13 +30,25 @@ export async function checkResearchRoute(
     /4 Mixed scrap.*6 s field work/s,
   );
   await page.locator('[data-technology="material-recovery"]').click();
-  assert(
-    await page.getByRole('button', { name: 'Queue Material recovery', exact: true }).isDisabled(),
+  await page.getByRole('button', { name: 'Queue Material recovery', exact: true }).click();
+  await page
+    .locator('.research-queue')
+    .getByText('Planned 2 · waiting for prerequisites', { exact: true })
+    .waitFor();
+  const planned = await save();
+  assert.equal(planned.contentVersion, contentVersion);
+  assert.deepEqual(
+    planned.world.entities.find((entity) => entity.kind === 'player')!.opening!.researchQueue,
+    ['improvised-tools', 'material-recovery'],
   );
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await openResearch();
   await page.locator('[data-technology="improvised-tools"]').click();
   await page
     .getByRole('button', { name: 'Remove Improvised tools from queue', exact: true })
     .click();
+  await page.getByRole('button', { name: 'Remove listed tasks', exact: true }).click();
   await current.filter({ hasText: 'No active research' }).waitFor();
   const removed = await save(),
     owner = removed.world.entities.find((entity) => entity.kind === 'player')!;

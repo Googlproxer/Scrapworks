@@ -28,12 +28,26 @@
   margin-block-end: 6px;
 }
 .guide-copy {
-  min-block-size: 9em;
+  min-block-size: 5em;
 }
-.guide-stage,
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  min-block-size: 2.2rem;
+  gap: 4px;
+}
+.work-status {
+  margin-block: 4px;
+}
+.work-status summary {
+  cursor: pointer;
+}
+.work-status progress {
+  max-inline-size: 100%;
+}
 .salvage-progress {
   color: var(--sw-muted);
-  min-block-size: 3em;
+  min-block-size: 1.5em;
 }
 .opening-guide.kit-open {
   display: none;

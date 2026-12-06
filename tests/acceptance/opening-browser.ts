@@ -21,10 +21,12 @@ import { saveThroughUi, seedSave } from './manual-save.ts';
 
 type Probe = FactoryRouteProbe;
 const root = path.resolve(import.meta.dirname, '../..');
-const directory = path.join(root, 'dist/scrapworks/browser');
-const metadata = await readJson<BuildMetadata>(
-  path.join(root, 'dist/scrapworks/browser-stats.json'),
-);
+const buildArgument = process.argv
+  .find((arg) => arg.startsWith('--build-dir='))
+  ?.slice('--build-dir='.length);
+const buildRoot = path.resolve(root, buildArgument ?? 'dist/scrapworks');
+const directory = path.join(buildRoot, 'browser');
+const metadata = await readJson<BuildMetadata>(path.join(buildRoot, 'browser-stats.json'));
 const engineStoreChunk = Object.entries(metadata.outputs).find(([, output]) =>
   Object.keys(output.inputs ?? {}).some((input) =>
     input.replaceAll('\\', '/').endsWith('/Engines/engineStore.js'),
@@ -53,8 +55,17 @@ assert(
 const restorationMode =
   process.argv.includes('--restoration') || !!resumeRestoration || restorationDirect;
 const transportMode = process.argv.includes('--transport') || !!resumeTransport || restorationMode;
+const lineArgument = process.argv
+  .find((arg) => arg.startsWith('--first-line='))
+  ?.slice('--first-line='.length);
+assert(lineArgument === undefined || lineArgument === 'wind' || lineArgument === 'solar');
+const earlyLine = lineArgument;
 const factoryMode =
-  process.argv.includes('--factory') || transportMode || restorationMode || !!resumeFactory;
+  !!earlyLine ||
+  process.argv.includes('--factory') ||
+  transportMode ||
+  restorationMode ||
+  !!resumeFactory;
 assert(
   !process.env['CI'] && !process.env['GITHUB_ACTIONS'],
   'Full gameplay playthroughs are local/manual only and must not run in CI.',
@@ -62,19 +73,21 @@ assert(
 assert(!(relaxed && virtualTime), 'The relaxed pacing reference requires real time');
 const output = path.join(
   root,
-  resumeTransport
-    ? 'tmp/transport-browser-resume'
-    : transportMode
-      ? 'tmp/transport-browser'
-      : resumeFactory
-        ? 'tmp/factory-browser-resume'
-        : factoryMode
-          ? 'tmp/factory-browser'
-          : relaxed
-            ? 'tmp/opening-browser-relaxed'
-            : virtualTime
-              ? 'tmp/opening-browser/virtual-time'
-              : 'tmp/opening-browser',
+  earlyLine
+    ? 'tmp/opening-first-line-' + earlyLine + (process.argv.includes('--legacy') ? '-legacy' : '')
+    : resumeTransport
+      ? 'tmp/transport-browser-resume'
+      : transportMode
+        ? 'tmp/transport-browser'
+        : resumeFactory
+          ? 'tmp/factory-browser-resume'
+          : factoryMode
+            ? 'tmp/factory-browser'
+            : relaxed
+              ? 'tmp/opening-browser-relaxed'
+              : virtualTime
+                ? 'tmp/opening-browser/virtual-time'
+                : 'tmp/opening-browser',
   ...(firefoxMode ? ['firefox'] : []),
 );
 await fs.mkdir(output, { recursive: true });
@@ -405,21 +418,38 @@ try {
     if (relaxed) await page.waitForTimeout(40000);
     const crafting = page.getByRole('button', { name: 'Crafting', exact: true });
     if (await crafting.isVisible()) await crafting.click();
-    if ((await read()).opening.state.minifab.owned) {
+    const before = await read();
+    const item =
+      (
+        {
+          'scrap-prybar': 'prybar',
+          'metal-plate': 'plate',
+          'recovered-wire': 'wire',
+          'base-minifab': 'minifab',
+          'basic-research-kit': 'research-kit',
+        } as Record<string, string>
+      )[recipe] ?? recipe.replace(/^assemble-/, '');
+    const goal =
+      (before.production[item] ?? 0) + count * (['conveyor', 'pipe'].includes(item) ? 2 : 1);
+    if (before.opening.state.minifab.owned) {
       await page.getByLabel('MiniFab recipe', { exact: true }).selectOption(recipe);
       await page.getByLabel('MiniFab batch size', { exact: true }).selectOption(String(count));
       await page
         .getByRole('button', { name: `Request ${count} from MiniFab`, exact: true })
         .click();
-      await until((probe) => !!probe.opening.state.minifab.request, `start MiniFab ${recipe}`);
-      await until((probe) => !probe.opening.state.minifab.request, `finish MiniFab ${recipe}`);
+      await until(
+        (probe) => (probe.production[item] ?? 0) >= goal && !probe.opening.state.minifab.request,
+        `finish MiniFab ${recipe}`,
+      );
       return;
     }
     await page.getByLabel('Recipe', { exact: true }).selectOption(recipe);
     await page.getByLabel('Batch size', { exact: true }).selectOption(String(count));
     await page.getByRole('button', { name: `Handcraft ${count}`, exact: true }).click();
-    await until((probe) => !!probe.opening.state.handcraft, `start ${recipe}`, 5000);
-    await until((probe) => !probe.opening.state.handcraft, `finish ${recipe}`);
+    await until(
+      (probe) => (probe.production[item] ?? 0) >= goal && !probe.opening.state.handcraft,
+      `finish ${recipe}`,
+    );
     if (recipe === 'base-minifab')
       await page.getByRole('heading', { name: 'Mini Fabricator', exact: true }).waitFor();
     else await page.getByText('No handcraft in progress', { exact: true }).waitFor();
@@ -444,9 +474,28 @@ try {
       root,
       output,
       resumeFactory: true,
+      earlyLine,
+      buildRoot,
+      mark,
       transport: transportMode,
       restoration: restorationMode,
     });
+    if (earlyLine)
+      await fs.writeFile(
+        path.join(output, 'result.json'),
+        JSON.stringify(
+          {
+            success: true,
+            resumed: resumeFactory,
+            contentVersion: (await read()).opening.contentVersion ?? 'modular-grid-1',
+            timingMode: virtualTime ? 'virtual-time' : 'real-time',
+            checkpoints,
+            errors,
+          },
+          null,
+          2,
+        ),
+      );
   } else if (resumeTransport) {
     await page.addScriptTag({ path: path.join(root, 'node_modules/axe-core/axe.min.js') });
     await until((probe) => !!probe.opening && !!probe.buildings?.length, 'continue earned M6 save');
@@ -623,16 +672,23 @@ try {
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('canvas').focus();
     await page.keyboard.press('KeyG');
-    await until((probe) => amount(probe, 'scrap') >= 54, 'remaining opening scrap', 65000);
+    const revised = (await read()).opening.contentVersion === 'opening-progression-1';
+    await until(
+      (probe) => amount(probe, 'scrap') >= (revised ? 45 : 54),
+      'remaining opening scrap',
+      65000,
+    );
     await page.keyboard.press('KeyG');
     await page.getByRole('button', { name: /Open field kit/ }).click();
     await research('Material recovery', 'material-recovery');
     await craft('metal-plate', 10);
-    await craft('metal-plate', 5);
+    await craft('metal-plate', revised ? 1 : 5);
     await craft('metal-plate', 1);
     await craft('recovered-wire', 10);
-    await craft('recovered-wire', 1);
-    await craft('recovered-wire', 1);
+    if (!revised) {
+      await craft('recovered-wire', 1);
+      await craft('recovered-wire', 1);
+    }
     await research('Mechanical assembly', 'mechanical-assembly');
     await research('Electrical assembly', 'electrical-assembly');
     await craft('mechanical-part', 1);
@@ -679,6 +735,7 @@ try {
     await page.getByLabel('MiniFab recipe', { exact: true }).selectOption('metal-plate');
     const before = (await read()).production['plate'];
     await page.getByRole('button', { name: 'Request 1 from MiniFab', exact: true }).click();
+    if (earlyLine) await page.getByRole('button', { name: 'Close', exact: true }).click();
     await until((probe) => probe.production['plate'] === before + 1, 'first automatic plate');
     firstAutomatic = (performance.now() - start) / 1000;
     firstAutomaticGameSeconds = ((await read()).tick - routeStartTick) * 0.05;
@@ -688,99 +745,7 @@ try {
         `Opening reference pacing outside its target: ${firstAutomatic}`,
       );
     await mark('first automatic plate');
-    const handle = page.getByRole('button', { name: 'Wind MiniFab handle', exact: true });
-    await handle.focus();
-    for (const key of ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
-      const beforeKeyTick = (await read()).tick;
-      await page.keyboard.press(key);
-      // A quarter turn needs 125 ms at the actual 720 degrees/s contract.
-      // Render-frame waits alone can outrun the worker's winding budget on a fast machine.
-      await until(
-        (probe) => probe.tick >= beforeKeyTick + 3,
-        'keyboard winding cadence',
-        5000,
-        150,
-      );
-    }
-    await until(
-      (probe) => probe.opening.state.minifab.charge > 11.9,
-      'keyboard winding turn',
-      5000,
-    );
-    const held = (await read()).opening.state.minifab.charge;
-    await page.keyboard.down('ArrowUp');
-    // Deliberate hold exercises keyboard auto-repeat suppression.
-    await page.waitForTimeout(800);
-    await page.keyboard.up('ArrowUp');
-    assert.equal((await read()).opening.state.minifab.charge, held);
-    const bounds = (await handle.boundingBox())!;
-    const point = (step: number) => ({
-      x:
-        bounds.x +
-        bounds.width / 2 +
-        Math.cos(((step * 22.5 - 90) * Math.PI) / 180) * bounds.width * 0.375,
-      y:
-        bounds.y +
-        bounds.height / 2 +
-        Math.sin(((step * 22.5 - 90) * Math.PI) / 180) * bounds.height * 0.375,
-    });
-    const first = point(0);
-    await page.mouse.move(first.x, first.y);
-    await page.mouse.down();
-    for (let step = 1; step <= 16; step++) {
-      const next = point(step);
-      await page.mouse.move(next.x, next.y);
-      // Gesture velocity is part of the winding contract; keep the physical cadence.
-      await page.waitForTimeout(45);
-    }
-    await page.mouse.up();
-    await until(
-      (probe) => probe.opening.state.minifab.charge >= held + 11.8,
-      'pointer winding turn',
-      5000,
-    );
-    const afterPointer = (await read()).opening.state.minifab.charge;
-    const beforeClickTick = (await read()).tick;
-    await handle.click();
-    await until((probe) => probe.tick >= beforeClickTick + 4, 'click processed without winding');
-    assert.equal((await read()).opening.state.minifab.charge, afterPointer);
-    await handle.screenshot({ path: path.join(output, 'winding.png') });
-    await page.screenshot({ path: path.join(output, 'field-kit.png'), fullPage: true });
-    const finalAxe = await page.evaluate(async () =>
-      (await axe.run()).violations.map((violation) => violation.id),
-    );
-    assert.deepEqual(finalAxe, []);
-    await verifyFocusPause();
-    await page.setViewportSize({ width: 480, height: 740 });
-    await page.screenshot({ path: path.join(output, 'field-kit-mobile.png'), fullPage: true });
-    assert.deepEqual(errors, []);
-    await fs.writeFile(
-      path.join(output, 'result.json'),
-      JSON.stringify(
-        {
-          success: true,
-          itinerary: relaxed
-            ? 'Scripted relaxed route with 40 seconds reading/decision time per research/craft action; not a human usability study'
-            : virtualTime
-              ? 'Virtual-time functional UI/worker route; not a real-time pacing qualification'
-              : 'Experienced physical-keyboard/UI route',
-          timingMode: virtualTime ? 'virtual-time' : 'real-time',
-          pacingQualified: !virtualTime,
-          firstAutomaticSeconds: firstAutomatic,
-          firstAutomaticGameSeconds,
-          virtualAdvanceMs,
-          checkpoints,
-          axeViolations: accessibility,
-          pointerAndKeyboardWinding: true,
-          handcraftStayAndCancel: true,
-          errors,
-          final: await read(),
-        },
-        null,
-        2,
-      ),
-    );
-    if (factoryMode)
+    if (earlyLine) {
       await checkFactoryRoute({
         page,
         read,
@@ -789,10 +754,132 @@ try {
         research,
         root,
         output,
-        transport: transportMode,
-        restoration: restorationMode,
-        restorationDirect,
+        earlyLine,
+        buildRoot,
+        mark,
       });
+      await fs.writeFile(
+        path.join(output, 'result.json'),
+        JSON.stringify(
+          {
+            success: true,
+            contentVersion: (await read()).opening.contentVersion ?? 'modular-grid-1',
+            timingMode: virtualTime ? 'virtual-time' : 'real-time',
+            routeStartTick,
+            checkpoints,
+            errors,
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      const handle = page.getByRole('button', { name: 'Wind MiniFab handle', exact: true });
+      await handle.focus();
+      for (const key of ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+        const beforeKeyTick = (await read()).tick;
+        await page.keyboard.press(key);
+        // A quarter turn needs 125 ms at the actual 720 degrees/s contract.
+        // Render-frame waits alone can outrun the worker's winding budget on a fast machine.
+        await until(
+          (probe) => probe.tick >= beforeKeyTick + 3,
+          'keyboard winding cadence',
+          5000,
+          150,
+        );
+      }
+      await until(
+        (probe) => probe.opening.state.minifab.charge > 11.9,
+        'keyboard winding turn',
+        5000,
+      );
+      const held = (await read()).opening.state.minifab.charge;
+      await page.keyboard.down('ArrowUp');
+      // Deliberate hold exercises keyboard auto-repeat suppression.
+      await page.waitForTimeout(800);
+      await page.keyboard.up('ArrowUp');
+      assert.equal((await read()).opening.state.minifab.charge, held);
+      const bounds = (await handle.boundingBox())!;
+      const point = (step: number) => ({
+        x:
+          bounds.x +
+          bounds.width / 2 +
+          Math.cos(((step * 22.5 - 90) * Math.PI) / 180) * bounds.width * 0.375,
+        y:
+          bounds.y +
+          bounds.height / 2 +
+          Math.sin(((step * 22.5 - 90) * Math.PI) / 180) * bounds.height * 0.375,
+      });
+      const first = point(0);
+      await page.mouse.move(first.x, first.y);
+      await page.mouse.down();
+      for (let step = 1; step <= 16; step++) {
+        const next = point(step);
+        await page.mouse.move(next.x, next.y);
+        // Gesture velocity is part of the winding contract; keep the physical cadence.
+        await page.waitForTimeout(45);
+      }
+      await page.mouse.up();
+      await until(
+        (probe) => probe.opening.state.minifab.charge >= held + 11.8,
+        'pointer winding turn',
+        5000,
+      );
+      const afterPointer = (await read()).opening.state.minifab.charge;
+      const beforeClickTick = (await read()).tick;
+      await handle.click();
+      await until((probe) => probe.tick >= beforeClickTick + 4, 'click processed without winding');
+      assert.equal((await read()).opening.state.minifab.charge, afterPointer);
+      await handle.screenshot({ path: path.join(output, 'winding.png') });
+      await page.screenshot({ path: path.join(output, 'field-kit.png'), fullPage: true });
+      const finalAxe = await page.evaluate(async () =>
+        (await axe.run()).violations.map((violation) => violation.id),
+      );
+      assert.deepEqual(finalAxe, []);
+      await verifyFocusPause();
+      await page.setViewportSize({ width: 480, height: 740 });
+      await page.screenshot({ path: path.join(output, 'field-kit-mobile.png'), fullPage: true });
+      assert.deepEqual(errors, []);
+      await fs.writeFile(
+        path.join(output, 'result.json'),
+        JSON.stringify(
+          {
+            success: true,
+            itinerary: relaxed
+              ? 'Scripted relaxed route with 40 seconds reading/decision time per research/craft action; not a human usability study'
+              : virtualTime
+                ? 'Virtual-time functional UI/worker route; not a real-time pacing qualification'
+                : 'Experienced physical-keyboard/UI route',
+            timingMode: virtualTime ? 'virtual-time' : 'real-time',
+            pacingQualified: !virtualTime,
+            firstAutomaticSeconds: firstAutomatic,
+            firstAutomaticGameSeconds,
+            virtualAdvanceMs,
+            checkpoints,
+            axeViolations: accessibility,
+            pointerAndKeyboardWinding: true,
+            handcraftStayAndCancel: true,
+            errors,
+            final: await read(),
+          },
+          null,
+          2,
+        ),
+      );
+      if (factoryMode)
+        await checkFactoryRoute({
+          page,
+          read,
+          until,
+          craft,
+          research,
+          root,
+          output,
+          transport: transportMode,
+          restoration: restorationMode,
+          restorationDirect,
+        });
+    }
   }
   assert.deepEqual(errors, []);
 } catch (error) {

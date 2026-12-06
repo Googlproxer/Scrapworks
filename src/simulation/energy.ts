@@ -1,6 +1,6 @@
 import { ENVIRONMENT_SETTINGS as settings } from '@content/environment';
 import { FACTORY_SETTINGS } from '@content/factory';
-import { OPENING_CONTENT } from '@content/opening';
+import { LEGACY_OPENING } from '@content/opening';
 import type { SimulationEntity } from './opening-context';
 import type { FactoryContext } from './factory';
 import { EnvironmentSystem } from './environment';
@@ -229,7 +229,7 @@ export class EnergySystem {
               coal.entity.machine!.input,
               [{ item: 'coal', quantity: count }],
               [],
-              OPENING_CONTENT,
+              (this.context.catalogue ?? LEGACY_OPENING).content,
             )
           )
             throw new Error('Coal dispatch exceeded reserved fuel');

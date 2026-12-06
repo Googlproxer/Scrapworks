@@ -1,4 +1,3 @@
-import { OPENING_CONTENT } from '@content/opening';
 import {
   isConveyorTurn,
   isMaterialPort,
@@ -10,7 +9,11 @@ import {
   transportTravelTicks,
   uniqueTransportFilters,
 } from '@content/transport';
-import { requireInvariant as check, type SimulationSnapshot } from '@contracts/simulation';
+import {
+  requireInvariant as check,
+  type ContentDefinition,
+  type SimulationSnapshot,
+} from '@contracts/simulation';
 import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
 import { automaticMaterialRoutes, materialRouteKey } from './transport-topology';
 import { sameData } from '@core/data-equality';
@@ -32,10 +35,13 @@ function record(value: unknown, keys: readonly string[]): void {
 const integer = (v: unknown, max: number) =>
   Number.isSafeInteger(v) && Number(v) >= 0 && Number(v) <= max;
 
-const item = (v: unknown) => typeof v === 'string' && Object.hasOwn(OPENING_CONTENT.items, v);
-
 /** Validate complete topology before physics/candidate replacement; never repair corrupt stock. */
-export function assertTransportSnapshot(save: SimulationSnapshot): void {
+export function assertTransportSnapshot(
+  save: SimulationSnapshot,
+  content: ContentDefinition,
+): void {
+  const item = (value: unknown) => typeof value === 'string' && Object.hasOwn(content.items, value);
+
   const segments = save.entities.filter((e) => e.transport);
   for (const e of segments) {
     const b = e.building,

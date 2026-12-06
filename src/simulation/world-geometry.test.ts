@@ -1,3 +1,4 @@
+import { LEGACY_OPENING } from '../content/opening';
 import type { BuildingView, QuarterTurn, WorldDefinition } from '../contracts/world.ts';
 import type { RuntimeRequest, SimulationSnapshot } from '../contracts/simulation.ts';
 const { rebuildPhysics } = await import('../../tools/testing/rebuild-physics.ts');
@@ -99,7 +100,7 @@ const edgeDefinition: WorldDefinition = {
 };
 
 function snapshotWithBuilding(rotation: QuarterTurn = 0): SimulationSnapshot {
-  const world = new Simulation(edgeDefinition);
+  const world = new Simulation(edgeDefinition, { contentVersion: LEGACY_OPENING.content.version });
   try {
     const snapshot = world.capture();
     const cell = [

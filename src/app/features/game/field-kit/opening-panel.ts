@@ -1,6 +1,6 @@
 import { computed, inject } from '@angular/core';
 import type { OpeningRecipe } from '@content/opening';
-import { ITEM_NAMES, OPENING_RECIPES, OPENING_TECHNOLOGIES } from '@content/opening';
+import { ITEM_NAMES, LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import type { ItemStack } from '@contracts/simulation';
 import { GameRuntimeService } from '../game-runtime.service';
 
@@ -8,8 +8,18 @@ import { GameRuntimeService } from '../game-runtime.service';
 export abstract class OpeningPanel {
   public readonly runtime = inject(GameRuntimeService);
   public readonly opening = computed(() => this.runtime.world()?.opening);
-  public readonly recipes = OPENING_RECIPES;
-  public readonly technologies = OPENING_TECHNOLOGIES;
+  public readonly catalogue = computed(
+    () => openingCatalogue(this.opening()?.contentVersion) ?? LEGACY_OPENING,
+  );
+
+  public get recipes() {
+    return this.catalogue().recipes;
+  }
+
+  public get technologies() {
+    return this.catalogue().technologies;
+  }
+
   public readonly usedSlots = computed(() => this.opening()?.bag.slots.filter(Boolean).length ?? 0);
 
   public name(item: string): string {

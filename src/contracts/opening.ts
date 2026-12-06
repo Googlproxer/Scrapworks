@@ -51,6 +51,17 @@ export interface GroundItemView {
 
 /** Small detached player projection; never serializes the ECS population. */
 export interface OpeningView {
+  readonly contentVersion?: string;
+  readonly observations?: {
+    readonly resumed: boolean;
+    readonly usedPrybar: boolean;
+    readonly completedMiniFabRequest: boolean;
+    readonly researchWork: {
+      readonly technology: string;
+      readonly field: boolean;
+      readonly lab: boolean;
+    } | null;
+  };
   readonly state: {
     readonly toolbar?: {
       readonly slots: readonly (EquipmentId | null)[];
@@ -115,7 +126,8 @@ export type OpeningCommand =
   | { type: 'pickup'; target: string }
   | { type: 'equip'; item: string | null }
   | { type: 'research'; enabled: boolean }
-  | { type: 'research-queue'; action: 'add' | 'remove'; technology: string }
+  | { type: 'research-queue'; action: 'add'; technology: string }
+  | { type: 'research-queue'; action: 'remove'; technology: string; group?: readonly string[] }
   | { type: 'research-queue'; action: 'move'; technology: string; index: number }
   | { type: 'handcraft-ui'; visible: boolean; suspended?: boolean }
   | { type: 'craft'; recipe: string; quantity: number }

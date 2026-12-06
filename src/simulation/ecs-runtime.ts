@@ -1,4 +1,4 @@
-import { OPENING_CONTENT } from '@content/opening';
+import { openingCatalogue, REVISED_OPENING } from '@content/opening';
 import type { EditableData } from '@contracts/readonly-data';
 import type { OpeningEvent } from '@contracts/session-event';
 import type {
@@ -49,6 +49,7 @@ export { FIXED_STEP_SECONDS, PLAYER_RADIUS, SPRINT_SPEED, WALK_SPEED } from './w
 export interface SimulationOptions {
   developerFixture?: boolean;
   snapshot?: SimulationSnapshot;
+  contentVersion?: string;
 }
 
 /** One private ECS authority, pure fixed steps, no renderer, storage or clock APIs. */
@@ -93,7 +94,14 @@ export class Simulation {
   private endpoints: PlayerEndpoint[] = [];
 
   constructor(definition: WorldDefinition, options: SimulationOptions = {}) {
-    this.content = ownContent(OPENING_CONTENT);
+    const version =
+      options.snapshot?.contentVersion ?? options.contentVersion ?? REVISED_OPENING.content.version;
+    const catalogue = openingCatalogue(version);
+    check(
+      catalogue && (!options.contentVersion || options.contentVersion === version),
+      'Unsupported snapshot/content version',
+    );
+    this.content = ownContent(catalogue.content);
     if (options.snapshot) assertSnapshot(options.snapshot, this.content);
     assertWorldDefinition(definition);
     if (options.snapshot) assertSameAuthoredMap(options.snapshot.definition, definition);
@@ -205,6 +213,8 @@ export class Simulation {
     }
     this.playerMotor = new PlayerMotor(player.transform, this.physics);
     this.context = {
+      catalogue,
+      resumed: !!options.snapshot,
       player,
       piles: this.pilesQuery.entities,
       resources: this.resources,
@@ -563,8 +573,8 @@ export class Simulation {
         .filter(([, l]) => l.unlocked)
         .map(([id]) => id),
       productionTotals: { ...this.resources.productionTotals },
-      opening: this.opening.view(),
-      factory: this.factory.summary(),
+      opening: this.opening.view(true),
+      factory: this.factory.summary(true),
       ...(rotations.length ? { rotations: new Float64Array(rotations).buffer } : {}),
     };
     // Retain bounded backing storage, release component references, and avoid

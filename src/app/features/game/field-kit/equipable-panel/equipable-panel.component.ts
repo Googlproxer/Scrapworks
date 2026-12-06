@@ -1,6 +1,5 @@
 import { Component, computed, linkedSignal } from '@angular/core';
 import { form, FormField } from '@angular/forms/signals';
-import { EQUIPMENT_BLUEPRINTS } from '@content/first-factory';
 import { isPlaceable } from '@content/factory';
 import { TOOLBAR_SLOTS } from '@contracts/toolbar';
 import { OpeningPanel } from '../opening-panel';
@@ -19,7 +18,7 @@ export class EquipablePanelComponent extends OpeningPanel {
   public readonly model = linkedSignal(() => ({ slot: String(this.activeSlot()) }));
   public readonly fields = form(this.model);
   public readonly placeables = computed(() =>
-    EQUIPMENT_BLUEPRINTS.filter(
+    this.catalogue().blueprints.filter(
       (b) =>
         isPlaceable(b.id) &&
         (this.amount(b.id) > 0 || this.opening()?.state.toolbar?.slots.includes(b.id)),

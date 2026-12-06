@@ -8,7 +8,7 @@ const { SimulationRuntime } = await import('../../session/runtime.ts');
 const { PresentationCache } = await import('../../session/presentation-cache.ts');
 const { RAPIER } = await import('./rapier.ts');
 const { rebuildPhysics } = await import('../../../tools/testing/rebuild-physics.ts');
-const { OPENING_CONTENT } = await import('../../content/opening.ts');
+const { REVISED_OPENING } = await import('../../content/opening.ts');
 const capture = await import('../capture.ts');
 const assertSnapshot: typeof capture.assertSnapshot = capture.assertSnapshot;
 const still = { x: 0, z: 0, sprint: false };
@@ -148,7 +148,7 @@ for (const mismatch of mismatches) {
     const snapshot = setup.capture();
     setup.dispose();
     mismatch.edit(snapshot);
-    assertSnapshot(snapshot, OPENING_CONTENT);
+    assertSnapshot(snapshot, REVISED_OPENING.content);
     const runtime = new SimulationRuntime();
     try {
       assert.equal(
@@ -277,7 +277,7 @@ test('elevated salvage overflow captures, continues and supports deliberate pick
       'The pile starts at the drop location',
     );
     const snapshot = JSON.parse(JSON.stringify(world.capture()));
-    assertSnapshot(snapshot, OPENING_CONTENT);
+    assertSnapshot(snapshot, REVISED_OPENING.content);
     restored = new Simulation(definition, { snapshot });
     for (let tick = 0; tick < 20; tick++) {
       world.step(still);

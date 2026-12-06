@@ -6,7 +6,7 @@ import { preparePlayerSave } from '../simulation/player-save';
 import { GameSession } from '../session/game-session';
 import { InlineSimulationPort } from '../../tools/testing/inline-simulation-port';
 import { worldFixture } from '../../tests/support/world-fixture';
-import { OPENING_TECHNOLOGIES } from '../content/opening';
+import { OPENING_CONTENT, OPENING_TECHNOLOGIES } from '../content/opening';
 import type { SaveSnapshot } from '../contracts/save';
 import { decodeSave } from './save-codec';
 import { MemorySaveRepository, SaveConflictError } from './memory-save-repository';
@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function simulation(work = false, definition = worldFixture()): Simulation {
-  const initial = new Simulation(definition);
+  const initial = new Simulation(definition, { contentVersion: OPENING_CONTENT.version });
   owned.push(initial);
   if (!work) return initial;
   const snapshot = initial.capture(),
@@ -201,7 +201,7 @@ test('adjusted research loads report removed entries, stay dirty and preserve im
     original = simulation().capture();
   const player = original.entities.find((entity) => entity.kind === 'player')!;
   player.opening!.fieldEnabled = false;
-  player.opening!.researchQueue = ['improvised-tools', 'material-recovery'];
+  player.opening!.researchQueue = ['material-recovery', 'improvised-tools'];
   original.resources.extractionTotals['scrap'] = 100;
   original.resources.research['improvised-tools'] = {
     consumed: { scrap: 2 },

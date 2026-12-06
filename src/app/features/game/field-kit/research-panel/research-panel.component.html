@@ -28,8 +28,8 @@
           </p>
           <p>
             Only the first task advances. Missing materials or production history pause it; reorder
-            the queue to work on something else. Prerequisite technologies must be researched before
-            adding a task.
+            the queue to work on something else. You can plan a task after its prerequisites are
+            researched or earlier in the queue.
           </p>
         </div>
       </details>
@@ -64,13 +64,18 @@
             </p>
             <button
               type="button"
-              [disabled]="queued(technology.id) || availability(technology) !== 'available'"
+              [disabled]="!canQueue(technology.id)"
               (click)="
                 queueCommand({ type: 'research-queue', action: 'add', technology: technology.id })
               "
             >
               Queue {{ technology.name }}
             </button>
+            <app-material-plan
+              [world]="runtime.world()"
+              [goal]="{ kind: 'research', id: technology.id }"
+              (navigate)="navigate.emit($event)"
+            />
             <section aria-label="Requirements and unlocks">
               <p>
                 Prerequisites:
@@ -116,9 +121,6 @@
                   researching its blueprint.
                 </p>
               }
-              @if (technology.id === 'sorting-logistics') {
-                <p>Unlocks sorting and conveyors.</p>
-              }
             </section>
           </article>
           <aside class="research-future" aria-labelledby="future-research-title">
@@ -160,7 +162,7 @@
             @for (technology of queue(); track technology.id; let index = $index) {
               <li [value]="index + 1">
                 <strong>{{ technology.name }}</strong>
-                <span>{{ index === 0 ? 'Current task' : 'Waiting in queue' }}</span>
+                <span>{{ index === 0 ? 'Current task' : researchStatus(technology) }}</span>
                 <span class="research-requirements"
                   >Inputs: {{ materials(technology.costs) }} ·
                   {{ seconds(opening.ledgers[technology.id]?.work ?? 0) }} /
@@ -169,7 +171,7 @@
                 <div class="queue-actions">
                   <button
                     type="button"
-                    [disabled]="index === 0"
+                    [disabled]="!canMove(technology.id, index - 1)"
                     [attr.aria-label]="'Move up: ' + technology.name"
                     (click)="
                       queueCommand({
@@ -184,7 +186,7 @@
                   </button>
                   <button
                     type="button"
-                    [disabled]="index === queue().length - 1"
+                    [disabled]="!canMove(technology.id, index + 1)"
                     [attr.aria-label]="'Move down: ' + technology.name"
                     (click)="
                       queueCommand({
@@ -200,13 +202,7 @@
                   <button
                     type="button"
                     [attr.aria-label]="'Remove ' + technology.name + ' from queue'"
-                    (click)="
-                      queueCommand({
-                        type: 'research-queue',
-                        action: 'remove',
-                        technology: technology.id,
-                      })
-                    "
+                    (click)="askRemove(technology.id)"
                   >
                     Remove
                   </button>
@@ -214,6 +210,20 @@
               </li>
             }
           </ol>
+          @if (removal().length) {
+            <section aria-label="Confirm queue removal">
+              <p role="status">
+                Remove these tasks together? Their payments and work are retained.
+              </p>
+              <ul>
+                @for (id of removal(); track id) {
+                  <li>{{ technologyName(id) }}</li>
+                }
+              </ul>
+              <button type="button" (click)="resolveRemoval(true)">Remove listed tasks</button>
+              <button type="button" (click)="resolveRemoval(false)">Keep queue</button>
+            </section>
+          }
         </section>
       </div>
     </section>

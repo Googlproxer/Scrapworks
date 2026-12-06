@@ -28,7 +28,12 @@
           </select>
         </span>
         <app-recipe-preview [recipe]="miniRecipe()" [quantity]="miniBatch()" />
-        <p class="recipe-time">{{ miniRecipe().seconds }} s per unit at baseline</p>
+        <app-material-plan
+          [world]="runtime.world()"
+          [goal]="{ kind: 'craft', id: miniRecipeId(), quantity: miniBatch() }"
+          (navigate)="navigate.emit($event)"
+        />
+        <p class="recipe-time">{{ personalSeconds(miniRecipe()) }} s per unit at baseline</p>
         <div class="batch-actions">
           <div class="batch-field">
             <label for="minifab-batch">MiniFab batch size</label>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import {
   OPENING_RECIPES,
+  LEGACY_OPENING,
   OPENING_TECHNOLOGIES,
   validateOpeningCatalogue,
 } from '../content/opening';
@@ -60,7 +61,9 @@ const worker = (
 ): ResearchSource => ({ id, inventory, kind, rate: kind === 'lab' ? RESEARCH_LAB_RULES.rate : 1 });
 
 function prepared(bootstrap = false): Simulation {
-  const first = own(new Simulation(worldFixture())),
+  const first = own(
+      new Simulation(worldFixture(), { contentVersion: LEGACY_OPENING.content.version }),
+    ),
     snapshot = first.capture();
   const player = snapshot.entities.find((entity) => entity.kind === 'player')!;
   player.inventory!.slots[0] = { item: 'scrap', quantity: 100 };
@@ -89,9 +92,12 @@ test('new games enable field research with an empty queue and reject locked addi
   assert.equal(act(sim, queue('material-recovery'))[0].reason, 'locked');
   assert.deepEqual(sim.view.opening, before);
   assert(act(sim, queue('improvised-tools'))[0].accepted); // No stock or extraction history required.
-  assert.equal(act(sim, queue('material-recovery'))[0].reason, 'locked'); // A queued parent is insufficient.
-  assert.deepEqual(sim.view.opening!.state.researchQueue, ['improvised-tools']);
-  assert.equal(sim.view.opening!.ledgers['material-recovery'], undefined);
+  assert(act(sim, queue('material-recovery'))[0].accepted);
+  assert.deepEqual(sim.view.opening!.state.researchQueue, [
+    'improvised-tools',
+    'material-recovery',
+  ]);
+  assert.equal(sim.view.opening!.ledgers['material-recovery'].work, 0);
 });
 
 test('eligible queue edits retain each technology investment and resume after save/load', () => {
@@ -142,7 +148,7 @@ test('eligible queue edits retain each technology investment and resume after sa
 test('player-load normalization filters blocked queue entries only after validation and preserves ledgers', () => {
   const snapshot = prepared(true).capture(),
     player = snapshot.entities.find((entity) => entity.kind === 'player')!;
-  player.opening!.researchQueue = ['electrical-engineering', 'solar-power', 'basic-fabrication'];
+  player.opening!.researchQueue = ['solar-power', 'electrical-engineering', 'basic-fabrication'];
   snapshot.resources.research['electrical-engineering'] = {
     consumed: { 'mechanical-part': 1, 'electrical-part': 1 },
     work: 15,

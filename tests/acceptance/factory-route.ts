@@ -2,7 +2,7 @@ import { interactWithMachine } from './machine-interaction.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { createServer } from 'vite';
+import { createJiti } from 'jiti';
 import type { Page } from 'playwright';
 import type { OpeningView } from '../../src/contracts/opening.ts';
 import type { FactorySummary, MachineKind, PlaceableKind } from '../../src/contracts/factory.ts';
@@ -11,8 +11,7 @@ import { checkTransportRoute } from './transport-route.ts';
 import { checkRestorationRoute } from './restoration-route.ts';
 import type { BuildingView, WorldPosition } from '../../src/contracts/world.ts';
 import { saveThroughUi } from './manual-save.ts';
-import type { OpeningRecipe } from '../../src/content/opening.ts';
-import type { Inspection, ContentDefinition } from '../../src/contracts/simulation.ts';
+import type { Inspection } from '../../src/contracts/simulation.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import type { EngineStore } from '@babylonjs/core';
 import type { BuildMetadata } from '../../tools/shared.ts';
@@ -33,6 +32,9 @@ interface RoutePorts {
   restoration?: boolean;
   transport?: boolean;
   resumeFactory?: boolean;
+  earlyLine?: 'wind' | 'solar';
+  buildRoot?: string;
+  mark?(name: string): Promise<void>;
   resumeTransport?: boolean;
   resumeRestoration?: boolean;
   restorationDirect?: boolean;
@@ -54,37 +56,32 @@ interface RoutePorts {
 /** Real built UI only, following the empty-handed opening. No grants, mutation APIs or injected saves. */
 export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   const { page, read, until, craft, research, root, output } = ports;
-  const modules = await createServer({
-    configFile: false,
-    resolve: { tsconfigPaths: true },
-    server: { middlewareMode: true, hmr: false },
-    logLevel: 'error',
+  const modules = createJiti(import.meta.url, {
+    tsconfigPaths: path.join(root, 'tsconfig.json'),
+    fsCache: false,
   });
-  let recipes: readonly OpeningRecipe[];
-  let content: ContentDefinition;
-  let construction: typeof import('../../src/simulation/construction.ts');
-  let spatial: typeof import('../../src/content/machinery-spatial.ts');
-  let authoredCollision: typeof import('../../src/core/world-collision.ts');
-  try {
-    const catalogue = (await modules.ssrLoadModule(
-      '/src/content/opening.ts',
-    )) as typeof import('../../src/content/opening.ts');
-    recipes = catalogue.OPENING_RECIPES;
-    content = catalogue.OPENING_CONTENT;
-    construction = (await modules.ssrLoadModule(
-      '/src/simulation/construction.ts',
-    )) as typeof construction;
-    spatial = (await modules.ssrLoadModule('/src/content/machinery-spatial.ts')) as typeof spatial;
-    authoredCollision = (await modules.ssrLoadModule(
-      '/src/core/world-collision.ts',
-    )) as typeof authoredCollision;
-  } finally {
-    await modules.close();
-  }
+  const catalogue = await modules.import<typeof import('../../src/content/opening.ts')>(
+    '../../src/content/opening.ts',
+  );
+  const profile =
+    catalogue.openingCatalogue((await read()).opening.contentVersion) ?? catalogue.LEGACY_OPENING;
+  const { recipes, content, technologies } = profile;
+  const construction = await modules.import<typeof import('../../src/simulation/construction.ts')>(
+    '../../src/simulation/construction.ts',
+  );
+  const spatial = await modules.import<typeof import('../../src/content/machinery-spatial.ts')>(
+    '../../src/content/machinery-spatial.ts',
+  );
+  const authoredCollision = await modules.import<
+    typeof import('../../src/core/world-collision.ts')
+  >('../../src/core/world-collision.ts');
   const amount = (p: FactoryRouteProbe, item: string) =>
     p.opening.bag.slots.reduce((n, s) => n + (s?.item === item ? s.quantity : 0), 0);
   const metadata = JSON.parse(
-    await fs.readFile(path.join(root, 'dist/scrapworks/browser-stats.json'), 'utf8'),
+    await fs.readFile(
+      path.join(ports.buildRoot ?? path.join(root, 'dist/scrapworks'), 'browser-stats.json'),
+      'utf8',
+    ),
   ) as BuildMetadata;
   const engineChunk = Object.entries(metadata.outputs).find(([, output]) =>
     Object.keys(output.inputs ?? {}).some((input) =>
@@ -93,7 +90,13 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   )?.[0];
   assert(engineChunk, 'Production EngineStore export for read-only camera projection');
   const authored = JSON.parse(
-    await fs.readFile(path.join(root, 'public/scene/worlds/game.json'), 'utf8'),
+    await fs.readFile(
+      path.join(
+        ports.buildRoot ?? path.join(root, 'dist/scrapworks'),
+        'browser/scene/worlds/game.json',
+      ),
+      'utf8',
+    ),
   ) as WorldDefinition;
   const fixedObstacles = [
     ...authored.blockers,
@@ -212,22 +215,26 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     }
     throw new Error(`Cannot point at world footprint ${x},${z}: ${JSON.stringify(lastPick)}`);
   };
-  const open = async (tab = 'Factory') => {
+  const closeInspection = async () => {
     const inspectionClose = page.getByRole('button', {
       name: 'Close machine inspection',
       exact: true,
     });
-    if (await inspectionClose.isVisible()) await inspectionClose.click();
+    if (await inspectionClose.isVisible()) {
+      await inspectionClose.click({ timeout: 2000 }).catch(async (error: unknown) => {
+        if (await inspectionClose.isVisible()) throw error;
+      });
+    }
+    await inspectionClose.waitFor({ state: 'hidden' });
+  };
+  const open = async (tab = 'Factory') => {
+    await closeInspection();
     if (!(await page.locator('#field-kit').isVisible()))
       await page.getByRole('button', { name: /Open field kit/ }).click();
     await page.getByRole('tab', { name: tab, exact: true }).click();
   };
   const close = async () => {
-    const inspectionClose = page.getByRole('button', {
-      name: 'Close machine inspection',
-      exact: true,
-    });
-    if (await inspectionClose.isVisible()) await inspectionClose.click();
+    await closeInspection();
     if (await page.locator('#field-kit').isVisible()) {
       await page.getByRole('button', { name: 'Close', exact: true }).focus();
       await page.keyboard.press('Enter');
@@ -315,131 +322,83 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     ['laboratory', 2],
     ['power-connection', 8],
   ] as const;
+  const ensure = async (item: string, needed: number): Promise<void> => {
+    while (amount(await read(), item) < needed) {
+      const recipe = recipes.find((r) => r.outputs.some((s) => s.item === item));
+      assert(recipe, 'Obtainable recipe for ' + item);
+      const missing = needed - amount(await read(), item);
+      const count = [100, 25, 10, 5, 1].find(
+        (n) => n <= missing && n <= content.items[item].stackLimit,
+      )!;
+      let stock = await read();
+      while (!recipe.inputs.every((input) => amount(stock, input.item) >= input.quantity * count)) {
+        for (const input of recipe.inputs) await ensure(input.item, input.quantity * count);
+        stock = await read();
+      }
+      await craft(recipe.id, count);
+    }
+  };
+  const unlock = async (id: string): Promise<void> => {
+    if ((await read()).opening.ledgers[id]?.unlocked) return;
+    const tech = technologies.find((entry) => entry.id === id)!;
+    let stock = await read();
+    while (!tech.costs.every(({ item, quantity }) => amount(stock, item) >= quantity)) {
+      for (const { item, quantity } of tech.costs) await ensure(item, quantity);
+      stock = await read();
+    }
+    await research(tech.name, id);
+  };
+  const gather = async (quantity: number) => {
+    await walk(-1.2, 1);
+    await page.keyboard.press('KeyG');
+    await until((p) => amount(p, 'scrap') >= quantity, 'factory bootstrap scrap', 300000);
+    await page.keyboard.press('KeyG');
+    await close();
+    await open('Inventory & Crafting');
+  };
   const initial = await read();
   const needsBootstrap =
     !ports.prepared &&
     !ports.resumeTransport &&
     !equipment.every(([item, count]) => amount(initial, item) >= count);
-  if (needsBootstrap) {
-    // Return to the opening deposit before building; gather every material through normal salvage.
-    await walk(-1.2, 1);
-    await page.keyboard.press('KeyG');
-    await until((p) => amount(p, 'scrap') >= 550, 'factory bootstrap scrap', 300000);
-    await page.keyboard.press('KeyG');
-    await open('Inventory & Crafting');
-    const ensure = async (item: string, needed: number): Promise<void> => {
-      while (amount(await read(), item) < needed) {
-        const recipe = recipes.find((r) => r.outputs.some((s) => s.item === item));
-        assert(recipe, `No bootstrap recipe for ${item}`);
-        const missing = needed - amount(await read(), item);
-        const count = [100, 25, 10, 5, 1].find(
-          (n) => n <= missing && (recipe!.id.startsWith('assemble-') ? n <= 5 : true),
-        )!;
-        let lastStock = await read();
-        // Making a later precursor can consume an earlier prepared material. Recheck the whole bundle.
-        while (
-          !recipe.inputs.every((input) => amount(lastStock, input.item) >= input.quantity * count)
-        ) {
-          for (const input of recipe.inputs) await ensure(input.item, input.quantity * count);
-          lastStock = await read();
-        }
-        await craft(recipe.id, count);
-      }
-    };
-    const technologies = [
-      [
-        'Electrical engineering',
+  if (!ports.earlyLine) {
+    if (needsBootstrap) {
+      await gather(550);
+      for (const id of [
         'electrical-engineering',
-        [
-          ['mechanical-part', 2],
-          ['electrical-part', 2],
-        ],
-      ],
-      [
-        'Solar power',
         'solar-power',
-        [
-          ['plate', 6],
-          ['wire', 4],
-          ['electrical-part', 2],
-        ],
-      ],
-      [
-        'Wind power',
         'wind-power',
-        [
-          ['plate', 6],
-          ['mechanical-part', 3],
-          ['electrical-part', 1],
-        ],
-      ],
-      [
-        'Mixed recycling',
         'mixed-recycling',
-        [
-          ['plate', 6],
-          ['mechanical-part', 3],
-          ['electrical-part', 2],
-        ],
-      ],
-      [
-        'Basic fabrication',
         'basic-fabrication',
-        [
-          ['plate', 4],
-          ['mechanical-part', 2],
-        ],
-      ],
-      [
-        'Medium fabrication',
         'medium-fabrication',
-        [
-          ['mechanical-part', 2],
-          ['electrical-part', 2],
-        ],
-      ],
-      [
-        'Extraction',
         'extraction',
-        [
-          ['plate', 4],
-          ['mechanical-part', 3],
-        ],
-      ],
-      [
-        'Laboratory research',
         'laboratory-research',
-        [
-          ['mechanical-part', 2],
-          ['electrical-part', 3],
-        ],
-      ],
-    ] as const;
-    for (const [name, id, costs] of technologies) {
-      let stocked = await read();
-      while (!costs.every(([item, n]) => amount(stocked, item) >= n)) {
-        for (const [item, n] of costs) await ensure(item, n);
-        stocked = await read();
+      ])
+        await unlock(id);
+      for (const [item, count] of equipment) {
+        if (
+          ports.restorationDirect &&
+          !['solar-panel', 'wind-turbine', 'power-connection'].includes(item)
+        )
+          continue;
+        await ensure(item, count);
+        console.log(JSON.stringify({ factoryAssembled: item, count }));
       }
-      await research(name, id);
     }
-    for (const [item, count] of equipment) {
-      if (
-        ports.restorationDirect &&
-        !['solar-panel', 'wind-turbine', 'power-connection'].includes(item)
-      )
-        continue;
-      await ensure(item, count);
-      console.log(JSON.stringify({ factoryAssembled: item, count }));
+    await open('Research');
+    if ((await read()).opening.state.fieldEnabled)
+      await page.getByRole('button', { name: 'Pause field research', exact: true }).click();
+    await until(
+      (p) => !p.opening.state.fieldEnabled,
+      'field research disabled before factory work',
+    );
+    if (!ports.prepared && !ports.resumeTransport && !ports.restorationDirect) {
+      const checkpoint = await saveThroughUi(page);
+      await fs.writeFile(
+        path.join(output, 'earned-factory-ready.json'),
+        JSON.stringify(checkpoint),
+      );
     }
-  }
-  await open('Research');
-  if ((await read()).opening.state.fieldEnabled)
-    await page.getByRole('button', { name: 'Pause field research', exact: true }).click();
-  await until((p) => !p.opening.state.fieldEnabled, 'field research disabled before factory work');
-  if (!ports.prepared && !ports.resumeTransport && !ports.restorationDirect) {
-    const checkpoint = await saveThroughUi(page);
-    await fs.writeFile(path.join(output, 'earned-factory-ready.json'), JSON.stringify(checkpoint));
   }
   // Reach is measured from the nearest occupied cell. The anchor can be farther away.
   await close();
@@ -531,9 +490,9 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     placed.push({ id: b.id, kind, column, row });
     console.log(JSON.stringify({ factoryPlaced: kind, column, row }));
   };
-  if (!ports.resumeTransport && !ports.restorationDirect)
+  if (!ports.earlyLine && !ports.resumeTransport && !ports.restorationDirect)
     for (const [kind, col, row] of placements) await place(kind, col, row);
-  if (!ports.resumeTransport && !ports.restorationDirect) {
+  if (!ports.earlyLine && !ports.resumeTransport && !ports.restorationDirect) {
     await place('solar-panel', 2, 8);
   }
   const inspect = async (building: BuildingView) => {
@@ -590,6 +549,111 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     assert.equal(amount(await read(), 'power-connection'), stock - 1);
     await page.keyboard.press('KeyB');
   };
+  if (ports.earlyLine) {
+    const revised = content.version !== 'modular-grid-1';
+    const solar = ports.earlyLine === 'solar';
+    const generator = solar ? 'solar-panel' : 'wind-turbine';
+    const alreadyAssembled = amount(initial, generator) > 0 && amount(initial, 'extractor') > 0;
+    const targetStock = alreadyAssembled ? (revised ? 125 : 75) : revised ? 180 : 270;
+    if (amount(initial, 'scrap') < targetStock) await gather(targetStock);
+    else await open('Inventory & Crafting');
+    // Expose the timings of the actual milestones, including the work before each placement.
+    for (const id of ['electrical-engineering', solar ? 'solar-power' : 'wind-power', 'extraction'])
+      await unlock(id);
+    for (const [item, count] of [
+      [generator, 1],
+      ['extractor', 1],
+      ['power-connection', 2],
+    ] as const)
+      await ensure(item, count);
+    await place(generator, 9, 8);
+    await place('extractor', 7, 11, 2);
+    const extractor = placed.find((entry) => entry.kind === 'extractor')!;
+    if (solar)
+      await until(
+        (p) => {
+          const phase = (p.tick * 0.05 + 60) % 240;
+          return p.factory?.daylight === 0 && phase >= 125 && phase <= 140;
+        },
+        'start of solar night before powering extraction',
+        240000,
+      );
+    await wire(generator, extractor.id);
+    if (solar) {
+      await until(
+        (p) => p.factory?.opening?.extractor?.status === 'no-power',
+        'night-time power shortage',
+      );
+      await page
+        .getByRole('heading', { name: 'Check power to the extractor', exact: true })
+        .waitFor();
+      await ports.mark?.('solar shortage guidance');
+    }
+    await until(
+      (p) => (revised ? !!p.factory?.opening?.extractedScrap : !!p.factory?.used),
+      'first powered extraction',
+    );
+    await inspect((await read()).buildings!.find((building) => building.id === extractor.id)!);
+    await page.getByRole('button', { name: 'Collect all output', exact: true }).click();
+    await close();
+    await ports.mark?.('first extracted scrap collected');
+
+    await open('Research');
+    await unlock('mixed-recycling');
+    if (revised) await unlock('basic-logistics');
+    await open('Inventory & Crafting');
+    await ensure('recycler', 1);
+    if (revised) {
+      await ensure('conveyor', 2);
+      await place('conveyor', 6, 8, 2);
+    }
+    await place('recycler', 7, revised ? 7 : 8, 2);
+    const recycler = placed.find((entry) => entry.kind === 'recycler')!;
+    await wire(generator, recycler.id);
+    const connected = await until(
+      (p) => (p.factory?.transport?.connections.length ?? 0) >= (revised ? 2 : 1),
+      'automatic material edges',
+    );
+    assert(
+      !connected.opening.ledgers['laboratory-research']?.unlocked,
+      'Early line precedes laboratory research',
+    );
+    if (revised) {
+      await until((p) => !!p.factory?.opening?.deliveredScrap, 'extractor delivered scrap');
+      await ports.mark?.('extractor delivered scrap');
+      await until(
+        (p) => !!p.factory?.opening?.recycledDeliveredScrap,
+        'recycler committed delivered scrap',
+      );
+    } else {
+      const plates = connected.production['plate'] ?? 0;
+      const wire = connected.production['wire'] ?? 0;
+      await until(
+        (p) => (p.production['plate'] ?? 0) > plates || (p.production['wire'] ?? 0) > wire,
+        'legacy recycler output via direct link',
+      );
+    }
+    await ports.mark?.('first recycler output');
+    await inspect((await read()).buildings!.find((building) => building.id === recycler.id)!);
+    await page.getByRole('button', { name: 'Collect all output', exact: false }).click();
+    await open('Research');
+    if (revised) {
+      const checkpoint = await saveThroughUi(page);
+      await fs.writeFile(path.join(output, 'earned-first-line.json'), JSON.stringify(checkpoint));
+    }
+    if (revised && !solar) {
+      for (const id of [
+        'basic-fabrication',
+        'medium-fabrication',
+        'laboratory-research',
+        'sorting-logistics',
+      ])
+        await unlock(id);
+      assert((await read()).opening.ledgers['sorting-logistics']?.unlocked);
+      await ports.mark?.('sorting remains reachable');
+    }
+    return;
+  }
   if (ports.restorationDirect) {
     await place('wind-turbine', 8, 8);
     await place('solar-panel', 2, 8);
@@ -706,8 +770,14 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       await load('research-kit', 2);
     }
     await open('Research');
+    if (
+      technologies.some(({ id }) => id === 'basic-logistics') &&
+      !(await read()).opening.ledgers['basic-logistics']?.unlocked
+    )
+      await unlock('basic-logistics');
     await page.locator('[data-technology="sorting-logistics"]').click();
-    await page.getByRole('button', { name: 'Queue Sorting and conveyors', exact: true }).click();
+    const sorting = technologies.find(({ id }) => id === 'sorting-logistics')!;
+    await page.getByRole('button', { name: 'Queue ' + sorting.name, exact: true }).click();
     await until(
       (p) => !!p.opening.ledgers['sorting-logistics']?.unlocked,
       'two powered supplied labs complete shared research',
