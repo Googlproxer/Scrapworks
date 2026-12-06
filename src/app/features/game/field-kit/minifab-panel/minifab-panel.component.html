@@ -1,70 +1,78 @@
 @if (opening(); as opening) {
-  <div class="craft-heading">
-    <h3 class="sw-item-line" id="minifab-title" data-craft-heading tabindex="-1">
-      <app-item-sprite item="mini-fabricator" [size]="36" />Mini Fabricator
-    </h3>
-    @if (opening.state.minifab.owned) {
-      <p class="minifab-status" role="status">{{ minifabStatus(opening.state.minifab) }}</p>
-    }
-  </div>
-  @if (opening.state.minifab.owned) {
-    <div class="minifab-layout">
-      <div class="minifab-recipe">
-        <label for="minifab-recipe">MiniFab recipe</label>
-        <span class="sw-select">
-          <select
-            id="minifab-recipe"
-            [value]="miniRecipeId()"
-            (change)="chooseMiniRecipe($event)"
-            [disabled]="!!opening.state.minifab.request"
-          >
-            @for (recipe of recipes; track recipe.id) {
-              @if (recipe.minifab) {
-                <option [value]="recipe.id" [selected]="miniRecipeId() === recipe.id">
-                  {{ recipe.name }}{{ recipeUnlocked(recipe) ? '' : ' (research required)' }}
-                </option>
-              }
-            }
-          </select>
-        </span>
-        <app-recipe-preview [recipe]="miniRecipe()" [quantity]="miniBatch()" />
+  <app-recipe-browser
+    class="recipe-list sw-scroll-region"
+    [recipes]="miniRecipes()"
+    [ledgers]="opening.ledgers"
+    [selected]="miniRecipeId()"
+    [disabled]="!!opening.state.minifab.request"
+    (choose)="chooseMiniRecipe($event)"
+  />
+  <section class="recipe-detail">
+    <div class="minifab-content sw-scroll-region">
+      <div class="recipe-body sw-scroll-region">
+        <h3 class="recipe-header" id="minifab-title" data-craft-heading tabindex="-1">
+          Mini Fabricator
+        </h3>
+        <app-recipe-preview
+          [recipe]="miniRecipe()"
+          [quantity]="miniBatch()"
+          [stock]="runtime.world()?.inventory"
+          [duration]="personalSeconds(miniRecipe()) + ' s per unit at baseline'"
+        />
         <app-material-plan
           [world]="runtime.world()"
           [goal]="{ kind: 'craft', id: miniRecipeId(), quantity: miniBatch() }"
           (navigate)="navigate.emit($event)"
         />
-        <p class="recipe-time">{{ personalSeconds(miniRecipe()) }} s per unit at baseline</p>
-        <div class="batch-actions">
-          <div class="batch-field">
-            <label for="minifab-batch">MiniFab batch size</label>
-            <span class="sw-select">
-              <select
-                id="minifab-batch"
-                [value]="miniBatch()"
-                (change)="chooseMiniBatch($event)"
-                [disabled]="!!opening.state.minifab.request"
-              >
-                @for (quantity of batchOptions(); track quantity) {
-                  <option [value]="quantity" [selected]="miniBatch() === quantity">
-                    {{ quantity }}
-                  </option>
-                }
-              </select>
-            </span>
+        <details>
+          <summary>Operation, buffers and recovery</summary>
+          @if (opening.state.handcraft; as handcraft) {
+            <div class="retained-handcraft">
+              <p>
+                Finishing handcraft: {{ recipeName(handcraft.recipe) }} ·
+                {{ handcraft.unitsLeft }} units remaining
+              </p>
+              <progress
+                [value]="retainedHandcraftProgress()"
+                max="1"
+                aria-label="Handcraft progress"
+              ></progress>
+              <button type="button" (click)="runtime.requestWorkExit(cancelHandcraft)">
+                Cancel unfinished work
+              </button>
+            </div>
+          }
+          <div class="operation-status">
+            @if (opening.state.minifab.request; as request) {
+              <p>Target: {{ recipeName(request.recipe) }} · {{ request.left }} remaining</p>
+            }
+            @if (opening.state.minifab.job; as job) {
+              <p>Current operation: {{ recipeName(job.recipe) }}</p>
+              <progress
+                [value]="operationProgress()"
+                max="1"
+                aria-label="MiniFab operation progress"
+              ></progress>
+            }
           </div>
+          <p class="buffer">Input buffer: {{ materials(opening.state.minifab.input) }}</p>
+          <p class="buffer">Output buffer: {{ materials(opening.state.minifab.output) }}</p>
           <button
-            class="sw-primary"
             type="button"
-            [disabled]="!recipeUnlocked(miniRecipe()) || !!opening.state.minifab.request"
-            (click)="
-              runtime.command({ type: 'minifab', recipe: miniRecipeId(), quantity: miniBatch() })
-            "
+            (click)="runtime.command({ type: 'minifab', recipe: null, quantity: 0 })"
           >
-            Request {{ miniBatch() }} from MiniFab
+            Cancel request / return buffers
           </button>
-        </div>
+          <button
+            type="button"
+            [disabled]="!!opening.state.handcraft"
+            (click)="runtime.command({ type: 'dismantle', item: 'minifab' })"
+          >
+            Disassemble MiniFab
+          </button>
+        </details>
       </div>
-      <div class="minifab-power">
+      <div class="minifab-power sw-scroll-region">
         <app-winding-handle />
         <div class="charge-stats">
           <p>
@@ -82,61 +90,37 @@
         </div>
       </div>
     </div>
-    <p class="precursor-help">Missing compatible precursors are made first.</p>
-    <details>
-      <summary>Operation, buffers and recovery</summary>
-      @if (opening.state.handcraft; as handcraft) {
-        <div class="retained-handcraft">
-          <p>
-            Finishing handcraft: {{ recipeName(handcraft.recipe) }} ·
-            {{ handcraft.unitsLeft }} units remaining · {{ seconds(handcraft.remaining) }} s on this
-            unit
-          </p>
-          <progress
-            [value]="retainedHandcraftProgress()"
-            max="1"
-            aria-label="Handcraft progress"
-          ></progress>
-          <button type="button" (click)="runtime.requestWorkExit(cancelHandcraft)">
-            Cancel unfinished work
-          </button>
-        </div>
-      }
-      <div class="operation-status">
-        @if (opening.state.minifab.request; as request) {
-          <p>Target: {{ recipeName(request.recipe) }} · {{ request.left }} remaining</p>
-        } @else {
-          <p>No request selected</p>
-        }
-        @if (opening.state.minifab.job; as job) {
-          <p>
-            Current operation: {{ recipeName(job.recipe) }} · {{ seconds(job.remaining) }} s
-            baseline work left
-          </p>
-        } @else {
-          <p>No operation in progress</p>
-        }
-      </div>
-      <p class="buffer">Input buffer: {{ materials(opening.state.minifab.input) }}</p>
-      <p class="buffer">Output buffer: {{ materials(opening.state.minifab.output) }}</p>
+    <div class="recipe-actions">
+      <app-quantity-control
+        fieldId="minifab-batch"
+        label="MiniFab batch size"
+        [limit]="batchLimit()"
+        [maximum]="batchLimit()"
+        maxLabel="Maximum valid MiniFab request"
+        [disabled]="!!opening.state.minifab.request"
+        [(value)]="miniBatch"
+      />
       <button
+        class="sw-primary"
         type="button"
-        (click)="runtime.command({ type: 'minifab', recipe: null, quantity: 0 })"
+        data-craft-action
+        aria-describedby="minifab-action-note"
+        [disabled]="!recipeUnlocked(miniRecipe()) || !!opening.state.minifab.request"
+        (click)="
+          runtime.command({ type: 'minifab', recipe: miniRecipeId(), quantity: miniBatch() })
+        "
       >
-        Cancel request / return buffers
+        Request {{ miniBatch() }} from MiniFab
       </button>
-      <button
-        type="button"
-        [disabled]="!!opening.state.handcraft"
-        (click)="runtime.command({ type: 'dismantle', item: 'minifab' })"
-      >
-        Disassemble MiniFab
-      </button>
-    </details>
-  } @else {
-    <p>
-      Research Mini fabrication, then hand-assemble this personal device. It needs no factory
-      electricity.
-    </p>
-  }
+      <p id="minifab-action-note" role="status">
+        @if (!recipeUnlocked(miniRecipe())) {
+          Research {{ technologyName(miniRecipe().technology) }} to unlock this recipe.
+        } @else if (opening.state.minifab.request || opening.state.minifab.job) {
+          {{ minifabStatus(opening.state.minifab) }}
+        } @else {
+          Makes compatible precursors and waits for missing stock.
+        }
+      </p>
+    </div>
+  </section>
 }

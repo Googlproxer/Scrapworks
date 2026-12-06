@@ -13,6 +13,7 @@ import type { BuildingView, QuarterTurn } from '../../src/contracts/world.ts';
 import type { OpeningRecipe } from '../../src/content/opening.ts';
 import type { FactoryRouteProbe } from './factory-route.ts';
 import { saveThroughUi } from './manual-save.ts';
+import { chooseFabricationRecipe } from './machine-interaction.ts';
 import type { ContentDefinition } from '../../src/contracts/simulation.ts';
 
 interface TransportRoutePorts {
@@ -130,8 +131,7 @@ export async function checkTransportRoute(
     medium = await place('medium-fabricator', 7, 17);
   await approach(basic.cell);
   await select(basic);
-  await page.getByLabel('Fabrication recipe', { exact: true }).selectOption('mechanical-part');
-  await page.getByRole('button', { name: 'Set recipe', exact: true }).click();
+  await chooseFabricationRecipe(page, 'mechanical-part');
   await until(
     (v) =>
       !!v.details?.some((d) => d.id === basic.id && d.entity.machine?.recipe === 'mechanical-part'),
@@ -139,8 +139,7 @@ export async function checkTransportRoute(
   );
   await approach(medium.cell);
   await select(medium);
-  await page.getByLabel('Fabrication recipe', { exact: true }).selectOption('electrical-part');
-  await page.getByRole('button', { name: 'Set recipe', exact: true }).click();
+  await chooseFabricationRecipe(page, 'electrical-part');
   await until(
     (v) =>
       !!v.details?.some(

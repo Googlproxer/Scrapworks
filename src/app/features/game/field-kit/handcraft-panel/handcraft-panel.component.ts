@@ -1,4 +1,8 @@
-import { Component, computed, linkedSignal, output, untracked } from '@angular/core';
+import { Component, computed, input, linkedSignal, output, untracked } from '@angular/core';
+import { QuantityControl } from '@app/shared/quantity-control/quantity-control';
+import { RecipeBrowser } from '../recipe-browser/recipe-browser';
+import { handcraftBagOutput } from '@simulation/domain/work';
+import { planTransaction } from '@simulation/domain/inventory';
 import { RecipePreview } from '../../recipe-preview/recipe-preview';
 import { OpeningPanel } from '../opening-panel';
 import { MaterialPlanComponent } from '../material-plan/material-plan.component';
@@ -7,10 +11,14 @@ import { personalWorkSeconds } from '@content/opening';
 
 @Component({
   selector: 'app-handcraft-panel',
-  imports: [MaterialPlanComponent, RecipePreview],
+  imports: [MaterialPlanComponent, RecipePreview, QuantityControl, RecipeBrowser],
   templateUrl: './handcraft-panel.component.html',
-  styleUrl: '../panel.scss',
-  host: { role: 'region', 'aria-labelledby': 'craft-title' },
+  styleUrls: ['../panel.scss', '../craft-workspace.scss'],
+  host: {
+    role: 'region',
+    'aria-label': 'Handcrafting',
+    '[class.show-details]': 'showDetails()',
+  },
 })
 export class HandcraftPanelComponent extends OpeningPanel {
   public readonly recipeId = linkedSignal({
@@ -22,17 +30,30 @@ export class HandcraftPanelComponent extends OpeningPanel {
     source: () => this.runtime.restoreRevision?.(),
     computation: () => untracked(() => this.opening()?.state.handcraft?.unitsLeft ?? 1),
   });
-  public readonly customBatch = computed(() => ![1, 5, 10, 25, 100].includes(this.batch()));
+  public readonly showDetails = input(false);
+  public readonly browseSelection = output();
+  public readonly handRecipes = computed(() => this.recipes.filter((recipe) => recipe.handcraft));
   public readonly batchLimit = computed(() => {
     const output = this.recipe().outputs[0];
     return output ? this.catalogue().content.items[output.item].stackLimit : 1;
   });
 
-  public readonly recipeResult = computed(() =>
-    this.recipe().id === 'base-minifab'
-      ? 'Personal Mini Fabricator'
-      : this.materials(this.recipe().outputs),
-  );
+  public readonly affordable = computed(() => {
+    const opening = this.opening();
+    if (!opening || (opening.state.minifab.owned && this.recipeId() === 'base-minifab')) return 0;
+    const recipe = this.recipe();
+    let slots = [...opening.bag.slots];
+    let tool = opening.tool;
+    let count = 0;
+    for (; count < this.batchLimit(); count++) {
+      const output = handcraftBagOutput(recipe, tool);
+      const next = planTransaction({ slots }, recipe.inputs, output, this.catalogue().content);
+      if (!next) break;
+      slots = next;
+      if (recipe.id === 'scrap-prybar' && !tool) tool = 'prybar';
+    }
+    return count;
+  });
 
   public readonly cancelHandcraft = () =>
     this.runtime.command({ type: 'handcraft-ui', visible: false });
@@ -53,13 +74,9 @@ export class HandcraftPanelComponent extends OpeningPanel {
     this.batch.set(Math.min(maximum, quantity));
   }
 
-  public chooseRecipe(event: Event): void {
-    this.recipeId.set((event.target as HTMLSelectElement).value);
-    this.batch.set(1);
-  }
-
-  public chooseBatch(event: Event): void {
-    this.batch.set(Number((event.target as HTMLSelectElement).value));
+  public chooseRecipe(id: string): void {
+    if (id !== this.recipeId()) this.selectRecipe(id, 1);
+    this.browseSelection.emit();
   }
 
   public craft(): void {

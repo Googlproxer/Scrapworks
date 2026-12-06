@@ -2,6 +2,15 @@ import type { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import type { Page } from 'playwright';
 import type { BuildingView } from '../../src/contracts/world.ts';
 
+export async function chooseFabricationRecipe(page: Page, recipe: string): Promise<void> {
+  const choice = page.locator(`[data-recipe="${recipe}"]`);
+  if (!(await choice.isVisible())) {
+    const change = page.getByRole('button', { name: 'Change recipe', exact: true });
+    if (await change.isVisible()) await change.click();
+  }
+  await choice.click();
+}
+
 /** Read-only camera projection followed by the real, rebindable world interaction action. */
 export async function interactWithMachine(
   page: Page,
@@ -62,8 +71,12 @@ export async function interactWithMachine(
           typeof value === 'function' && 'LastCreatedEngine' in value && 'Instances' in value,
       )!;
       const scene = store.LastCreatedEngine!.scenes.at(-1)!;
-      return scene.pick(scene.pointerX, scene.pointerY, (mesh) => !!mesh.metadata?.worldEntity)
-        ?.pickedMesh?.metadata?.worldEntity as string | undefined;
+      return scene.pick(
+        scene.pointerX,
+        scene.pointerY,
+        (mesh) =>
+          mesh.isEnabled() && mesh.isVisible && mesh.isPickable && !!mesh.metadata?.worldEntity,
+      )?.pickedMesh?.metadata?.worldEntity as string | undefined;
     }, engineChunk);
     if (hit !== building.id) continue;
     if (action === 'keyboard') await page.keyboard.press('KeyE');

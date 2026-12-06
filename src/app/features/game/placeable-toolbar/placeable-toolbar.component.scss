@@ -4,7 +4,7 @@
   inset-block-end: max(12px, env(safe-area-inset-bottom));
   inset-inline-start: 50%;
   transform: translateX(-50%);
-  inline-size: min(680px, calc(100% - 16px));
+  inline-size: min(clamp(36rem, 48dvw, 56rem), calc(100% - 16px));
   color: var(--sw-cream);
 }
 .toolbar {
@@ -15,25 +15,30 @@
   border: 6px solid transparent;
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
 }
-button {
+.toolbar button {
   background-color: var(--sw-steel);
   --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: end;
+  justify-content: center;
+  gap: 3px;
   min-inline-size: 0;
-  min-block-size: 78px;
-  padding: 8px 3px;
+  min-block-size: 40px;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  align-self: start;
+  padding: 9px 3px 5px;
   color: var(--sw-cream);
+  --sw-item-sprite-size: min(56%, 64px);
 }
-button.active {
+.toolbar button.active {
   background-color: var(--sw-cream);
   --sw-button-face: url('/assets/ui/kit/v1/plate-cream.svg');
   color: var(--sw-navy);
 }
-button.active::after {
+.toolbar button.active::after {
   content: '';
   position: absolute;
   pointer-events: none;
@@ -53,7 +58,7 @@ kbd {
 .item-name {
   display: block;
   max-inline-size: 100%;
-  font-size: 11px;
+  font-size: 0.8125rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -76,18 +81,119 @@ kbd {
   color: var(--sw-cream);
   background: var(--sw-navy);
   font-size: 12px;
+  block-size: 3.5em;
+  overflow: auto;
 }
-.layout-reservation {
-  visibility: hidden;
-  pointer-events: none;
+.toolbar-toggle {
+  display: none;
+}
+:host(.in-kit) {
+  position: relative;
+  inset: auto;
+  transform: none;
+  inline-size: 100%;
+}
+:host(.in-kit) .toolbar {
+  inline-size: min(100%, 92dvh, 66rem);
+  box-sizing: border-box;
+  margin-inline: auto;
+}
+:host(.in-kit) .toolbar-work {
+  max-inline-size: 100%;
+  background: var(--sw-navy);
+}
+.assignment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-block: 4px;
+}
+.assignment-actions button,
+.toolbar-toggle {
+  min-block-size: 44px;
+}
+.assignment-actions p {
+  flex: 1 1 12rem;
+  min-block-size: 2.5em;
+  margin: 0;
+  padding-inline: 4px;
+  font-size: 0.85rem;
+}
+button.depleted app-item-sprite {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+button.depleted .quantity {
+  text-decoration: underline;
+}
+button.drop-target {
+  outline: 2px dashed var(--sw-highlight);
+  outline-offset: -3px;
+}
+@media (541px <= height < 900px) {
+  @container field-kit (width >= 60rem) {
+    :host(.in-kit) .toolbar-work {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 34%);
+      align-items: center;
+      gap: 12px;
+    }
+    .assignment-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .assignment-actions button {
+      font-size: 0.8rem;
+      padding-inline: 8px;
+    }
+  }
+}
+@container field-kit (width < 28rem) {
+  :host(.in-kit) .toolbar {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+  }
+  :host(.in-kit) .toolbar-toggle {
+    display: inline-block;
+  }
+  :host(.in-kit) .toolbar-work {
+    display: none;
+  }
+  :host(.in-kit) .toolbar-work.expanded {
+    display: block;
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    z-index: 2;
+    max-block-size: 48dvh;
+    overflow: auto;
+    border: 1px solid var(--sw-line);
+  }
+}
+@media (max-height: 480px) {
+  :host(.in-kit) .toolbar-toggle {
+    display: inline-block;
+  }
+  :host(.in-kit) .toolbar-work {
+    display: none;
+  }
+  :host(.in-kit) .toolbar-work.expanded {
+    display: block;
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    z-index: 2;
+    max-block-size: 48dvh;
+    overflow: auto;
+    border: 1px solid var(--sw-line);
+  }
 }
 @media (max-width: 500px) {
   .toolbar {
     gap: 2px;
     padding: 3px;
   }
-  button {
-    min-block-size: 64px;
+  .toolbar button {
     padding-inline: 2px;
   }
   .item-name {

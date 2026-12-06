@@ -1,0 +1,51 @@
+<label [for]="fieldId()">{{ label() }}</label>
+<div class="quantity">
+  <button
+    type="button"
+    [attr.aria-label]="'Decrease ' + label().toLowerCase()"
+    [disabled]="inactive() || value() <= 1"
+    (click)="adjust(-1, $event)"
+  >
+    −
+  </button>
+  <input
+    #field
+    [id]="fieldId()"
+    type="number"
+    inputmode="numeric"
+    min="1"
+    step="1"
+    [max]="limit() || 1"
+    [value]="draft()"
+    [disabled]="inactive()"
+    (input)="edit(field)"
+    (blur)="commit(field)"
+    (keydown.enter)="commit(field, $event)"
+  />
+  <button
+    type="button"
+    [attr.aria-label]="'Increase ' + label().toLowerCase()"
+    [disabled]="inactive() || value() >= limit()"
+    (click)="adjust(1, $event)"
+  >
+    +
+  </button>
+  <button
+    type="button"
+    [attr.aria-label]="'Max: ' + maxLabel() + ' (' + maximum() + ')'"
+    [disabled]="inactive() || maximum() <= 0"
+    (click)="useMax()"
+  >
+    Max
+  </button>
+  <app-help-hint
+    label="Quantity shortcuts"
+    [text]="
+      'Click ±1 · Shift ±5 · Ctrl or Command ±10 · Ctrl or Command + Shift ±50. ' +
+      maxLabel() +
+      ': ' +
+      maximum() +
+      '.'
+    "
+  />
+</div>

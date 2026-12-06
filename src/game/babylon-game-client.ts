@@ -402,6 +402,7 @@ export class BabylonGameClient implements GameClient {
         {
           session,
           placement: this.options.placement,
+          guidance: this.options.guidance,
           developerFixture: this.options.developerFixture,
           graphicsSettings: this.graphicsSettings,
           selection: this.selectionSource,
@@ -559,6 +560,7 @@ export class BabylonGameClient implements GameClient {
           {
             session: this.options.session,
             placement: this.options.placement,
+            guidance: this.options.guidance,
             developerFixture: this.options.developerFixture,
             graphicsSettings: this.graphicsSettings,
             selection: this.selectionSource,

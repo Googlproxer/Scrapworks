@@ -1,25 +1,42 @@
 @if (opening(); as opening) {
   <h3 id="bag-title">
-    Inventory <span>{{ usedSlots() }}/24 slots</span>
+    Inventory <span>{{ usedSlots() }}/{{ opening.bag.slots.length }} slots</span>
   </h3>
-  <app-inventory-slots [slots]="opening.bag.slots" label="Bag slots" />
-  <details data-equipable>
-    <summary>Equipable and material recovery</summary>
-    <app-equipable-panel />
-    <details>
-      <summary>Recover materials</summary>
-      <p>Disassembly returns solid material value. It needs room for the complete return.</p>
-      @for (item of ['prybar', 'plate', 'wire', 'mechanical-part', 'electrical-part']; track item) {
-        @if (amount(item) || opening.tool === item) {
-          <button
-            type="button"
-            [disabled]="!!opening.state.handcraft"
-            (click)="runtime.command({ type: 'dismantle', item })"
-          >
-            Dismantle one {{ name(item) }}
-          </button>
-        }
+  <div class="tool-controls">
+    <button
+      type="button"
+      class="tool-slot"
+      data-tool-slot
+      [class.drop-target]="assignments.targetAvailable({ kind: 'tool' })"
+      (dragover)="assignments.dragOver($event, { kind: 'tool' })"
+      (drop)="assignments.drop($event, { kind: 'tool' })"
+      (click)="assignments.activate({ kind: 'tool' })"
+    >
+      @if (opening.tool) {
+        <app-item-sprite [item]="opening.tool" [size]="36" />
       }
-    </details>
+      Equipped tool · {{ opening.tool ? name(opening.tool) : 'Bare hands' }}
+    </button>
+    @if (opening.tool) {
+      <button type="button" [disabled]="!!opening.state.handcraft" (click)="assignments.unequip()">
+        Unequip tool
+      </button>
+    }
+  </div>
+  <app-inventory-slots [slots]="opening.bag.slots" label="Bag slots" [interactive]="true" />
+  <details>
+    <summary>Recover materials</summary>
+    <p>Disassembly needs space in your bag for the complete return.</p>
+    @for (item of ['prybar', 'plate', 'wire', 'mechanical-part', 'electrical-part']; track item) {
+      @if (amount(item) || opening.tool === item) {
+        <button
+          type="button"
+          [disabled]="!!opening.state.handcraft"
+          (click)="runtime.command({ type: 'dismantle', item })"
+        >
+          Dismantle one {{ name(item) }}
+        </button>
+      }
+    }
   </details>
 }

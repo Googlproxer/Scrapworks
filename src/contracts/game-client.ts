@@ -78,3 +78,14 @@ export interface PlacementFeedback {
   readonly reason: PlacementRejection | null;
   readonly connection?: 'start' | 'end' | 'cancel';
 }
+
+/** Optional presentation cue for a live target. It never changes the world or input. */
+export type WorldGuidance =
+  | { readonly kind: 'placement'; readonly item: string }
+  | {
+      readonly kind: 'targets';
+      readonly markers: readonly {
+        readonly entity: string;
+        readonly port?: 'input' | 'output' | 'power';
+      }[];
+    };

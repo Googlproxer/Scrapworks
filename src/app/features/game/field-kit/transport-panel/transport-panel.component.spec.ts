@@ -184,7 +184,12 @@ describe('Transport inspection', () => {
       'Back, Back 2, Left, Right',
       'Front',
     ]);
-    expect(panel.textContent).toContain('connect automatically');
+    expect(panel.querySelector('#material-transport-title')?.textContent?.trim()).toBe(
+      'Material transport',
+    );
+    expect(
+      panel.querySelector('[aria-label="Material port help"]')?.getAttribute('aria-description'),
+    ).toContain('connect automatically');
     expect((await axe.run(panel)).violations).toEqual([]);
   });
 });

@@ -89,6 +89,17 @@ describe('UiInputAdapterService', () => {
     expect(ui.openUIDialog).toHaveBeenCalledOnce();
   });
 
+  it('returns stray canvas focus to the Field Kit while it owns input', () => {
+    const heading = document.createElement('h2');
+    heading.dataset['kitHeading'] = '';
+    heading.tabIndex = -1;
+    page.append(heading);
+    runtime.fieldKitOpen.set(true);
+    page.querySelector('canvas')!.focus();
+    expect(document.activeElement).toBe(heading);
+    expect(runtime.setUiFocused).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it('blocks controller activation and menu opening while a scene is loading', () => {
     const button = page.querySelector('button')!;
     const click = vi.fn();

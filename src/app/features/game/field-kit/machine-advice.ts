@@ -1,6 +1,17 @@
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
+import type { MachineData } from '@contracts/factory';
+
+export const MACHINE_STATUS: Readonly<Record<MachineData['status'], string>> = {
+  working: 'Running',
+  idle: 'Idle',
+  'missing-input': 'Missing input',
+  'no-power': 'No power',
+  blocked: 'Output blocked',
+  disabled: 'Disabled',
+  depleted: 'Depleted',
+};
 
 /** All possible copy reserves its wrapped height so live inspection controls stay anchored. */
 export const MACHINE_ADVICE = {

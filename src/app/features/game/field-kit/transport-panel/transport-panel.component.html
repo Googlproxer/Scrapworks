@@ -1,7 +1,13 @@
 @let entity = selected();
 @if (entity && (inputNames() || outputNames())) {
   <section aria-labelledby="material-transport-title">
-    <h3 id="material-transport-title">Material transport</h3>
+    <div class="transport-heading">
+      <h3 id="material-transport-title">Material transport</h3>
+      <app-help-hint
+        label="Material port help"
+        text="Turquoise arrows mark inputs and amber arrows mark outputs. Facing ports across a shared tile edge connect automatically."
+      />
+    </div>
     <dl class="port-legend">
       <div>
         <dt><span class="port-arrow port-arrow-in" aria-hidden="true">➜</span> Inputs</dt>
@@ -12,10 +18,6 @@
         <dd>{{ outputNames() || 'None' }}</dd>
       </div>
     </dl>
-    <p>
-      Turquoise arrows mark inputs and amber arrows mark outputs. Facing ports across a shared tile
-      edge connect automatically.
-    </p>
     @if (entity.transport; as transport) {
       <p class="transport-status">
         <strong>{{ name(entity.building!.buildingId) }}</strong> · {{ transport.status }} ·

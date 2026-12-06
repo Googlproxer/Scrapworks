@@ -6,7 +6,6 @@ import {
   linkedSignal,
   output,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { OpeningPanel } from '../opening-panel';
@@ -25,10 +24,12 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { MaterialPlanComponent } from '../material-plan/material-plan.component';
 import type { OpeningDestination } from '../opening-plan';
 import { activeResearchStatus } from '../research-status';
+import { outstandingResearch } from './technology-tree/technology-tree';
+import { HelpHint } from '@app/shared/help-hint/help-hint';
 
 @Component({
   selector: 'app-research-panel',
-  imports: [ItemSprite, TechnologyTreeComponent, MaterialPlanComponent],
+  imports: [ItemSprite, TechnologyTreeComponent, MaterialPlanComponent, HelpHint],
   templateUrl: './research-panel.component.html',
   styleUrl: './research-panel.component.scss',
   host: { role: 'region', 'aria-labelledby': 'research-title' },
@@ -48,31 +49,24 @@ export class ResearchPanelComponent extends OpeningPanel {
     ),
   );
   public readonly active = computed(() => this.queue().at(0) ?? null);
-  public readonly selectedId = linkedSignal({
+  public readonly selectedId = linkedSignal<number, string | null>({
     source: () => this.runtime.restoreRevision?.() ?? 0,
-    computation: () =>
-      untracked(
-        () =>
-          this.active()?.id ??
-          this.technologies.find((technology) => this.availability(technology) === 'available')
-            ?.id ??
-          this.technologies[0].id,
-      ),
+    computation: () => null,
   });
   public readonly selected = computed(() =>
-    this.technologies.find((technology) => technology.id === this.selectedId())!,
+    this.technologies.find((technology) => technology.id === this.selectedId()),
   );
+  public readonly outstanding = computed(() => {
+    const selected = this.selectedId();
+    const ledgers = this.opening()?.ledgers ?? {};
+    const branch = outstandingResearch(selected, this.technologies, ledgers);
+    return this.technologies.filter(
+      (tech) => tech.id !== selected && branch.nodes.has(tech.id) && !ledgers[tech.id]?.unlocked,
+    );
+  });
 
   public prerequisitesMet(technology: OpeningTechnology): boolean {
     return researchPrerequisitesMet(technology, this.opening()?.ledgers ?? {});
-  }
-
-  public availability(technology: OpeningTechnology): 'researched' | 'available' | 'locked' {
-    return this.opening()?.ledgers[technology.id]?.unlocked
-      ? 'researched'
-      : this.prerequisitesMet(technology)
-        ? 'available'
-        : 'locked';
   }
 
   public queueCommand(command: OpeningCommand): void {
@@ -138,10 +132,6 @@ export class ResearchPanelComponent extends OpeningPanel {
     return this.opening()?.state.researchQueue.includes(id) ?? false;
   }
 
-  public technologyName(id: string): string {
-    return this.technologies.find((technology) => technology.id === id)?.name ?? id;
-  }
-
   public history(item: string): number {
     return item === 'scrap'
       ? (this.opening()?.extracted[item] ?? 0)
@@ -158,6 +148,15 @@ export class ResearchPanelComponent extends OpeningPanel {
 
   public unlockedRecipes(id: string) {
     return this.recipes.filter((recipe) => recipe.technology === id);
+  }
+
+  public researchIcon(technology: OpeningTechnology): string {
+    return (
+      this.unlockedRecipes(technology.id)[0]?.outputs[0]?.item ??
+      this.equipment(technology.id)[0]?.id ??
+      technology.costs[0]?.item ??
+      ''
+    );
   }
 
   public technologyReady(technology: OpeningTechnology): boolean {

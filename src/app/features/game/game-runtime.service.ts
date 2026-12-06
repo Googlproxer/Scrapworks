@@ -4,7 +4,7 @@ import { RendererConnection } from './renderer-connection';
 import { GameInputCoordinator } from './game-input-coordinator';
 import { OpeningUiController } from './opening-ui-controller';
 import type { GameClientOptions } from '@game/client-api';
-import type { WorldSelection, PlacementFeedback } from '@contracts/game-client';
+import type { WorldSelection, PlacementFeedback, WorldGuidance } from '@contracts/game-client';
 import {
   afterNextRender,
   computed,
@@ -20,7 +20,6 @@ import type { GameState, SceneKey } from '@contracts/game-state';
 import type { ActionFrame, ButtonControl } from '@contracts/input';
 
 import type { WorldCommand, WorldView } from '@contracts/world';
-import type { EquipmentId } from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
 import { validateFactoryPlacement } from '@simulation/factory-placement';
 import { machineAtCell, validatePowerConnection } from '@simulation/power-connection';
@@ -141,6 +140,7 @@ export class GameRuntimeService {
   private readonly selectionValue = signal<WorldSelection>(null);
   public readonly selection = this.selectionValue.asReadonly();
   private readonly placementValue = signal<PlacementFeedback | null>(null);
+  public readonly worldGuidance = signal<WorldGuidance | null>(null);
   public readonly placementFeedback = this.placementValue.asReadonly();
   public readonly placementLabel = computed(() => {
     const feedback = this.placementFeedback();
@@ -312,6 +312,7 @@ export class GameRuntimeService {
         graphicsSettings: this.graphicsPreferences.settings(),
         developerFixture: !!environment.dev,
         debugDrawSettings: this.debugDrawSettings(),
+        guidance: this.worldGuidance,
         actions: {
           dispatch: (frame) => {
             if (this.saveHolds && (!this.saveConfirmationInputs || frame.context !== 'ui')) return;
@@ -811,6 +812,7 @@ export class GameRuntimeService {
           ? 'ui'
           : !this.inputCoordinator.enabledRequested ||
               this.inputCoordinator.uiFocused ||
+              this.fieldKitOpen() ||
               this.currentSceneKey() !== 'Game' ||
               this.state().phase !== 'ready'
             ? 'ui'
@@ -835,6 +837,7 @@ export class GameRuntimeService {
       !this.saveHolds &&
       this.inputCoordinator.enabledRequested &&
       !this.inputCoordinator.uiFocused &&
+      !this.fieldKitOpen() &&
       !this.capturingBinding() &&
       !this.inspectorActive() &&
       this.isReady() &&
@@ -865,10 +868,6 @@ export class GameRuntimeService {
   public selectPlaceable(slot: number, returnToWorld = true): void {
     this.command({ type: 'toolbar-select', slot });
     if (returnToWorld) this.focusViewport();
-  }
-
-  public assignPlaceable(slot: number, item: EquipmentId | null): void {
-    this.command({ type: 'toolbar-assign', slot, item });
   }
 
   public salvageNearby(): void {

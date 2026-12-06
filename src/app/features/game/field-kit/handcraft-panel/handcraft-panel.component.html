@@ -1,86 +1,74 @@
 @if (opening(); as opening) {
-  <h3 id="craft-title" data-craft-heading tabindex="-1">Handcrafting</h3>
-  <p class="crafting-help">
-    Keep this field kit open while crafting. Leaving warns and refunds the unfinished unit;
-    completed items remain.
-  </p>
-  <label for="recipe">Recipe</label
-  ><span class="sw-select"
-    ><select
-      id="recipe"
-      [value]="recipeId()"
-      (change)="chooseRecipe($event)"
-      [disabled]="!!opening.state.handcraft"
-    >
-      @for (recipe of recipes; track recipe.id) {
-        <option [value]="recipe.id" [selected]="recipeId() === recipe.id">
-          {{ recipe.name }}{{ recipeUnlocked(recipe) ? '' : ' (research required)' }}
-        </option>
-      }
-    </select></span
-  >
-  <app-recipe-preview [recipe]="recipe()" [quantity]="batch()" />
-  <app-material-plan
-    [world]="runtime.world()"
-    [goal]="{ kind: 'craft', id: recipeId(), quantity: batch() }"
-    (navigate)="navigate.emit($event)"
+  <app-recipe-browser
+    class="recipe-list sw-scroll-region"
+    [recipes]="handRecipes()"
+    [ledgers]="opening.ledgers"
+    [selected]="recipeId()"
+    [disabled]="!!opening.state.handcraft"
+    (choose)="chooseRecipe($event)"
   />
-  <p>{{ personalSeconds(recipe()) }} s per unit</p>
-  <div class="batch-actions">
-    <div class="batch-field">
-      <label for="batch">Batch size</label
-      ><span class="sw-select"
-        ><select
-          id="batch"
-          [value]="batch()"
-          (change)="chooseBatch($event)"
-          [disabled]="!!opening.state.handcraft"
-        >
-          <option [value]="1" [selected]="batch() === 1">1</option>
-          @if (customBatch()) {
-            <option [value]="batch()" selected>{{ batch() }}</option>
-          }
-          @if (recipe().outputs[0]?.item !== 'prybar' && recipe().id !== 'base-minifab') {
-            @if (batchLimit() >= 5) {
-              <option [value]="5" [selected]="batch() === 5">5</option>
-            }
-            @if (batchLimit() >= 10) {
-              <option [value]="10" [selected]="batch() === 10">10</option>
-            }
-            @if (batchLimit() >= 25) {
-              <option [value]="25" [selected]="batch() === 25">25</option>
-            }
-            @if (batchLimit() >= 100) {
-              <option [value]="100" [selected]="batch() === 100">100</option>
-            }
-          }
-        </select></span
-      >
+  <section class="recipe-detail">
+    <div class="recipe-body sw-scroll-region">
+      <h3 class="recipe-header" data-craft-heading tabindex="-1">{{ recipe().name }}</h3>
+      <app-recipe-preview
+        [recipe]="recipe()"
+        [quantity]="batch()"
+        [stock]="runtime.world()?.inventory"
+        [duration]="personalSeconds(recipe()) + ' s per unit by hand'"
+      />
+      <app-material-plan
+        [world]="runtime.world()"
+        [goal]="{ kind: 'craft', id: recipeId(), quantity: batch() }"
+        (navigate)="navigate.emit($event)"
+      />
+      <div class="handcraft-status">
+        @if (opening.state.handcraft; as job) {
+          <p>{{ job.unitsLeft }} units remaining</p>
+          <progress
+            [value]="handcraftProgress()"
+            max="1"
+            aria-label="Handcraft progress"
+          ></progress>
+          <button type="button" (click)="runtime.requestWorkExit(cancelHandcraft)">
+            Cancel unfinished work
+          </button>
+        }
+      </div>
     </div>
-    <button
-      class="sw-primary"
-      type="button"
-      [disabled]="
-        !recipeUnlocked(recipe()) ||
-        !!opening.state.handcraft ||
-        (recipe().id === 'base-minifab' && opening.state.minifab.owned)
-      "
-      (click)="craft()"
-    >
-      Handcraft {{ batch() }}
-    </button>
-  </div>
-  <div class="handcraft-status">
-    @if (opening.state.handcraft; as job) {
-      <p>{{ job.unitsLeft }} units remaining · {{ seconds(job.remaining) }} s on this unit</p>
-      <progress [value]="handcraftProgress()" max="1" aria-label="Handcraft progress"></progress>
-      <button type="button" (click)="runtime.requestWorkExit(cancelHandcraft)">
-        Cancel unfinished work
+    <div class="recipe-actions">
+      <app-quantity-control
+        fieldId="batch"
+        label="Batch size"
+        [limit]="batchLimit()"
+        [maximum]="affordable()"
+        maxLabel="Maximum affordable with current materials and bag space"
+        [disabled]="!!opening.state.handcraft"
+        [(value)]="batch"
+      />
+      <button
+        class="sw-primary"
+        type="button"
+        data-craft-action
+        aria-describedby="handcraft-action-note"
+        [disabled]="!recipeUnlocked(recipe()) || !!opening.state.handcraft || !affordable()"
+        (click)="craft()"
+      >
+        Handcraft {{ batch() }}
       </button>
-    } @else {
-      <p>No handcraft in progress</p>
-      <progress value="0" max="1" aria-label="Handcraft progress"></progress>
-      <button type="button" disabled>Cancel unfinished work</button>
-    }
-  </div>
+      <p id="handcraft-action-note">
+        @if (opening.state.handcraft) {
+          Leaving Crafting refunds the unfinished unit. Completed items stay in the bag.
+        } @else if (!recipeUnlocked(recipe())) {
+          Research {{ technologyName(recipe().technology) }} to unlock this recipe.
+        } @else if (recipeId() === 'base-minifab' && opening.state.minifab.owned) {
+          Mini Fabricator already assembled.
+        } @else if (!affordable()) {
+          The first unit needs materials or bag space.
+        } @else if (batch() > affordable()) {
+          Materials and bag space cover {{ affordable() }} of {{ batch() }} units. Work stops if
+          either runs out.
+        }
+      </p>
+    </div>
+  </section>
 }
