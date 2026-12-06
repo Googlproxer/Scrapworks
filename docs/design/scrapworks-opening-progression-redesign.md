@@ -1,10 +1,34 @@
 # Scrapworks: Opening progression and onboarding redesign
 
-**Status:** Proposed implementation specification / first balance pass  
+**Status:** Implemented provisional balance and opening guidance. Human pacing comparison remains open.
+
 **Date:** 5 December 2026  
 **Platform:** Browser-based Scrapworks (TypeScript, Angular UI, Babylon rendering, worker-owned simulation).  
 **Scope:** New-game opening through the first working extractor-to-recycler production line.  
 **Audience:** Implementing agent and playtesters.
+
+## Runtime reconciliation
+
+Fresh games use `opening-progression-1`. Earlier current-grid saves use `modular-grid-1`, with their original paid research, committed work, equipment values and recipe gates. The [TypeScript catalogue](../../src/content/opening.ts) owns balance. Adjust its values directly and playtest fresh runs on separate browser origins when comparing builds.
+
+The live map already uses the 1 m construction grid. Facing material ports automatically connect at matching heights. Power cables still require explicit endpoints. A conveyor assembly yields two pieces. The verified starter layout uses generator `(9, 8)` at rotation `0` and extractor `(7, 11)`, conveyor `(6, 8)` and recycler `(7, 7)` at rotation `2`. These are zero-based occupied anchors. The extractor claims `scrap-deposit-1`. Moving the recycler anchor to `(7, 8)` instead provides a direct connection with no belt. Each generator option fits and both cables are within reach.
+
+| Paper budget through milestone | Original wind / solar | Revised wind / solar |
+|---|---:|---:|
+| Prybar and MiniFab | 60 / 60 | 45 / 45 |
+| Powered extraction | 176 / 166 | 101 / 97 |
+| First working line with a direct connection | 244 / 234 | 131 / 127 |
+| First working line with a conveyor batch | 334 / 324 | 143 / 139 |
+
+Budgets are scrap equivalents for one renewable, one extractor, one recycler and the applicable research and connections, with no equipment surplus other than the second belt. The original belt route includes the kit-funded sorting prerequisites. The revised guide recommends the belt route and accepts direct connections. During play it checks actual extractor delivery and recycler output in the worker. On resume, it uses existing machines and production evidence to offer relevant guidance.
+
+### Local verification on 6 December 2026
+
+- The clean virtual-time routes on separate origins reached their first MiniFab output using paid actions. From prybar equip to the first automatic plate, the original script advanced 4,391 simulation ticks (219.55 s) and the revised wind-opening script advanced 2,567 ticks (128.35 s). The scripts include different gathering requirements, test actions and menu use. These are functional-run observations. Human elapsed play, menu time and shortage frequency still need playtests.
+- The revised wind continuation started from an earned save. It placed and wired the extractor, collected scrap, unlocked Basic logistics, placed the belt, and produced recycler output from transported scrap before Laboratory research. The worker observed delivery at tick 23,027 and committed the first recycler output at tick 23,177. The same run subsequently paid for and completed Sorting logistics.
+- The revised solar continuation started from a paid solar checkpoint and displayed the nighttime shortage at tick 20,590. It collected extracted scrap after daylight returned at tick 23,016, delivered scrap to the recycler at tick 25,162, and committed recycler output at tick 28,287. The line used one conveyor and two power connections before Laboratory research.
+- The legacy research browser fixture retained its `modular-grid-1` identity and partial payment across a saved planned queue, reload and resumed research. The desktop and mobile research views passed AXE.
+- The advanced legacy browser fixture preserved the original MiniFab assembly duration, restored the committed unit through IndexedDB and completed it once. The import, save, recovery and accessibility checks passed. The final production build, bounded built-worker smoke, 269 game tests and 351 focused Chromium tests passed locally.
 
 ## 1. Objective and rationale
 
@@ -77,7 +101,7 @@ Eligibility follows the corresponding paid quantities as before (lifetime extrac
 | Electrical part | 1 P + 2 W → 1 E | 6 s | 3 s | 3 s |
 | Base MiniFab | 2 P + 2 W + 1 M + 1 E → owned MiniFab | 12 s | 6 s | Not applicable |
 
-Keep material ratios, stack sizes, reach, mining settings, tool auto-equip, MiniFab charge and buffer capacity unchanged initially. The documentation inspected lists one scrap per three seconds by hand and one per second with prybar; retain actual current live defaults rather than forcing the informal observation to match that rate. Personal craft timing may need executor-specific configuration: `OpeningRecipe.seconds` is currently shared; preserve existing industrial fabricator timings for affected recipes rather than unintentionally doubling factory throughput. Keep optional MiniFab winding as an additional speed boost. Handcrafting still requires the visible panel and never auto-crafts missing precursors; the MiniFab remains distinct through unattended work and automatic precursor planning.
+Keep material ratios, stack sizes, reach, mining settings, tool auto-equip, MiniFab charge and buffer capacity unchanged initially. The live rates are one scrap per three seconds by hand and one per second with the prybar. Personal craft timing may need executor-specific configuration: `OpeningRecipe.seconds` is currently shared; preserve existing industrial fabricator timings for affected recipes rather than unintentionally doubling factory throughput. Keep optional MiniFab winding as an additional speed boost. Handcrafting still requires the visible panel and never auto-crafts missing precursors; the MiniFab remains distinct through unattended work and automatic precursor planning.
 
 ### 4.3 Early factory research
 
@@ -147,7 +171,7 @@ Derive guidance from authoritative state and valid gameplay evidence; do not use
 | First automated craft | Request useful component/equipment via MiniFab; point out auto-precursors, background progress, optional charge | Actual completed MiniFab output observed where available. If evidence missing on an advanced save, infer from advanced state or present as a non-blocking tip. Do not require winding. |
 | Build generation | Recommend one renewable branch; guide research, craft, equip/toolbar, place | A valid solar or wind generator exists; if placed earlier, skip. Explain weather/daylight and generation inspection. |
 | Build extraction | Guide research, craft, valid deposit placement, power cable craft and connection; explain actual output buffer | Extractor has generated scrap or equivalent valid production evidence. A placed/unpowered extractor is not sufficient. If weather/input/output blockage occurs, show actionable diagnosis. |
-| Build line | Recommend Basic logistics + Mixed recycling, craft equipment, place facing ports, connect material edges explicitly, power recycler | A connected extractor→recycler path and evidence of delivered/processed scrap on that line; manually feeding a disconnected recycler does not prove logistics. Direct adjacent connections are valid; demonstrate a belt on the recommended route but do not force unnecessary construction. |
+| Build line | Recommend Basic logistics + Mixed recycling, craft equipment, place facing ports, align facing material edges, power recycler | A connected extractor→recycler path and evidence of delivered/processed scrap on that line; manually feeding a disconnected recycler does not prove logistics. Direct adjacent connections are valid; demonstrate a belt on the recommended route but do not force unnecessary construction. |
 | First output | Inspect/collect mixed outputs; explain that outputs accumulate and later need sorting | Actual processed output on the connected line; allow existing advanced production to satisfy guidance. Do not require every random output type. |
 | Continue | Offer Basic fabrication, labs, sorting and later restoration guide | Transition to normal existing objectives; no rewards or gameplay unlocks tied to tutorial completion. |
 
@@ -224,7 +248,7 @@ The initial line must be possible using ordinary starter-area deposits, current 
              [deposit]            [output buffer]
 ```
 
-Guide placement and rotation so material ports face each other. Teach explicit connections and the difference between material links and power cables. The current transport system needs no electricity; do not teach that belts require power. Adjacent machines may also be connected directly where valid. Do not add free links or change transport rules. Ensure the first successful transfer and actual recycler output, not merely equipment placement, establish functional completion.
+Guide placement and rotation so material ports face each other. Teach automatic material connections and explicit two-endpoint power cables. The current transport system needs no electricity; do not teach that belts require power. Adjacent machines may also be connected directly where valid. Do not add free links or change transport rules. Ensure the first successful transfer and actual recycler output, not merely equipment placement, establish functional completion.
 
 The inspected runtime uses an extractor and recycler at 120 W each, a wind floor of 250 W before weather, and solar varying with daylight. Recommend wind as a straightforward option when conditions permit, but show actual availability and demand. If a single source cannot sustain both, provide a useful power warning and actionable expansion suggestion. Verify a representative reachable layout on the real map; avoid forcing a map migration. Add a small authored spawn/deposit guidance adjustment only if proven necessary and approved as a separate compatibility-impacting change.
 
@@ -263,17 +287,15 @@ Review the latest working branch first. The inspected repository paths are imple
 | Catalogue documentation | `docs/design/opening-catalogue.md`, `research-catalogue.md`, `factory-catalogue.md`, `transport-catalogue.md`, `player-progression.md`, `GDD.md` |
 | Authoring identities and reconciliation | `docs/design/balance/README.md` and current authoring export/reconciliation workflow |
 
-Balance Lab: verify current controls and extend/reuse the existing configuration mechanism so testers can compare original and revised opening profiles on clean runs without editing source. At minimum allow inspection and adjustment of the affected research costs, field work times, personal recipe times and starter equipment costs where the existing tool supports it. Avoid adding global multipliers that accidentally alter the prybar, late research, industrial fabrication or embodied value independently of recipes. If the lab only supports a subset, document the precise unsupported controls and prefer scoped additions. Profiles must be reproducible, validated, and isolated from saved run state; don't hot-swap a live run's catalogue without the versioned compatibility handling above. Include the revised defaults and a legacy comparison preset. Do not assume a particular Balance Lab API or UI exists until inspected.
-
-Maintain stable existing runtime and authoring source IDs. Give `basic-logistics` a new unique source ID following repository conventions (proposed `tech.basic_logistics`); do not reuse the sorter record's source ID. Reconcile the connected Fibery catalogue/relations and documentation using the established workflow, preserving record identities. If the agent lacks authoring access, provide the precise reconciliation delta and mark that work pending; do not claim synchronization. Update validation/fixtures and any graph annotations affected by changed prerequisites. Do not perform unrelated whiteboard restructuring.
+Balance changes are authored directly in the TypeScript catalogue and documented in the repo. Compare the revised build with the pre-change build in separate clean browser profiles or origins. `basic-logistics` uses the stable source ID `tech.basic_logistics`. The original Fibery records remain historical references.
 
 ## 11. Delivery sequence
 
-1. **Baseline and audit.** Inspect current content, guide, Balance Lab, save/version handling, tests and current branch differences. Record existing costs, timings, route and guide behaviour. Confirm that the revised route is geometrically and electrically feasible on the current map. Determine profile compatibility strategy before mutating content.
+1. **Baseline and audit.** Inspect current content, guide, save/version handling, tests and current branch differences. Record existing costs, timings, route and guide behaviour. Confirm that the revised route is geometrically and electrically feasible on the current map. Determine profile compatibility strategy before mutating content.
 2. **Content and compatibility.** Implement versioned balance definitions, executor-specific personal timings where needed, lower equipment costs, new Basic logistics and sorter gating. Update derived values and catalogue validators. Add tests for both profiles and reachability. Keep the existing UI functional throughout.
 3. **Guide and HUD.** Replace broad early objective stages with detailed view-derived actions and diagnostics. Add world status, targeted navigation/highlights, accessibility and responsive behaviour. Reuse existing field manual and update its relevant explanations.
 4. **Planning and queue.** Add material cost/deficit preview, research/crafting cross-navigation and validated prerequisite-aware queue planning. Keep manual and MiniFab command semantics unchanged. Test state transitions and error recovery.
-5. **Integration and playtest.** Run paid new-game routes, existing-save regression, accessibility/input tests, profile comparisons and documented manual playtests. Update documentation, balance workflow and implementation report. Keep code changes narrowly scoped and avoid unrelated refactoring.
+5. **Integration and playtest.** Run paid new-game routes, existing-save regression, accessibility/input tests, profile comparisons and documented manual playtests. Update the runtime catalogue reference, progression docs and verification record. Keep code changes narrowly scoped and avoid unrelated refactoring.
 
 These phases can be reviewed independently; release the revised opening only once its full progression, guidance and compatibility are coherent. Do not implement environmental salvage or the grid/terrain roadmap in this work.
 
@@ -299,7 +321,7 @@ Use existing test runner and repository commands, not a guessed CI workflow. Exe
 
 1. Fresh new-profile run: gather scrap, research/craft/equip prybar, produce plates/wire/parts, build MiniFab, request an automated item and close the field kit while work continues.
 2. Continue from the same run: research either renewable route and extraction; craft and place generator, extractor and cable, connect and collect actual mined scrap. Use current map and valid port/build constraints.
-3. Research Basic logistics and Mixed recycling without labs or kits. Craft/place belt and recycler, make facing explicit links and power the recycler. Verify extracted scrap travels along the actual line and produces output. Collect output and handle full buffers. Continue to Basic fabrication and verify laboratory and sorter progression remains reachable.
+3. Research Basic logistics and Mixed recycling without labs or kits. Craft/place belt and recycler, align facing ports and power the recycler. Verify extracted scrap travels along the actual line and produces output. Collect output and handle full buffers. Continue to Basic fabrication and verify laboratory and sorter progression remains reachable.
 4. Repeat with the alternative renewable source and with an adverse power interval; guidance diagnoses shortages without trapping the player.
 5. Load an early in-progress original-profile run and an advanced original-profile run. Verify retained payments, item values, queue, committed jobs and guidance. New-profile planned queue survives round-trip. Test hide/reopen and play without guide.
 
@@ -309,7 +331,7 @@ Start separate clean original and revised runs; use comparable initial map/confi
 
 Ask: Did you know what to do next? Did the prybar feel useful? Did the MiniFab change how you played? When did it start feeling like a factory game? What felt repetitive or confusing? Could you follow guidance without losing freedom? Did you want to expand after the first line?
 
-Evaluate the directional targets against observations, not as hard gates. Use the Balance Lab to test costs/timings before merging mechanical/electrical research or making broader economy changes. If the first line still feels slow, investigate queue/navigation friction, raw material needs, power availability, or recipe batching separately rather than blindly cutting every cost.
+Evaluate the directional targets against observations. Tune costs and timings in the TypeScript catalogue before considering a merge of mechanical and electrical research or broader economy changes. If the first line still feels slow, investigate queue/navigation friction, raw material needs, power availability and recipe batching separately.
 
 ## 13. Decisions, deferred alternatives and handoff
 

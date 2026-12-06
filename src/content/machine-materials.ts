@@ -1,5 +1,5 @@
 import type { MachineKind } from '@contracts/factory';
-import { OPENING_CONTENT, OPENING_RECIPES, OPENING_TECHNOLOGIES } from './opening';
+import { LEGACY_OPENING } from './opening';
 import { RECYCLER_OUTCOMES } from './factory';
 import { canFabricate } from './first-factory';
 
@@ -7,6 +7,7 @@ import { canFabricate } from './first-factory';
 export function machineMaterials(
   kind: MachineKind,
   recipeId: string | null,
+  catalogue = LEGACY_OPENING,
 ): {
   readonly input: readonly string[];
   readonly output: readonly string[];
@@ -22,13 +23,13 @@ export function machineMaterials(
   if (kind === 'coal-generator') return { input: ['coal'], output: [] };
   if (kind === 'laboratory')
     return {
-      input: unique(OPENING_TECHNOLOGIES.flatMap((t) => t.costs.map((s) => s.item))),
+      input: unique(catalogue.technologies.flatMap((t) => t.costs.map((s) => s.item))),
       output: [],
     };
   const tier =
     kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
-  const recipe = OPENING_RECIPES.find((r) => r.id === recipeId);
-  return tier && recipe && canFabricate(recipe, tier, OPENING_CONTENT.technologies)
+  const recipe = catalogue.recipes.find((r) => r.id === recipeId);
+  return tier && recipe && canFabricate(recipe, tier, catalogue.content.technologies)
     ? {
         input: unique(recipe.inputs.map((s) => s.item)),
         output: unique(recipe.outputs.map((s) => s.item)),

@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
-import { createServer } from 'vite';
+import { createJiti } from 'jiti';
 import type { SaveSnapshot } from '../../src/contracts/save.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import { installBrowserEvents } from './browser-events.ts';
@@ -19,9 +19,13 @@ assertLocalDiagnostic('Save, research and factory browser diagnostics');
 const researchMode = process.argv.includes('--research');
 const firefoxMode = process.argv.includes('--firefox');
 const factoryMode = process.argv.includes('--factory-controls');
+const buildArgument = process.argv
+  .find((arg) => arg.startsWith('--build-dir='))
+  ?.slice('--build-dir='.length);
 
 const root = path.resolve(import.meta.dirname, '../..'),
-  directory = path.join(root, 'dist/scrapworks/browser'),
+  buildRoot = path.resolve(root, buildArgument ?? 'dist/scrapworks'),
+  directory = path.join(buildRoot, 'browser'),
   output = path.join(
     root,
     factoryMode
@@ -33,86 +37,84 @@ const root = path.resolve(import.meta.dirname, '../..'),
   );
 await fs.mkdir(output, { recursive: true });
 // Isolated fixture preparation uses the real simulation and its alias resolution. No production mutation hooks.
-const modules = await createServer({
-  configFile: false,
-  resolve: { tsconfigPaths: true },
-  server: { middlewareMode: true, hmr: false },
-  logLevel: 'error',
+const modules = createJiti(import.meta.url, {
+  tsconfigPaths: path.join(root, 'tsconfig.json'),
+  fsCache: false,
 });
-let fixture: SaveSnapshot;
-try {
-  const { Simulation } = (await modules.ssrLoadModule(
-    '/src/simulation/ecs-runtime.ts',
-  )) as typeof import('../../src/simulation/ecs-runtime.ts');
-  const { OPENING_TECHNOLOGIES } = (await modules.ssrLoadModule(
-    '/src/content/opening.ts',
-  )) as typeof import('../../src/content/opening.ts');
-  const { preparePlayerSave } = (await modules.ssrLoadModule(
-    '/src/simulation/player-save.ts',
-  )) as typeof import('../../src/simulation/player-save.ts');
-  const definition = JSON.parse(
-    await fs.readFile(path.join(directory, 'scene/worlds/game.json'), 'utf8'),
-  ) as WorldDefinition;
-  const initial = new Simulation(definition),
-    snapshot = initial.capture();
-  initial.dispose();
-  for (const technology of researchMode
-    ? []
-    : OPENING_TECHNOLOGIES.filter((t) => !factoryMode || t.id !== 'sorting-logistics'))
-    snapshot.resources.research[technology.id] = {
-      consumed: Object.fromEntries(technology.costs.map((cost) => [cost.item, cost.quantity])),
-      work: technology.seconds,
-      unlocked: true,
-    };
-  const player = snapshot.entities.find((entity) => entity.kind === 'player')!;
-  player.opening!.fieldEnabled = !researchMode;
-  // Research mode funds only the unfinished tool payment, keeping its queued successor
-  // inspectable even when save/UI automation exceeds the successor's research duration.
-  for (const [i, [item, quantity]] of (
-    (factoryMode
-      ? [
-          ['solar-panel', 1],
-          ['wind-turbine', 1],
-          ['recycler', 1],
-          ['basic-fabricator', 1],
-          ['medium-fabricator', 1],
-          ['extractor', 1],
-          ['laboratory', 2],
-          ['power-connection', 8],
-          ['scrap', 100],
-        ]
-      : researchMode
-        ? [['scrap', 2]]
-        : [
-            ['plate', 2],
-            ['wire', 2],
-            ['mechanical-part', 1],
-            ['electrical-part', 1],
-          ]) as readonly (readonly [string, number])[]
-  ).entries())
-    player.inventory!.slots[i] = { item, quantity };
-  if (researchMode) {
-    snapshot.resources.research['improvised-tools'] = {
-      consumed: { scrap: 2 },
-      work: 3.5,
-      unlocked: false,
-    };
-    snapshot.resources.extractionTotals['scrap'] = 100;
-    player.opening!.researchQueue = ['improvised-tools'];
-  }
-  const prepared = new Simulation(definition, { snapshot });
-  if (!researchMode && !factoryMode)
-    prepared.step({ x: 0, z: 0, sprint: false }, [
-      { type: 'handcraft-ui', visible: true },
-      { type: 'craft', recipe: 'base-minifab', quantity: 1 },
-    ]);
-  const world = prepared.capture();
-  prepared.dispose();
-  preparePlayerSave(world);
-  fixture = saveFixture(world, 'fixture-run', 'fixture-token', new Date().toISOString());
-} finally {
-  await modules.close();
+const { Simulation } = await modules.import<typeof import('../../src/simulation/ecs-runtime.ts')>(
+  '../../src/simulation/ecs-runtime.ts',
+);
+const { LEGACY_OPENING } = await modules.import<typeof import('../../src/content/opening.ts')>(
+  '../../src/content/opening.ts',
+);
+const { preparePlayerSave } = await modules.import<
+  typeof import('../../src/simulation/player-save.ts')
+>('../../src/simulation/player-save.ts');
+const definition = JSON.parse(
+  await fs.readFile(path.join(directory, 'scene/worlds/game.json'), 'utf8'),
+) as WorldDefinition;
+const initial = new Simulation(definition, { contentVersion: LEGACY_OPENING.content.version }),
+  snapshot = initial.capture();
+initial.dispose();
+for (const technology of researchMode
+  ? []
+  : LEGACY_OPENING.technologies.filter((t) => !factoryMode || t.id !== 'sorting-logistics'))
+  snapshot.resources.research[technology.id] = {
+    consumed: Object.fromEntries(technology.costs.map((cost) => [cost.item, cost.quantity])),
+    work: technology.seconds,
+    unlocked: true,
+  };
+const player = snapshot.entities.find((entity) => entity.kind === 'player')!;
+player.opening!.fieldEnabled = !researchMode;
+// Research mode funds only the unfinished tool payment, keeping its queued successor
+// inspectable even when save/UI automation exceeds the successor's research duration.
+for (const [i, [item, quantity]] of (
+  (factoryMode
+    ? [
+        ['solar-panel', 1],
+        ['wind-turbine', 1],
+        ['recycler', 1],
+        ['basic-fabricator', 1],
+        ['medium-fabricator', 1],
+        ['extractor', 1],
+        ['laboratory', 2],
+        ['power-connection', 8],
+        ['scrap', 100],
+      ]
+    : researchMode
+      ? [['scrap', 2]]
+      : [
+          ['plate', 2],
+          ['wire', 2],
+          ['mechanical-part', 1],
+          ['electrical-part', 1],
+        ]) as readonly (readonly [string, number])[]
+).entries())
+  player.inventory!.slots[i] = { item, quantity };
+if (researchMode) {
+  snapshot.resources.research['improvised-tools'] = {
+    consumed: { scrap: 2 },
+    work: 3.5,
+    unlocked: false,
+  };
+  snapshot.resources.extractionTotals['scrap'] = 100;
+  player.opening!.researchQueue = ['improvised-tools'];
 }
+const prepared = new Simulation(definition, { snapshot });
+if (!researchMode && !factoryMode)
+  prepared.step({ x: 0, z: 0, sprint: false }, [
+    { type: 'handcraft-ui', visible: true },
+    { type: 'craft', recipe: 'base-minifab', quantity: 1 },
+  ]);
+const world = prepared.capture();
+prepared.dispose();
+preparePlayerSave(world);
+const fixture: SaveSnapshot = saveFixture(
+  world,
+  'fixture-run',
+  'fixture-token',
+  new Date().toISOString(),
+);
 
 const server = http.createServer(async (request, response) => {
   try {
@@ -147,9 +149,7 @@ const browser = await (firefoxMode ? firefox : chromium).launch({ headless: true
   page = await context.newPage();
 const errors: string[] = [];
 page.on('pageerror', (error) => errors.push(String(error)));
-const metadata = await readJson<BuildMetadata>(
-  path.join(root, 'dist/scrapworks/browser-stats.json'),
-);
+const metadata = await readJson<BuildMetadata>(path.join(buildRoot, 'browser-stats.json'));
 const engineStoreChunk = Object.entries(metadata.outputs).find(([, output]) =>
   Object.keys(output.inputs ?? {}).some((input) =>
     input.replaceAll('\\', '/').endsWith('/Engines/engineStore.js'),
@@ -244,6 +244,7 @@ try {
       read,
       until,
       prepared: true,
+      buildRoot,
       root,
       output,
       craft: async () => {

@@ -1,11 +1,12 @@
 import type { ContentDefinition, ItemStack } from '../contracts/simulation';
-import { EQUIPMENT_ITEMS, EQUIPMENT_RECIPES } from './factory';
+import { equipmentItems, EQUIPMENT_ITEMS, EQUIPMENT_RECIPES } from './factory';
 import { ENVIRONMENT_TECHNOLOGIES } from './environment';
 import {
   EQUIPMENT_BLUEPRINTS,
   FIRST_FACTORY_TECHNOLOGIES,
   RESEARCH_KIT_RECIPE,
   RESEARCH_ROADMAP,
+  type EquipmentBlueprint,
 } from './first-factory';
 
 export interface OpeningRecipe {
@@ -15,6 +16,8 @@ export interface OpeningRecipe {
   inputs: readonly ItemStack[];
   outputs: readonly ItemStack[];
   seconds: number;
+  /** Overrides for the personal executors. `seconds` remains industrial work. */
+  personalSeconds?: number;
   handcraft: boolean;
   minifab: boolean;
 }
@@ -163,6 +166,120 @@ export const OPENING_CONTENT: ContentDefinition = {
   technologies: OPENING_TECHNOLOGIES.map((technology) => technology.id),
 };
 
+export interface OpeningCatalogue {
+  readonly content: ContentDefinition;
+  readonly recipes: readonly OpeningRecipe[];
+  readonly technologies: readonly OpeningTechnology[];
+  readonly blueprints: readonly EquipmentBlueprint[];
+}
+
+export const LEGACY_OPENING: OpeningCatalogue = {
+  content: OPENING_CONTENT,
+  recipes: OPENING_RECIPES,
+  technologies: OPENING_TECHNOLOGIES,
+  blueprints: EQUIPMENT_BLUEPRINTS,
+};
+
+const researchBalance: Readonly<Record<string, { seconds: number; costs: readonly ItemStack[] }>> =
+  {
+    'material-recovery': { seconds: 5, costs: [stack('scrap', 4)] },
+    'mechanical-assembly': { seconds: 6, costs: [stack('plate', 2)] },
+    'electrical-assembly': { seconds: 8, costs: [stack('plate', 2), stack('wire', 3)] },
+    'mini-fabrication': {
+      seconds: 5,
+      costs: [stack('mechanical-part', 1), stack('electrical-part', 1)],
+    },
+    'electrical-engineering': {
+      seconds: 12,
+      costs: [stack('mechanical-part', 1), stack('electrical-part', 1)],
+    },
+    'solar-power': {
+      seconds: 15,
+      costs: [stack('plate', 2), stack('wire', 2), stack('electrical-part', 1)],
+    },
+    'wind-power': {
+      seconds: 15,
+      costs: [stack('plate', 2), stack('mechanical-part', 1), stack('electrical-part', 1)],
+    },
+    extraction: { seconds: 12, costs: [stack('plate', 2), stack('mechanical-part', 1)] },
+    'mixed-recycling': {
+      seconds: 18,
+      costs: [stack('plate', 2), stack('mechanical-part', 1), stack('electrical-part', 1)],
+    },
+    'basic-fabrication': { seconds: 12, costs: [stack('plate', 2), stack('mechanical-part', 1)] },
+  };
+
+const beltResearchCosts = [stack('plate', 1), stack('mechanical-part', 1)];
+const revisedTechnologies = OPENING_TECHNOLOGIES.flatMap((technology): OpeningTechnology[] => {
+  if (technology.id === 'sorting-logistics')
+    return [
+      {
+        id: 'basic-logistics',
+        name: 'Basic logistics',
+        requires: ['mechanical-assembly'],
+        costs: beltResearchCosts,
+        eligibility: beltResearchCosts,
+        seconds: 10,
+      },
+      {
+        ...technology,
+        name: 'Sorting logistics',
+        requires: ['basic-logistics', ...technology.requires],
+      },
+    ];
+  const balance = researchBalance[technology.id];
+  return [balance ? { ...technology, ...balance, eligibility: balance.costs } : technology];
+});
+
+const assemblyBalance: Readonly<Record<string, readonly ItemStack[]>> = {
+  'solar-panel': [stack('plate', 2), stack('wire', 2), stack('electrical-part', 1)],
+  'wind-turbine': [stack('plate', 2), stack('mechanical-part', 1), stack('electrical-part', 1)],
+  extractor: [stack('plate', 2), stack('mechanical-part', 1), stack('electrical-part', 1)],
+  recycler: [stack('plate', 3), stack('mechanical-part', 1), stack('electrical-part', 1)],
+  'basic-fabricator': [stack('plate', 2), stack('mechanical-part', 1)],
+};
+const revisedBlueprints = EQUIPMENT_BLUEPRINTS.map((blueprint) => {
+  if (blueprint.id === 'conveyor') return { ...blueprint, technology: 'basic-logistics' };
+  const inputs = assemblyBalance[blueprint.id];
+  return inputs ? { ...blueprint, inputs } : blueprint;
+});
+const personalBalance: Readonly<Record<string, number>> = {
+  'metal-plate': 1,
+  'recovered-wire': 0.5,
+  'mechanical-part': 2,
+  'electrical-part': 3,
+  'base-minifab': 6,
+};
+const revisedRecipes = OPENING_RECIPES.map((recipe) => {
+  const blueprint = revisedBlueprints.find((entry) => `assemble-${entry.id}` === recipe.id);
+  if (blueprint && assemblyBalance[blueprint.id])
+    return { ...recipe, inputs: blueprint.inputs, personalSeconds: 6 };
+  if (blueprint?.id === 'conveyor') return { ...recipe, technology: blueprint.technology };
+  const seconds = personalBalance[recipe.id];
+  return seconds === undefined ? recipe : { ...recipe, personalSeconds: seconds };
+});
+
+export const REVISED_OPENING: OpeningCatalogue = {
+  content: {
+    version: 'opening-progression-1',
+    items: { ...OPENING_CONTENT.items, ...equipmentItems(revisedBlueprints) },
+    recipes: Object.fromEntries(revisedRecipes.map((recipe) => [recipe.id, recipe])),
+    technologies: revisedTechnologies.map((technology) => technology.id),
+  },
+  recipes: revisedRecipes,
+  technologies: revisedTechnologies,
+  blueprints: revisedBlueprints,
+};
+
+export function openingCatalogue(version: unknown): OpeningCatalogue | undefined {
+  if (version === LEGACY_OPENING.content.version) return LEGACY_OPENING;
+  if (version === REVISED_OPENING.content.version) return REVISED_OPENING;
+  return undefined;
+}
+
+export const personalWorkSeconds = (recipe: OpeningRecipe): number =>
+  recipe.personalSeconds ?? recipe.seconds;
+
 export const OPENING_SETTINGS = Object.freeze({
   reach: 2,
   handSalvageSeconds: 3,
@@ -213,6 +330,7 @@ export const OPENING_SOURCE_IDS = {
     'medium-fabrication': 'future.medium_fabrication',
     extraction: 'future.extraction',
     'laboratory-research': 'future.laboratory',
+    'basic-logistics': 'tech.basic_logistics',
     'sorting-logistics': 'future.logistics',
     storage: 'tech.energy_storage',
     'water-treatment': 'tech.water_treatment',
@@ -250,8 +368,9 @@ export const turnsToFull = (gearing: number): number => Math.max(1, 5 - gearing)
 
 /** Validate topology/capabilities before any executor can spend stock. */
 export function validateOpeningCatalogue(
-  recipes = OPENING_RECIPES,
-  technologies = OPENING_TECHNOLOGIES,
+  recipes = LEGACY_OPENING.recipes,
+  technologies = LEGACY_OPENING.technologies,
+  { content, blueprints } = LEGACY_OPENING,
 ): void {
   if (
     new Set(recipes.map((recipe) => recipe.id)).size !== recipes.length ||
@@ -266,7 +385,7 @@ export function validateOpeningCatalogue(
         new Set(costs.map((cost) => cost.item)).size !== costs.length ||
         costs.some(
           (cost) =>
-            !Object.hasOwn(OPENING_CONTENT.items, cost.item) ||
+            !Object.hasOwn(content.items, cost.item) ||
             !Number.isSafeInteger(cost.quantity) ||
             cost.quantity <= 0,
         )
@@ -305,12 +424,14 @@ export function validateOpeningCatalogue(
   };
 
   for (const recipe of recipes) {
+    if (!Number.isFinite(personalWorkSeconds(recipe)) || personalWorkSeconds(recipe) <= 0)
+      throw new Error('Invalid personal recipe duration');
     walk(recipe, new Set());
     visit(recipe.technology);
 
     const value = (items: readonly ItemStack[]) =>
       items.reduce((total, item) => {
-        const definition = OPENING_CONTENT.items[item.item];
+        const definition = content.items[item.item];
         if (!definition) throw new Error('Unknown opening material');
         return total + definition.solidValue * item.quantity;
       }, 0);
@@ -346,7 +467,7 @@ export function validateOpeningCatalogue(
   }
   if (unlocked.size !== technologies.length)
     throw new Error('Unreachable research cost or prerequisite');
-  for (const equipment of EQUIPMENT_BLUEPRINTS)
+  for (const equipment of blueprints)
     if (
       !unlocked.has(equipment.technology) ||
       equipment.inputs.some((input) => !materials.has(input.item))

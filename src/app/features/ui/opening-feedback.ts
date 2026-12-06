@@ -1,4 +1,4 @@
-import { OPENING_RECIPES, OPENING_TECHNOLOGIES } from '@content/opening';
+import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import type { SessionEvent } from '@contracts/session-event';
 import type { WorldView } from '@contracts/world';
 import type { NotificationCenter } from './notifications';
@@ -20,6 +20,7 @@ export class OpeningFeedback {
   private researchWait = '';
   private miniWait = '';
   private worldId = '';
+  private catalogue = LEGACY_OPENING;
 
   public constructor(private readonly notifications: NotificationCenter) {}
 
@@ -39,7 +40,7 @@ export class OpeningFeedback {
       case 'research-completed':
         this.notifications.open({
           title: 'Research complete',
-          message: `${OPENING_TECHNOLOGIES.find((technology) => technology.id === event.technology)?.name ?? event.technology} researched. Its recipes are now available.`,
+          message: `${this.catalogue.technologies.find((technology) => technology.id === event.technology)?.name ?? event.technology} researched. Its recipes are now available.`,
           tone: 'success',
         });
         break;
@@ -52,7 +53,7 @@ export class OpeningFeedback {
               ? 'Handcrafting cancelled. Completed items remain; unfinished ingredients returned.'
               : event.reason === 'stock-or-space'
                 ? 'Batch stopped: the next unit needs materials or space.'
-                : `${OPENING_RECIPES.find((recipe) => recipe.id === event.recipe)?.name ?? event.recipe} completed.`,
+                : `${this.catalogue.recipes.find((recipe) => recipe.id === event.recipe)?.name ?? event.recipe} completed.`,
           tone: event.reason === 'stock-or-space' ? 'warning' : 'success',
         });
         break;
@@ -88,6 +89,7 @@ export class OpeningFeedback {
   public update(world: WorldView | null): void {
     const opening = world?.opening;
     if (!world || !opening) return;
+    this.catalogue = openingCatalogue(opening.contentVersion) ?? LEGACY_OPENING;
     const identity = `${world.worldId}:${world.worldGeneration ?? 0}`;
     if (identity !== this.worldId) {
       for (const key of ['research-wait', 'minifab-wait', 'opening-attention'])
@@ -95,7 +97,7 @@ export class OpeningFeedback {
       this.worldId = identity;
       this.researchWait = this.miniWait = '';
     }
-    const technology = OPENING_TECHNOLOGIES.find(
+    const technology = this.catalogue.technologies.find(
       (entry) => entry.id === opening.state.researchQueue[0],
     );
     const ledger = technology && opening.ledgers[technology.id];

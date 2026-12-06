@@ -116,7 +116,11 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
       return (
         id(command['technology']) &&
         (command['action'] === 'add' ||
-          command['action'] === 'remove' ||
+          (command['action'] === 'remove' &&
+            (command['group'] === undefined ||
+              (Array.isArray(command['group']) &&
+                command['group'].length <= 64 &&
+                command['group'].every(id)))) ||
           (command['action'] === 'move' &&
             Number.isSafeInteger(command['index']) &&
             Number(command['index']) >= 0))

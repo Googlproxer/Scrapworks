@@ -1,7 +1,7 @@
 import { isMachineKind, MACHINES, FACTORY_SETTINGS, RECYCLER_OUTCOMES } from '@content/factory';
-import { canFabricate, EQUIPMENT_BLUEPRINTS } from '@content/first-factory';
-import { OPENING_CONTENT, OPENING_RECIPES } from '@content/opening';
-import type { ItemStack, SimulationSnapshot } from '@contracts/simulation';
+import { canFabricate } from '@content/first-factory';
+import type { OpeningCatalogue } from '@content/opening';
+import type { ContentDefinition, ItemStack, SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
 import { isTransportKind } from '@content/transport';
 import { sameData } from '@core/data-equality';
@@ -34,7 +34,7 @@ const sameStock = (left: readonly ItemStack[], right: readonly ItemStack[]) =>
     [...right].sort((a, b) => a.item.localeCompare(b.item)),
   );
 
-function stock(value: unknown, slots?: number): void {
+function stock(content: ContentDefinition, value: unknown, slots?: number): void {
   const items = slots === undefined ? value : record(value, ['slots'])['slots'];
   check(
     Array.isArray(items) && items.length <= 8 && (slots === undefined || items.length === slots),
@@ -45,18 +45,20 @@ function stock(value: unknown, slots?: number): void {
     const s = record(value, ['item', 'quantity']);
     check(
       typeof s['item'] === 'string' &&
-        Object.hasOwn(OPENING_CONTENT.items, s['item']) &&
+        Object.hasOwn(content.items, s['item']) &&
         Number.isSafeInteger(s['quantity']) &&
         Number(s['quantity']) > 0 &&
-        (slots === undefined ||
-          Number(s['quantity']) <= OPENING_CONTENT.items[s['item']].stackLimit),
+        (slots === undefined || Number(s['quantity']) <= content.items[s['item']].stackLimit),
       'Invalid factory stack',
     );
   }
 }
 
 /** Validate both structural captures and untrusted durable gameplay before rebuilding physics. */
-export function assertFactorySnapshot(save: SimulationSnapshot): void {
+export function assertFactorySnapshot(
+  save: SimulationSnapshot,
+  { content, recipes }: OpeningCatalogue,
+): void {
   const machines = save.entities.filter((e) => e.machine);
   const byId = new Map(machines.map((e) => [e.id, e]));
   const claimed = new Set<string>();
@@ -114,8 +116,8 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
       'Invalid machine configuration',
     );
     check(sameData(entity.transform?.position, building.position), 'Invalid machine geometry');
-    stock(machine.input, MACHINES[kind].inputSlots);
-    stock(machine.output, MACHINES[kind].outputSlots);
+    stock(content, machine.input, MACHINES[kind].inputSlots);
+    stock(content, machine.output, MACHINES[kind].outputSlots);
     check(
       finite(machine.requested) &&
         finite(machine.allocated) &&
@@ -155,7 +157,7 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
     } else check(machine.deposit === null, 'Unexpected deposit claim');
     const tier =
       kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
-    const recipe = OPENING_RECIPES.find((r) => r.id === machine.recipe);
+    const recipe = recipes.find((r) => r.id === machine.recipe);
     if (machine.recipe !== null)
       check(tier && recipe && canFabricate(recipe, tier, unlocked), 'Invalid machine recipe');
     check(!!tier || machine.recipe === null, 'Unexpected machine recipe');
@@ -166,8 +168,8 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
     if (!machine.job) continue;
     const job = machine.job;
     record(job, ['recipe', 'remaining', 'inputs', 'outputs', 'outputCommitted']);
-    stock(job.inputs);
-    stock(job.outputs);
+    stock(content, job.inputs);
+    stock(content, job.outputs);
     check(finite(job.remaining), 'Invalid machine work');
     check(
       typeof job.outputCommitted === 'boolean' &&
@@ -249,13 +251,14 @@ export function assertFactorySnapshot(save: SimulationSnapshot): void {
   }
 }
 
-export function assertFactoryResearch(save: SimulationSnapshot): void {
+export function assertFactoryResearch(
+  save: SimulationSnapshot,
+  { blueprints }: OpeningCatalogue,
+): void {
   for (const e of save.entities.filter((e) => e.machine || e.transport)) {
-    const blueprint = EQUIPMENT_BLUEPRINTS.find((b) => b.id === e.building!.buildingId)!;
+    const blueprint = blueprints.find((b) => b.id === e.building!.buildingId)!;
     check(save.resources.research[blueprint.technology]?.unlocked, 'Unresearched saved equipment');
   }
   if (save.resources.factory?.connections.length)
     check(save.resources.research['electrical-engineering']?.unlocked, 'Unresearched saved wiring');
-  if (save.resources.factory?.transport?.connections.length)
-    check(save.resources.research['sorting-logistics']?.unlocked, 'Unresearched material topology');
 }

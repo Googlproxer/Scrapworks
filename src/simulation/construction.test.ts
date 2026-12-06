@@ -1,3 +1,4 @@
+import { LEGACY_OPENING } from '../content/opening';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
@@ -72,7 +73,7 @@ test('the asymmetric footprint, compound collision and separate back ports rotat
 
 test('same-tick placement and recovery release and reclaim cells without spending rejected stock', () => {
   const world = { ...worldFixture(), spawn: { x: 2.8, y: 0, z: 1.3 }, blockers: [], deposits: [] };
-  const empty = new Simulation(world);
+  const empty = new Simulation(world, { contentVersion: LEGACY_OPENING.content.version });
   const snapshot = empty.capture();
   empty.dispose();
   for (const t of OPENING_TECHNOLOGIES)
@@ -213,7 +214,7 @@ test('3 × 3 and 2 × 2 footprints stay put under the same pointer tile for all 
 
 test('an existing native save acquires centred deposits without changing the authored map or stock', () => {
   const world = worldFixture();
-  const initial = new Simulation(world);
+  const initial = new Simulation(world, { contentVersion: LEGACY_OPENING.content.version });
   const snapshot = initial.capture();
   initial.dispose();
   const deposit = snapshot.entities.find((entity) => entity.deposit)!;

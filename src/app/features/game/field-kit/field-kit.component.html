@@ -5,6 +5,15 @@
     aria-label="Opening guidance"
   >
     <div class="guide-content sw-scroll-region">
+      @let objective = guide();
+      <button
+        type="button"
+        (click)="runtime.toggleFieldKit()"
+        [attr.aria-expanded]="runtime.fieldKitOpen()"
+        aria-controls="field-kit"
+      >
+        Open field kit · {{ usedSlots() }}/24 slots
+      </button>
       <button
         type="button"
         class="guide-toggle"
@@ -15,25 +24,58 @@
         {{ guideCollapsed() ? 'Show objective guide' : 'Hide objective guide' }}
       </button>
       <div id="objective-copy" [hidden]="guideCollapsed()">
-        <h2 data-objective-title aria-live="polite" aria-atomic="true">{{ guide()[1] }}</h2>
-        <p class="guide-copy">{{ guidance() }}</p>
-        <p class="guide-stage">
-          Stage {{ guideNumber() }} of 9 · Restore every land and water cell.
-        </p>
+        <h2 data-objective-title aria-live="polite" aria-atomic="true">{{ objective.title }}</h2>
+        <p class="guide-copy">{{ objective.instruction }} {{ objective.reason }}</p>
+        <div class="guide-actions">
+          @if (objective.action; as action) {
+            <button type="button" (click)="navigate(action)">{{ actionLabel(action) }}</button>
+          }
+          @if (objective.goal) {
+            <button type="button" (click)="navigate({ kind: 'plan' })">View materials</button>
+          }
+        </div>
       </div>
-      <button
-        type="button"
-        (click)="runtime.toggleFieldKit()"
-        [attr.aria-expanded]="runtime.fieldKitOpen()"
-        aria-controls="field-kit"
-      >
-        Open field kit · {{ usedSlots() }}/24 slots
-      </button>
+      @if (researchActivity(); as activity) {
+        <details class="work-status">
+          <summary>Research · {{ activity.name }} · {{ percent(activity.progress) }}</summary>
+          <p role="status">{{ activity.status }}</p>
+          <progress
+            [value]="activity.progress"
+            max="1"
+            aria-label="Current research work"
+          ></progress>
+          <button type="button" (click)="navigate({ kind: 'research', id: activity.id })">
+            View research task
+          </button>
+        </details>
+      }
+      @if (miniActivity(); as activity) {
+        <details class="work-status">
+          <summary>MiniFab · {{ activity.id ? activity.name : activity.status }}</summary>
+          <p role="status">{{ activity.status }}</p>
+          @if (activity.remaining; as remaining) {
+            <p>{{ remaining }} units remaining</p>
+          }
+          <progress
+            [value]="activity.progress"
+            max="1"
+            aria-label="Current MiniFab operation"
+          ></progress>
+          @if (activity.id; as id) {
+            <button
+              type="button"
+              (click)="navigate({ kind: 'craft', id, quantity: activity.remaining ?? 1 })"
+            >
+              View MiniFab request
+            </button>
+          }
+        </details>
+      }
       <p class="salvage-progress">
         {{
           opening.state.salvage
             ? 'Salvaging · ' + seconds(opening.state.salvage.remaining) + ' s to next resource'
-            : 'Approach a deposit to salvage in the world.'
+            : ''
         }}
       </p>
     </div>
@@ -115,8 +157,19 @@
           aria-labelledby="guide-tab"
           [hidden]="activeTab() !== 'guide'"
         >
-          <h3>{{ guide()[1] }}</h3>
-          <p class="manual-objective">{{ guidance() }}</p>
+          <h3>{{ objective.title }}</h3>
+          <p class="manual-objective">{{ objective.instruction }} {{ objective.reason }}</p>
+          @if (objective.action; as action) {
+            <button type="button" (click)="navigate(action)">{{ actionLabel(action) }}</button>
+          }
+          @if (objective.goal; as goal) {
+            <app-material-plan
+              [world]="runtime.world()"
+              [goal]="goal"
+              [expanded]="activeTab() === 'guide'"
+              (navigate)="navigate($event)"
+            />
+          }
           @for (entry of manual; track entry.title) {
             <section>
               <h4>{{ entry.title }}</h4>
@@ -160,9 +213,18 @@
             [class.work-hidden]="workArea() !== 'craft'"
           >
             @if (miniFabAvailable()) {
-              <app-minifab-panel />
+              <button
+                type="button"
+                [attr.aria-pressed]="manualCrafting()"
+                (click)="toggleCraftExecutor()"
+              >
+                {{ manualCrafting() ? 'Use MiniFab' : 'Handcraft instead' }}
+              </button>
+            }
+            @if (miniFabAvailable() && !manualCrafting()) {
+              <app-minifab-panel (navigate)="navigate($event)" />
             } @else {
-              <app-handcraft-panel />
+              <app-handcraft-panel (navigate)="navigate($event)" />
             }
           </div>
         </div>
@@ -173,9 +235,7 @@
           aria-labelledby="research-tab"
           [hidden]="activeTab() !== 'research'"
         >
-          @if (activeTab() === 'research') {
-            <app-research-panel />
-          }
+          <app-research-panel (navigate)="navigate($event)" />
         </div>
         <div
           id="factory-panel"

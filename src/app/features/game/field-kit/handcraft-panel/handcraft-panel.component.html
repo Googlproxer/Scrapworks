@@ -20,7 +20,12 @@
     </select></span
   >
   <app-recipe-preview [recipe]="recipe()" [quantity]="batch()" />
-  <p>{{ recipe().seconds }} s per unit</p>
+  <app-material-plan
+    [world]="runtime.world()"
+    [goal]="{ kind: 'craft', id: recipeId(), quantity: batch() }"
+    (navigate)="navigate.emit($event)"
+  />
+  <p>{{ personalSeconds(recipe()) }} s per unit</p>
   <div class="batch-actions">
     <div class="batch-field">
       <label for="batch">Batch size</label

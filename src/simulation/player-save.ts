@@ -1,19 +1,26 @@
 import type { SimulationSnapshot } from '@contracts/simulation';
 import { CONSTRUCTION_GRID_NEW_GAME, requireInvariant as check } from '@contracts/simulation';
-import { OPENING_CONTENT, OPENING_RECIPES, OPENING_TECHNOLOGIES } from '@content/opening';
+import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import { assertSnapshot } from './capture';
 import { assertFactoryResearch } from './factory-capture';
 import { emptyToolbar } from '@contracts/toolbar';
 import { sameData } from '@core/data-equality';
 import { centredDeposit } from '@core/world-grid';
-import { researchPrerequisitesMet } from '@core/research-prerequisites';
+import { researchPrerequisitesMet, validResearchQueue } from '@core/research-prerequisites';
 
 /** Additional invariants for untrusted durable saves; internal laboratory captures remain separate. */
 export function preparePlayerSave(value: unknown): SimulationSnapshot {
   if (value && typeof value === 'object' && 'version' in value && value.version === 3)
     throw new Error(CONSTRUCTION_GRID_NEW_GAME);
   const candidate = value;
-  assertSnapshot(candidate, OPENING_CONTENT);
+  const catalogue = openingCatalogue(
+    candidate && typeof candidate === 'object' && 'contentVersion' in candidate
+      ? candidate.contentVersion
+      : undefined,
+  );
+  check(catalogue, 'Unsupported snapshot/content version');
+  const { content, recipes, technologies } = catalogue;
+  assertSnapshot(candidate, content);
   const save = candidate;
   const player = save.entities.find((entity) => entity.id === save.resources.playerId)!;
   const opening = player.opening!;
@@ -93,16 +100,15 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
   );
   for (const [key, total] of Object.entries(save.resources.productionTotals))
     check(
-      (key === 'minifab' || Object.hasOwn(OPENING_CONTENT.items, key)) &&
-        Number.isSafeInteger(total),
+      (key === 'minifab' || Object.hasOwn(content.items, key)) && Number.isSafeInteger(total),
       'Unknown production history item.',
     );
   for (const key of Object.keys(save.resources.extractionTotals))
     check(key === 'scrap' || key === 'coal', 'Unknown extraction history item.');
   const research = save.resources.research;
-  assertFactoryResearch(save);
+  assertFactoryResearch(save, catalogue);
   for (const [id, ledger] of Object.entries(research)) {
-    const technology = OPENING_TECHNOLOGIES.find((entry) => entry.id === id)!;
+    const technology = technologies.find((entry) => entry.id === id)!;
     check(
       Object.keys(ledger).every((key) => ['consumed', 'work', 'unlocked'].includes(key)),
       'Unknown research field.',
@@ -143,7 +149,7 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
   }
 
   const unlocked = (recipe: string) =>
-    !!research[OPENING_RECIPES.find((entry) => entry.id === recipe)!.technology]?.unlocked;
+    !!research[recipes.find((entry) => entry.id === recipe)!.technology]?.unlocked;
 
   if (player.equipment!.tool !== null)
     check(
@@ -192,12 +198,15 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
     owner = copy.entities.find((entity) => entity.id === copy.resources.playerId)!;
   owner.opening!.toolbar ??= emptyToolbar();
   // Normalize only after validating the entire save; malformed queues must still be rejected.
-  owner.opening!.researchQueue = owner.opening!.researchQueue.filter((id) =>
-    researchPrerequisitesMet(
-      OPENING_TECHNOLOGIES.find((technology) => technology.id === id)!,
-      copy.resources.research,
-    ),
-  );
+  if (!validResearchQueue(opening.researchQueue, technologies, research)) {
+    check(catalogue === LEGACY_OPENING, 'Invalid planned research queue');
+    owner.opening!.researchQueue = opening.researchQueue.filter((id) =>
+      researchPrerequisitesMet(
+        technologies.find((technology) => technology.id === id)!,
+        research,
+      ),
+    );
+  }
   owner.transform!.moving = owner.transform!.sprinting = false;
   owner.opening!.salvage = null;
   owner.opening!.handcraftVisible = !!owner.opening!.handcraft;

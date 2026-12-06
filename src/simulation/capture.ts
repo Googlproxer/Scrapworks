@@ -18,6 +18,7 @@ import { isTransportKind } from '@content/transport';
 import { assertTransportSnapshot } from './transport-capture';
 import { assertEnvironmentSnapshot } from './environment-capture';
 import { sameData } from '@core/data-equality';
+import { openingCatalogue } from '@content/opening';
 
 const object = (v: unknown, keys?: readonly string[]): Record<string, unknown> => {
   check(!!v && typeof v === 'object' && !Array.isArray(v), 'Expected snapshot object');
@@ -112,6 +113,8 @@ export function assertSnapshot(
     s['version'] === MODULAR_GRID_SNAPSHOT_VERSION && s['contentVersion'] === content.version,
     'Unsupported snapshot/content version',
   );
+  const catalogue = openingCatalogue(content.version);
+  check(catalogue, 'Unsupported snapshot catalogue');
   assertWorldDefinition(s['definition']);
   const definition = s['definition'];
   {
@@ -262,6 +265,7 @@ export function assertSnapshot(
         e['opening'],
         e['inventory'] as InventoryData,
         (e['equipment'] as { tool: string | null }).tool,
+        catalogue,
       );
       check(
         e['opening'].researchQueue.every(
@@ -329,9 +333,9 @@ export function assertSnapshot(
     entities.push(value as EntityData);
   }
   const players = entities.filter((e) => e.kind === 'player');
-  assertFactorySnapshot(value as SimulationSnapshot);
+  assertFactorySnapshot(value as SimulationSnapshot, catalogue);
   assertEnvironmentSnapshot(value as SimulationSnapshot);
-  assertTransportSnapshot(value as SimulationSnapshot);
+  assertTransportSnapshot(value as SimulationSnapshot, content);
   const bodies = entities.filter((entity) => entity.kind === 'body');
   check(
     bodies.length === (definition.bodies?.length ?? 0) &&

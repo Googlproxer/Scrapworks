@@ -1,4 +1,4 @@
-import { OPENING_CONTENT, OPENING_SETTINGS } from '@content/opening';
+import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
 import { isMachineKind } from '@content/factory';
 import { machineMaterials } from '@content/machine-materials';
 import {
@@ -37,10 +37,18 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Same worker/clock/stock authority as production. No renderer, storage, RxJS or wall clock. */
 export class TransportSystem {
   private layout: { building: BuildingView; turn?: ConveyorTurn }[] = [];
+  private readonly extractedFrom = new WeakMap<TransitUnit, string>();
 
-  public constructor(private readonly context: FactoryContext) {
+  public constructor(
+    private readonly context: FactoryContext,
+    private readonly onExtractorDelivery?: (recycler: SimulationEntity, origin: string) => void,
+  ) {
     context.resources.factory!.transport ??= { connections: [], cursors: {} };
     this.refreshTopology();
+  }
+
+  private get catalogue() {
+    return this.context.catalogue ?? LEGACY_OPENING;
   }
 
   private get state() {
@@ -103,9 +111,12 @@ export class TransportSystem {
   public command(command: TransportCommand): CommandResult {
     const { player, resources } = this.context;
     if (player.opening!.handcraft) return result('busy');
-    if (!resources.research['sorting-logistics']?.unlocked) return result('locked');
     const target = this.context.get(command.target);
     if (!target?.transport || !this.near(target)) return result('out-of-reach');
+    const technology = this.catalogue.blueprints.find(
+      (entry) => entry.id === target.building!.buildingId,
+    )?.technology;
+    if (!technology || !resources.research[technology]?.unlocked) return result('locked');
     const transport = target.transport;
     if (command.type === 'transport-configure') {
       if (
@@ -113,7 +124,7 @@ export class TransportSystem {
           (item) =>
             item !== null &&
             item !== ANY_TRANSPORT_FILTER &&
-            !Object.hasOwn(OPENING_CONTENT.items, item),
+            !Object.hasOwn(this.catalogue.content.items, item),
         ) ||
         !uniqueTransportFilters(command.filters)
       )
@@ -139,7 +150,8 @@ export class TransportSystem {
     } else {
       const contents = transport.units.map((u) => ({ item: u.item, quantity: 1 }));
       if (!contents.length) return result('missing-input');
-      if (!transact(player.inventory!, [], contents, OPENING_CONTENT)) return result('capacity');
+      if (!transact(player.inventory!, [], contents, this.catalogue.content))
+        return result('capacity');
       transport.units = [];
     }
     this.context.mark(target, true);
@@ -157,7 +169,7 @@ export class TransportSystem {
     return (
       !!target.machine &&
       isMachineKind(kind) &&
-      machineMaterials(kind, target.machine.recipe).input.includes(item)
+      machineMaterials(kind, target.machine.recipe, this.catalogue).input.includes(item)
     );
   }
 
@@ -250,7 +262,7 @@ export class TransportSystem {
           let deduction: (ItemStack | null)[] | null = null;
           if (source.machine) {
             const bag = sourceBags.get(source.id) ?? structuredClone(source.machine.output);
-            deduction = planTransaction(bag, bundle, [], OPENING_CONTENT);
+            deduction = planTransaction(bag, bundle, [], this.catalogue.content);
             if (!deduction) continue;
           }
           const arrivals = incoming.get(id) ?? [];
@@ -280,18 +292,31 @@ export class TransportSystem {
             if (lane < 0) continue;
           } else {
             const bag = destBags.get(id) ?? structuredClone(target.machine!.input);
-            addition = planTransaction(bag, [], bundle, OPENING_CONTENT);
+            addition = planTransaction(bag, [], bundle, this.catalogue.content);
             if (!addition) continue;
           }
           if (source.machine) sourceBags.set(source.id, { slots: deduction! });
           if (offer.unit) taken.add(offer.unit);
+          const scrapOrigin =
+            offer.item === 'scrap'
+              ? offer.unit
+                ? this.extractedFrom.get(offer.unit)
+                : source.building!.buildingId === 'extractor'
+                  ? source.id
+                  : undefined
+              : undefined;
           if (target.transport) {
             const unit: TransitUnit = { item: offer.item, lane, progress: 0 };
+            if (scrapOrigin) this.extractedFrom.set(unit, scrapOrigin);
             if (targetKind === 'conveyor' && edge.input !== 'back')
               unit.entry = edge.input as PortFacing;
             arrivals.push(unit);
             incoming.set(id, arrivals);
-          } else destBags.set(id, { slots: addition! });
+          } else {
+            destBags.set(id, { slots: addition! });
+            if (scrapOrigin && targetKind === 'recycler')
+              this.onExtractorDelivery?.(target, scrapOrigin);
+          }
           edge.cooldown = settings.intervalTicks;
           edge.lastItem = offer.item;
           this.state.cursors[id] = edge.id;

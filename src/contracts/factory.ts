@@ -70,6 +70,16 @@ export interface FactoryResources {
 }
 
 export interface FactorySummary {
+  readonly opening?: {
+    readonly extractedScrap: boolean;
+    readonly collectedExtractorOutput: boolean;
+    readonly deliveredScrap: boolean;
+    readonly recycledDeliveredScrap: boolean;
+    readonly collectedRecyclerOutput: boolean;
+    readonly resumedWorkingLine: boolean;
+    readonly extractor: OpeningMachineSummary | null;
+    readonly recycler: OpeningMachineSummary | null;
+  };
   readonly environment?: EnvironmentSummary;
   readonly transport?: TransportSummary;
   readonly daylight: number;
@@ -80,6 +90,14 @@ export interface FactorySummary {
   readonly used: number;
   readonly curtailed: number;
   readonly connections: readonly Readonly<PowerConnection>[];
+}
+
+export interface OpeningMachineSummary {
+  readonly id: string;
+  readonly status: MachineData['status'];
+  readonly hasOutput: boolean;
+  readonly requested: number;
+  readonly allocated: number;
 }
 
 export type FactoryCommand =

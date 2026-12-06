@@ -1,11 +1,13 @@
-import { Component, computed, linkedSignal, untracked } from '@angular/core';
+import { Component, computed, linkedSignal, output, untracked } from '@angular/core';
 import { RecipePreview } from '../../recipe-preview/recipe-preview';
 import { OpeningPanel } from '../opening-panel';
-import { OPENING_CONTENT } from '@content/opening';
+import { MaterialPlanComponent } from '../material-plan/material-plan.component';
+import type { OpeningDestination } from '../opening-plan';
+import { personalWorkSeconds } from '@content/opening';
 
 @Component({
   selector: 'app-handcraft-panel',
-  imports: [RecipePreview],
+  imports: [MaterialPlanComponent, RecipePreview],
   templateUrl: './handcraft-panel.component.html',
   styleUrl: '../panel.scss',
   host: { role: 'region', 'aria-labelledby': 'craft-title' },
@@ -23,7 +25,7 @@ export class HandcraftPanelComponent extends OpeningPanel {
   public readonly customBatch = computed(() => ![1, 5, 10, 25, 100].includes(this.batch()));
   public readonly batchLimit = computed(() => {
     const output = this.recipe().outputs[0];
-    return output ? OPENING_CONTENT.items[output.item].stackLimit : 1;
+    return output ? this.catalogue().content.items[output.item].stackLimit : 1;
   });
 
   public readonly recipeResult = computed(() =>
@@ -38,6 +40,18 @@ export class HandcraftPanelComponent extends OpeningPanel {
   public readonly recipe = computed(() =>
     this.recipes.find((recipe) => recipe.id === this.recipeId())!,
   );
+
+  public readonly navigate = output<OpeningDestination>();
+  public readonly personalSeconds = personalWorkSeconds;
+
+  public selectRecipe(id: string, quantity: number): void {
+    const recipe = this.recipes.find((entry) => entry.id === id && entry.handcraft);
+    if (!recipe) return;
+    this.recipeId.set(id);
+    const maximum =
+      recipe.outputs[0] && recipe.outputs[0].item !== 'prybar' ? this.batchLimit() : 1;
+    this.batch.set(Math.min(maximum, quantity));
+  }
 
   public chooseRecipe(event: Event): void {
     this.recipeId.set((event.target as HTMLSelectElement).value);
@@ -56,7 +70,9 @@ export class HandcraftPanelComponent extends OpeningPanel {
   public handcraftProgress(): number {
     const job = this.opening()?.state.handcraft;
     return job
-      ? 1 - job.remaining / (this.recipes.find((recipe) => recipe.id === job.recipe)?.seconds ?? 1)
+      ? 1 -
+          job.remaining /
+            personalWorkSeconds(this.recipes.find((recipe) => recipe.id === job.recipe)!)
       : 0;
   }
 }

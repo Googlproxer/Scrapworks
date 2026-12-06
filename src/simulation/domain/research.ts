@@ -40,6 +40,7 @@ export function advanceResearch(
   history: (item: string) => number,
   delta: number,
   technologies = OPENING_TECHNOLOGIES,
+  content = OPENING_CONTENT,
 ): string | null {
   check(Number.isFinite(delta) && delta >= 0, 'Invalid research delta');
   check(
@@ -83,7 +84,7 @@ export function advanceResearch(
       source.onWork?.(work);
       budget -= work;
       if (ledger.work + 1e-9 < boundary) break;
-      if (!transact(source.inventory, bundle, [], OPENING_CONTENT)) break;
+      if (!transact(source.inventory, bundle, [], content)) break;
       for (const cost of bundle) ledger.consumed[cost.item] = (ledger.consumed[cost.item] ?? 0) + 1;
       if (technology.costs.every((cost) => ledger.consumed[cost.item] >= cost.quantity)) {
         ledger.work = technology.seconds;

@@ -1,4 +1,6 @@
-# Scrapworks balance authoring
+# Scrapworks balance authoring history
+
+The TypeScript catalogue owns current balance. The Fibery references below preserve the earlier authoring record. Opening progression changes are maintained directly in the [runtime catalogue](../../../src/content/opening.ts) and [opening redesign](../scrapworks-opening-progression-redesign.md).
 
 Configured 28 October 2026. The initial catalogue is now available in the **Scrapworks** space in [Fibery](https://scrapworks.fibery.io/Scrapworks/38).
 

@@ -238,7 +238,7 @@ test('machines can side-load a belt, which keeps going past inputs until its exi
 
 test('placement keeps the selected exit and adds a corner only to the new belt', () => {
   const f = fixture();
-  const seed = new Simulation(f.definition);
+  const seed = new Simulation(f.definition, { contentVersion: OPENING_CONTENT.version });
   const snapshot = seed.capture();
   seed.dispose();
   snapshot.resources.research = f.resources.research;
@@ -873,7 +873,7 @@ test('the solid ownership ledger includes retained research, committed/pending w
 
 test('native capture/codec/Continue preserve partial transit and reject corrupt ownership/topology', () => {
   const f = fixture();
-  const seed = new Simulation(f.definition);
+  const seed = new Simulation(f.definition, { contentVersion: OPENING_CONTENT.version });
   const start = seed.capture();
   seed.dispose();
   start.resources.research = f.resources.research;

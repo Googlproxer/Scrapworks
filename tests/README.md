@@ -63,6 +63,12 @@ Playwright locator actionability and document/navigation events remain appropria
 and loading assertions. Negative pause/reload assertions observe an acknowledged boundary
 followed by subsequent renderer frames; a finite observation does not prove indefinite absence.
 
+## Opening through the first recycler line
+
+Build production with stats, then run `yarn test:opening --virtual-time --first-line=wind` or pass `--first-line=solar`. The solar route checks the low-power guidance at night. Both routes use the normal paid opening, toolbar placement, explicit power connections and automatic material connections. The revised route places one piece from a two-piece conveyor batch and checks that the recycler actually used scrap delivered by the extractor before lab research. The result records milestones separately from the paper budget. Virtual-time reports describe functional results, and human playtests establish pacing.
+
+Use `--build-dir=dist/<build>` to serve alternate build output on a separate local origin. A pre-change build uses the legacy direct-connection route when run with `--legacy`. To repeat placement and wiring from an earned opening checkpoint, pass `--resume-factory=<checkpoint.json>`. These routes are guarded against CI.
+
 ## Research tree and machine-inspection smoke check
 
 After a production build with `--stats-json`, run `node tests/acceptance/research-inspection-browser.ts` locally. It creates an explicitly prepared save with a nearby powered recycler, then checks new-game research defaults, prerequisite colours/gates, nearby keyboard/click inspection, live production with blocked movement, shared inventory-slot buffers, desktop/mobile AXE and save/reload. Screenshots and a receipt are written under ignored `tmp/research-inspection-browser/`. This is a local manual diagnostic and refuses CI; it is not an earned gameplay playthrough.

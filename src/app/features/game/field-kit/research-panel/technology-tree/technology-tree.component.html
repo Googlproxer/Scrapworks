@@ -99,7 +99,9 @@
               ? 'Researched'
               : availability(node.technology) === 'available'
                 ? 'Available'
-                : 'Locked'
+                : queue().includes(node.technology.id)
+                  ? 'Planned'
+                  : 'Locked'
           }}</span>
           <span class="queue-badge">{{
             queue().at(0) === node.technology.id

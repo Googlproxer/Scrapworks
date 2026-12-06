@@ -1,0 +1,48 @@
+<details #panel [open]="open()" (toggle)="open.set(panel.open)">
+  <summary>Material plan</summary>
+  @if (open()) {
+    @let preview = plan();
+    @if (preview.research.length || preview.construction.length) {
+      <ul>
+        @for (row of preview.research; track row[0]) {
+          <li>
+            {{ technologyName(row[0]) }} · Research remaining · {{ materials(row[1]) || 'Paid' }}
+          </li>
+        }
+        @for (row of preview.construction; track row.recipe.id) {
+          <li>
+            {{ row.recipe.name }} · Construction · {{ materials(row.recipe.inputs, row.quantity) }}
+          </li>
+        }
+      </ul>
+      <ul aria-label="Direct inputs and available bag stock">
+        @for (row of preview.direct; track row.item) {
+          <li>{{ itemName(row.item) }} · {{ row.quantity }} needed · {{ row.available }} in bag</li>
+        }
+      </ul>
+      <p>Additional raw scrap needed · {{ preview.rawScrap }}</p>
+      @if (preview.rawScrap > 0) {
+        <p>Salvage live deposits or collect scrap from a running extractor.</p>
+      }
+      @if (preview.missing.length) {
+        <p>Missing inputs · {{ materials(preview.missing) }}</p>
+      }
+      @if (preview.expected.length) {
+        <p>Expected from committed work or MiniFab output · {{ materials(preview.expected) }}</p>
+      }
+      @if (preview.competing.length) {
+        <p>Other work may use {{ preview.competing.map(itemName).join(', ') }}.</p>
+      }
+      @for (id of preview.unavailable; track id) {
+        <button type="button" (click)="navigate.emit({ kind: 'research', id })">
+          Research {{ technologyName(id) }}
+        </button>
+      }
+      @if (preview.shortcut; as target) {
+        <button type="button" (click)="navigate.emit(target)">Craft missing materials</button>
+      }
+    } @else {
+      <p>All inputs are accounted for.</p>
+    }
+  }
+</details>

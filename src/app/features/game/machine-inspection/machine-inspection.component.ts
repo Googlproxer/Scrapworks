@@ -108,7 +108,7 @@ export class MachineInspectionComponent extends OpeningPanel {
   public readonly acceptedMaterials = computed(() => {
     const kind = this.machineKind();
     return isMachineKind(kind)
-      ? machineMaterials(kind, this.selectedRecipe()?.id ?? null)
+      ? machineMaterials(kind, this.selectedRecipe()?.id ?? null, this.catalogue())
       : { input: [], output: [] };
   });
   public readonly emptyWork = { remaining: 0, inputs: [], outputs: [] };

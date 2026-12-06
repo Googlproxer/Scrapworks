@@ -38,7 +38,7 @@ const definition: WorldDefinition = {
 type Sim = InstanceType<typeof Simulation>;
 
 function setup(edit?: (snapshot: SimulationSnapshot) => void): Sim {
-  const initial = new Simulation(definition);
+  const initial = new Simulation(definition, { contentVersion: OPENING_CONTENT.version });
   if (!edit) return initial;
   const snapshot = initial.capture();
   initial.dispose();

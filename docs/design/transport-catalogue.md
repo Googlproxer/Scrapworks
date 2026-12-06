@@ -7,7 +7,7 @@ Milestone 7 design, 9 November 2026. Numerical values are provisional playtest b
 | Conveyor  | 1 plate + 1 mechanical part                      | 4 s  | 40        | 3 per piece    | Medium Fabricator (two distinct inputs) |
 | Sorter    | 2 plates + 1 mechanical part + 1 electrical part | 12 s | 5         | 12             | Handcraft/MiniFab; Advanced is deferred |
 
-Each conveyor assembly produces two 1 m pieces. Sorter assemblies produce one device. Both recipes use Sorting and Conveyors research, with four Basic Research Kits and 60 seconds of work. A straight 2 m conveyor run still costs one plate and one mechanical part, and dismantling it returns six scrap across its two empty segments.
+Each conveyor assembly produces two 1 m pieces. Sorter assemblies produce one device. New runs unlock conveyors through Basic logistics for one plate, one mechanical part and 10 seconds of field work. Sorting logistics unlocks the sorter for four Basic research kits and 60 seconds of field work after its prerequisites. Legacy current-grid runs use Sorting and conveyors to unlock both. A straight 2 m conveyor run still costs one plate and one mechanical part, and dismantling it returns six scrap across its two empty segments.
 
 The [local factory route](../../tests/acceptance/transport-route.ts) exercises the extractor feed, distinct sorter lanes and the return run around the moving block on the shipped map. A shorter [fixture](../../src/simulation/transport.test.ts) checks that a machine fits into a recessed cell while all routes remain usable.
 

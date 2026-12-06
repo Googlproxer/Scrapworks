@@ -50,7 +50,7 @@ test('authored coal retains its resource identity through salvage, extraction, p
       },
     ],
   };
-  const initial = own(new Simulation(map));
+  const initial = own(new Simulation(map, { contentVersion: OPENING_CONTENT.version }));
   assert.equal(initial.capture().entities.find((e) => e.deposit)!.deposit!.kind, 'coal');
   assert.equal(
     initial.publish(new Set(), true).mappings.find((e) => e.deposit)!.deposit!.kind,
@@ -124,7 +124,7 @@ function definition(): WorldDefinition {
 }
 
 test('paid connected pipes remain walkable and retain valid topology through native save restoration', () => {
-  const initial = own(new Simulation(definition())),
+  const initial = own(new Simulation(definition(), { contentVersion: OPENING_CONTENT.version })),
     snapshot = initial.capture();
   for (const t of OPENING_TECHNOLOGIES) {
     snapshot.resources.research[t.id] = {
@@ -995,7 +995,7 @@ test('a full battery allows coal to remain off until an announced renewable shor
   assert.equal(scrubber.machine!.status, 'no-power');
 });
 test('native same-map saves retain attributed water, partial weather, batteries, fuel and frontier budgets', () => {
-  const sim = own(new Simulation(definition())),
+  const sim = own(new Simulation(definition(), { contentVersion: OPENING_CONTENT.version })),
     snapshot = sim.capture();
   for (const t of OPENING_TECHNOLOGIES) {
     snapshot.resources.research[t.id] = {

@@ -7,7 +7,7 @@ import {
   requireInvariant as check,
 } from '@contracts/simulation';
 import { assertWorldDefinition } from '@contracts/world';
-import { OPENING_CONTENT } from '@content/opening';
+import { openingCatalogue } from '@content/opening';
 import { authoredMapKey } from '@core/authored-map';
 import { migrateEnvelope } from './save-migrations';
 
@@ -157,7 +157,7 @@ export function decodeSave(input: unknown): SaveSnapshot {
   const m = decodeMetadata(save);
   check(
     ((save.world?.version === MODULAR_GRID_SNAPSHOT_VERSION &&
-      m.contentVersion === OPENING_CONTENT.version) ||
+      openingCatalogue(m.contentVersion) !== undefined) ||
       (save.world?.version === 3 && preGridContent.has(m.contentVersion))) &&
       save.world.contentVersion === m.contentVersion,
     'Unsupported save content or world version.',

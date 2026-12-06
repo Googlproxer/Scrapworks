@@ -1,8 +1,6 @@
 # Opening crafting and research catalogue
 
-Revised 28 October 2026. The research order, safe-handcrafting boundary and initial inventory/salvage settings below are agreed. Recipe quantities/work durations and later complex-item stack limits remain provisional playtest values, not final balance or implemented content. The [progression specification](player-progression.md) owns the agreed rules.
-
-The [Fibery catalogue](balance/README.md) stores the linked records. Whiteboard layouts and annotations were deliberately left unchanged for this revision; consult the database relationships and this document for the current tree.
+The values below apply to new runs. The [TypeScript catalogue](../../src/content/opening.ts) owns balance. Existing current-grid runs retain the original values. See [the redesign](scrapworks-opening-progression-redesign.md) for the comparison and [the progression specification](player-progression.md) for gameplay rules.
 
 ## Agreed opening boundary
 
@@ -19,10 +17,10 @@ Technology topology, unlocks and payment material families are agreed. Amounts a
 | Technology | Prerequisites | Research payment | Field work | Unlocks |
 | --- | --- | --- | --- | --- |
 | Improvised tools | None | 4 scrap | 6 s | Scrap prybar hand-assembly recipe |
-| Material recovery | Improvised tools | 8 scrap | 12 s | Plates and recovered wire, handcraftable before a MiniFab exists |
-| Mechanical assembly | Material recovery | 4 plates | 15 s | Handcrafted mechanical parts |
-| Electrical assembly | Material recovery | 4 plates + 6 wire | 20 s | Handcrafted electrical parts |
-| Mini fabrication | Mechanical assembly + Electrical assembly | 1 mechanical part + 1 electrical part | 12 s | Four-ingredient MiniFab hand assembly, panel and optional winding |
+| Material recovery | Improvised tools | 4 scrap | 5 s | Plates and recovered wire, handcraftable before a MiniFab exists |
+| Mechanical assembly | Material recovery | 2 plates | 6 s | Handcrafted mechanical parts |
+| Electrical assembly | Material recovery | 2 plates + 3 wire | 8 s | Handcrafted electrical parts |
+| Mini fabrication | Mechanical assembly + Electrical assembly | 1 mechanical part + 1 electrical part | 5 s | Four-ingredient MiniFab hand assembly, panel and optional winding |
 
 Mechanical and electrical assembly are sibling branches. Tutorial guidance introduces mechanics first, then electrics; either can be researched first once Material recovery is complete. The MiniFab requires both. Researching Improvised tools is the dependency; tutorial guidance also teaches crafting/equipping the prybar, without consuming the tool as research payment.
 
@@ -54,11 +52,11 @@ Each recipe produces one result per completed unit. Work times are unboosted pla
 | Result | Ingredients | Executors after recipe research | Work time | Proposed stack limit |
 | --- | --- | --- | --- | --- |
 | Scrap prybar | 4 scrap | Handcraft; MiniFab once built | 4 s | 1 |
-| Metal plate | 2 scrap | Handcraft; MiniFab once built | 2 s | 100 |
-| Recovered wire | 1 scrap | Handcraft; MiniFab once built | 1 s | 100 |
-| Mechanical part | 2 plates | Handcraft; MiniFab once built | 4 s | 100 |
-| Electrical part | 1 plate + 2 wire | Handcraft; MiniFab once built | 6 s | 100 |
-| Base MiniFab | 2 plates + 2 wire + 1 mechanical part + 1 electrical part | Hand assembly after Mini fabrication | 12 s | Personal subsystem; no inventory stack |
+| Metal plate | 2 scrap | Handcraft; MiniFab once built | 1 s | 100 |
+| Recovered wire | 1 scrap | Handcraft; MiniFab once built | 0.5 s | 100 |
+| Mechanical part | 2 plates | Handcraft; MiniFab once built | 2 s | 100 |
+| Electrical part | 1 plate + 2 wire | Handcraft; MiniFab once built | 3 s | 100 |
+| Base MiniFab | 2 plates + 2 wire + 1 mechanical part + 1 electrical part | Hand assembly after Mini fabrication | 6 s | Personal subsystem; no inventory stack |
 | MiniFab crank gearing I | 2 mechanical parts + 2 wire | Handcraft or MiniFab after its specific research | 20 s | One crafted module; apply once |
 | MiniFab charge storage I | 1 mechanical part + 2 electrical parts + 2 wire | Handcraft or MiniFab after its specific research | 30 s | One crafted module; apply once |
 
@@ -89,7 +87,8 @@ Milestone 5 now implements this research continuation, with provisional payments
 | Basic fabrication | Mechanical assembly | Single-input fabrication |
 | Medium fabrication | Basic fabrication + Electrical assembly | Two-input fabrication |
 | Extraction | Mechanical assembly | Powered extraction |
-| Sorting and conveyors | Mixed recycling + Mechanical assembly + Laboratory research | Kit-funded research for planned transport, sorting and filters |
+| Basic logistics | Mechanical assembly | Early conveyor assemblies |
+| Sorting logistics | Basic logistics + Mixed recycling + Mechanical assembly + Laboratory research | Kit-funded sorter and filters |
 | Laboratory research | Medium fabrication + Electrical assembly | Scalable lab work and first dedicated research-craftable recipe |
 
 The first lab, first Medium Fabricator and laboratory/kit-recipe research use existing components rather than their own research craftables. The implemented **Basic research kit** is 1 mechanical + 1 electrical part, 8 seconds, solid value 8 and stack limit 50, safely handcraftable and MiniFab-compatible after laboratory research. These are provisional values; Medium automation remains Milestone 6. Field Research can complete every prototype technology, including kit-funded work. One active queue head is shared by all field/lab sources; add/remove/reorder any entry, including the current task, without losing contributions or completed/partial work. Plain fixtures prove local-buffer lab scaling without duplicate payment/overshoot. See the [accepted decisions](../plans/milestone-05-research.md#agreed-scope-and-decisions--8-november-2026) and [implementation evidence](../reports/milestone-05/2026-11-08/README.md). Physical labs, Advanced fabrication and trains retain their later scope.
@@ -98,14 +97,7 @@ The first lab, first Medium Fabricator and laboratory/kit-recipe research use ex
 
 For the draft ledger, scrap is one value unit, plate two, wire one, and each mechanical/electrical part four. Dismantling returns 4 scrap for the prybar, **14 for the revised MiniFab**, 10 for crank gearing and 14 for charge storage. Every recipe's output value equals its input value. Cancellation returns the unfinished unit's original ingredients; dismantling an already crafted item returns its scrap value. Research-consumed materials are permanently invested and cannot be reclaimed. Every completed re-craft counts as production; refunds/transfers/dismantling do not. Later non-scrap solids recover as their source ores for full reprocessing, while liquids are lost; those detailed equivalences are future content.
 
-Using the trial collection rates, no overlap/boost, and serial uninterrupted jobs (excluding UI, movement and tutorial time):
-
-- Research and craft the prybar: **8 scrap, 34 seconds**.
-- Research all five technologies and build the MiniFab: **60 scrap, 221 seconds** (76 gathering + 65 field research + 80 crafting).
-- Complete the first MiniFab-produced plate: **62 scrap, 225 seconds**.
-- Finish with the prybar, built MiniFab and one retained mechanical/electrical part each: **68 scrap, 247 seconds**.
-
-These serial, no-overlap arithmetic checks establish reachability, not measured playthroughs. Background research now permits overlap with gathering/crafting; they are not minimum elapsed times, with synchronized one-of-each remaining-input consumption cycles and whole-cycle waiting for shortages. Keep the relaxed 15–20 minute and experienced under-five-minute first-automatic-craft targets as playtest goals; do not turn them into mandatory waits. These totals use the agreed initial 3 s / 1 s collection rates. Recipe/research quantities and work times remain provisional, and the complete route still needs playtesting.
+The revised serial reference through the MiniFab is **45 scrap equivalent and 127.5 seconds** (61 gathering, 30 field work and 36.5 handcrafting). The original was **60 scrap equivalent and 221 seconds** (76 gathering, 65 field work and 80 crafting). Both start with the eight-scrap prybar. These paper checks assume exact production, no boost, uninterrupted jobs and no overlap. Movement, menus and learning are outside the calculation. Personal craft durations are independent of industrial cycle duration.
 
 ## Implementation readiness
 
