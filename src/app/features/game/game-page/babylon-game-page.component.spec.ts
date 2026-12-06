@@ -15,7 +15,7 @@ import type { GameState } from '@contracts/game-state';
 import { GameplaySaveService, GAMEPLAY_SAVE_REPOSITORY } from '../../save/gameplay-save.service';
 import { MemorySaveRepository } from '../../../../persistence/memory-save-repository';
 import { Simulation } from '@simulation/ecs-runtime';
-import { OPENING_TECHNOLOGIES } from '@content/opening';
+import { LEGACY_OPENING, REVISED_OPENING, openingCatalogue } from '@content/opening';
 import type { SaveSnapshot } from '@contracts/save';
 import { Dialog } from '@angular/cdk/dialog';
 import { fromBabylonObservable } from '@game/lifecycle/from-babylon-observable';
@@ -90,33 +90,33 @@ describe('Babylon game page integration', () => {
     ).toEqual([]);
   }
 
-  async function seedHandcraft(): Promise<SaveSnapshot> {
+  async function seedHandcraft(
+    contentVersion = REVISED_OPENING.content.version,
+  ): Promise<SaveSnapshot> {
     const response = await fetch('/scene/worlds/game.json');
-    const initial = new Simulation(await response.json());
+    const initial = new Simulation(await response.json(), { contentVersion });
     const snapshot = initial.capture();
     initial.dispose();
-    for (const technology of OPENING_TECHNOLOGIES)
+    const catalogue = openingCatalogue(snapshot.contentVersion)!;
+    for (const technology of catalogue.technologies)
       snapshot.resources.research[technology.id] = {
         consumed: Object.fromEntries(technology.costs.map((cost) => [cost.item, cost.quantity])),
         work: technology.seconds,
         unlocked: true,
       };
     const player = snapshot.entities.find((entity) => entity.kind === 'player')!;
-    for (const [i, [item, quantity]] of (
-      [
-        ['plate', 2],
-        ['wire', 2],
-        ['mechanical-part', 1],
-        ['electrical-part', 1],
-      ] as const
-    ).entries())
-      player.inventory!.slots[i] = { item, quantity };
+    const recipe = catalogue.recipes.find((entry) => entry.id === 'base-minifab')!;
+    for (const [index, stack] of recipe.inputs.entries())
+      player.inventory!.slots[index] = { ...stack };
     const prepared = new Simulation(snapshot.definition, { snapshot });
     prepared.step({ x: 0, z: 0, sprint: false }, [
       { type: 'handcraft-ui', visible: true },
       { type: 'craft', recipe: 'base-minifab', quantity: 1 },
     ]);
     const world = prepared.capture();
+    expect(
+      world.entities.find((entity) => entity.kind === 'player')?.opening?.handcraft?.recipe,
+    ).toBe('base-minifab');
     prepared.dispose();
     const save: SaveSnapshot = saveFixture(
       world,
@@ -143,8 +143,10 @@ describe('Babylon game page integration', () => {
     expect(runtime.fieldKitOpen()).toBe(true);
     expect(document.activeElement?.id).toBe('field-kit-title');
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#recipe')!.value,
-    ).toBe('base-minifab');
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('[data-recipe="base-minifab"]')
+        ?.getAttribute('aria-pressed'),
+    ).toBe('true');
     await saves.save();
     const committed = await fixture.componentRef.injector.get(GAMEPLAY_SAVE_REPOSITORY).load();
     expect(
@@ -155,7 +157,7 @@ describe('Babylon game page integration', () => {
   }, 45000);
 
   it('keeps a healthy scene, protected craft and native world intact when candidate presentation fails', async () => {
-    await seedHandcraft();
+    await seedHandcraft(LEGACY_OPENING.content.version);
     const saves = fixture.componentRef.injector.get(GameplaySaveService),
       runtime = fixture.componentInstance.gameRuntimeService;
     await saves.load();

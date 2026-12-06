@@ -20,14 +20,13 @@ export async function checkResearchRoute(
   await openResearch();
   const current = page.locator('.research-queue [role="status"]');
   await current.filter({ hasText: 'Current: Improvised tools' }).waitFor();
-  const costs = page.locator(
-    '[aria-labelledby="technology-improvised-tools"] .research-requirements',
-  );
+  await page.locator('[data-technology="improvised-tools"]').click();
+  const costs = page.locator('[aria-labelledby="technology-improvised-tools"] .research-costs');
   assert(await costs.isVisible());
-  assert.match(await costs.innerText(), /4 Mixed scrap.*6 s fully supplied/s);
+  assert.match(await costs.innerText(), /Mixed scrap.*Invested 2\/4/s);
   assert.match(
-    await page.locator('.research-queue .research-requirements').first().innerText(),
-    /4 Mixed scrap.*6 s field work/s,
+    (await page.locator('.research-queue progress').first().getAttribute('max')) ?? '',
+    /^6$/,
   );
   await page.locator('[data-technology="material-recovery"]').click();
   await page.getByRole('button', { name: 'Queue Material recovery', exact: true }).click();
@@ -63,6 +62,7 @@ export async function checkResearchRoute(
   await page.reload();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await openResearch();
+  await page.locator('[data-technology="improvised-tools"]').click();
   await page.getByRole('button', { name: 'Queue Improvised tools', exact: true }).click();
   await current.filter({ hasText: 'Current: Improvised tools' }).waitFor();
   const resumed = await save();
@@ -101,8 +101,11 @@ export async function checkResearchRoute(
   ]) {
     await page.setViewportSize(viewport);
     const box = (await page.locator('#field-kit').boundingBox())!;
-    assert(Math.abs(box.width - 1180) < 1, 'Large windows retain the readable kit width');
-    assert(Math.abs(box.height - 840) < 1, 'Large windows retain the kit height');
+    assert(Math.abs(box.width - 0.94 * viewport.width) < 1, 'Field Kit uses 94% of wide viewports');
+    assert(
+      Math.abs(box.height - 0.9 * viewport.height) < 1,
+      'Field Kit uses 90% of tall viewports',
+    );
     assert(box.x >= 0 && box.x + box.width <= viewport.width);
     assert(box.y >= 0 && box.y + box.height <= viewport.height);
   }

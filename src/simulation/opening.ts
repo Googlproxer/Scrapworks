@@ -12,7 +12,7 @@ import type { MiniFabStatus, OpeningEvent } from '@contracts/session-event';
 import type { InventoryData, ItemStack } from '@contracts/simulation';
 import type { CommandResult, WorldPosition } from '@contracts/world';
 import { available, planTransaction, transact, quantity } from './domain/inventory';
-import { emptyToolbar, TOOLBAR_SLOTS } from '@contracts/toolbar';
+import { emptyToolbar, isToolbarSlot } from '@contracts/toolbar';
 import { isPlaceable } from '@content/factory';
 import { handcraftBagOutput } from './domain/work';
 import { advanceResearch, type ResearchSource } from './domain/research';
@@ -149,15 +149,18 @@ export class OpeningSystem {
       target?.transform &&
       distance(target.transform.position, this.player.transform!.position) <= settings.reach;
     switch (command.type) {
+      case 'toolbar-swap': {
+        const { from, to } = command;
+        if (!isToolbarSlot(from) || !isToolbarSlot(to) || from === to)
+          return this.result('invalid-request');
+        const slots = state.toolbar!.slots;
+        [slots[from], slots[to]] = [slots[to], slots[from]];
+        break;
+      }
       case 'toolbar-assign':
       case 'toolbar-select': {
         const toolbar = state.toolbar!;
-        if (
-          !Number.isSafeInteger(command.slot) ||
-          command.slot < 0 ||
-          command.slot >= TOOLBAR_SLOTS
-        )
-          return this.result('invalid-request');
+        if (!isToolbarSlot(command.slot)) return this.result('invalid-request');
         if (command.type === 'toolbar-select') toolbar.active = command.slot;
         else {
           if (

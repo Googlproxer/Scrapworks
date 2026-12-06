@@ -5,7 +5,8 @@ import type { WorldView } from '@contracts/world';
 export type OpeningDestination =
   | { kind: 'research'; id: string }
   | { kind: 'craft'; id: string; quantity: number }
-  | { kind: 'equipable' | 'factory' | 'plan' };
+  | { kind: 'inventory'; item: string }
+  | { kind: 'factory' | 'plan' };
 
 export type MaterialGoal =
   | Extract<OpeningDestination, { kind: 'research' | 'craft' }>

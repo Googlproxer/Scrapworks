@@ -3,6 +3,7 @@ import type { OpeningMachineSummary } from '@contracts/factory';
 import { ITEM_NAMES, OPENING_SETTINGS } from '@content/opening';
 import { catalogueFor, type MaterialGoal, type OpeningDestination } from './opening-plan';
 import { activeResearchStatus } from './research-status';
+import type { WorldGuidance } from '@contracts/game-client';
 
 export interface GuideObjective {
   readonly title: string;
@@ -10,6 +11,9 @@ export interface GuideObjective {
   readonly reason?: string;
   readonly action?: OpeningDestination;
   readonly goal?: MaterialGoal;
+  readonly progress?: { readonly value: number; readonly total: number; readonly label: string };
+  readonly completed?: string;
+  readonly marker?: WorldGuidance;
 }
 
 export interface GuideControls {
@@ -62,12 +66,16 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
         ? activeResearchStatus(world, tech)
         : position > 0
           ? 'Queued. Earlier research must finish first.'
-          : `Open Research and queue ${tech.name}. The work can continue while you explore.`;
+          : `Queue ${tech.name}.`;
     return {
       title: `Research ${tech.name}`,
       instruction,
       reason,
       action: { kind: 'research', id },
+      progress:
+        position === 0
+          ? { value: opening.ledgers[id]?.work ?? 0, total: tech.seconds, label: 'Research work' }
+          : undefined,
       goal,
     };
   };
@@ -82,55 +90,95 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
     if (!unlocked(recipe.technology)) return research(recipe.technology, reason, goal);
     return {
       title,
-      instruction: opening.state.minifab.owned
-        ? `Request ${recipe.name} from the MiniFab.`
-        : `Open Crafting and handcraft ${recipe.name}.`,
+      instruction:
+        opening.state.minifab.owned && recipe.minifab
+          ? `Request ${recipe.name} from the MiniFab.`
+          : `Handcraft ${recipe.name}.`,
       reason,
       action: { kind: 'craft', id, quantity: 1 },
       goal,
     };
   };
 
-  const build = (id: string, title: string, reason: string, goal: MaterialGoal): GuideObjective =>
-    stock(id)
-      ? {
-          title,
-          instruction: `Assign ${ITEM_NAMES[id]} to a toolbar slot in Equipable. Select it, enter build mode with ${controls?.build ?? 'Build'}, rotate with ${controls?.rotate ?? 'Rotate'}, then place with ${controls?.confirm ?? 'Confirm'}.`,
-          reason,
-          action: { kind: 'equipable' },
-          goal,
-        }
-      : craft('assemble-' + id, title, reason, goal);
+  const toolbar = opening.state.toolbar;
 
-  const salvage = () => {
-    let nearest = Infinity;
-    for (const deposit of world.deposits)
-      if (deposit.kind === 'scrap' && deposit.quantity > 0)
-        nearest = Math.min(
-          nearest,
-          Math.hypot(
-            deposit.position.x - world.player.position.x,
-            deposit.position.z - world.player.position.z,
-          ),
-        );
-    if (!Number.isFinite(nearest)) return 'Look for another scrap deposit.';
-    if (nearest > OPENING_SETTINGS.reach)
-      return `Move with ${controls?.move ?? 'your movement controls'} toward live scrap, about ${Math.ceil(nearest)} m away.`;
-    return `Hold ${controls?.salvage ?? 'Salvage'} or use ${controls?.toggle ?? 'Toggle salvage'} to gather scrap.`;
+  const assignment = (id: string) => toolbar?.slots.findIndex((item) => item === id) ?? -1;
+
+  const build = (id: string, title: string, reason: string, goal: MaterialGoal): GuideObjective => {
+    if (!stock(id)) return craft('assemble-' + id, title, reason, goal);
+    const slot = assignment(id);
+    return {
+      title,
+      instruction:
+        slot < 0
+          ? `Assign ${ITEM_NAMES[id]} to the toolbar.`
+          : toolbar?.active !== slot
+            ? `Select toolbar slot ${slot + 1}.`
+            : `Place ${ITEM_NAMES[id]} using the build preview.`,
+      reason: `${reason} Use ${controls?.build ?? 'Build'}, ${controls?.rotate ?? 'Rotate'} and ${controls?.confirm ?? 'Confirm'}.`,
+      action: slot < 0 ? { kind: 'inventory', item: id } : undefined,
+      marker: { kind: 'placement', item: id },
+      goal,
+    };
   };
 
-  const wire = (machine: string, goal: MaterialGoal): GuideObjective =>
+  const salvage = (): Pick<GuideObjective, 'instruction' | 'marker'> => {
+    let nearest = Infinity;
+    let target: string | undefined;
+    for (const deposit of world.deposits) {
+      if (deposit.kind !== 'scrap' || deposit.quantity <= 0) continue;
+      const distance = Math.hypot(
+        deposit.position.x - world.player.position.x,
+        deposit.position.z - world.player.position.z,
+      );
+      if (distance >= nearest) continue;
+      nearest = distance;
+      target = deposit.id;
+    }
+    if (!target) return { instruction: 'Look for another scrap deposit.' };
+    return {
+      marker: { kind: 'targets', markers: [{ entity: target }] },
+      instruction:
+        nearest > OPENING_SETTINGS.reach
+          ? `Approach live scrap · ${Math.ceil(nearest)} m.`
+          : 'Salvage the scrap deposit.',
+    };
+  };
+
+  const salvageHelp = `Move with ${controls?.move ?? 'Move'}. Hold ${controls?.salvage ?? 'Salvage'} or use ${controls?.toggle ?? 'Toggle salvage'} to gather scrap.`;
+
+  const wire = (
+    machine: OpeningMachineSummary,
+    label: string,
+    goal: MaterialGoal,
+  ): GuideObjective =>
     stock('power-connection')
       ? {
-          title: `Power the ${machine}`,
-          instruction: `Assign a power connection in Equipable. Select it and enter build mode with ${controls?.build ?? 'Build'}. Use ${controls?.confirm ?? 'Confirm'} on the generator, then the ${machine}.`,
-          reason: 'Each machine needs its own path to renewable power.',
-          action: { kind: 'equipable' },
+          title: `Power the ${label}`,
+          instruction:
+            assignment('power-connection') < 0
+              ? 'Assign the power connection to the toolbar.'
+              : `Connect a generator to the ${label}.`,
+          reason: `Select the cable slot and use ${controls?.build ?? 'Build'}. Use ${controls?.confirm ?? 'Confirm'} on the two power terminals.`,
+          action:
+            assignment('power-connection') < 0
+              ? { kind: 'inventory', item: 'power-connection' }
+              : undefined,
+          marker: {
+            kind: 'targets',
+            markers: [
+              { entity: machine.id, port: 'power' },
+              ...world.buildings
+                .filter((item) => item.buildingId === generator)
+                .slice(0, 1)
+                .map((item) => ({ entity: item.id, port: 'power' as const })),
+            ],
+          },
           goal,
         }
       : craft(
           'assemble-power-connection',
-          `Make a cable for the ${machine}`,
+          `Make a cable for the ${label}`,
           'The power connection is a crafted placeable.',
           goal,
         );
@@ -167,10 +215,10 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
           (edge) => edge.from === machine.id || edge.to === machine.id,
         )
       )
-        return wire(label, goal);
+        return wire(machine, label, goal);
       return {
         title: `Check power to the ${label}`,
-        instruction: `This machine is receiving ${Math.round(machine.allocated)} of ${Math.round(machine.requested)} W. Check its cables and renewable supply in Factory. Wait for better conditions or add generation if needed.`,
+        instruction: `Check supply · ${Math.round(machine.allocated)}/${Math.round(machine.requested)} W.`,
         reason: 'Solar depends on daylight. Weather can reduce either source.',
         action: { kind: 'factory' },
         goal,
@@ -182,14 +230,14 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
   if (world.factory?.environment?.completed)
     return {
       title: 'Restoration checkpoint complete',
+      completed: 'Land and water restored',
       instruction:
         'Every land and water cell reached full health. Keep experimenting with the factory.',
     };
   if (unlocked('greenhouse') || placed('greenhouse'))
     return {
       title: 'Restore every land and water cell',
-      instruction:
-        'Supply powered greenhouses with clean piped water. Inspect health and weather in Factory.',
+      instruction: 'Supply powered greenhouses with clean water.',
       action: { kind: 'factory' },
     };
   if (
@@ -200,8 +248,8 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
   )
     return {
       title: 'Bring water to the land',
-      instruction:
-        'Research Energy storage and Water treatment, then Greenhouse restoration. Pipe clean water from the lake to the greenhouse.',
+      instruction: 'Connect clean water to a greenhouse.',
+      reason: 'Research Energy storage and Water treatment, then Greenhouse restoration.',
     };
   if (unlocked('laboratory-research') || placed('laboratory'))
     return research(
@@ -252,8 +300,13 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
       if ((!opening.state.moved && !opening.extracted['scrap']) || remaining > 0)
         return {
           title: 'Gather scrap for your first prybar',
-          instruction: salvage(),
-          reason: `${remaining} more scrap for research and crafting. The prybar makes salvage faster.`,
+          ...salvage(),
+          reason: `${salvageHelp} The prybar makes salvage faster.`,
+          progress: {
+            value: Math.max(0, toolTech.costs[0].quantity + tool.inputs[0].quantity - remaining),
+            total: toolTech.costs[0].quantity + tool.inputs[0].quantity,
+            label: 'Scrap for research and the prybar',
+          },
         };
       return craft(
         tool.id,
@@ -264,8 +317,8 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
     if (!progressed && !opening.tool && stock('prybar'))
       return {
         title: 'Equip the prybar',
-        instruction: 'Open Equipable and equip your prybar.',
-        action: { kind: 'equipable' },
+        instruction: 'Move your prybar to the tool slot.',
+        action: { kind: 'inventory', item: 'prybar' },
       };
     if (
       !progressed &&
@@ -276,8 +329,8 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
     )
       return {
         title: 'Try your prybar',
-        instruction: salvage(),
-        reason: 'With the prybar, scrap takes one second to extract.',
+        ...salvage(),
+        reason: `${salvageHelp} With the prybar, scrap takes one second to extract.`,
       };
     if (!unlocked('material-recovery'))
       return research('material-recovery', 'Recover plates and wire for your first workshop.');
@@ -369,8 +422,8 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
       };
     return {
       title: 'Expand your workshop',
-      instruction:
-        'Basic fabrication, powered labs and sorting are available as your next projects.',
+      completed: 'Extractor-to-recycler line running',
+      instruction: 'Choose the next workshop research.',
       action: unlocked('basic-fabrication')
         ? { kind: 'research', id: 'medium-fabrication' }
         : { kind: 'research', id: 'basic-fabrication' },
@@ -391,7 +444,7 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
         (edge) => edge.from === recycler.id || edge.to === recycler.id,
       )
     )
-      return wire('recycler', lineGoal);
+      return wire(recycler, 'recycler', lineGoal);
   }
   const direct =
     extractor &&
@@ -408,8 +461,17 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
     );
   return {
     title: 'Run the extractor-to-recycler line',
-    instruction:
-      'Face the extractor output into a belt or a recycler input. Inspect the recycler for delivered scrap and wait for it to finish a batch.',
+    instruction: 'Face the extractor output toward the recycler input.',
+    marker:
+      extractor && recycler
+        ? {
+            kind: 'targets',
+            markers: [
+              { entity: extractor.id, port: 'output' },
+              { entity: recycler.id, port: 'input' },
+            ],
+          }
+        : undefined,
     reason: beltTech
       ? 'One assembled conveyor batch provides two pieces. Adjacent machines can also connect directly.'
       : 'This workshop can start with a direct connection. Conveyor research comes later, after laboratory research.',
@@ -420,7 +482,7 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
 export const FIELD_MANUAL = [
   {
     title: 'Move, salvage and build',
-    text: 'Review or rebind movement, orbit, salvage, interact and build in Controls. Approach live scrap to salvage. Interact with nearby machines to inspect them. Assign crafted placeables under Equipable, select their toolbar slot, rotate and build.',
+    text: 'Review or rebind movement, orbit, salvage, interact and build in Controls. Approach live scrap to salvage. Interact with nearby machines to inspect them. Assign crafted placeables from the inventory grid, select their toolbar slot, rotate and build.',
   },
   {
     title: 'Crafting and the MiniFab',

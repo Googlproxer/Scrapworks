@@ -13,20 +13,51 @@
   </ul>
 </section>
 @if (world()?.factory; as power) {
-  <p class="power-summary">
-    Totals across separate wired networks: Solar
-    <span class="power-value">{{ seconds(power.daylight * 100) }}</span
-    >% · Wind
-    <span class="power-value">{{
-      seconds(
-        (settings.windFloorWatts + settings.windVariableWatts * power.wind) * (power.windScale ?? 1)
-      )
-    }}</span>
-    W per turbine. Generation <span class="power-value">{{ seconds(power.available) }}</span> W ·
-    Demand <span class="power-value">{{ seconds(power.requested) }}</span> W · Used
-    <span class="power-value">{{ seconds(power.used) }}</span> W · Curtailed
-    <span class="power-value">{{ seconds(power.curtailed) }}</span> W. Unconnected machines cannot
-    share generation.
-  </p>
+  <section aria-labelledby="factory-power-title">
+    <h4 id="factory-power-title">Power across wired networks</h4>
+    <dl class="power-summary">
+      <div class="sw-inset">
+        <dt>Generation</dt>
+        <dd>{{ seconds(power.available) }} W</dd>
+      </div>
+      <div class="sw-inset">
+        <dt>Demand</dt>
+        <dd>{{ seconds(power.requested) }} W</dd>
+      </div>
+      <div class="sw-inset">
+        <dt>Used</dt>
+        <dd>{{ seconds(power.used) }} W</dd>
+      </div>
+      <div class="sw-inset">
+        <dt>Curtailed</dt>
+        <dd>{{ seconds(power.curtailed) }} W</dd>
+      </div>
+    </dl>
+    <details>
+      <summary>Renewable supply</summary>
+      <p>
+        Solar {{ seconds(power.daylight * 100) }}% · Wind
+        {{
+          seconds(
+            (settings.windFloorWatts + settings.windVariableWatts * power.wind) *
+              (power.windScale ?? 1)
+          )
+        }}
+        W per turbine.
+      </p>
+      <p>Connect machines to a common wired network to share generation.</p>
+    </details>
+    <ul class="machine-summary">
+      @for (entry of openingMachines(); track entry.kind) {
+        @if (entry.machine; as machine) {
+          <li class="sw-item-line">
+            <app-item-sprite [item]="entry.kind" [size]="28" />
+            {{ name(entry.kind) }} · {{ status[machine.status] }} ·
+            {{ seconds(machine.allocated) }}/{{ seconds(machine.requested) }} W
+          </li>
+        }
+      }
+    </ul>
+  </section>
 }
 <app-environment-panel />

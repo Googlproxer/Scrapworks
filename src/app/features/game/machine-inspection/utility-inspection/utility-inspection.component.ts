@@ -74,6 +74,23 @@ export class UtilityInspectionComponent extends OpeningPanel {
       ) ?? [],
   );
   public readonly notice = signal('');
+  public readonly coalTransition = computed(() => {
+    if (this.selected()?.building?.buildingId !== 'coal-generator') return null;
+    const utility = this.selected()?.machine?.utility;
+    if (utility?.phase === 'starting')
+      return {
+        value: utility.transition,
+        max: this.settings.coalStartSeconds,
+        label: 'Coal startup progress',
+      };
+    if (utility?.phase === 'stopping')
+      return {
+        value: this.settings.coalStopSeconds - utility.transition,
+        max: this.settings.coalStopSeconds,
+        label: 'Coal shutdown progress',
+      };
+    return null;
+  });
   public readonly water = computed(() => {
     const data = this.selected()?.machine?.utility,
       batches = [...(data?.water ?? []), ...(data?.clean ?? [])];

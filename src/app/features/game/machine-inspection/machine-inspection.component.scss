@@ -20,8 +20,41 @@ section {
   overflow: auto;
   padding-block: 4px;
 }
-.machine-summary > * {
-  display: block;
+.power-controls,
+.recipe-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.machine-summary {
+  display: grid;
+  grid-template-columns: minmax(8.5em, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  border-block-end: 1px solid var(--sw-line);
+  padding-block-end: 4px;
+}
+.power-controls {
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-block-size: 44px;
+}
+.power-readout,
+.power-controls button {
+  white-space: nowrap;
+}
+.power-controls button {
+  margin: 0;
+}
+.recipe-toolbar {
+  justify-content: space-between;
+}
+.machine-work > progress {
+  inline-size: 100%;
+}
+.machine-work .stable-summary {
+  margin-block-start: 4px;
 }
 .machine-summary,
 .stable-summary,
@@ -47,11 +80,6 @@ section {
 .layout-reservation {
   visibility: hidden;
   pointer-events: none;
-}
-.work-time {
-  display: inline-block;
-  inline-size: 5ch;
-  white-space: nowrap;
 }
 .power-value {
   display: inline-block;
@@ -139,6 +167,13 @@ h2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
+.buffer-grid.single-buffer {
+  grid-template-columns: minmax(0, 1fr);
+}
+.buffer-grid app-inventory-slots {
+  display: block;
+  max-inline-size: 27rem;
+}
 .buffer-grid h4 {
   margin: 0;
   font-size: 1rem;
@@ -150,6 +185,7 @@ h2 {
 }
 
 :host {
+  container: machine-inspection / inline-size;
   inline-size: min(900px, calc(100vw - 16px));
   block-size: min(800px, calc(100dvh - 16px));
   padding: var(--sw-shell-content-top) var(--sw-shell-content-inline) var(--sw-shell-content-bottom);
@@ -165,4 +201,34 @@ header h2 {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.transfer-limit {
+  min-block-size: 2.5em;
+}
+.machine-state {
+  padding: 2px 6px;
+  border-inline-start: 3px solid var(--sw-highlight);
+}
+.machine-state[data-status='working'] {
+  border-color: var(--sw-leaf);
+}
+@container machine-inspection (width < 385px) {
+  .machine-summary,
+  .buffer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .power-controls {
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .power-controls button {
+    padding-inline: 8px;
+  }
+  .power-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

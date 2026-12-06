@@ -1,6 +1,7 @@
-import { Component, computed, linkedSignal, output, untracked } from '@angular/core';
+import { Component, computed, input, linkedSignal, output, untracked } from '@angular/core';
+import { QuantityControl } from '@app/shared/quantity-control/quantity-control';
+import { RecipeBrowser } from '../recipe-browser/recipe-browser';
 import { chargeCapacity, personalWorkSeconds } from '@content/opening';
-import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { RecipePreview } from '../../recipe-preview/recipe-preview';
 import { OpeningPanel } from '../opening-panel';
 import { MaterialPlanComponent } from '../material-plan/material-plan.component';
@@ -11,13 +12,26 @@ import { WindingHandleComponent } from '../../winding-handle/winding-handle.comp
 
 @Component({
   selector: 'app-minifab-panel',
-  imports: [MaterialPlanComponent, WindingHandleComponent, ItemSprite, RecipePreview],
+  imports: [
+    MaterialPlanComponent,
+    WindingHandleComponent,
+    RecipePreview,
+    QuantityControl,
+    RecipeBrowser,
+  ],
   templateUrl: './minifab-panel.component.html',
-  styleUrl: './minifab-panel.component.scss',
-  host: { role: 'region', 'aria-labelledby': 'minifab-title' },
+  styleUrls: ['./minifab-panel.component.scss', '../craft-workspace.scss'],
+  host: {
+    role: 'region',
+    'aria-label': 'Mini Fabricator',
+    '[class.show-details]': 'showDetails()',
+  },
 })
 export class MiniFabPanelComponent extends OpeningPanel {
   public readonly minifabStatus = minifabStatus;
+  public readonly showDetails = input(false);
+  public readonly browseSelection = output();
+  public readonly miniRecipes = computed(() => this.recipes.filter((recipe) => recipe.minifab));
   public readonly miniRecipeId = linkedSignal({
     source: () => this.runtime.restoreRevision?.(),
     computation: () =>
@@ -35,13 +49,6 @@ export class MiniFabPanelComponent extends OpeningPanel {
   public readonly batchLimit = computed(
     () => this.catalogue().content.items[this.miniRecipe().outputs[0].item].stackLimit,
   );
-  public readonly batchOptions = computed(() => {
-    const options =
-      this.miniRecipeId() === 'scrap-prybar'
-        ? [1]
-        : [1, 5, 10, 25, 100].filter((quantity) => quantity <= this.batchLimit());
-    return [...new Set([...options, this.miniBatch()])].sort((a, b) => a - b);
-  });
   public readonly retainedHandcraftProgress = computed(() => {
     const job = this.opening()?.state.handcraft;
     return job
@@ -49,6 +56,11 @@ export class MiniFabPanelComponent extends OpeningPanel {
           job.remaining /
             personalWorkSeconds(this.recipes.find((recipe) => recipe.id === job.recipe)!)
       : 0;
+  });
+  public readonly operationProgress = computed(() => {
+    const job = this.opening()?.state.minifab.job;
+    const recipe = this.recipes.find((entry) => entry.id === job?.recipe);
+    return job && recipe ? 1 - job.remaining / personalWorkSeconds(recipe) : 0;
   });
   public readonly cancelHandcraft = () =>
     this.runtime.command({ type: 'handcraft-ui', visible: false });
@@ -69,12 +81,8 @@ export class MiniFabPanelComponent extends OpeningPanel {
     this.miniBatch.set(Math.min(maximum, quantity));
   }
 
-  public chooseMiniRecipe(event: Event): void {
-    this.miniRecipeId.set((event.target as HTMLSelectElement).value);
-    this.miniBatch.set(1);
-  }
-
-  public chooseMiniBatch(event: Event): void {
-    this.miniBatch.set(Number((event.target as HTMLSelectElement).value));
+  public chooseMiniRecipe(id: string): void {
+    if (id !== this.miniRecipeId()) this.selectRecipe(id, 1);
+    this.browseSelection.emit();
   }
 }

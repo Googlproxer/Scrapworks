@@ -1,19 +1,34 @@
-<figure class="result sw-inset" [class.compact]="!showIngredients()">
-  <app-item-sprite [item]="result().item" [size]="showIngredients() ? 56 : 40" />
-  <figcaption>
-    <strong>{{ resultName() }}</strong
-    ><span>Makes {{ result().quantity * quantity() }}</span>
-  </figcaption>
-</figure>
 @if (showIngredients()) {
   <ul class="ingredients" aria-label="Recipe ingredients">
     @for (input of recipe().inputs; track input.item) {
-      <li class="sw-inset">
+      @let required = input.quantity * quantity();
+      @let available = stock() ? (stock()?.[input.item] ?? 0) : null;
+      <li class="sw-inset" [class.short]="available !== null && available < required">
         <app-item-sprite [item]="input.item" [size]="28" />
-        <span
-          ><strong>{{ input.quantity * quantity() }}</strong> {{ name(input.item) }}</span
-        >
+        <span>
+          <strong>{{ required }}</strong> {{ name(input.item) }}
+          @if (available !== null) {
+            <small>
+              {{ available }} {{ stockLabel() }}
+              @if (available < required) {
+                · {{ required - available }} short
+              }
+            </small>
+          }
+        </span>
       </li>
     }
   </ul>
+}
+@for (item of output(); track item.item) {
+  <figure class="result sw-inset" [class.compact]="!showIngredients()">
+    <app-item-sprite [item]="item.item" [size]="showIngredients() ? 48 : 40" />
+    <figcaption>
+      <strong>{{ output().length === 1 ? resultName() : name(item.item) }}</strong>
+      <span>Makes {{ item.quantity * quantity() }}</span>
+    </figcaption>
+  </figure>
+}
+@if (duration()) {
+  <p class="duration">{{ duration() }}</p>
 }
