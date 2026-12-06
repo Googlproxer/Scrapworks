@@ -52,10 +52,14 @@ export class PlacementController extends PresentationBehavior {
     super(node, node.getScene(), frame.scriptOptions, 'PlacementController');
     if (!frame.options.placement) return;
     this.material = new StandardMaterial('placement-feedback', this.scene);
-    this.preview = machineGeometry(this.scene, 'test-building', 'placement-preview', this.material);
+    this.preview = machineGeometry(
+      this.scene,
+      'test-building',
+      'placement-preview',
+      this.material,
+      false,
+    );
     this.preview.name = 'placement-preview';
-    for (const mesh of this.preview.getChildMeshes()) mesh.isPickable = false;
-    this.preview.isPickable = false;
     this.preview.setEnabled(false);
     this.material.specularColor = Color3.Black();
     this.material.alpha = 0.45;
@@ -110,17 +114,23 @@ export class PlacementController extends PresentationBehavior {
       this.preview.dispose();
       this.preview =
         isMachineKind(geometryKey) || isTransportKind(geometryKey)
-          ? machineGeometry(this.scene, geometryKey, 'placement-preview', this.material!)
+          ? machineGeometry(this.scene, geometryKey, 'placement-preview', this.material!, false)
           : geometryKey === 'power-connection'
             ? MeshBuilder.CreateSphere(
                 'placement-preview',
                 { diameter: 30, segments: 8 },
                 this.scene,
               )
-            : machineGeometry(this.scene, 'test-building', 'placement-preview', this.material!);
+            : machineGeometry(
+                this.scene,
+                'test-building',
+                'placement-preview',
+                this.material!,
+                false,
+              );
       this.preview.name = 'placement-preview';
       this.preview.material = this.material!;
-      for (const mesh of [this.preview, ...this.preview.getChildMeshes()]) mesh.isPickable = false;
+      this.preview.isPickable = false;
       this.geometryKey = geometryKey;
     }
     const connecting = geometryKey === 'power-connection';
@@ -205,6 +215,9 @@ export class PlacementController extends PresentationBehavior {
       return;
     }
     const centre = foundationPosition(constructionGrid(this.definition.grid), cell);
+    const hint = this.frame.options.guidance?.();
+    const guided = hint?.kind === 'placement' && hint.item === this.geometryKey;
+    this.material.emissiveColor.set(guided ? 0.2 : 0, guided ? 0.13 : 0, 0);
     if (this.geometryKey === 'power-connection') {
       const view = this.frame.view!;
       const target = view.buildings.find(

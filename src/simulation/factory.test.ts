@@ -100,6 +100,35 @@ test('toolbar assignments reference bag items, build uses the sequenced active s
   assert.deepEqual(sim.view.inventory, bag);
 });
 
+test('toolbar swap atomically moves depleted and stocked references without changing the active index', () => {
+  const initial = realFactory();
+  const snapshot = initial.capture();
+  const player = snapshot.entities.find((entity) => entity.kind === 'player')!;
+  player.opening!.toolbar = {
+    ...emptyToolbar(),
+    active: 2,
+    slots: [null, 'recycler', 'solar-panel', null, null, null, null, null],
+  };
+  assert(transact(player.inventory!, [], [{ item: 'recycler', quantity: 1 }], OPENING_CONTENT));
+  const sim = own(new Simulation(snapshot.definition, { snapshot }));
+  const bag = structuredClone(sim.view.inventory);
+  const results = sim.step(still, [
+    { type: 'toolbar-swap', from: 2, to: 1 },
+    { type: 'toolbar-swap', from: 1, to: 7 },
+  ]).commandResults;
+  assert(results.every((result) => result.accepted));
+  assert.deepEqual(sim.view.inventory, bag);
+  assert.deepEqual(sim.view.opening!.state.toolbar, {
+    active: 2,
+    slots: [null, null, 'recycler', null, null, null, null, 'solar-panel'],
+  });
+  assert(!validWorldCommand({ type: 'toolbar-swap', from: 7, to: 8 }));
+  assert(!validWorldCommand({ type: 'toolbar-swap', from: 2, to: 2 }));
+  const saved = preparePlayerSave(durableWorld(sim.capture()));
+  const restored = own(new Simulation(saved.definition, { snapshot: saved }));
+  assert.deepEqual(restored.view.opening!.state.toolbar, sim.view.opening!.state.toolbar);
+});
+
 test('connector toolbar assignments and sequenced two-endpoint commands survive native saves', () => {
   const snapshot = realFactory().capture();
   snapshot.resources.factory!.connections = [];

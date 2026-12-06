@@ -17,7 +17,7 @@ import { fromEvent, Subscription } from 'rxjs';
 import type { OpeningTechnology } from '@content/opening';
 import type { OpeningView } from '@contracts/opening';
 import { researchPrerequisitesMet } from '@core/research-prerequisites';
-import { technologyTree } from './technology-tree';
+import { outstandingResearch, technologyEdgeKey, technologyTree } from './technology-tree';
 
 @Component({
   selector: 'app-technology-tree',
@@ -28,8 +28,22 @@ export class TechnologyTreeComponent {
   public readonly technologies = input.required<readonly OpeningTechnology[]>();
   public readonly ledgers = input.required<OpeningView['ledgers']>();
   public readonly queue = input.required<readonly string[]>();
-  public readonly selectedId = model.required<string>();
+  public readonly selectedId = model.required<string | null>();
+  public readonly researchWork =
+    input<NonNullable<OpeningView['observations']>['researchWork']>(null);
   public readonly tree = computed(() => technologyTree(this.technologies()));
+  public readonly highlight = computed(() =>
+    outstandingResearch(this.selectedId(), this.technologies(), this.ledgers()),
+  );
+  public readonly edgeKey = technologyEdgeKey;
+  public readonly drawnEdges = computed(() => {
+    const highlighted = this.highlight().edges;
+    return [...this.tree().edges].sort(
+      (a, b) =>
+        Number(highlighted.has(this.edgeKey(a.from, a.to))) -
+        Number(highlighted.has(this.edgeKey(b.from, b.to))),
+    );
+  });
   public readonly zoom = signal(1);
   public readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
   public readonly dragging = signal(false);
@@ -48,6 +62,7 @@ export class TechnologyTreeComponent {
       const events = new Subscription();
       events.add(
         fromEvent<WheelEvent>(viewport, 'wheel', { passive: false }).subscribe((event) => {
+          if (event.ctrlKey || event.metaKey) return;
           event.preventDefault();
           this.zoomAt(
             this.zoom() * Math.exp(Math.max(-0.25, Math.min(0.25, -event.deltaY * 0.002))),
@@ -57,10 +72,14 @@ export class TechnologyTreeComponent {
       );
       events.add(
         fromEvent<MouseEvent>(viewport, 'click', { capture: true }).subscribe((event) => {
-          if (!this.suppressClick || event.detail === 0) return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          this.suppressClick = false;
+          if (this.suppressClick && event.detail !== 0) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            this.suppressClick = false;
+            return;
+          }
+          if (event.target instanceof Element && !event.target.closest('.tech-node'))
+            this.selectedId.set(null);
         }),
       );
       cleanup(() => events.unsubscribe());
@@ -89,12 +108,13 @@ export class TechnologyTreeComponent {
     inject(DestroyRef).onDestroy(() => this.drag?.unsubscribe());
   }
 
-  public availability(technology: OpeningTechnology): 'researched' | 'available' | 'locked' {
-    return this.ledgers()[technology.id]?.unlocked
-      ? 'researched'
-      : researchPrerequisitesMet(technology, this.ledgers())
-        ? 'available'
-        : 'locked';
+  public state(
+    technology: OpeningTechnology,
+  ): 'Researched' | 'Researching' | 'Available' | 'Locked' {
+    const work = this.researchWork();
+    if (this.ledgers()[technology.id]?.unlocked) return 'Researched';
+    if (work?.technology === technology.id && (work.field || work.lab)) return 'Researching';
+    return researchPrerequisitesMet(technology, this.ledgers()) ? 'Available' : 'Locked';
   }
 
   public prerequisiteNames(technology: OpeningTechnology): string {

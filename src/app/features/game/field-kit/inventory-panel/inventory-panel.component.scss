@@ -1,0 +1,28 @@
+.tool-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-end: 6px;
+}
+.tool-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 50px;
+  text-align: start;
+}
+.drop-target {
+  outline: 2px dashed var(--sw-highlight);
+  outline-offset: 1px;
+}
+@media (max-height: 899px) {
+  h3 {
+    margin-block: 4px 6px;
+  }
+  .tool-controls {
+    margin-block-end: 0;
+  }
+  .tool-slot {
+    min-block-size: 44px;
+  }
+}

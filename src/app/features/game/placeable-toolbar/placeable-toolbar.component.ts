@@ -1,20 +1,27 @@
-import { Component, computed, ElementRef, inject } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { GameRuntimeService } from '../game-runtime.service';
 import { ITEM_NAMES } from '@content/opening';
 import { TOOLBAR_SLOTS } from '@contracts/toolbar';
 import type { EquipmentId } from '@contracts/factory';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
+import { BindingLabels } from '../../controls/binding-labels.service';
+import { defaultProfile } from '@contracts/input';
+import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
 
 @Component({
   imports: [ItemSprite],
   selector: 'app-placeable-toolbar',
   templateUrl: './placeable-toolbar.component.html',
   styleUrl: './placeable-toolbar.component.scss',
+  host: { '[class.in-kit]': 'editor !== null' },
 })
 export class PlaceableToolbarComponent {
   public readonly runtime = inject(GameRuntimeService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly labels = inject(BindingLabels);
+  public readonly editor = inject(InventoryAssignments, { optional: true });
+  public readonly expanded = signal(false);
   public readonly names = ITEM_NAMES;
   public readonly slots = computed(() =>
     Array.from({ length: TOOLBAR_SLOTS }, (_, index) => ({
@@ -45,9 +52,34 @@ export class PlaceableToolbarComponent {
     'air-scrubber': 'Air',
   };
   public readonly active = computed(() => this.runtime.toolbar()?.active ?? 0);
+  public readonly selectedSlot = computed(() => {
+    const source = this.editor?.selection();
+    return source?.kind === 'toolbar' ? source.slot : this.active();
+  });
+  public readonly suggestedSlot = computed(() => {
+    const source = this.editor?.selection();
+    if (source?.kind !== 'bag' || source.item === 'prybar') return -1;
+    return this.slots().find((slot) => !slot.item)?.index ?? this.active();
+  });
 
   public amount(item: string): number {
     return this.runtime.world()?.inventory[item] ?? 0;
+  }
+
+  public label(action: string): string {
+    const bindings = (this.runtime.settings?.profile() ?? defaultProfile).contexts.gameplay;
+    const key = action as keyof typeof bindings;
+    return (
+      bindings[key].map((binding) => this.labels.binding(binding)).join(' / ') ||
+      this.labels.action(key)
+    );
+  }
+
+  public activate(slot: number): void {
+    if (this.editor) {
+      if (!this.editor.activate({ kind: 'toolbar', slot }))
+        this.runtime.selectPlaceable(slot, false);
+    } else this.runtime.selectPlaceable(slot);
   }
 
   public key(event: KeyboardEvent): void {
@@ -61,7 +93,7 @@ export class PlaceableToolbarComponent {
         : event.key === 'End'
           ? TOOLBAR_SLOTS - 1
           : (current + (event.key === 'ArrowRight' ? 1 : TOOLBAR_SLOTS - 1)) % TOOLBAR_SLOTS;
-    this.runtime.selectPlaceable(slot, false);
+    if (!this.editor) this.runtime.selectPlaceable(slot, false);
     this.element.nativeElement.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus();
   }
 }

@@ -130,7 +130,7 @@ describe('Technology tree', () => {
     expect(viewport.scrollTop).toBe(140);
     document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 4 }));
     recovery.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
-    expect(fixture.componentInstance.selectedId()).toBe('improvised-tools');
+    expect(fixture.componentInstance.selectedId()).toBeNull();
     document.dispatchEvent(
       new PointerEvent('pointermove', { pointerId: 4, clientX: 20, clientY: 20 }),
     );
@@ -138,6 +138,31 @@ describe('Technology tree', () => {
     recovery.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.selectedId()).toBe('material-recovery');
+    expect(getComputedStyle(recovery).backgroundColor).toBe('rgb(115, 50, 60)');
+    viewport.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        pointerId: 6,
+        pointerType: 'mouse',
+        button: 0,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    document.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerId: 6,
+        clientX: 160,
+        clientY: 170,
+        cancelable: true,
+      }),
+    );
+    document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 6 }));
+    viewport.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+    expect(fixture.componentInstance.selectedId()).toBe('material-recovery');
+    const graph = viewport.querySelector<HTMLElement>('.tech-tree')!;
+    graph.click();
+    expect(fixture.componentInstance.selectedId()).toBeNull();
     viewport.dispatchEvent(
       new PointerEvent('pointerdown', {
         pointerId: 5,
@@ -180,7 +205,8 @@ describe('Technology tree', () => {
     expect(recovery.classList.contains('locked')).toBe(true);
     recovery.click();
     await fixture.whenStable();
-    expect(root.querySelector('.technology')!.textContent).toContain('Improvised tools');
+    expect(root.querySelector('.technology')!.textContent).toContain('Outstanding prerequisites');
+    expect(tool.classList.contains('frontier')).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('.technology > button')!.disabled).toBe(true);
     fixture.componentInstance.queueCommand({
       type: 'research-queue',
@@ -210,6 +236,10 @@ describe('Technology tree', () => {
       action: 'add',
       technology: 'material-recovery',
     });
+    tool.click();
+    await fixture.whenStable();
+    expect(tool.getAttribute('aria-pressed')).toBe('true');
+    expect(getComputedStyle(tool).backgroundColor).toBe('rgb(43, 88, 58)');
     expect(world()).toEqual(updated);
     expect(
       [...root.querySelectorAll<HTMLElement>('[data-technology]')].map((node) => [
@@ -238,7 +268,7 @@ describe('Technology tree', () => {
     world.set(updated);
     await fixture.whenStable();
     expect(fixture.componentInstance.selectedId()).toBe('pollution-mitigation');
-    expect(first.querySelector('.queue-badge')!.textContent).toBe('Active');
+    expect(first.querySelector('.queue-badge')!.textContent?.trim()).toBe('Waiting 1');
     expect(first.classList.contains('available')).toBe(true);
     last.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),

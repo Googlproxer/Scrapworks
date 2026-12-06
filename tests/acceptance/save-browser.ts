@@ -263,8 +263,14 @@ try {
   } else {
     stage = 'continue saved handcraft';
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.locator('#field-kit #recipe').waitFor();
-    assert.equal(await page.locator('#recipe').inputValue(), 'base-minifab');
+    await page
+      .locator('#field-kit [data-craft-heading]')
+      .filter({ hasText: /^Mini Fabricator$/ })
+      .waitFor();
+    assert.equal(
+      await page.locator('[data-recipe="base-minifab"]').getAttribute('aria-pressed'),
+      'true',
+    );
     stage = 'save while handcraft remains visible';
     await page.getByRole('button', { name: 'Save progress', exact: true }).click();
     await waitMessage('Game saved.');
@@ -277,8 +283,14 @@ try {
     stage = 'page reload and continue';
     await page.reload();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.locator('#field-kit #recipe').waitFor();
-    assert.equal(await page.locator('#recipe').inputValue(), 'base-minifab');
+    await page
+      .locator('#field-kit [data-craft-heading]')
+      .filter({ hasText: /^Mini Fabricator$/ })
+      .waitFor();
+    assert.equal(
+      await page.locator('[data-recipe="base-minifab"]').getAttribute('aria-pressed'),
+      'true',
+    );
     await waitMessage('Game loaded.');
     stage = 'complete once after load';
     await page.getByText('Power-free baseline', { exact: false }).waitFor({ timeout: 30000 });

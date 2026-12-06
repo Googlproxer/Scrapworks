@@ -1,6 +1,6 @@
 import type { WorldCommand } from './world';
 import { isPlaceable } from '@content/factory';
-import { TOOLBAR_SLOTS } from './toolbar';
+import { isToolbarSlot } from './toolbar';
 import { isMaterialPort, isConveyorTurn } from '@content/transport';
 import { POWER_TERMINAL_ID } from './factory';
 
@@ -40,12 +40,16 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
         (command['filters'].length === 2 || command['filters'].length === 3) &&
         command['filters'].every((v) => v === null || id(v))
       );
+    case 'toolbar-swap':
+      return (
+        isToolbarSlot(command['from']) &&
+        isToolbarSlot(command['to']) &&
+        command['from'] !== command['to']
+      );
     case 'toolbar-assign':
     case 'toolbar-select':
       return (
-        Number.isSafeInteger(command['slot']) &&
-        Number(command['slot']) >= 0 &&
-        Number(command['slot']) < TOOLBAR_SLOTS &&
+        isToolbarSlot(command['slot']) &&
         (command['type'] === 'toolbar-select' ||
           command['item'] === null ||
           isPlaceable(command['item']))

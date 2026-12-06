@@ -13,13 +13,17 @@ h4 {
   font-size: 1rem;
 }
 .power-summary {
-  border-left: 3px solid var(--sw-coral);
-  padding-left: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 6px;
 }
-.power-value {
-  display: inline-block;
-  inline-size: 10ch;
-  text-align: right;
-  white-space: nowrap;
+.power-summary > div {
+  padding: 6px 10px;
+}
+.power-summary dd {
+  margin: 0;
   font-variant-numeric: tabular-nums;
+}
+.machine-summary {
+  padding: 0;
 }

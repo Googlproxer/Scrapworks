@@ -4,15 +4,14 @@
     [class.kit-open]="runtime.fieldKitOpen()"
     aria-label="Opening guidance"
   >
-    <div class="guide-content sw-scroll-region">
-      @let objective = guide();
+    <div class="guide-content">
       <button
         type="button"
         (click)="runtime.toggleFieldKit()"
         [attr.aria-expanded]="runtime.fieldKitOpen()"
         aria-controls="field-kit"
       >
-        Open field kit · {{ usedSlots() }}/24 slots
+        Open field kit · {{ usedSlots() }}/{{ opening.bag.slots.length }} slots
       </button>
       <button
         type="button"
@@ -24,16 +23,7 @@
         {{ guideCollapsed() ? 'Show objective guide' : 'Hide objective guide' }}
       </button>
       <div id="objective-copy" [hidden]="guideCollapsed()">
-        <h2 data-objective-title aria-live="polite" aria-atomic="true">{{ objective.title }}</h2>
-        <p class="guide-copy">{{ objective.instruction }} {{ objective.reason }}</p>
-        <div class="guide-actions">
-          @if (objective.action; as action) {
-            <button type="button" (click)="navigate(action)">{{ actionLabel(action) }}</button>
-          }
-          @if (objective.goal) {
-            <button type="button" (click)="navigate({ kind: 'plan' })">View materials</button>
-          }
-        </div>
+        <ng-container [ngTemplateOutlet]="objectiveCard" />
       </div>
       @if (researchActivity(); as activity) {
         <details class="work-status">
@@ -71,13 +61,13 @@
           }
         </details>
       }
-      <p class="salvage-progress">
-        {{
-          opening.state.salvage
-            ? 'Salvaging · ' + seconds(opening.state.salvage.remaining) + ' s to next resource'
-            : ''
-        }}
-      </p>
+      <div class="salvage-progress">
+        @let progress = salvageProgress();
+        @if (progress !== null) {
+          <span>Salvaging</span>
+          <progress [value]="progress" max="1" aria-label="Salvage cycle progress"></progress>
+        }
+      </div>
     </div>
   </aside>
   @if (runtime.fieldKitOpen()) {
@@ -96,7 +86,18 @@
                 Save progress
               </button>
             }
+            <button
+              type="button"
+              [attr.aria-expanded]="kitGuideExpanded()"
+              aria-controls="kit-objective"
+              (click)="kitGuideExpanded.set(!kitGuideExpanded())"
+            >
+              {{ kitGuideExpanded() ? 'Hide guide' : 'Show guide' }}
+            </button>
             <button type="button" (click)="runtime.toggleFieldKit()">Close</button>
+          </div>
+          <div id="kit-objective" class="kit-objective" [hidden]="!kitGuideExpanded()">
+            <ng-container [ngTemplateOutlet]="objectiveCard" />
           </div>
         </header>
         <div class="tabs sw-tabs" role="tablist" aria-label="Field kit sections">
@@ -157,12 +158,12 @@
           aria-labelledby="guide-tab"
           [hidden]="activeTab() !== 'guide'"
         >
-          <h3>{{ objective.title }}</h3>
-          <p class="manual-objective">{{ objective.instruction }} {{ objective.reason }}</p>
-          @if (objective.action; as action) {
+          <h3>{{ guide().title }}</h3>
+          <p class="manual-objective">{{ guide().instruction }} {{ guide().reason }}</p>
+          @if (guide().action; as action) {
             <button type="button" (click)="navigate(action)">{{ actionLabel(action) }}</button>
           }
-          @if (objective.goal; as goal) {
+          @if (guide().goal; as goal) {
             <app-material-plan
               [world]="runtime.world()"
               [goal]="goal"
@@ -197,40 +198,61 @@
               type="button"
               aria-controls="kit-crafting-work"
               [attr.aria-pressed]="workArea() === 'craft'"
-              (click)="workArea.set('craft')"
+              (click)="workArea.set('craft'); craftDetails.set(false)"
             >
-              Crafting
+              Recipes
+            </button>
+            <button
+              class="details-switch"
+              type="button"
+              aria-controls="kit-crafting-work"
+              [attr.aria-pressed]="workArea() === 'craft' && craftDetails()"
+              (click)="workArea.set('craft'); craftDetails.set(true)"
+            >
+              Recipe details
             </button>
           </div>
           <app-inventory-panel
             id="kit-inventory-work"
             class="work-pane sw-scroll-region"
             [class.work-hidden]="workArea() !== 'inventory'"
+            (focusin)="workArea.set('inventory')"
           />
           <div
             id="kit-crafting-work"
-            class="work-pane crafting-pane sw-scroll-region"
+            class="work-pane crafting-pane"
             [class.work-hidden]="workArea() !== 'craft'"
+            (focusin)="focusCraftArea($event)"
           >
-            @if (miniFabAvailable()) {
-              <button
-                type="button"
-                [attr.aria-pressed]="manualCrafting()"
-                (click)="toggleCraftExecutor()"
-              >
-                {{ manualCrafting() ? 'Use MiniFab' : 'Handcraft instead' }}
-              </button>
-            }
+            <div class="executor">
+              @if (miniFabAvailable()) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="manualCrafting()"
+                  (click)="toggleCraftExecutor()"
+                >
+                  {{ manualCrafting() ? 'Use MiniFab' : 'Handcraft instead' }}
+                </button>
+              }
+            </div>
             @if (miniFabAvailable() && !manualCrafting()) {
-              <app-minifab-panel (navigate)="navigate($event)" />
+              <app-minifab-panel
+                [showDetails]="craftDetails()"
+                (navigate)="navigate($event)"
+                (browseSelection)="showRecipeDetails()"
+              />
             } @else {
-              <app-handcraft-panel (navigate)="navigate($event)" />
+              <app-handcraft-panel
+                [showDetails]="craftDetails()"
+                (navigate)="navigate($event)"
+                (browseSelection)="showRecipeDetails()"
+              />
             }
           </div>
         </div>
         <div
           id="research-panel"
-          class="tab-panel research-panel sw-scroll-region"
+          class="tab-panel research-panel"
           role="tabpanel"
           aria-labelledby="research-tab"
           [hidden]="activeTab() !== 'research'"
@@ -248,6 +270,7 @@
             <app-factory-panel class="sw-scroll-region" />
           }
         </div>
+        <app-placeable-toolbar [hidden]="activeTab() !== 'inventory'" />
       </div>
     </section>
   }
@@ -279,3 +302,44 @@
     </div>
   }
 }
+
+<ng-template #objectiveCard>
+  @let objective = guide();
+  <div class="objective-copy">
+    <div>
+      <h2 data-objective-title aria-live="polite" aria-atomic="true">{{ objective.title }}</h2>
+      <p class="guide-copy">{{ objective.instruction }}</p>
+      @if (objective.completed) {
+        <p class="guide-success">✓ {{ objective.completed }}</p>
+      }
+      @if (objective.progress; as progress) {
+        <progress
+          [value]="progress.value"
+          [max]="progress.total"
+          [attr.aria-label]="progress.label"
+        ></progress>
+        <span class="guide-progress">{{
+          progress.label === 'Research work'
+            ? percent(progress.value / progress.total)
+            : progress.value + '/' + progress.total
+        }}</span>
+      }
+    </div>
+    <div class="guide-actions">
+      @if (objective.action; as action) {
+        <button class="sw-primary" type="button" (click)="navigate(action)">
+          {{ actionLabel(action) }}
+        </button>
+      }
+      @if (objective.reason || objective.goal) {
+        <app-help-hint
+          label="Objective help"
+          [text]="
+            (objective.reason ?? '') +
+            (objective.goal ? ' More in the Field Manual and its material plan.' : '')
+          "
+        />
+      }
+    </div>
+  </div>
+</ng-template>

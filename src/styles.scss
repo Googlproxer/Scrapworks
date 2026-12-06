@@ -23,3 +23,8 @@ app-root {
     url('../public/assets/ui/cursor.png') 6 4,
     default;
 }
+
+[data-guide-highlight] {
+  outline: 3px solid #f4ce72;
+  outline-offset: 2px;
+}

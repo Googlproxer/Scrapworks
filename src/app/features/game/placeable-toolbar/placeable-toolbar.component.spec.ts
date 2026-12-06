@@ -73,7 +73,7 @@ describe('Placeable toolbar', () => {
     runtime.placementFeedback.set({ valid: true, reason: null, connection: 'start' });
     await fixture.whenStable();
     expect(buttons[0].getBoundingClientRect().top).toBe(top);
-    expect(root.querySelector('[aria-live]')!.textContent).toContain('click two machines');
+    expect(root.querySelector('[aria-live]')!.textContent).toContain('selects each endpoint');
     runtime.placementFeedback.set(null);
     buttons[1].click();
     await fixture.whenStable();

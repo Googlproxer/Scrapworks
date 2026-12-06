@@ -16,7 +16,7 @@ describe('Recipe artwork', () => {
     expect(root.querySelectorAll('.ingredients li')).toHaveLength(2);
     expect(root.querySelector('.ingredients')!.textContent).toContain('5 Mechanical part');
     expect(root.querySelector('.ingredients')!.textContent).toContain('5 Electrical part');
-    expect(root.querySelector('img')!.getAttribute('src')).toContain(
+    expect(root.querySelector('.result img')!.getAttribute('src')).toContain(
       'assets/ui/items/research-kit.png',
     );
     expect(recipe).toEqual(before);

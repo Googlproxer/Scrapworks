@@ -27,7 +27,6 @@ figcaption span {
   grid-auto-rows: minmax(48px, auto);
   align-content: start;
   gap: 6px;
-  min-block-size: 102px;
   padding: 0;
   margin: 8px 0;
   list-style: none;
@@ -42,6 +41,16 @@ li {
 }
 li span {
   overflow-wrap: anywhere;
+}
+li small {
+  display: block;
+}
+li.short {
+  border-inline-start: 3px solid var(--sw-coral);
+}
+.duration {
+  margin-block: 4px 8px;
+  color: var(--sw-muted);
 }
 .result.compact {
   grid-template-columns: 40px minmax(0, 1fr);

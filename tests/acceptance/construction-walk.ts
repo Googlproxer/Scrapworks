@@ -26,13 +26,14 @@ export function constructionApproach(
   obstacles: readonly GroundRectangle[],
   targets: readonly BuildingView[],
   distance: (definition: WorldDefinition, point: WorldPosition, building: BuildingView) => number,
+  reservedFootprint: readonly GroundRectangle[] = [],
 ): WorldPosition[] {
   const { origin, columns, rows, metresPerCell } = definition.grid;
   const x0 = origin.x + 0.5,
     z0 = origin.z + 0.5;
   const point = (x: number, z: number) => ({ x: x0 + x * 0.5, z: z0 + z * 0.5, y: 0 });
-  const clear = (p: WorldPosition) =>
-    !obstacles.some(
+  const clear = (p: WorldPosition, rectangles = obstacles) =>
+    !rectangles.some(
       ({ minX, maxX, minZ, maxZ }) =>
         p.x > minX - 0.39 && p.x < maxX + 0.39 && p.z > minZ - 0.39 && p.z < maxZ + 0.39,
     );
@@ -44,6 +45,7 @@ export function constructionApproach(
     const positions = point(cursor.x, cursor.z);
     if (
       clear(positions) &&
+      clear(positions, reservedFootprint) &&
       targets.every((target) => distance(definition, positions, target) <= 1.85)
     ) {
       const route: Step[] = [];

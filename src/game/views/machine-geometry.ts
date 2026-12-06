@@ -21,6 +21,7 @@ export function machineGeometry(
   kind: BuildingView['buildingId'],
   id: string,
   material: Material,
+  selectable = true,
 ): Mesh {
   const root = new Mesh(`entity:${id}`, scene);
   const spatial = MACHINERY_SPATIAL[kind];
@@ -217,8 +218,8 @@ export function machineGeometry(
     );
   }
   for (const part of [root, ...root.getChildMeshes()]) {
-    part.metadata = { worldEntity: id };
-    part.isPickable = true;
+    if (selectable) part.metadata = { worldEntity: id };
+    part.isPickable = selectable;
   }
   return root;
 }

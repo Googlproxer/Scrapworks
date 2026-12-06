@@ -223,10 +223,11 @@ try {
     return lastProbe;
   };
   const until = async (
-    predicate: (probe: Probe) => boolean,
+    predicate: (probe: Probe) => boolean | Promise<boolean>,
     label: string,
     timeout = 130000,
     advanceMilliseconds = 250,
+    onMatch?: () => Promise<void>,
   ) => {
     await probeReady;
     const deadline = performance.now() + timeout;
@@ -243,7 +244,10 @@ try {
     try {
       while (performance.now() < deadline) {
         const probe = await read();
-        if (probe && predicate(probe)) return probe;
+        if (probe && (await predicate(probe))) {
+          await onMatch?.();
+          return probe;
+        }
         if (virtualTime) {
           // One render callback can credit at most five real 50 ms worker steps.
           // A large jump would discard time; runFor would render all intervening frames.
@@ -413,11 +417,21 @@ try {
     await until((probe) => !!probe.opening.ledgers[id]?.unlocked, name);
     await mark(name);
   };
+  const chooseRecipe = async (recipe: string) => {
+    const recipes = page.getByRole('button', { name: 'Recipes', exact: true });
+    if (await recipes.isVisible()) await recipes.click();
+    await page.locator(`[data-recipe="${recipe}"]`).click();
+  };
+  const chooseQuantity = async (label: string, count: number) => {
+    const field = page.getByLabel(label, { exact: true });
+    await field.fill(String(count));
+    await field.press('Enter');
+    await page.evaluate(() => window.testEvents.frames(2));
+  };
   const craft = async (recipe: string, count: number) => {
     await page.getByRole('tab', { name: 'Inventory & Crafting', exact: true }).click();
     if (relaxed) await page.waitForTimeout(40000);
-    const crafting = page.getByRole('button', { name: 'Crafting', exact: true });
-    if (await crafting.isVisible()) await crafting.click();
+    await chooseRecipe(recipe);
     const before = await read();
     const item =
       (
@@ -432,8 +446,7 @@ try {
     const goal =
       (before.production[item] ?? 0) + count * (['conveyor', 'pipe'].includes(item) ? 2 : 1);
     if (before.opening.state.minifab.owned) {
-      await page.getByLabel('MiniFab recipe', { exact: true }).selectOption(recipe);
-      await page.getByLabel('MiniFab batch size', { exact: true }).selectOption(String(count));
+      await chooseQuantity('MiniFab batch size', count);
       await page
         .getByRole('button', { name: `Request ${count} from MiniFab`, exact: true })
         .click();
@@ -443,8 +456,7 @@ try {
       );
       return;
     }
-    await page.getByLabel('Recipe', { exact: true }).selectOption(recipe);
-    await page.getByLabel('Batch size', { exact: true }).selectOption(String(count));
+    await chooseQuantity('Batch size', count);
     await page.getByRole('button', { name: `Handcraft ${count}`, exact: true }).click();
     await until(
       (probe) => (probe.production[item] ?? 0) >= goal && !probe.opening.state.handcraft,
@@ -452,7 +464,7 @@ try {
     );
     if (recipe === 'base-minifab')
       await page.getByRole('heading', { name: 'Mini Fabricator', exact: true }).waitFor();
-    else await page.getByText('No handcraft in progress', { exact: true }).waitFor();
+    else await page.locator('.handcraft-status progress').waitFor({ state: 'hidden' });
   };
   if (resumeFactory) {
     await page.addScriptTag({ path: path.join(root, 'node_modules/axe-core/axe.min.js') });
@@ -702,11 +714,17 @@ try {
     await until((probe) => amount(probe, 'scrap') >= 6, 'warning-test ingredients', 10000);
     await page.keyboard.press('KeyG');
     await page.getByRole('button', { name: /Open field kit/ }).click();
-    await page.getByLabel('Recipe', { exact: true }).selectOption('metal-plate');
-    await page.getByLabel('Batch size', { exact: true }).selectOption('1');
+    await chooseRecipe('metal-plate');
+    await chooseQuantity('Batch size', 1);
     await page.getByRole('button', { name: 'Handcraft 1', exact: true }).click();
-    await until((probe) => !!probe.opening.state.handcraft, 'warning-test handcraft', 5000);
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    const closeCrafting = page.getByRole('button', { name: 'Close', exact: true });
+    // Observe both the worker's job and the rendered confirmation context before leaving.
+    const craftVisible = async (probe: Probe) =>
+      !!probe.opening.state.handcraft &&
+      (await page.locator('.handcraft-status progress').isVisible());
+    await until(craftVisible, 'warning-test handcraft', 5000, 50, () =>
+      closeCrafting.dispatchEvent('click'),
+    );
     const warning = page.getByRole('alertdialog');
     await warning.waitFor();
     const warningAxe = await page.evaluate(async () =>
@@ -717,8 +735,10 @@ try {
     await until((probe) => !probe.opening.state.handcraft, 'continued handcraft');
     const originalStock = amount(await read(), 'scrap');
     await page.getByRole('button', { name: 'Handcraft 1', exact: true }).click();
-    await until((probe) => !!probe.opening.state.handcraft, 'cancel-test handcraft', 5000);
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    // Interact before resuming the browser clock so a one-unit job cannot finish in RPC latency.
+    await until(craftVisible, 'cancel-test handcraft', 5000, 50, () =>
+      closeCrafting.dispatchEvent('click'),
+    );
     await warning.waitFor();
     await page.getByRole('button', { name: 'Cancel and leave', exact: true }).click();
     await until(
@@ -732,7 +752,7 @@ try {
     assert.equal((await read()).opening.state.minifab.owned, true);
     assert.equal((await read()).opening.state.minifab.charge, 0);
     await mark('MiniFab assembled without power');
-    await page.getByLabel('MiniFab recipe', { exact: true }).selectOption('metal-plate');
+    await chooseRecipe('metal-plate');
     const before = (await read()).production['plate'];
     await page.getByRole('button', { name: 'Request 1 from MiniFab', exact: true }).click();
     if (earlyLine) await page.getByRole('button', { name: 'Close', exact: true }).click();

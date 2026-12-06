@@ -1,4 +1,4 @@
-import { interactWithMachine } from './machine-interaction.ts';
+import { chooseFabricationRecipe, interactWithMachine } from './machine-interaction.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -242,12 +242,14 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     }
     await page.locator('canvas').focus();
   };
-  const openEquipable = async () => {
+  const assign = async (item: PlaceableKind | 'power-connection', slot: number) => {
     await open('Inventory & Crafting');
     const inventory = page.getByRole('button', { name: 'Inventory', exact: true });
     if (await inventory.isVisible()) await inventory.click();
-    if (!(await page.getByLabel('Toolbar slot', { exact: true }).isVisible()))
-      await page.getByText('Equipable and material recovery', { exact: true }).click();
+    const expand = page.getByRole('button', { name: 'Show toolbar', exact: true });
+    if (await expand.isVisible()) await expand.click();
+    await page.locator(`[data-bag-item="${item}"]`).first().click();
+    await page.locator(`#field-kit [data-slot="${slot}"]`).click();
   };
   const walk = async (x: number, z: number) => {
     await close();
@@ -291,8 +293,9 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       ...(view.buildings ?? []).flatMap((building) =>
         spatial.buildingColliders(building).map(groundRectangle),
       ),
-      ...(placing ? spatial.buildingColliders(a).map(groundRectangle) : []),
     ];
+    // A preview's footprint must be clear at the destination. It is not an obstacle to walking out.
+    const reservedFootprint = placing ? spatial.buildingColliders(a).map(groundRectangle) : [];
     const { origin, columns, metresPerCell } = authored.grid;
     for (const [i, tile] of authored.terrain.entries()) {
       if (tile !== 'water') continue;
@@ -306,6 +309,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       rectangles,
       [a, b],
       construction.buildingDistance,
+      reservedFootprint,
     ))
       await walk(point.x, point.z);
   };
@@ -436,7 +440,6 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   ) => {
     const proposed = planBuilding(kind, column, row, rotation);
     await approach(proposed, proposed, true);
-    await openEquipable();
     const before = (await read()).buildings?.length ?? 0;
     const slot =
       kind === 'conveyor'
@@ -455,9 +458,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
                 'solar-panel',
               ].indexOf(kind),
             );
-    const recipe = recipes.find((r) => r.id === `assemble-${kind}`)!;
-    await page.getByLabel('Toolbar slot', { exact: true }).selectOption(String(slot));
-    await page.getByRole('button', { name: `Assign ${recipe.name}`, exact: true }).click();
+    await assign(kind, slot);
     await until(
       (p) => p.opening.state.toolbar?.slots[slot] === kind,
       'toolbar assignment committed',
@@ -512,9 +513,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       buildings.find((b) => b.id === from) ?? buildings.find((b) => b.buildingId === from)!;
     const target = buildings.find((b) => b.id === toId)!;
     await approach(source);
-    await openEquipable();
-    await page.getByLabel('Toolbar slot', { exact: true }).selectOption('7');
-    await page.getByRole('button', { name: 'Assign Power connection', exact: true }).click();
+    await assign('power-connection', 7);
     await until(
       (p) => p.opening.state.toolbar?.slots[7] === 'power-connection',
       'connector toolbar assignment',
@@ -721,8 +720,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await refined('plate', oldPlate + 12);
     await refined('wire', oldWire + 8);
     const configure = async (recipe: string) => {
-      await page.getByLabel('Fabrication recipe', { exact: true }).selectOption(recipe);
-      await page.getByRole('button', { name: 'Set recipe', exact: true }).click();
+      await chooseFabricationRecipe(page, recipe);
       await until(
         (p) => !!p.details?.some((d) => d.entity.machine?.recipe === recipe),
         'recipe committed',
@@ -818,7 +816,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   assert.equal(saved.world.entities.filter((e) => e.machine).length, transportProof ? 10 : 8);
   assert.equal(saved.world.resources.factory!.connections.length, transportProof ? 10 : 8);
   if (transportProof) {
-    assert.equal(saved.world.entities.filter((e) => e.transport).length, 20);
+    assert.equal(saved.world.entities.filter((e) => e.transport).length, transportProof.segments);
     assert(
       saved.world.resources.factory!.transport!.connections.some(
         (edge) => edge.id === transportProof.plateEdge,
@@ -881,6 +879,12 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     loaded.world.entities.filter((e) => e.machine).map((e) => e.id),
     beforeReload.ids,
   );
+  if (transportProof) {
+    assert.deepEqual(
+      loaded.world.entities.filter((entity) => entity.transport).map((entity) => entity.id),
+      saved.world.entities.filter((entity) => entity.transport).map((entity) => entity.id),
+    );
+  }
   assert.deepEqual(loaded.world.entities.find((e) => e.opening)!.opening!.toolbar, savedToolbar);
   await close();
   assert.equal(

@@ -7,7 +7,7 @@ import { ITEM_NAMES } from '@content/opening';
   selector: 'app-item-sprite',
   styleUrl: './item-sprite.scss',
   templateUrl: './item-sprite.html',
-  host: { '[style.inline-size.px]': 'size()' },
+  host: { '[style.--sw-item-size]': "size() + 'px'" },
 })
 export class ItemSprite {
   public readonly item = input.required<string>();

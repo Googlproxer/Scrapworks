@@ -1,0 +1,32 @@
+:host {
+  display: block;
+}
+label {
+  display: block;
+  margin-block-end: 4px;
+}
+.quantity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+input {
+  appearance: textfield;
+  inline-size: var(--sw-quantity-input-width, 5rem);
+  min-block-size: 44px;
+  box-sizing: border-box;
+  padding-inline: 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding-inline: 6px;
+  margin: 0;
+}

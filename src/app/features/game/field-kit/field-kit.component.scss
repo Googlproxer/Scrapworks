@@ -12,29 +12,58 @@
   inline-size: min(320px, calc(100vw - 32px));
   padding: 2px;
   max-block-size: calc(100dvh - 240px);
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 6px solid transparent;
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
 }
 .opening-guide h2 {
   font-size: 1rem;
-  min-block-size: 2.8em;
-  margin: 4px 0;
+  margin: 0;
 }
 .opening-guide p {
   margin: 0 0 8px;
 }
 .guide-toggle {
-  margin-block-end: 6px;
+  margin-block: 2px 4px;
 }
 .guide-copy {
-  min-block-size: 5em;
+  font-size: 0.9rem;
 }
 .guide-actions {
   display: flex;
   flex-wrap: wrap;
   min-block-size: 2.2rem;
   gap: 4px;
+}
+.guide-content {
+  padding: 4px;
+}
+.objective-copy {
+  display: flex;
+  align-items: start;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+.objective-copy h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.objective-copy .guide-copy,
+.guide-success {
+  margin: 2px 0;
+}
+.guide-progress {
+  margin-inline-start: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.guide-success {
+  color: var(--sw-highlight);
+}
+.kit-objective {
+  flex-basis: 100%;
+  padding-block: 4px;
+  border-block-start: 1px solid var(--sw-line);
 }
 .work-status {
   margin-block: 4px;
@@ -46,8 +75,15 @@
   max-inline-size: 100%;
 }
 .salvage-progress {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   color: var(--sw-muted);
   min-block-size: 1.5em;
+}
+.salvage-progress progress {
+  flex: 1 1 0;
+  min-inline-size: 0;
 }
 .opening-guide.kit-open {
   display: none;
@@ -58,18 +94,22 @@
   inset-inline-start: 50%;
   inset-block-start: 50%;
   transform: translate(-50%, -50%);
-  inline-size: min(var(--field-kit-max-width), calc(100vw - 24px));
-  block-size: min(840px, var(--field-kit-max-height));
+  inline-size: min(var(--field-kit-max-width), calc(100dvw - 12px));
+  block-size: min(var(--field-kit-max-height), calc(100dvh - 12px));
   display: grid;
   grid-template-rows: minmax(0, 1fr);
-  container-type: inline-size;
+  container: field-kit / inline-size;
   padding: var(--sw-shell-content-top) var(--sw-shell-content-inline) var(--sw-shell-content-bottom);
 }
 .kit-content {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   min-inline-size: 0;
   min-block-size: 0;
+}
+.kit-content header .sw-title {
+  margin-block: 0;
+  font-size: clamp(1.2rem, 2.2vw, 1.7rem);
 }
 header {
   display: flex;
@@ -100,8 +140,8 @@ header .actions {
 }
 .workbench {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.15fr);
+  gap: 12px;
   align-items: stretch;
   overflow: hidden;
 }
@@ -111,9 +151,16 @@ header .actions {
 }
 .crafting-pane {
   border-inline-start: 1px solid var(--sw-line);
-  overflow-x: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.executor {
+  padding-inline-start: 8px;
 }
 .work-areas {
+  display: none;
+}
+.details-switch {
   display: none;
 }
 .manual-panel section {
@@ -168,13 +215,18 @@ header .actions {
   .tabs button {
     font-size: 0.85rem;
   }
+  .details-switch {
+    display: inline-block;
+  }
+}
+@container field-kit (width < 60rem) {
   .workbench {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
   .work-areas {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 3px;
     background: var(--sw-navy);
     margin-block-end: 8px;
@@ -205,27 +257,15 @@ header .actions {
   }
 }
 @media (max-height: 480px) {
-  .kit-content {
-    grid-template-rows: auto auto auto;
+  .field-kit {
+    padding-block: 10px 12px;
+  }
+  .tabs {
+    padding-block-end: 4px;
+  }
+  .kit-objective {
+    max-block-size: 72px;
     overflow: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    padding: 8px;
-  }
-  .tab-panel {
-    min-block-size: 220px;
-  }
-  .workbench {
-    overflow: visible;
-    grid-template-rows: auto auto;
-  }
-  .work-pane {
-    block-size: max-content;
-    overflow: visible;
-    scrollbar-gutter: auto;
-  }
-  .crafting-pane {
-    overflow-x: hidden;
   }
 }
 @media (max-height: 540px) {

@@ -21,6 +21,46 @@
   display: grid;
   place-items: center;
 }
+.interactive {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.bag.interactive li {
+  block-size: auto;
+  aspect-ratio: 1;
+  padding: 0;
+}
+.interactive .slot-number {
+  z-index: 1;
+  pointer-events: none;
+}
+.interactive button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  --sw-item-sprite-size: 63%;
+}
+.interactive button[aria-pressed='true'] {
+  outline: 2px solid var(--sw-highlight);
+  outline-offset: -2px;
+}
+.item-info {
+  min-block-size: 2.5em;
+  margin-block: 2px;
+  font-size: 0.85rem;
+}
+.item-info strong {
+  font-weight: 700;
+}
+@container field-kit (width < 22rem) {
+  .interactive .empty {
+    font-size: 0.625rem;
+  }
+}
 .slot-number {
   position: absolute;
   inset-inline-start: 2px;
@@ -45,5 +85,10 @@
 @media (max-width: 600px) {
   .bag li {
     block-size: 64px;
+  }
+}
+@media (max-height: 899px) {
+  .interactive {
+    margin-block: 5px;
   }
 }

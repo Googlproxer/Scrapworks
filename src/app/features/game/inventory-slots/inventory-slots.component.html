@@ -1,4 +1,4 @@
-<ol class="bag" [attr.aria-label]="label()">
+<ol class="bag" [class.interactive]="interactive()" [attr.aria-label]="label()">
   @for (slot of slots(); track $index) {
     <li
       class="sw-inset"
@@ -6,13 +6,38 @@
       [title]="slot ? name(slot.item) + ' (' + slot.quantity + ')' : 'Empty slot'"
     >
       <span class="slot-number" aria-hidden="true">{{ $index + 1 }}</span>
-      @if (slot) {
+      @if (slot && interactive() && editor; as assignments) {
+        <button
+          type="button"
+          [attr.data-bag-item]="slot.item"
+          [attr.aria-label]="name(slot.item) + ', ' + slot.quantity + ' in this stack'"
+          [attr.aria-description]="purpose(slot.item)"
+          [attr.aria-pressed]="assignments.isAssignable(slot.item) ? selected(slot.item) : null"
+          [draggable]="assignments.isAssignable(slot.item)"
+          (click)="assignments.chooseItem(slot.item); described.set(slot)"
+          (focus)="described.set(slot)"
+          (mouseenter)="described.set(slot)"
+          (dragstart)="assignments.start($event, { kind: 'bag', item: slot.item })"
+          (dragend)="assignments.endDrag()"
+        >
+          <app-item-sprite [item]="slot.item" [size]="36" />
+          <strong aria-hidden="true">{{ slot.quantity }}</strong>
+        </button>
+      } @else if (slot) {
         <app-item-sprite [item]="slot.item" [size]="48" />
-        <span class="sw-visually-hidden">{{ name(slot.item) }}</span
-        ><strong>{{ slot.quantity }}</strong>
+        <span class="sw-visually-hidden">{{ name(slot.item) }}</span><strong>{{
+          slot.quantity
+        }}</strong>
       } @else {
         <span class="empty">Empty</span>
       }
     </li>
   }
 </ol>
+@if (interactive()) {
+  <p class="item-info">
+    @if (described(); as item) {
+      <strong>{{ name(item.item) }}</strong> · {{ item.quantity }} · {{ purpose(item.item) }}
+    }
+  </p>
+}

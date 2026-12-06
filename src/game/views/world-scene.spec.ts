@@ -803,8 +803,18 @@ describe('WorldScene with the exported character and authored scene', () => {
 
       const blocker = scene.getMeshByName('entity:blocker-1')!;
       const entityScreen = project(blocker.position);
+      const ghost = blocker.clone('test-placement-ghost', null)!;
+      ghost.position.copyFrom(Vector3.Lerp(blocker.position, camera.position, 0.2));
+      ghost.metadata = { worldEntity: 'placement-preview' };
+      ghost.isPickable = false;
+      ghost.computeWorldMatrix(true);
       world.selection.pick(entityScreen.x, entityScreen.y);
       expect(world.selection.entity).toBe('blocker-1');
+      ghost.isPickable = true;
+      ghost.setEnabled(false);
+      world.selection.pick(entityScreen.x, entityScreen.y);
+      expect(world.selection.entity).toBe('blocker-1');
+      ghost.dispose();
       world.selection.pick(-100000, -100000);
       expect(world.selection.cell).toBeNull();
       expect(world.selection.entity).toBeNull();
@@ -818,6 +828,11 @@ describe('WorldScene with the exported character and authored scene', () => {
     const preview = scene.getMeshByName('placement-preview')!;
     expect(preview.position.asArray()).toEqual([350, 0, 350]);
     expect(preview.isEnabled()).toBe(true);
+    expect(
+      [preview, ...preview.getChildMeshes()].every(
+        (mesh) => !mesh.isPickable && !mesh.metadata?.worldEntity,
+      ),
+    ).toBe(true);
     const material = preview.material as StandardMaterial;
     expect(material.diffuseColor.g).toBeGreaterThan(material.diffuseColor.r);
     world.placement.showPreview(true, 1, false);

@@ -30,6 +30,10 @@ export abstract class OpeningPanel {
     return this.recipes.find((recipe) => recipe.id === id)?.name ?? id;
   }
 
+  public technologyName(id: string): string {
+    return this.technologies.find((technology) => technology.id === id)?.name ?? id;
+  }
+
   public materials(items: readonly Readonly<ItemStack>[]): string {
     return items.map((item) => `${item.quantity} ${this.name(item.item)}`).join(', ') || 'Empty';
   }

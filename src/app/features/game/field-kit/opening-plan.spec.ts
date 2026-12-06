@@ -61,6 +61,6 @@ it('uses rebound input names in actionable salvage guidance', () => {
       rotate: 'R',
       confirm: 'Click',
       interact: 'E',
-    }).instruction,
-  ).toBe('Hold H or use Y to gather scrap.');
+    }).reason,
+  ).toContain('Hold H or use Y to gather scrap.');
 });

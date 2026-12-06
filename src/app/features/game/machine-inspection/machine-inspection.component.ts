@@ -1,6 +1,15 @@
-import { Component, computed, signal, effect, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  signal,
+  effect,
+  untracked,
+  linkedSignal,
+  viewChild,
+  ElementRef,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { form, FormField, min, max } from '@angular/forms/signals';
+import { form, FormField } from '@angular/forms/signals';
 import { canFabricate } from '@content/first-factory';
 import { FACTORY_SETTINGS, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
 import { machineMaterials } from '@content/machine-materials';
@@ -10,7 +19,11 @@ import { OpeningPanel } from '../field-kit/opening-panel';
 import { TransportPanelComponent } from '../field-kit/transport-panel/transport-panel.component';
 import { UtilityInspectionComponent } from './utility-inspection/utility-inspection.component';
 import { InventorySlotsComponent } from '../inventory-slots/inventory-slots.component';
-import { MACHINE_ADVICE, machineAdvice } from '../field-kit/machine-advice';
+import { MACHINE_ADVICE, MACHINE_STATUS, machineAdvice } from '../field-kit/machine-advice';
+import { QuantityControl } from '@app/shared/quantity-control/quantity-control';
+import { HelpHint } from '@app/shared/help-hint/help-hint';
+import { RecipePreview } from '../recipe-preview/recipe-preview';
+import { RecipeBrowser } from '../field-kit/recipe-browser/recipe-browser';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 
@@ -23,6 +36,10 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
     TransportPanelComponent,
     UtilityInspectionComponent,
     InventorySlotsComponent,
+    QuantityControl,
+    HelpHint,
+    RecipePreview,
+    RecipeBrowser,
   ],
   selector: 'app-machine-inspection',
   styleUrl: './machine-inspection.component.scss',
@@ -30,6 +47,7 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 })
 export class MachineInspectionComponent extends OpeningPanel {
   public readonly adviceExamples = Object.values(MACHINE_ADVICE);
+  public readonly machineStatus = MACHINE_STATUS;
   public readonly nextAction = computed(() => machineAdvice(this.selected(), this.runtime.world()));
 
   public constructor() {
@@ -41,25 +59,17 @@ export class MachineInspectionComponent extends OpeningPanel {
           this.model.update((m) => ({ ...m, item: inputs[0] ?? '' }));
       });
     });
-    effect(() => {
-      const context = this.recipeContext();
-      untracked(() => {
-        if (this.model().recipe !== context.recipe)
-          this.model.update((m) => ({ ...m, recipe: context.recipe }));
-      });
-    });
   }
 
   public readonly settings = FACTORY_SETTINGS;
   public readonly model = signal({
-    recipe: '',
     item: 'scrap',
-    count: 1,
   });
-  public readonly fields = form(this.model, (path) => {
-    min(path.count, 1);
-    max(path.count, Number.MAX_SAFE_INTEGER);
-  });
+  public readonly fields = form(this.model);
+  public readonly count = signal(1);
+  public readonly requestLimit = Number.MAX_SAFE_INTEGER;
+  public readonly quantityValid = signal(true);
+  public readonly maxFor = signal('load');
   public readonly world = this.runtime.world;
   public readonly selected = computed(() => {
     const detail = this.runtime.inspection();
@@ -82,21 +92,32 @@ export class MachineInspectionComponent extends OpeningPanel {
     return this.acceptedMaterials().input.map((item) => ({ item, quantity: stock.get(item) ?? 0 }));
   });
   public readonly hasValidTransferQuantity = computed(() => {
-    const requested = this.model().count;
-    return Number.isSafeInteger(requested) && requested > 0;
+    const requested = this.count();
+    return this.quantityValid() && Number.isSafeInteger(requested) && requested > 0;
   });
   public readonly canLoadInput = computed(() => {
-    const requested = this.model().count;
     return (
-      !!this.selected()?.machine?.input.slots.length &&
       this.hasValidTransferQuantity() &&
-      this.acceptedMaterials().input.includes(this.model().item) &&
-      this.stock(this.opening()?.bag.slots ?? [], this.model().item) >= requested
+      this.count() <= this.transferMaximum('input', 'load', this.model().item)
     );
   });
+  public readonly selectedMaximum = computed(() => {
+    const target = this.maxFor();
+    if (target === 'load') return this.transferMaximum('input', 'load', this.model().item);
+    const [buffer, item] = target.split(':');
+    return this.transferMaximum(buffer === 'input' ? 'input' : 'output', 'unload', item ?? '');
+  });
   private readonly machineKind = computed(() => this.selected()?.building?.buildingId);
-  private readonly selectedRecipe = computed(() =>
+  public readonly selectedRecipe = computed(() =>
     this.recipes.find((r) => r.id === this.selected()?.machine?.recipe),
+  );
+  public readonly inputStock = computed(() =>
+    Object.fromEntries(
+      this.buffer(this.selected()?.machine?.input.slots ?? []).map(({ item, quantity }) => [
+        item,
+        quantity,
+      ]),
+    ),
   );
   private readonly recipeContext = computed(
     () => ({
@@ -105,26 +126,54 @@ export class MachineInspectionComponent extends OpeningPanel {
     }),
     { equal: (a, b) => a.id === b.id && a.recipe === b.recipe },
   );
+  private readonly recipeHeading = viewChild<ElementRef<HTMLElement>>('recipeHeading');
+  public readonly recipePickerOpen = linkedSignal({
+    source: this.recipeContext,
+    computation: ({ recipe }) => !recipe,
+  });
   public readonly acceptedMaterials = computed(() => {
     const kind = this.machineKind();
     return isMachineKind(kind)
       ? machineMaterials(kind, this.selectedRecipe()?.id ?? null, this.catalogue())
       : { input: [], output: [] };
   });
-  public readonly emptyWork = { remaining: 0, inputs: [], outputs: [] };
+  public readonly emptyWork = { inputs: [], outputs: [] };
+  public readonly workProgress = computed(() => {
+    const job = this.selected()?.machine?.job;
+    if (!job) return 0;
+    const seconds =
+      job.recipe === 'extract-scrap'
+        ? this.settings.extractionSeconds
+        : job.recipe === 'recycle-scrap'
+          ? this.settings.recyclerSeconds
+          : this.catalogue().content.recipes[job.recipe]?.seconds;
+    return seconds ? Math.min(1, Math.max(0, 1 - job.remaining / seconds)) : 0;
+  });
+  public readonly labResearch = computed(() => {
+    if (this.machineKind() !== 'laboratory') return null;
+    const opening = this.opening();
+    const technology = this.technologies.find(
+      (entry) => entry.id === opening?.state.researchQueue[0],
+    );
+    return technology
+      ? {
+          name: technology.name,
+          work: opening?.ledgers[technology.id]?.work ?? 0,
+          total: technology.seconds,
+        }
+      : null;
+  });
   /** Invisible alternatives reserve the actual wrapped height, including every recycler result. */
   public readonly workExamples = computed(() => {
     const kind = this.machineKind();
     if (kind === 'recycler')
       return RECYCLER_OUTCOMES.map((outputs) => ({
-        remaining: this.settings.recyclerSeconds,
         inputs: [{ item: 'scrap', quantity: this.settings.recyclerInput }],
         outputs,
       }));
     if (kind === 'extractor')
       return [
         {
-          remaining: this.settings.extractionSeconds,
           inputs: [],
           outputs: [
             {
@@ -137,9 +186,7 @@ export class MachineInspectionComponent extends OpeningPanel {
         },
       ];
     const recipe = this.selectedRecipe();
-    return recipe
-      ? [{ remaining: recipe.seconds, inputs: recipe.inputs, outputs: recipe.outputs }]
-      : [];
+    return recipe ? [{ inputs: recipe.inputs, outputs: recipe.outputs }] : [];
   });
   /** Reserve all supported layouts invisibly; these are not the permitted loading choices. */
   public readonly bufferLayoutItems = computed(() => {
@@ -225,9 +272,47 @@ export class MachineInspectionComponent extends OpeningPanel {
     return slots.reduce((sum, slot) => sum + (slot?.item === item ? slot.quantity : 0), 0);
   }
 
+  public transferMaximum(
+    buffer: 'input' | 'output',
+    direction: 'load' | 'unload',
+    item: string,
+  ): number {
+    const machine = this.selected()?.machine;
+    const bag = this.opening()?.bag.slots;
+    const definition = this.catalogue().content.items[item];
+    if (!machine || !bag || !definition) return 0;
+    if (
+      direction === 'load' &&
+      (buffer !== 'input' || !this.acceptedMaterials().input.includes(item))
+    )
+      return 0;
+    const source = direction === 'load' ? bag : machine[buffer].slots;
+    const destination = direction === 'load' ? machine[buffer].slots : bag;
+    const space = destination.reduce(
+      (sum, stack) =>
+        sum +
+        (stack === null
+          ? definition.stackLimit
+          : stack.item === item
+            ? definition.stackLimit - stack.quantity
+            : 0),
+      0,
+    );
+    return Math.min(this.stock(source, item), space);
+  }
+
   public configure(enabled: boolean, recipe: string | null): void {
     const target = this.selectedId();
     if (target) this.send({ type: 'factory-configure', target, enabled, recipe });
+  }
+
+  public chooseRecipe(id: string): void {
+    const machine = this.selected()?.machine;
+    if (!machine || machine.job || !this.eligibleRecipes().some((recipe) => recipe.id === id))
+      return;
+    this.recipeHeading()?.nativeElement.focus();
+    if (machine.recipe === id) this.recipePickerOpen.set(false);
+    else this.configure(machine.enabled, id);
   }
 
   public transfer(
@@ -235,7 +320,11 @@ export class MachineInspectionComponent extends OpeningPanel {
     direction: 'load' | 'unload',
     item = this.model().item,
   ): void {
-    if (!this.hasValidTransferQuantity()) return;
+    if (
+      !this.hasValidTransferQuantity() ||
+      this.count() > this.transferMaximum(buffer, direction, item)
+    )
+      return;
     const target = this.selectedId();
     if (target)
       this.send({
@@ -244,7 +333,7 @@ export class MachineInspectionComponent extends OpeningPanel {
         buffer,
         direction,
         item,
-        quantity: this.model().count,
+        quantity: this.count(),
       });
   }
 }

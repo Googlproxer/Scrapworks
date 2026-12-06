@@ -1,13 +1,16 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { OpeningPanel } from '../opening-panel';
-import { EquipablePanelComponent } from '../equipable-panel/equipable-panel.component';
 import { InventorySlotsComponent } from '../../inventory-slots/inventory-slots.component';
+import { InventoryAssignments } from '../../inventory-slots/inventory-assignments';
+import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 
 @Component({
   selector: 'app-inventory-panel',
-  imports: [EquipablePanelComponent, InventorySlotsComponent],
+  imports: [InventorySlotsComponent, ItemSprite],
   templateUrl: './inventory-panel.component.html',
-  styleUrl: '../panel.scss',
+  styleUrls: ['../panel.scss', './inventory-panel.component.scss'],
   host: { role: 'region', 'aria-labelledby': 'bag-title' },
 })
-export class InventoryPanelComponent extends OpeningPanel {}
+export class InventoryPanelComponent extends OpeningPanel {
+  public readonly assignments = inject(InventoryAssignments);
+}
