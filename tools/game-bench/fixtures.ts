@@ -2,7 +2,7 @@ import type { SimulationCapture, SimulationSnapshot } from '../../src/contracts/
 import type { WorldCommand, WorldDefinition } from '../../src/contracts/world';
 import { Simulation } from '../../src/simulation/simulation';
 import { assertSnapshot } from '../../src/simulation/capture';
-import { OPENING_CONTENT, OPENING_TECHNOLOGIES } from '../../src/content/opening';
+import { openingCatalogue } from '../../src/content/opening';
 
 export const workloads = [
   'opening-v2-idle-piles',
@@ -36,6 +36,8 @@ export function fixture(workload: Workload, population = 1000): SimulationCaptur
   const simulation = new Simulation(definition);
   const world: SimulationSnapshot = simulation.capture();
   simulation.dispose();
+  const catalogue = openingCatalogue(world.contentVersion);
+  if (!catalogue) throw new Error(`Unsupported fixture content version: ${world.contentVersion}`);
   const player = world.entities.find((entity) => entity.kind === 'player')!;
   const opening = player.opening!;
   if (workload === 'opening-v2-idle-piles' || workload === 'opening-v2-pickup-burst') {
@@ -50,7 +52,7 @@ export function fixture(workload: Workload, population = 1000): SimulationCaptur
   } else {
     player.inventory!.slots[0] = { item: 'scrap', quantity: 100 };
     world.resources.extractionTotals['scrap'] = 100;
-    for (const technology of OPENING_TECHNOLOGIES)
+    for (const technology of catalogue.technologies)
       world.resources.research[technology.id] = {
         consumed:
           workload === 'opening-v2-salvage-research'
@@ -65,7 +67,7 @@ export function fixture(workload: Workload, population = 1000): SimulationCaptur
       opening.minifab.status = 'idle';
     }
   }
-  assertSnapshot(world, OPENING_CONTENT);
+  assertSnapshot(world, catalogue.content);
   return { world, pending: [], ledger: { accepted: 0, applied: 0, cancelled: 0, lastApplied: 0 } };
 }
 
