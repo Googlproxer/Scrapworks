@@ -31,7 +31,7 @@ try {
   const { newMachine } = (await modules.ssrLoadModule(
     '/src/simulation/factory.ts',
   )) as typeof import('../src/simulation/factory');
-  const { OPENING_TECHNOLOGIES } = (await modules.ssrLoadModule(
+  const { openingCatalogue } = (await modules.ssrLoadModule(
     '/src/content/opening.ts',
   )) as typeof import('../src/content/opening');
   const { rebuildPhysics } = (await modules.ssrLoadModule(
@@ -51,7 +51,10 @@ try {
       const initial = new Simulation(definition),
         snapshot = initial.capture();
       initial.dispose();
-      for (const t of OPENING_TECHNOLOGIES)
+      const catalogue = openingCatalogue(snapshot.contentVersion);
+      if (!catalogue)
+        throw new Error(`Unsupported fixture content version: ${snapshot.contentVersion}`);
+      for (const t of catalogue.technologies)
         snapshot.resources.research[t.id] = {
           consumed: Object.fromEntries(t.costs.map((c) => [c.item, c.quantity])),
           work: t.seconds,

@@ -8,8 +8,8 @@ import { Simulation } from '../../src/simulation/ecs-runtime';
 import { preparePlayerSave } from '../../src/simulation/player-save';
 import { newMachine } from '../../src/simulation/factory';
 import { emptyTransport } from '../../src/content/transport';
-import { cellCenter } from '../../src/core/world-grid';
-import { OPENING_CONTENT, OPENING_TECHNOLOGIES, OPENING_RECIPES } from '../../src/content/opening';
+import { cellCenter, centredDeposit } from '../../src/core/world-grid';
+import { openingCatalogue } from '../../src/content/opening';
 import { canFabricate } from '../../src/content/first-factory';
 import { saveFixture } from '../../tests/support/save-fixture.ts';
 import { WorldPhysics } from '../../src/simulation/physics/world-physics';
@@ -23,7 +23,11 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
   const initial = new Simulation(definition);
   const snapshot = initial.capture();
   initial.dispose();
-  for (const t of OPENING_TECHNOLOGIES)
+  const catalogue = openingCatalogue(snapshot.contentVersion);
+  if (!catalogue)
+    throw new Error(`Unsupported fixture content version: ${snapshot.contentVersion}`);
+  const { content, recipes, technologies } = catalogue;
+  for (const t of technologies)
     snapshot.resources.research[t.id] = {
       consumed: Object.fromEntries(t.costs.map((c) => [c.item, c.quantity])),
       work: t.seconds,
@@ -97,12 +101,8 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
     const machine = newMachine(kind, id, null);
     if (kind === 'basic-fabricator' || kind === 'medium-fabricator')
       machine.recipe =
-        OPENING_RECIPES.find((r) =>
-          canFabricate(
-            r,
-            kind === 'basic-fabricator' ? 'basic' : 'medium',
-            OPENING_TECHNOLOGIES.map((t) => t.id),
-          ),
+        recipes.find((r) =>
+          canFabricate(r, kind === 'basic-fabricator' ? 'basic' : 'medium', content.technologies),
         )?.id ?? null;
     const inputs =
       kind === 'recycler'
@@ -111,10 +111,12 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
           ? [{ item: 'research-kit', quantity: 30 }]
           : kind === 'coal-generator'
             ? [{ item: 'coal', quantity: 20 }]
-            : (OPENING_RECIPES.find((r) => r.id === machine.recipe)?.inputs.map((s) => ({
-                item: s.item,
-                quantity: Math.min(50, OPENING_CONTENT.items[s.item].stackLimit),
-              })) ?? []);
+            : (recipes
+                .find((r) => r.id === machine.recipe)
+                ?.inputs.map((s) => ({
+                  item: s.item,
+                  quantity: Math.min(50, content.items[s.item].stackLimit),
+                })) ?? []);
     inputs.forEach((s, n) => {
       machine.input.slots[n] = s;
     });
@@ -210,7 +212,7 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
       work: 0,
       unlocked: false,
     };
-    const target = OPENING_TECHNOLOGIES.find((t) => t.id === 'coal-power')!;
+    const target = technologies.find((t) => t.id === 'coal-power')!;
     snapshot.resources.research[target.id] = { consumed: {}, work: 0, unlocked: false };
     player.opening!.researchQueue = [target.id];
     player.opening!.fieldEnabled = true;
@@ -222,7 +224,7 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
       staticColliders(
         definition,
         snapshot.entities.flatMap((e) => (e.building ? [e.building] : [])),
-        definition.deposits,
+        definition.deposits.map((deposit) => centredDeposit(definition.grid, deposit)),
       ),
     );
     physics.syncBodies(definition.bodies ?? []);

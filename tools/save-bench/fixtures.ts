@@ -3,7 +3,7 @@ import type { WorldDefinition } from '../../src/contracts/world';
 import type { SimulationSnapshot } from '../../src/contracts/simulation';
 import type { SaveSnapshot } from '../../src/contracts/save';
 import { Simulation } from '../../src/simulation/ecs-runtime';
-import { OPENING_TECHNOLOGIES } from '../../src/content/opening';
+import { openingCatalogue } from '../../src/content/opening';
 import { preparePlayerSave } from '../../src/simulation/player-save';
 
 export function envelope(world: SimulationSnapshot): SaveSnapshot {
@@ -47,7 +47,9 @@ export function fixture(authored: WorldDefinition, population?: number, bodies =
     )
       throw new Error('Population must include the base entities and be at most 250000.');
     const player = world.entities.find((entity) => entity.kind === 'player')!;
-    for (const tech of OPENING_TECHNOLOGIES)
+    const catalogue = openingCatalogue(world.contentVersion);
+    if (!catalogue) throw new Error(`Unsupported fixture content version: ${world.contentVersion}`);
+    for (const tech of catalogue.technologies)
       world.resources.research[tech.id] = {
         consumed: Object.fromEntries(tech.costs.map((cost) => [cost.item, cost.quantity])),
         work: tech.seconds,

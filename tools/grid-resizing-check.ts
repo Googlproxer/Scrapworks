@@ -29,7 +29,7 @@ async function implementationCheck() {
     const { Simulation } = (await modules.ssrLoadModule(
       '/src/simulation/ecs-runtime.ts',
     )) as typeof import('../src/simulation/ecs-runtime');
-    const { OPENING_TECHNOLOGIES } = (await modules.ssrLoadModule(
+    const { openingCatalogue } = (await modules.ssrLoadModule(
       '/src/content/opening.ts',
     )) as typeof import('../src/content/opening');
     const { preparePlayerSave } = (await modules.ssrLoadModule(
@@ -41,7 +41,9 @@ async function implementationCheck() {
     const fresh = new Simulation(map);
     const capture = fresh.capture();
     fresh.dispose();
-    for (const tech of OPENING_TECHNOLOGIES)
+    const catalogue = openingCatalogue(capture.contentVersion);
+    assert(catalogue, `Unsupported fixture content version: ${capture.contentVersion}`);
+    for (const tech of catalogue.technologies)
       capture.resources.research[tech.id] = {
         unlocked: true,
         work: tech.seconds,

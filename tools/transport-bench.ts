@@ -27,7 +27,7 @@ try {
   const { Simulation } = (await modules.ssrLoadModule(
     '/src/simulation/ecs-runtime.ts',
   )) as typeof import('../src/simulation/ecs-runtime');
-  const { OPENING_TECHNOLOGIES } = (await modules.ssrLoadModule(
+  const { openingCatalogue } = (await modules.ssrLoadModule(
     '/src/content/opening.ts',
   )) as typeof import('../src/content/opening');
   for (const referenceConveyors of [0, 50, 250, 1000]) {
@@ -45,8 +45,11 @@ try {
     const seed = new Simulation(definition),
       snapshot = seed.capture();
     seed.dispose();
+    const catalogue = openingCatalogue(snapshot.contentVersion);
+    if (!catalogue)
+      throw new Error(`Unsupported fixture content version: ${snapshot.contentVersion}`);
     snapshot.resources.research = Object.fromEntries(
-      OPENING_TECHNOLOGIES.map((t) => [
+      catalogue.technologies.map((t) => [
         t.id,
         {
           unlocked: true,
