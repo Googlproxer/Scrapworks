@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+.categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-end: 8px;
+}
+.categories button {
+  padding-inline: 8px;
+}
+.recipes {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(7rem, 100%), 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.recipes button {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: 100%;
+  min-height: 100%;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.recipes button[aria-pressed='true']:not(:disabled) {
+  background-color: var(--sw-coral);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-coral.svg');
+}
+.locked app-item-sprite {
+  filter: saturate(0.4);
+}

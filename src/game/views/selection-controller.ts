@@ -11,12 +11,15 @@ import type { WorldView } from '@contracts/world';
 import { actionPressed } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import type { WorldFrame } from './world-frame';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { powerTerminal } from './power-wire';
 
 export class SelectionController extends PresentationBehavior {
   public cell: GridCell | null = null;
   public entity: string | null = null;
   private readonly selector: Mesh;
   private readonly material: StandardMaterial;
+  private readonly guideRings: Mesh[] = [];
   private index: ConstructionIndex;
   private buildings?: WorldView['buildings'];
 
@@ -49,6 +52,7 @@ export class SelectionController extends PresentationBehavior {
   }
 
   protected override onLateUpdate(): void {
+    this.showGuidance();
     if (!this.frame.active) {
       this.selector.setEnabled(false);
       return;
@@ -65,6 +69,60 @@ export class SelectionController extends PresentationBehavior {
     this.frame.validateOwnership();
   }
 
+  private showGuidance(): void {
+    const hint = this.frame.active ? this.frame.options.guidance?.() : null;
+    const view = this.frame.view;
+    const markers = hint?.kind === 'targets' ? hint.markers : [];
+    for (const [index, marker] of markers.entries()) {
+      const building = view?.buildings.find((item) => item.id === marker.entity);
+      const entity =
+        building ?? view?.deposits.find((item) => item.id === marker.entity && item.quantity > 0);
+      const port =
+        marker.port && marker.port !== 'power' && building
+          ? this.scene.meshes.find((mesh) =>
+              mesh.name.startsWith(`${building.id}:${marker.port}-port-`),
+            )
+          : undefined;
+      const point =
+        port?.getAbsolutePosition() ??
+        (marker.port === 'power' && building
+          ? powerTerminal(building)
+          : entity &&
+            new Vector3(
+              entity.position.x * 100,
+              entity.position.y * 100 + 9,
+              entity.position.z * 100,
+            ));
+      if (!point) {
+        this.guideRings[index]?.setEnabled(false);
+        continue;
+      }
+      const ring = this.guideRings[index] ?? this.createGuideRing(index);
+      ring.position.copyFrom(point);
+      ring.position.y += 3;
+      const scale = marker.port ? 0.68 : building ? 2.6 : 1.7;
+      ring.scaling.setAll(scale);
+      ring.setEnabled(true);
+    }
+    for (let index = markers.length; index < this.guideRings.length; index++)
+      this.guideRings[index]?.setEnabled(false);
+  }
+
+  private createGuideRing(index: number): Mesh {
+    const ring = MeshBuilder.CreateTorus(
+      'objective-marker',
+      { diameter: 70, thickness: 7 },
+      this.scene,
+    );
+    const material = new StandardMaterial('objective-marker', this.scene);
+    material.disableLighting = true;
+    material.emissiveColor = Color3.FromHexString('#f4ce72');
+    ring.material = material;
+    ring.isPickable = false;
+    this.guideRings[index] = ring;
+    return ring;
+  }
+
   public pick(x: number, y: number): void {
     const buildings = this.frame.view?.buildings;
     if (buildings !== this.buildings) {
@@ -74,7 +132,12 @@ export class SelectionController extends PresentationBehavior {
     const grid = constructionGrid(this.definition.grid);
     const hit = this.scene.pick(x, y, (mesh) => mesh.metadata?.terrain === true);
     this.cell = hit?.pickedPoint ? worldToCell(grid, sceneToMetres(hit.pickedPoint)) : null;
-    const entity = this.scene.pick(x, y, (mesh) => !!mesh.metadata?.worldEntity);
+    const entity = this.scene.pick(
+      x,
+      y,
+      (mesh) =>
+        mesh.isEnabled() && mesh.isVisible && mesh.isPickable && !!mesh.metadata?.worldEntity,
+    );
     const picked = entity?.pickedMesh?.metadata?.worldEntity as string | undefined;
     const occupied = this.cell ? this.index.buildingAt(this.cell) : undefined;
     this.entity =
@@ -98,6 +161,7 @@ export class SelectionController extends PresentationBehavior {
   }
 
   protected override onDestroy(): void {
+    for (const ring of this.guideRings) ring?.dispose(false, true);
     this.selector.dispose();
     this.material.dispose();
   }

@@ -1,0 +1,18 @@
+:host {
+  display: inline-flex;
+  vertical-align: middle;
+}
+button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 0;
+}
+.hint {
+  max-inline-size: min(22rem, calc(100dvw - 24px));
+  padding: 8px 12px;
+  border: 1px solid var(--sw-line);
+  background: var(--sw-navy);
+  color: var(--sw-cream);
+  font-size: 0.875rem;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+}

@@ -233,3 +233,6 @@
     display: none;
   }
 }
+.game-container.field-kit-open {
+  pointer-events: none;
+}

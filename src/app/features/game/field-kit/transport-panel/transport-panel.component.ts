@@ -10,9 +10,10 @@ import { OPENING_CONTENT } from '@content/opening';
 import { ANY_TRANSPORT_FILTER, type ConveyorTurn, type MaterialPort } from '@contracts/transport';
 import type { FactoryCommand } from '@contracts/factory';
 import { OpeningPanel } from '../opening-panel';
+import { HelpHint } from '@app/shared/help-hint/help-hint';
 
 @Component({
-  imports: [FormField],
+  imports: [FormField, HelpHint],
   selector: 'app-transport-panel',
   styleUrl: './transport-panel.component.scss',
   templateUrl: './transport-panel.component.html',

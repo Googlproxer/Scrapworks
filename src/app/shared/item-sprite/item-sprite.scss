@@ -3,6 +3,7 @@
   vertical-align: middle;
   line-height: 0;
   flex: 0 0 auto;
+  inline-size: var(--sw-item-sprite-size, var(--sw-item-size));
   max-inline-size: 100%;
   aspect-ratio: 1;
 }

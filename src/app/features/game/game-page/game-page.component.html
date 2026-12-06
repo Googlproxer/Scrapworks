@@ -3,6 +3,7 @@
 <div
   #rendererHost
   class="game-container"
+  [class.field-kit-open]="gameRuntimeService.fieldKitOpen()"
   [attr.aria-busy]="gameRuntimeService.isBusy()"
   [inert]="gameRuntimeService.isBusy() || !!gameRuntimeService.errorMessage()"
 ></div>

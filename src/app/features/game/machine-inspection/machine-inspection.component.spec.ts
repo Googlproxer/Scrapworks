@@ -494,7 +494,7 @@ describe('Factory controls', () => {
     expect((await axe.run(root)).violations).toEqual([]);
   });
 
-  it('uses the applied recipe for material choices, keeps draft choices stable and permits collecting stored leftovers', async () => {
+  it('applies a recipe directly from the grid and keeps dependent controls on the worker-confirmed recipe', async () => {
     const view = editableView(world()!);
     view.research = OPENING_TECHNOLOGIES.map((t) => t.id);
     view.opening!.bag.slots[0] = { item: 'scrap', quantity: 100 };
@@ -534,7 +534,7 @@ describe('Factory controls', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement,
       material = root.querySelector<HTMLSelectElement>('#factory-item')!,
-      recipe = root.querySelector<HTMLSelectElement>('#factory-recipe')!;
+      picker = root.querySelector<HTMLElement>('#fabrication-recipe-options')!;
 
     const materials = () => [...material.options].map((option) => option.value);
 
@@ -550,22 +550,39 @@ describe('Factory controls', () => {
 
     expect(materials()).toEqual(['plate', 'wire']);
     expect(material.value).toBe('plate');
-    expect(recipe.value).toBe('electrical-part');
+    expect(picker.hidden).toBe(true);
+    expect(root.querySelector('.fabrication-recipes figcaption')?.textContent).toContain(
+      'Electrical part',
+    );
     expect(collections()).toEqual([
       'Collect Metal plate from input',
       'Collect Recovered wire from input',
       'Collect Electrical part from output',
     ]);
-    recipe.value = 'basic-research-kit';
-    recipe.dispatchEvent(new Event('input', { bubbles: true }));
-    recipe.dispatchEvent(new Event('change', { bubbles: true }));
+    [...root.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Change recipe')!
+      .click();
+    await fixture.whenStable();
+    expect(picker.hidden).toBe(false);
+    expect(picker.querySelector('[data-recipe="metal-plate"]')).toBeNull();
+    expect(
+      picker.querySelector('[data-recipe="electrical-part"]')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    picker.querySelector<HTMLButtonElement>('[data-recipe="basic-research-kit"]')!.click();
+    expect(runtime.command).toHaveBeenLastCalledWith({
+      type: 'factory-configure',
+      target: building.id,
+      enabled: true,
+      recipe: 'basic-research-kit',
+    });
     publish();
     await fixture.whenStable();
-    expect(recipe.value).toBe('basic-research-kit');
-    expect(materials()).toEqual(['plate', 'wire']); // Draft selection is not yet configured.
+    expect(picker.hidden).toBe(false);
+    expect(materials()).toEqual(['plate', 'wire']);
     machine.recipe = 'basic-research-kit';
     publish();
     await fixture.whenStable();
+    expect(picker.hidden).toBe(true);
     expect(materials()).toEqual(['electrical-part', 'mechanical-part']);
     expect(collections()).toEqual([
       'Collect Electrical part from input',
@@ -650,6 +667,11 @@ describe('Factory controls', () => {
         root.style.width = `${width}px`;
         root.style.height = '800px';
         const material = root.querySelector<HTMLSelectElement>('#factory-item')!;
+        const power = root.querySelector('.power-controls')!;
+        expect(power.querySelector('button')?.textContent).toContain('Disable machine');
+        expect(
+          power.closest('.machine-summary')?.nextElementSibling?.matches('.local-buffers'),
+        ).toBe(true);
         material.focus();
 
         const geometry = () => [
@@ -676,6 +698,9 @@ describe('Factory controls', () => {
           publish(job, false);
           await fixture.whenStable();
           expect(geometry()).toEqual(baseline);
+          expect(
+            root.querySelector<HTMLProgressElement>('.machine-work progress')!.value,
+          ).toBeCloseTo(1 - 1.9 / (kind === 'extractor' ? 2 : 8));
           expect(getComputedStyle(root.querySelector('[data-machine-work]')!).visibility).toBe(
             'visible',
           );
@@ -688,6 +713,7 @@ describe('Factory controls', () => {
           publish({ ...job, remaining: 0, outputCommitted: kind === 'recycler' }, true, true);
           await fixture.whenStable();
           expect(geometry()).toEqual(baseline);
+          expect(root.querySelector<HTMLProgressElement>('.machine-work progress')!.value).toBe(1);
           expect(document.activeElement).toBe(material);
         }
         expect((await axe.run(root)).violations).toEqual([]);

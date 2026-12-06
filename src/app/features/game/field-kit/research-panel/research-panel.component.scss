@@ -65,18 +65,24 @@
   padding: 0;
   border: 0;
 }
-.technology h5 {
+.technology h4 {
   margin: 0 0 8px;
   font-size: 1.05rem;
 }
-.technology > p {
-  min-height: 3em;
+.technology-status {
+  min-height: 2.5em;
 }
 .technology > button {
   min-height: 44px;
 }
 .research-costs {
-  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+.research-costs li {
+  padding: 4px;
 }
 .research-costs span {
   display: block;
@@ -116,6 +122,10 @@
   white-space: nowrap;
 }
 @container (width < 700px) {
+  :host {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
   .research-layout {
     height: auto;
     grid-template-rows: auto auto;
@@ -125,7 +135,7 @@
   }
   app-technology-tree {
     // Leave room for wrapped tools and a useful graph viewport on narrow panes.
-    height: max(480px, 60dvh);
+    height: max(300px, 52dvh);
   }
   .research-sidebar {
     grid-template-rows: auto auto;
@@ -133,16 +143,18 @@
     padding-inline-start: 0;
   }
   .technology-details {
-    max-height: 380px;
     border-left: 0;
     padding: 12px 8px;
     border-top: 1px solid var(--sw-line);
   }
   .research-queue {
-    max-height: 220px;
+    overflow: visible;
   }
 }
 @media (max-height: 480px) and (min-width: 851px) {
+  :host {
+    overflow: auto;
+  }
   .research-layout {
     height: auto;
     grid-template-rows: auto auto;

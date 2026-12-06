@@ -1,0 +1,30 @@
+<button
+  type="button"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  [attr.aria-label]="label()"
+  [attr.aria-description]="text()"
+  [attr.aria-expanded]="open()"
+  [attr.data-help-open]="open() ? '' : null"
+  (mouseenter)="enter()"
+  (mouseleave)="leave()"
+  (focus)="focus(true)"
+  (blur)="focus(false)"
+  (click)="toggle()"
+  (keydown.escape)="dismiss($event)"
+>
+  <span aria-hidden="true">?</span>
+</button>
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayViewportMargin]="8"
+  (overlayOutsideClick)="dismiss()"
+  (detach)="dismiss()"
+>
+  <div class="hint sw-ui" role="tooltip" (mouseenter)="enter()" (mouseleave)="leave()">
+    {{ text() }}
+  </div>
+</ng-template>

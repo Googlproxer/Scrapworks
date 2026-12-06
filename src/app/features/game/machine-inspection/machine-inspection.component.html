@@ -9,51 +9,140 @@
 </header>
 <div class="inspection-content">
   @if (selected(); as entity) {
-    @if (entity.machine?.utility) {
-      <app-utility-inspection />
-    }
     @if (entity.machine; as machine) {
-      <p class="machine-summary">
-        <strong>{{ name(entity.building!.buildingId) }}</strong>
-        <span>{{ machine.status }}</span>
-        <span>{{ seconds(machine.allocated) }}/{{ seconds(machine.requested) }} W</span>
-      </p>
-      <button type="button" (click)="configure(!machine.enabled, machine.recipe)">
-        {{ machine.enabled ? 'Disable machine' : 'Enable machine' }}
-      </button>
+      <div class="machine-summary">
+        <span class="machine-state" [attr.data-status]="machine.status">{{
+          machineStatus[machine.status]
+        }}</span>
+        <div class="power-controls">
+          <span class="power-readout">
+            <span class="power-label">Power</span>
+            {{ seconds(machine.allocated) }}/{{ seconds(machine.requested) }} W
+          </span>
+          <button type="button" (click)="configure(!machine.enabled, machine.recipe)">
+            {{ machine.enabled ? 'Disable machine' : 'Enable machine' }}
+          </button>
+        </div>
+      </div>
+      @if (machine.input.slots.length || machine.output.slots.length) {
+        <section class="local-buffers" aria-labelledby="machine-buffers-title">
+          <h3 id="machine-buffers-title">Local buffers</h3>
+          <div
+            class="buffer-grid"
+            [class.single-buffer]="!machine.input.slots.length || !machine.output.slots.length"
+          >
+            @if (machine.input.slots.length) {
+              <section aria-labelledby="machine-input-title">
+                <h4 id="machine-input-title">Input · {{ machine.input.slots.length }} slots</h4>
+                <app-inventory-slots [slots]="machine.input.slots" label="Machine input slots" />
+              </section>
+            }
+            @if (machine.output.slots.length) {
+              <section aria-labelledby="machine-output-title">
+                <h4 id="machine-output-title">Output · {{ machine.output.slots.length }} slots</h4>
+                <app-inventory-slots [slots]="machine.output.slots" label="Machine output slots" />
+                <button
+                  type="button"
+                  [disabled]="!hasOutput()"
+                  (click)="send({ type: 'factory-collect-output', target: entity.id })"
+                >
+                  Collect all output
+                </button>
+              </section>
+            }
+          </div>
+        </section>
+      }
+      @if (workExamples().length) {
+        <div class="machine-work">
+          <progress
+            max="1"
+            [value]="workProgress()"
+            aria-label="Current cycle progress"
+            [style.visibility]="machine.job ? 'visible' : 'hidden'"
+            [attr.aria-hidden]="!machine.job"
+          ></progress>
+          <ng-template #workText let-job>
+            Committed ingredients: {{ materials(job.inputs) }}. Pending result:
+            {{ materials(job.outputs) }}.
+          </ng-template>
+          <div class="stable-summary">
+            @for (example of workExamples(); track $index) {
+              <p class="layout-reservation" aria-hidden="true">
+                <ng-container
+                  [ngTemplateOutlet]="workText"
+                  [ngTemplateOutletContext]="{ $implicit: example }"
+                />
+              </p>
+            }
+            <p
+              data-machine-work
+              [style.visibility]="machine.job ? 'visible' : 'hidden'"
+              [attr.aria-hidden]="!machine.job"
+            >
+              <ng-container
+                [ngTemplateOutlet]="workText"
+                [ngTemplateOutletContext]="{ $implicit: machine.job ?? emptyWork }"
+              />
+            </p>
+          </div>
+        </div>
+      }
+      @if (labResearch(); as research) {
+        <p>{{ research.name }}</p>
+        <progress
+          [value]="research.work"
+          [max]="research.total"
+          aria-label="Shared laboratory research progress"
+        ></progress>
+      }
+      @if (eligibleRecipes().length) {
+        <section class="fabrication-recipes" aria-labelledby="fabrication-title">
+          <div class="recipe-toolbar">
+            <h3 id="fabrication-title" #recipeHeading tabindex="-1">Fabrication recipe</h3>
+            @if (machine.recipe) {
+              <button
+                type="button"
+                [attr.aria-expanded]="recipePickerOpen()"
+                aria-controls="fabrication-recipe-options"
+                (click)="recipePickerOpen.set(!recipePickerOpen())"
+              >
+                {{ recipePickerOpen() ? 'Close recipe choices' : 'Change recipe' }}
+              </button>
+            }
+          </div>
+          @if (!recipePickerOpen() && selectedRecipe(); as recipe) {
+            <app-recipe-preview
+              [recipe]="recipe"
+              [stock]="inputStock()"
+              stockLabel="in input buffer"
+              [duration]="recipe.seconds + ' s at full power'"
+            />
+          }
+          <div id="fabrication-recipe-options" [hidden]="!recipePickerOpen()">
+            @if (machine.job) {
+              <p>Finish the current cycle to change recipes.</p>
+            }
+            <app-recipe-browser
+              label="Fabrication recipes"
+              [recipes]="eligibleRecipes()"
+              [selected]="machine.recipe ?? ''"
+              [disabled]="!!machine.job"
+              [showCategories]="false"
+              (choose)="chooseRecipe($event)"
+            />
+          </div>
+        </section>
+      }
+      @if (entity.machine?.utility) {
+        <app-utility-inspection />
+      }
       <div class="stable-summary machine-advice">
         @for (text of adviceExamples; track text) {
           <p class="layout-reservation" aria-hidden="true">{{ text }}</p>
         }
         <p data-machine-advice>{{ nextAction() }}</p>
       </div>
-      <ng-template #workText let-job>
-        Work: <span class="work-time">{{ seconds(job.remaining) }}</span> s remaining at full power.
-        Committed ingredients: {{ materials(job.inputs) }}. Pending result:
-        {{ materials(job.outputs) }}.
-      </ng-template>
-      @if (workExamples().length) {
-        <div class="stable-summary machine-work">
-          @for (example of workExamples(); track $index) {
-            <p class="layout-reservation" aria-hidden="true">
-              <ng-container
-                [ngTemplateOutlet]="workText"
-                [ngTemplateOutletContext]="{ $implicit: example }"
-              />
-            </p>
-          }
-          <p
-            data-machine-work
-            [style.visibility]="machine.job ? 'visible' : 'hidden'"
-            [attr.aria-hidden]="!machine.job"
-          >
-            <ng-container
-              [ngTemplateOutlet]="workText"
-              [ngTemplateOutletContext]="{ $implicit: machine.job ?? emptyWork }"
-            />
-          </p>
-        </div>
-      }
       @if (entity.building!.buildingId === 'recycler') {
         <p>
           Eight scrap per batch. Random plates/wire with scrap remainder; both refined materials
@@ -66,48 +155,7 @@
           Inputs: four slots. Queue edits retain technology progress.
         </p>
       }
-      @if (eligibleRecipes().length) {
-        <label for="factory-recipe">Fabrication recipe</label
-        ><span class="sw-select"
-          ><select id="factory-recipe" [formField]="fields.recipe">
-            <option value="">Select recipe</option>
-            @for (r of eligibleRecipes(); track r.id) {
-              <option [value]="r.id">{{ r.name }} · {{ materials(r.inputs) }}</option>
-            }
-          </select></span
-        >
-        <button
-          type="button"
-          [disabled]="!model().recipe || !!machine.job"
-          (click)="configure(machine.enabled, model().recipe)"
-        >
-          Set recipe
-        </button>
-        <p>
-          Active recipe: {{ machine.recipe ? recipeName(machine.recipe) : 'None' }}.
-          {{ entity.building!.buildingId === 'basic-fabricator' ? 'One' : 'Two' }} distinct input
-          {{ entity.building!.buildingId === 'basic-fabricator' ? 'type' : 'types' }} per recipe;
-          the four buffer slots store stacks. Changing recipes waits until the current operation
-          finishes; existing stock stays collectable.
-        </p>
-      }
-      <h3>Local buffers</h3>
-      <div class="buffer-grid">
-        <section aria-labelledby="machine-input-title">
-          <h4 id="machine-input-title">Input · {{ machine.input.slots.length }} slots</h4>
-          <app-inventory-slots [slots]="machine.input.slots" label="Machine input slots" />
-          @if (!machine.input.slots.length) {
-            <p>No input buffer.</p>
-          }
-        </section>
-        <section aria-labelledby="machine-output-title">
-          <h4 id="machine-output-title">Output · {{ machine.output.slots.length }} slots</h4>
-          <app-inventory-slots [slots]="machine.output.slots" label="Machine output slots" />
-          @if (!machine.output.slots.length) {
-            <p>No output buffer.</p>
-          }
-        </section>
-      </div>
+
       <label for="factory-item">Material</label
       ><span class="sw-select"
         ><select id="factory-item" [formField]="fields.item">
@@ -120,18 +168,45 @@
           }
         </select></span
       >
-      <label>Transfer quantity <input type="number" [formField]="fields.count" /></label>
+      <label for="transfer-max-target">Apply Max to</label>
+      <span class="sw-select">
+        <select
+          id="transfer-max-target"
+          #maxTarget
+          [value]="maxFor()"
+          (change)="maxFor.set(maxTarget.value)"
+        >
+          <option value="load">Load {{ name(model().item) || 'input' }}</option>
+          @for (bufferName of ['input', 'output']; track bufferName) {
+            @for (
+              item of bufferName === 'input' ? bufferItems().input : bufferItems().output;
+              track 'material:' + item
+            ) {
+              <option [value]="bufferName + ':' + item">
+                Collect {{ name(item) }} from {{ bufferName }}
+              </option>
+            }
+          }
+        </select>
+      </span>
+      <app-quantity-control
+        fieldId="factory-count"
+        label="Transfer quantity"
+        [limit]="requestLimit"
+        [maximum]="selectedMaximum()"
+        maxLabel="Maximum transferable for this selection"
+        [(value)]="count"
+        (validChange)="quantityValid.set($event)"
+      />
+      <p class="transfer-limit">
+        @if (selectedMaximum(); as maximum) {
+          {{ maximum }} transferable for this selection.
+        } @else {
+          No transferable stock or destination space for this selection.
+        }
+      </p>
       <div class="transfer-controls">
         <div>
-          @if (machine.output.slots.length) {
-            <button
-              type="button"
-              [disabled]="!hasOutput()"
-              (click)="send({ type: 'factory-collect-output', target: entity.id })"
-            >
-              Collect all output
-            </button>
-          }
           <button type="button" [disabled]="!canLoadInput()" (click)="transfer('input', 'load')">
             Load input from bag
           </button>
@@ -144,8 +219,8 @@
                 type="button"
                 [disabled]="
                   !hasValidTransferQuantity() ||
-                  stock(bufferName === 'input' ? machine.input.slots : machine.output.slots, item) <
-                    model().count
+                  transferMaximum(bufferName === 'input' ? 'input' : 'output', 'unload', item) <
+                    count()
                 "
                 (click)="transfer(bufferName === 'input' ? 'input' : 'output', 'unload', item)"
               >
@@ -155,9 +230,6 @@
           }
         </div>
         <div class="layout-reservation" aria-hidden="true">
-          @if (machine.output.slots.length) {
-            <button type="button" disabled>Collect all output</button>
-          }
           <button type="button" disabled>Load input from bag</button>
           @for (bufferName of ['input', 'output']; track bufferName) {
             @for (
@@ -172,10 +244,10 @@
         </div>
       </div>
       <h3 id="factory-wiring">Wired power</h3>
-      <p>
-        Assign Power connection to the toolbar, press B, then click two machines to connect. Click
-        the first cell again to cancel without spending a connector.
-      </p>
+      <app-help-hint
+        label="Wired power help"
+        text="Assign a power connection from the bag. In build mode, select two machine power terminals. Select the first terminal again to cancel."
+      />
       @for (c of world()?.factory?.connections ?? []; track c.id) {
         @if (c.from === entity.id || c.to === entity.id) {
           <p>

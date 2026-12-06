@@ -9,10 +9,20 @@
     <p class="stable-status" data-fluid-buffer>
       Water {{ seconds(water().volume) }}/{{ seconds(water().capacity) }} L · quality
       {{ seconds(water().quality) }}% · sources {{ water().sources }}. Charge
-      {{ seconds(utility.charge / 1000) }} kJ · Coal {{ utility.phase }}, transition
-      {{ seconds(utility.transition) }} s · Fuel remaining
+      {{ seconds(utility.charge / 1000) }} kJ · Coal {{ utility.phase }} · Fuel remaining
       {{ seconds(utility.fuelEnergy / 1000) }} kJ · Output {{ seconds(utility.generated) }} W.
     </p>
+    @if (entity.building!.buildingId === 'coal-generator') {
+      <div class="coal-transition">
+        @if (coalTransition(); as transition) {
+          <progress
+            [value]="transition.value"
+            [max]="transition.max"
+            [attr.aria-label]="transition.label"
+          ></progress>
+        }
+      </div>
+    }
     @if (water().capacity) {
       <p class="stable-status" data-hydraulic-status>{{ hydraulicStatus() }}</p>
     }

@@ -1,0 +1,38 @@
+@if (showCategories()) {
+  <div class="categories" role="group" aria-label="Recipe categories">
+    @for (entry of categories; track entry) {
+      <button
+        type="button"
+        [attr.aria-pressed]="category() === entry"
+        (click)="category.set(entry)"
+      >
+        {{ entry }}
+      </button>
+    }
+  </div>
+}
+<ul class="recipes" [attr.aria-label]="label()">
+  @let research = ledgers();
+  @for (recipe of visible(); track recipe.id) {
+    @let locked = research && !research[recipe.technology]?.unlocked;
+    <li>
+      <button
+        type="button"
+        [attr.data-recipe]="recipe.id"
+        [attr.aria-pressed]="recipe.id === selected()"
+        [attr.aria-description]="locked ? 'Research required' : null"
+        [disabled]="disabled()"
+        [class.locked]="locked"
+        (click)="choose.emit(recipe.id)"
+      >
+        <app-item-sprite [item]="recipe.outputs[0]?.item ?? 'mini-fabricator'" [size]="36" />
+        <span>{{ recipe.name }}</span>
+        @if (locked) {
+          <small>Locked</small>
+        }
+      </button>
+    </li>
+  } @empty {
+    <li>No recipes in this category.</li>
+  }
+</ul>

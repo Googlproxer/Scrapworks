@@ -46,6 +46,18 @@ svg {
   stroke-width: 2;
   fill: none;
 }
+.edge-crossing {
+  fill: none;
+  stroke: var(--sw-navy);
+  stroke-width: 6;
+}
+.edge-highlight {
+  stroke: var(--sw-highlight);
+  stroke-width: 3;
+}
+.edge-dimmed {
+  opacity: 0.4;
+}
 marker path {
   fill: var(--sw-line);
 }
@@ -71,11 +83,15 @@ marker path {
   outline-offset: 5px;
   z-index: 1;
 }
+.tech-node:is(.researched, .locked, .researching) {
+  background: var(--tech-surface);
+  border: 2px solid var(--tech-edge);
+  --sw-button-face: none;
+  color: #fff3df;
+}
 .tech-node.researched {
-  background: var(--sw-steel);
-  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
-  color: var(--sw-highlight);
-  box-shadow: inset 0 -5px var(--sw-leaf);
+  --tech-surface: #2b583a;
+  --tech-edge: #89c488;
 }
 .tech-node.available {
   background: var(--sw-cream);
@@ -83,9 +99,25 @@ marker path {
   color: var(--sw-navy);
 }
 .tech-node.locked {
-  background: var(--sw-steel);
-  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
-  color: var(--sw-muted);
+  --tech-surface: #73323c;
+  --tech-edge: #d8898b;
+}
+.tech-node.researching {
+  --tech-surface: #245568;
+  --tech-edge: #7ec2ca;
+}
+.tech-node.researching progress {
+  position: absolute;
+  inset-inline: 10px;
+  inset-block-end: 1px;
+  inline-size: calc(100% - 20px);
+  block-size: 5px;
+}
+.tech-node.unrelated:not(:focus-visible, :hover) {
+  filter: saturate(0.65) brightness(0.86);
+}
+.tech-node.frontier {
+  box-shadow: inset 0 -5px var(--sw-coral);
 }
 .tree-legend .researched {
   color: #8be6ae;
@@ -95,6 +127,9 @@ marker path {
 }
 .tree-legend .locked {
   color: #ffb0b0;
+}
+.tree-legend .researching {
+  color: #a6dce0;
 }
 .tech-state {
   font-size: 0.8rem;

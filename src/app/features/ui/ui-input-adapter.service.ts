@@ -113,8 +113,12 @@ export class UiInputAdapterService {
     const focus = (event: FocusEvent) => {
       if (this.runtime.inspectorActive()) return;
       const target = event.target as HTMLElement | null;
-      if (target && (page.contains(target) || this.ui.activeElement?.contains(target)))
-        this.runtime.setUiFocused(target.tagName !== 'CANVAS');
+      if (!target || (!page.contains(target) && !this.ui.activeElement?.contains(target))) return;
+      if (target.tagName === 'CANVAS' && this.runtime.fieldKitOpen()) {
+        page.querySelector<HTMLElement>('[data-kit-heading]')?.focus();
+        return;
+      }
+      this.runtime.setUiFocused(target.tagName !== 'CANVAS');
     };
 
     attachment.add(
@@ -174,17 +178,24 @@ export class UiInputAdapterService {
       return;
     }
     if (frame.context !== 'ui') return;
+    const root = this.ui.activeElement ?? this.page;
+    const active = root?.ownerDocument.activeElement as HTMLElement | null | undefined;
     if (pressed('cancel')) {
+      const cancelAssignment =
+        !this.ui.activeElement && this.runtime.fieldKitOpen()
+          ? root?.querySelector<HTMLButtonElement>('[data-assignment-cancel]:enabled')
+          : null;
       if (this.runtime.workExitWarning()) this.runtime.resolveWorkExit(false);
+      else if (active?.hasAttribute('data-help-open'))
+        active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      else if (cancelAssignment) cancelAssignment.click();
       else if (!this.ui.closeTopDialog() && this.runtime.currentSceneKey() === 'Game') {
         if (this.runtime.fieldKitOpen()) this.runtime.toggleFieldKit();
         else this.runtime.focusViewport();
       }
       return;
     }
-    const root = this.ui.activeElement ?? this.page;
     if (!root) return;
-    const active = root.ownerDocument.activeElement as HTMLElement | null;
     if (active?.closest('[data-winding]')) return;
     if (pressed('submit')) {
       if (
@@ -245,7 +256,7 @@ export class UiInputAdapterService {
         return;
       }
     }
-    this.moveSpatially(root, active, direction);
+    this.moveSpatially(root, active ?? null, direction);
   }
 
   private available(element: HTMLElement): boolean {

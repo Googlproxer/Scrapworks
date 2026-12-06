@@ -8,6 +8,7 @@ import type {
   PlacementPort,
   WorldSelection,
   WorldSessionBridge,
+  WorldGuidance,
 } from '@contracts/game-client';
 import type { BindingProfile } from '@contracts/input';
 import type { GameState, SceneKey } from '@contracts/game-state';
@@ -26,6 +27,7 @@ export interface GameClientOptions {
   readonly session: WorldSessionBridge;
   readonly actions: ActionFrameSink;
   readonly placement?: PlacementPort;
+  readonly guidance?: () => WorldGuidance | null;
   readonly bindings?: BindingProfile;
   readonly developerFixture?: boolean;
   readonly debugDrawSettings?: DebugDrawSettings;

@@ -10,7 +10,10 @@ import {
   effect,
   untracked,
   viewChild,
+  DestroyRef,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { timer, Subscription } from 'rxjs';
 import { FIELD_MANUAL, guideStep } from './opening-guide';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 
@@ -26,8 +29,11 @@ import { defaultProfile } from '@contracts/input';
 import { MaterialPlanComponent } from './material-plan/material-plan.component';
 import { catalogueFor, materialPlan, type OpeningDestination } from './opening-plan';
 import { activeResearchStatus } from './research-status';
-import { ITEM_NAMES, personalWorkSeconds } from '@content/opening';
+import { ITEM_NAMES, OPENING_SETTINGS, personalWorkSeconds } from '@content/opening';
 import { minifabStatus } from '../../ui/opening-labels';
+import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
+import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolbar.component';
+import { HelpHint } from '@app/shared/help-hint/help-hint';
 
 @Component({
   imports: [
@@ -38,7 +44,11 @@ import { minifabStatus } from '../../ui/opening-labels';
     FactoryPanelComponent,
     MaterialPlanComponent,
     CdkTrapFocus,
+    PlaceableToolbarComponent,
+    NgTemplateOutlet,
+    HelpHint,
   ],
+  providers: [InventoryAssignments],
   selector: 'app-field-kit',
   styleUrl: './field-kit.component.scss',
   templateUrl: './field-kit.component.html',
@@ -49,9 +59,12 @@ export class FieldKitComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly labels = inject(BindingLabels);
+  private readonly assignments = inject(InventoryAssignments);
   private readonly researchPanel = viewChild(ResearchPanelComponent);
   private readonly handcraftPanel = viewChild(HandcraftPanelComponent);
   private readonly miniFabPanel = viewChild(MiniFabPanelComponent);
+  private readonly toolbar = viewChild(PlaceableToolbarComponent);
+  private outline?: Subscription;
   private targeting = false;
   public readonly opening = computed(() => this.runtime.world()?.opening);
   public readonly miniFabAvailable = computed(() => !!this.opening()?.state.minifab.owned);
@@ -75,6 +88,22 @@ export class FieldKitComponent {
     };
   });
   public readonly guide = computed(() => guideStep(this.runtime.world(), this.controls()));
+  public readonly salvageProgress = computed(() => {
+    const opening = this.opening();
+    const job = opening?.state.salvage;
+    if (!job) return null;
+    const seconds =
+      opening.tool === 'prybar'
+        ? OPENING_SETTINGS.prybarSalvageSeconds
+        : OPENING_SETTINGS.handSalvageSeconds;
+    return Math.max(0, 1 - job.remaining / seconds);
+  });
+  private readonly spatialCue = computed(
+    () => ({ title: this.guide().title, marker: this.guide().marker }),
+    {
+      equal: (a, b) => a.title === b.title && JSON.stringify(a.marker) === JSON.stringify(b.marker),
+    },
+  );
   public readonly researchActivity = computed(() => {
     const world = this.runtime.world();
     const opening = world?.opening;
@@ -92,10 +121,7 @@ export class FieldKitComponent {
   public readonly miniActivity = computed(() => {
     const world = this.runtime.world();
     const mini = world?.opening?.state.minifab;
-    if (
-      !mini?.owned ||
-      (!mini.request && !mini.job && !mini.output.length && mini.status === 'idle')
-    )
+    if (!mini?.owned || (!mini.request && !mini.job && !mini.output.length && !mini.input.length))
       return null;
     const recipes = catalogueFor(world).recipes;
     const job = recipes.find((recipe) => recipe.id === mini.job?.recipe);
@@ -115,7 +141,9 @@ export class FieldKitComponent {
     };
   });
   public readonly guideCollapsed = signal(false);
+  public readonly kitGuideExpanded = signal(false);
   public readonly workArea = signal<'inventory' | 'craft'>('inventory');
+  public readonly craftDetails = signal(false);
   public readonly manualCrafting = signal(false);
   public readonly manual = FIELD_MANUAL;
 
@@ -123,13 +151,48 @@ export class FieldKitComponent {
     this.guideCollapsed.update((value) => !value);
   }
 
+  public showRecipeDetails(): void {
+    this.craftDetails.set(true);
+    afterNextRender(
+      () => {
+        const root = this.element.nativeElement;
+        const recipes = root.querySelector<HTMLElement>('.recipe-list');
+        if (recipes && !recipes.getClientRects().length)
+          root.querySelector<HTMLElement>('[data-craft-heading]')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  public focusCraftArea(event: FocusEvent): void {
+    this.workArea.set('craft');
+    if (!(event.target instanceof HTMLElement)) return;
+    if (event.target.closest('.recipe-list')) this.craftDetails.set(false);
+    else if (event.target.closest('.recipe-detail')) this.craftDetails.set(true);
+  }
+
   public constructor() {
     let previousMiniFab: boolean | undefined;
+    inject(DestroyRef).onDestroy(() => this.outline?.unsubscribe());
+    effect((cleanup) => {
+      const cue = this.spatialCue();
+      if (!cue.marker || this.guideCollapsed() || this.runtime.fieldKitOpen()) return;
+      this.runtime.worldGuidance?.set(cue.marker);
+      const timeout = timer(4500).subscribe(() => this.runtime.worldGuidance?.set(null));
+      cleanup(() => {
+        timeout.unsubscribe();
+        this.runtime.worldGuidance?.set(null);
+      });
+    });
     effect(() => {
       this.runtime.restoreRevision?.();
       untracked(() => {
         this.activeTab.set('inventory');
         this.manualCrafting.set(false);
+        if (this.opening()?.state.handcraft || this.opening()?.state.minifab.request) {
+          this.workArea.set('craft');
+          this.craftDetails.set(true);
+        }
       });
     });
     afterRenderEffect(() => {
@@ -145,12 +208,19 @@ export class FieldKitComponent {
     afterRenderEffect(() => {
       const available = this.miniFabAvailable();
       if (previousMiniFab !== undefined && previousMiniFab !== available) {
-        const pane = this.element.nativeElement.querySelector<HTMLElement>('#kit-crafting-work');
-        if (pane) {
-          pane.scrollTop = 0;
-          if (pane.offsetWidth && pane.ownerDocument.activeElement === pane.ownerDocument.body)
+        untracked(() => {
+          if (this.activeTab() !== 'inventory' || this.workArea() !== 'craft') return;
+          const pane = this.element.nativeElement.querySelector<HTMLElement>('#kit-crafting-work');
+          if (!pane?.offsetWidth || pane.ownerDocument.activeElement !== pane.ownerDocument.body)
+            return;
+          this.craftDetails.set(true);
+
+          const focusHeading = () =>
             pane.querySelector<HTMLElement>('[data-craft-heading]')?.focus({ preventScroll: true });
-        }
+
+          focusHeading();
+          afterNextRender(focusHeading, { injector: this.injector });
+        });
       }
       previousMiniFab = available;
     });
@@ -173,22 +243,39 @@ export class FieldKitComponent {
       );
       if (destination.kind === 'craft') {
         this.workArea.set('craft');
-        this.manualCrafting.set(false);
+        this.craftDetails.set(true);
+        const recipe = catalogueFor(this.runtime.world()).recipes.find(
+          (entry) => entry.id === destination.id,
+        );
+        this.manualCrafting.set(!!recipe && !recipe.minifab);
       }
-      if (destination.kind === 'equipable') this.workArea.set('inventory');
+      if (destination.kind === 'inventory') {
+        this.workArea.set('inventory');
+        this.assignments.chooseItem(destination.item);
+      }
       afterNextRender(
         () => {
           const element = this.element.nativeElement;
-          if (destination.kind === 'research')
+          if (destination.kind === 'research') {
             this.researchPanel()?.selectTechnology(destination.id);
-          else if (destination.kind === 'craft') {
+            afterNextRender(
+              () => this.highlight([element.querySelector('[data-research-action]')]),
+              { injector: this.injector },
+            );
+          } else if (destination.kind === 'craft') {
             const panel = this.miniFabPanel() ?? this.handcraftPanel();
             panel?.selectRecipe(destination.id, destination.quantity);
             element.querySelector<HTMLElement>('[data-craft-heading]')?.focus();
-          } else if (destination.kind === 'equipable') {
-            const details = element.querySelector<HTMLDetailsElement>('[data-equipable]');
-            if (details) details.open = true;
-            details?.querySelector<HTMLElement>('summary')?.focus();
+            this.highlight([element.querySelector('[data-craft-action]')]);
+          } else if (destination.kind === 'inventory') {
+            const item = [...element.querySelectorAll<HTMLElement>('[data-bag-item]')].find(
+              (cell) => cell.dataset['bagItem'] === destination.item,
+            );
+            item?.focus();
+            if (destination.item !== 'prybar') this.toolbar()?.expanded.set(true);
+            const target =
+              destination.item === 'prybar' ? '[data-tool-slot]' : '[data-suggested-slot]';
+            this.highlight([item, element.querySelector(target)]);
           } else
             element
               .querySelector<HTMLElement>(
@@ -207,16 +294,31 @@ export class FieldKitComponent {
   }
 
   public actionLabel(destination: OpeningDestination): string {
-    if (destination.kind === 'research') return 'Open Research';
+    if (destination.kind === 'research') return 'Research';
     if (destination.kind === 'craft')
-      return this.miniFabAvailable() ? 'Open MiniFab' : 'Open Crafting';
-    if (destination.kind === 'equipable') return 'Open Equipable';
-    return 'Open Factory';
+      return this.miniFabAvailable() &&
+        catalogueFor(this.runtime.world()).recipes.find((recipe) => recipe.id === destination.id)
+          ?.minifab
+        ? 'MiniFab'
+        : 'Craft';
+    if (destination.kind === 'inventory')
+      return destination.item === 'prybar' ? 'Equip tool' : 'Assign item';
+    return destination.kind === 'plan' ? 'Field Manual' : 'Factory';
+  }
+
+  private highlight(targets: readonly (Element | null | undefined)[]): void {
+    this.outline?.unsubscribe();
+    for (const target of targets) target?.setAttribute('data-guide-highlight', '');
+    this.outline = timer(3500).subscribe();
+    this.outline.add(() => {
+      for (const target of targets) target?.removeAttribute('data-guide-highlight');
+    });
   }
 
   public selectTab(tab: 'inventory' | 'research' | 'factory' | 'guide'): void {
     if (tab === this.activeTab()) return;
     this.runtime.requestWorkExit(() => {
+      if (tab !== 'inventory') this.assignments.cancel();
       this.runtime.command({ type: 'handcraft-ui', visible: false });
       this.activeTab.set(tab);
       this.element.nativeElement.querySelector<HTMLButtonElement>(`#${tab}-tab`)?.focus();
@@ -235,10 +337,6 @@ export class FieldKitComponent {
           ? tabs[tabs.length - 1]
           : tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
     this.selectTab(tab);
-  }
-
-  public seconds(value: number): string {
-    return Math.max(0, value).toFixed(1);
   }
 
   public percent(fraction: number): string {
