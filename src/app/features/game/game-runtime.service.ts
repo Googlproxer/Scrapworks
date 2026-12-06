@@ -19,16 +19,17 @@ import type { InspectorState, UiKeyInput } from '@contracts/game-client';
 import type { GameState, SceneKey } from '@contracts/game-state';
 import type { ActionFrame, ButtonControl } from '@contracts/input';
 
-import type { WorldCommand } from '@contracts/world';
+import type { WorldCommand, WorldView } from '@contracts/world';
 import type { EquipmentId } from '@contracts/factory';
+import { POWER_TERMINAL_ID } from '@contracts/factory';
 import { validateFactoryPlacement } from '@simulation/factory-placement';
 import { machineAtCell, validatePowerConnection } from '@simulation/power-connection';
-import { distanceToCell } from '@core/world-grid';
+import { buildingDistance, ConstructionIndex } from '@simulation/construction';
 import { OPENING_SETTINGS } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import { environment } from '@environments/environment';
 import { assertSameAuthoredMap } from '@core/authored-map';
-import { MACHINE_FOOTPRINT } from '@content/factory';
+import { MACHINERY_SPATIAL } from '@content/machinery-spatial';
 import { TOOLBAR_SLOTS } from '@contracts/toolbar';
 import { ControlSettingsService } from '../controls/control-settings.service';
 import { GraphicsSettingsService } from '../graphics/graphics-settings.service';
@@ -82,6 +83,8 @@ export class GameRuntimeService {
   private readonly savePreview = signal<import('@contracts/world').WorldView | null>(null);
   public readonly preparingSave = computed(() => this.savePreview() !== null);
   private sessionBridge?: WorldSessionBridge;
+  private previewIndex?: ConstructionIndex;
+  private previewBuildings?: WorldView['buildings'];
   private pendingSaveFocus?: {
     readonly session: import('../../../session/game-session').GameSession;
     readonly craft: boolean;
@@ -152,11 +155,14 @@ export class GameRuntimeService {
       'invalid-cell': 'Point at a world cell.',
       'out-of-bounds': 'Choose a cell inside the world.',
       terrain: 'This terrain cannot hold a building.',
+      shoreline: 'Rotate the shoreline attachment toward lake water.',
+      'deposit-required': 'Cover one highlighted deposit with any of the extractor’s nine tiles.',
       occupied: 'This space is occupied.',
+      clearance: 'Keep the marked clearance cells free.',
       'player-overlap': 'Move clear of the machine’s collision body.',
       'out-of-reach': feedback.connection
         ? 'Move within two metres of an endpoint.'
-        : 'Bring part of the footprint within two metres.',
+        : 'Stand within two metres of any highlighted footprint tile.',
       'machine-required': 'Point at a placed machine.',
       'same-machine': 'Choose a different machine.',
       'cable-too-long': 'Power connections reach up to twelve metres.',
@@ -239,7 +245,7 @@ export class GameRuntimeService {
         !building ||
         !world ||
         !this.definition ||
-        distanceToCell(this.definition.grid, world.player.position, building.cell) >
+        buildingDistance(this.definition, world.player.position, building) >
           OPENING_SETTINGS.reach + 1e-9 ||
         this.currentSceneKey() !== 'Game' ||
         !!this.errorMessage()
@@ -423,7 +429,14 @@ export class GameRuntimeService {
           current: () => {
             const item = this.activePlaceable();
             return item
-              ? { key: item, slot: this.toolbar()?.active, footprint: MACHINE_FOOTPRINT }
+              ? {
+                  key: item,
+                  slot: this.toolbar()?.active,
+                  footprint:
+                    item === 'power-connection'
+                      ? { width: 1, depth: 1 }
+                      : MACHINERY_SPATIAL[item].footprint,
+                }
               : null;
           },
           place: (cell, rotation, anchor) => {
@@ -432,7 +445,13 @@ export class GameRuntimeService {
                 const view = this.session?.readView();
                 const target = view && machineAtCell(view.buildings, cell);
                 if (anchor && target)
-                  this.command({ type: 'factory-connect-active', from: anchor, to: target.id });
+                  this.command({
+                    type: 'factory-connect-active',
+                    from: anchor,
+                    to: target.id,
+                    fromPort: POWER_TERMINAL_ID,
+                    toPort: POWER_TERMINAL_ID,
+                  });
                 return;
               }
               this.command({
@@ -447,16 +466,35 @@ export class GameRuntimeService {
               return { valid: false, reason: 'unavailable', cells: [] };
             const equipment = this.activePlaceable();
             const view = this.session.readView();
-            if (!equipment || !(view.inventory[equipment] > 0))
-              return { valid: false, reason: 'unavailable', cells: [cell] };
-            if (equipment === 'power-connection')
+            if (!equipment) return { valid: false, reason: 'unavailable', cells: [cell] };
+            if (equipment === 'power-connection') {
+              if (!(view.inventory[equipment] > 0))
+                return { valid: false, reason: 'unavailable', cells: [cell] };
               return validatePowerConnection(
                 this.definition,
                 view,
                 anchor ?? null,
                 machineAtCell(view.buildings, cell)?.id ?? '',
               );
-            return validateFactoryPlacement(this.definition, view, equipment, cell, rotation);
+            }
+            if (
+              this.previewIndex?.definition !== this.definition ||
+              this.previewBuildings !== view.buildings
+            ) {
+              this.previewIndex = new ConstructionIndex(this.definition, view.buildings);
+              this.previewBuildings = view.buildings;
+            }
+            const site = validateFactoryPlacement(
+              this.definition,
+              view,
+              equipment,
+              cell,
+              rotation,
+              this.previewIndex,
+            );
+            return view.inventory[equipment] > 0
+              ? site
+              : { ...site, valid: false, reason: 'unavailable', invalidCells: site.cells };
           },
         },
       };
@@ -842,7 +880,7 @@ export class GameRuntimeService {
       building = world?.buildings.find((entry) => entry.id === id);
     if (!this.gameplayAllowed() || !world || !building || !this.definition) return;
     if (
-      distanceToCell(this.definition.grid, world.player.position, building.cell) >
+      buildingDistance(this.definition, world.player.position, building) >
       OPENING_SETTINGS.reach + 1e-9
     ) {
       this.interactionMessages.next('Move within two metres to inspect this machine.');

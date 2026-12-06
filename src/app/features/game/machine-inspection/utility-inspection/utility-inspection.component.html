@@ -16,6 +16,9 @@
     @if (water().capacity) {
       <p class="stable-status" data-hydraulic-status>{{ hydraulicStatus() }}</p>
     }
+    @if (ports().input.length || ports().output.length) {
+      <p>Blue arrows mark water flow. A double arrow can send or receive water.</p>
+    }
     @if (entity.building!.buildingId === 'water-treatment') {
       <p>Clean source water passes through without treatment work or electricity cost.</p>
     }

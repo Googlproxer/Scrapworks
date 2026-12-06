@@ -122,7 +122,7 @@
   position: absolute;
   inset-inline-start: 12px;
   inset-block-end: 128px;
-  max-inline-size: min(80ch, calc(100% - 24px));
+  inline-size: min(80ch, calc(100% - 24px));
   pointer-events: none;
   font-size: 0.85rem;
 }
@@ -132,6 +132,17 @@
   border: 6px solid transparent;
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
   color: var(--sw-cream);
+}
+.game-help .selection-status {
+  min-block-size: calc(1.2em + 24px);
+  line-height: 1.2;
+}
+.game-help .placement-status {
+  min-block-size: calc(2.4em + 24px);
+  line-height: 1.2;
+}
+.game-help .empty-status {
+  border-image: none;
 }
 .paused-status {
   position: absolute;

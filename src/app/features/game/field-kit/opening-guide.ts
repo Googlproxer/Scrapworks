@@ -29,7 +29,7 @@ export const GUIDE_STEPS = [
   [
     'transport',
     'Connect your production',
-    'Research Sorting and conveyors. Build extraction, conveyors and a sorter; interact with equipment to connect facing neighbouring ports. Route plates, wire and returned scrap separately. Transport needs no power; a blocked destination keeps its items.',
+    'Research Sorting and conveyors to build belts and sorters. Aim each new belt’s output arrow. A feeding belt forms a corner automatically. Assign sorter filters for plates, wire and returned scrap. Transport needs no power.',
   ],
   [
     'water',
@@ -87,7 +87,7 @@ export const FIELD_MANUAL = [
   },
   {
     title: 'Machine and transport recovery',
-    text: 'Interact with a machine within two metres to open its controls; Factory shows global statistics. Missing input: load the selected recipe’s materials. No power: connect a generator and check supply/demand. Blocked: collect output or make room downstream. Disabled: enable the machine. Idle: choose a researched recipe supported by its input count. Depleted: use another deposit. Facing adjacent ports are required for materials/water. Sorter filters are strict: matched stock waits for its own destination while other routes continue within their capacity. Dismantling returns solid value and unconsumed infrastructure water to its sources.',
+    text: 'Interact with a machine within two metres to open its controls; Factory shows global statistics. Missing input: load the selected recipe’s materials. No power: connect a generator and check supply/demand. Blocked: collect output or make room downstream. Disabled: enable the machine. Idle: choose a researched recipe supported by its input count. Depleted: use another deposit. Facing adjacent ports are required for materials/water. Sorters try matching item filters first, then Any exits for unmatched items or overflow. Dismantling returns solid value and unconsumed infrastructure water to its sources.',
   },
   {
     title: 'Water, weather and peaceful restoration',

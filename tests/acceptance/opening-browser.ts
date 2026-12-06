@@ -40,6 +40,10 @@ const resumeTransport =
   process.argv
     .find((arg) => arg.startsWith('--resume-transport='))
     ?.slice('--resume-transport='.length) ?? resumeRestoration;
+const resumeFactory = process.argv
+  .find((arg) => arg.startsWith('--resume-factory='))
+  ?.slice('--resume-factory='.length);
+const resumeSave = resumeTransport ?? resumeFactory;
 const restorationDirect = process.argv.includes('--restoration-direct');
 const restorationView = process.argv.includes('--restoration-view');
 assert(
@@ -49,7 +53,8 @@ assert(
 const restorationMode =
   process.argv.includes('--restoration') || !!resumeRestoration || restorationDirect;
 const transportMode = process.argv.includes('--transport') || !!resumeTransport || restorationMode;
-const factoryMode = process.argv.includes('--factory') || transportMode || restorationMode;
+const factoryMode =
+  process.argv.includes('--factory') || transportMode || restorationMode || !!resumeFactory;
 assert(
   !process.env['CI'] && !process.env['GITHUB_ACTIONS'],
   'Full gameplay playthroughs are local/manual only and must not run in CI.',
@@ -61,13 +66,15 @@ const output = path.join(
     ? 'tmp/transport-browser-resume'
     : transportMode
       ? 'tmp/transport-browser'
-      : factoryMode
-        ? 'tmp/factory-browser'
-        : relaxed
-          ? 'tmp/opening-browser-relaxed'
-          : virtualTime
-            ? 'tmp/opening-browser/virtual-time'
-            : 'tmp/opening-browser',
+      : resumeFactory
+        ? 'tmp/factory-browser-resume'
+        : factoryMode
+          ? 'tmp/factory-browser'
+          : relaxed
+            ? 'tmp/opening-browser-relaxed'
+            : virtualTime
+              ? 'tmp/opening-browser/virtual-time'
+              : 'tmp/opening-browser',
   ...(firefoxMode ? ['firefox'] : []),
 );
 await fs.mkdir(output, { recursive: true });
@@ -118,9 +125,9 @@ let virtualAdvanceMs = 0;
 let lastProbe: Probe | null = null;
 try {
   await page.goto(`http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}/`);
-  if (resumeTransport) {
+  if (resumeSave) {
     const source = await readJson<SaveSnapshot | { runId: string; world: SaveSnapshot['world'] }>(
-      path.resolve(root, resumeTransport),
+      path.resolve(root, resumeSave),
     );
     const save: SaveSnapshot =
       'schema' in source && source.schema === 2
@@ -135,7 +142,7 @@ try {
     await page.reload();
   }
   const play = page.getByRole('button', {
-    name: resumeTransport ? 'Continue' : 'New Game',
+    name: resumeSave ? 'Continue' : 'New Game',
     exact: true,
   });
   await play.waitFor({ state: 'visible' });
@@ -273,11 +280,11 @@ try {
   };
   await until((probe) => probe.tick > 0, 'first completed tick');
   const initial = await read();
-  if (!resumeTransport) {
+  if (!resumeSave) {
     assert(initial.opening.bag.slots.every((slot) => slot === null));
     assert.equal(initial.opening.tool, null);
     assert.deepEqual(initial.opening.ledgers, {});
-  } else
+  } else if (resumeTransport)
     assert(
       resumeRestoration || initial.opening.ledgers['sorting-logistics']?.unlocked,
       'Transport resume requires an already-earned logistics unlock',
@@ -347,12 +354,17 @@ try {
       Math.abs(box.x + box.width / 2 - 640) < 2 && Math.abs(box.y + box.height / 2 - 450) < 2,
       'Kit must be centred in viewport',
     );
-    assert(box.height <= 700);
+    assert(
+      box.height <= 840 && box.y >= 12 && box.y + box.height <= 900 - 12,
+      'Kit stays within its desktop size and viewport margins',
+    );
     assert.equal(await kit.getByRole('heading', { name: 'Gathering', exact: true }).count(), 0);
     await page.screenshot({ path: path.join(output, 'field-kit-tabbed.png'), fullPage: true });
     await page.getByRole('tab', { name: 'Research', exact: true }).click();
     assert.deepEqual(await kit.boundingBox(), box, 'Tab switch must retain kit geometry');
     await page.screenshot({ path: path.join(output, 'field-kit-research.png'), fullPage: true });
+    await kit.getByRole('button', { name: 'Close', exact: true }).click();
+    await kit.waitFor({ state: 'hidden' });
     const beforePause = await workerVersion(worker);
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await nextWorkerReply(worker, beforePause, 30000, false);
@@ -361,7 +373,6 @@ try {
     await page.evaluate(() => window.testEvents.frames(12));
     assert.equal((await read()).tick, paused);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
     await fs.writeFile(
       path.join(output, 'ui.json'),
       JSON.stringify(
@@ -378,7 +389,65 @@ try {
       ),
     );
   };
-  if (resumeTransport) {
+  const research = async (name: string, id: string) => {
+    await page.getByRole('tab', { name: 'Research', exact: true }).click();
+    // Optional reference itinerary includes reading/decision time, never a gameplay wait.
+    if (relaxed) await page.waitForTimeout(40000);
+    await page.locator(`[data-technology="${id}"]`).click();
+    await page.getByRole('button', { name: `Queue ${name}`, exact: true }).click();
+    const enable = page.getByRole('button', { name: 'Enable field research', exact: true });
+    if (await enable.count()) await enable.click();
+    await until((probe) => !!probe.opening.ledgers[id]?.unlocked, name);
+    await mark(name);
+  };
+  const craft = async (recipe: string, count: number) => {
+    await page.getByRole('tab', { name: 'Inventory & Crafting', exact: true }).click();
+    if (relaxed) await page.waitForTimeout(40000);
+    const crafting = page.getByRole('button', { name: 'Crafting', exact: true });
+    if (await crafting.isVisible()) await crafting.click();
+    if ((await read()).opening.state.minifab.owned) {
+      await page.getByLabel('MiniFab recipe', { exact: true }).selectOption(recipe);
+      await page.getByLabel('MiniFab batch size', { exact: true }).selectOption(String(count));
+      await page
+        .getByRole('button', { name: `Request ${count} from MiniFab`, exact: true })
+        .click();
+      await until((probe) => !!probe.opening.state.minifab.request, `start MiniFab ${recipe}`);
+      await until((probe) => !probe.opening.state.minifab.request, `finish MiniFab ${recipe}`);
+      return;
+    }
+    await page.getByLabel('Recipe', { exact: true }).selectOption(recipe);
+    await page.getByLabel('Batch size', { exact: true }).selectOption(String(count));
+    await page.getByRole('button', { name: `Handcraft ${count}`, exact: true }).click();
+    await until((probe) => !!probe.opening.state.handcraft, `start ${recipe}`, 5000);
+    await until((probe) => !probe.opening.state.handcraft, `finish ${recipe}`);
+    if (recipe === 'base-minifab')
+      await page.getByRole('heading', { name: 'Mini Fabricator', exact: true }).waitFor();
+    else await page.getByText('No handcraft in progress', { exact: true }).waitFor();
+  };
+  if (resumeFactory) {
+    await page.addScriptTag({ path: path.join(root, 'node_modules/axe-core/axe.min.js') });
+    const checkpoint = await until(
+      (p) => !!p.opening?.state.minifab.owned,
+      'continue earned opening',
+    );
+    assert.equal(
+      checkpoint.buildings?.length ?? 0,
+      0,
+      'Factory resume starts from an earned opening checkpoint',
+    );
+    await checkFactoryRoute({
+      page,
+      read,
+      until,
+      craft,
+      research,
+      root,
+      output,
+      resumeFactory: true,
+      transport: transportMode,
+      restoration: restorationMode,
+    });
+  } else if (resumeTransport) {
     await page.addScriptTag({ path: path.join(root, 'node_modules/axe-core/axe.min.js') });
     await until((probe) => !!probe.opening && !!probe.buildings?.length, 'continue earned M6 save');
     if (restorationView) {
@@ -417,15 +486,6 @@ try {
         }),
       );
     } else {
-      const craft = async (recipe: string, count: number) => {
-        await page.getByRole('tab', { name: 'Inventory & Crafting', exact: true }).click();
-        await page.getByLabel('Recipe', { exact: true }).selectOption(recipe);
-        await page.getByLabel('Batch size', { exact: true }).selectOption(String(count));
-        await page.getByRole('button', { name: `Handcraft ${count}`, exact: true }).click();
-        await until((p) => !!p.opening.state.handcraft, `start ${recipe}`, 5000);
-        await until((p) => !p.opening.state.handcraft, `finish ${recipe}`);
-        await page.getByText('No handcraft in progress', { exact: true }).waitFor();
-      };
       await checkFactoryRoute({
         page,
         read,
@@ -556,27 +616,6 @@ try {
       })),
     );
     assert.deepEqual(accessibility, []);
-    const research = async (name: string, id: string) => {
-      await page.getByRole('tab', { name: 'Research', exact: true }).click();
-      // Optional reference itinerary includes reading/decision time, never a gameplay wait.
-      if (relaxed) await page.waitForTimeout(40000);
-      await page.locator(`[data-technology="${id}"]`).click();
-      await page.getByRole('button', { name: `Queue ${name}`, exact: true }).click();
-      const enable = page.getByRole('button', { name: 'Enable field research', exact: true });
-      if (await enable.count()) await enable.click();
-      await until((probe) => !!probe.opening.ledgers[id]?.unlocked, name);
-      await mark(name);
-    };
-    const craft = async (recipe: string, count: number) => {
-      await page.getByRole('tab', { name: 'Inventory & Crafting', exact: true }).click();
-      if (relaxed) await page.waitForTimeout(40000);
-      await page.getByLabel('Recipe', { exact: true }).selectOption(recipe);
-      await page.getByLabel('Batch size', { exact: true }).selectOption(String(count));
-      await page.getByRole('button', { name: `Handcraft ${count}`, exact: true }).click();
-      await until((probe) => !!probe.opening.state.handcraft, `start ${recipe}`, 5000);
-      await until((probe) => !probe.opening.state.handcraft, `finish ${recipe}`);
-      await page.getByText('No handcraft in progress', { exact: true }).waitFor();
-    };
     await research('Improvised tools', 'improvised-tools');
     await craft('scrap-prybar', 1);
     assert.equal((await read()).opening.tool, 'prybar');
@@ -600,6 +639,38 @@ try {
     await craft('mechanical-part', 1);
     await craft('electrical-part', 1);
     await craft('electrical-part', 1);
+    // Confirm intentional exit offers both paths and cancellation refunds only unfinished work.
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator('canvas').focus();
+    await page.keyboard.press('KeyG');
+    await until((probe) => amount(probe, 'scrap') >= 6, 'warning-test ingredients', 10000);
+    await page.keyboard.press('KeyG');
+    await page.getByRole('button', { name: /Open field kit/ }).click();
+    await page.getByLabel('Recipe', { exact: true }).selectOption('metal-plate');
+    await page.getByLabel('Batch size', { exact: true }).selectOption('1');
+    await page.getByRole('button', { name: 'Handcraft 1', exact: true }).click();
+    await until((probe) => !!probe.opening.state.handcraft, 'warning-test handcraft', 5000);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    const warning = page.getByRole('alertdialog');
+    await warning.waitFor();
+    const warningAxe = await page.evaluate(async () =>
+      (await axe.run()).violations.map((violation) => violation.id),
+    );
+    assert.deepEqual(warningAxe, []);
+    await page.getByRole('button', { name: 'Stay and continue', exact: true }).click();
+    await until((probe) => !probe.opening.state.handcraft, 'continued handcraft');
+    const originalStock = amount(await read(), 'scrap');
+    await page.getByRole('button', { name: 'Handcraft 1', exact: true }).click();
+    await until((probe) => !!probe.opening.state.handcraft, 'cancel-test handcraft', 5000);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await warning.waitFor();
+    await page.getByRole('button', { name: 'Cancel and leave', exact: true }).click();
+    await until(
+      (probe) => !probe.opening.state.handcraft && amount(probe, 'scrap') === originalStock,
+      'exact unfinished-input refund',
+      5000,
+    );
+    await page.getByRole('button', { name: /Open field kit/ }).click();
     await research('Mini fabrication', 'mini-fabrication');
     await craft('base-minifab', 1);
     assert.equal((await read()).opening.state.minifab.owned, true);
@@ -675,38 +746,6 @@ try {
     assert.equal((await read()).opening.state.minifab.charge, afterPointer);
     await handle.screenshot({ path: path.join(output, 'winding.png') });
     await page.screenshot({ path: path.join(output, 'field-kit.png'), fullPage: true });
-    // Confirm intentional exit offers both paths and cancellation refunds only unfinished work.
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
-    await page.locator('canvas').focus();
-    await page.keyboard.press('KeyG');
-    await until((probe) => amount(probe, 'scrap') >= 6, 'warning-test ingredients', 10000);
-    await page.keyboard.press('KeyG');
-    await page.getByRole('button', { name: /Open field kit/ }).click();
-    await page.getByLabel('Recipe', { exact: true }).selectOption('metal-plate');
-    await page.getByLabel('Batch size', { exact: true }).selectOption('1');
-    await page.getByRole('button', { name: 'Handcraft 1', exact: true }).click();
-    await until((probe) => !!probe.opening.state.handcraft, 'warning-test handcraft', 5000);
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
-    const warning = page.getByRole('alertdialog');
-    await warning.waitFor();
-    const warningAxe = await page.evaluate(async () =>
-      (await axe.run()).violations.map((violation) => violation.id),
-    );
-    assert.deepEqual(warningAxe, []);
-    await page.getByRole('button', { name: 'Stay and continue', exact: true }).click();
-    await until((probe) => !probe.opening.state.handcraft, 'continued handcraft');
-    const originalStock = amount(await read(), 'scrap');
-    await page.getByRole('button', { name: 'Handcraft 1', exact: true }).click();
-    await until((probe) => !!probe.opening.state.handcraft, 'cancel-test handcraft', 5000);
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
-    await warning.waitFor();
-    await page.getByRole('button', { name: 'Cancel and leave', exact: true }).click();
-    await until(
-      (probe) => !probe.opening.state.handcraft && amount(probe, 'scrap') === originalStock,
-      'exact unfinished-input refund',
-      5000,
-    );
-    await page.getByRole('button', { name: /Open field kit/ }).click();
     const finalAxe = await page.evaluate(async () =>
       (await axe.run()).violations.map((violation) => violation.id),
     );

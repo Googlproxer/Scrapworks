@@ -1,4 +1,5 @@
 import type {
+  DepositDefinition,
   Footprint,
   GridCell,
   GridDefinition,
@@ -7,6 +8,82 @@ import type {
 } from '@contracts/world';
 
 export const SCENE_UNITS_PER_METRE = 100;
+
+export const CONSTRUCTION_METRES_PER_CELL = 1;
+
+/** The authored environment keeps its original cells and physical bounds. */
+export function constructionGrid(grid: GridDefinition): GridDefinition {
+  return {
+    origin: grid.origin,
+    columns: (grid.columns * grid.metresPerCell) / CONSTRUCTION_METRES_PER_CELL,
+    rows: (grid.rows * grid.metresPerCell) / CONSTRUCTION_METRES_PER_CELL,
+    metresPerCell: CONSTRUCTION_METRES_PER_CELL,
+  };
+}
+
+export function constructionCellInBounds(grid: GridDefinition, cell: GridCell): boolean {
+  return cellInBounds(grid, cell) && cell.column + 1 <= grid.columns && cell.row + 1 <= grid.rows;
+}
+
+export function depositCell(grid: GridDefinition, deposit: DepositDefinition): GridCell | null {
+  const { x, z } = depositCentreOffset(grid, deposit);
+  return worldToCell(constructionGrid(grid), {
+    x: deposit.position.x + x,
+    y: deposit.position.y,
+    z: deposit.position.z + z,
+  });
+}
+
+export function centredDeposit(
+  grid: GridDefinition,
+  deposit: DepositDefinition,
+): DepositDefinition {
+  const cell = depositCell(grid, deposit);
+  if (!cell) return deposit;
+  const centre = cellCenter(constructionGrid(grid), cell);
+  const { x, z } = depositCentreOffset(grid, deposit);
+  return { ...deposit, position: { x: centre.x - x, y: deposit.position.y, z: centre.z - z } };
+}
+
+function depositCentreOffset(grid: GridDefinition, deposit: DepositDefinition) {
+  const { width, depth } = deposit.footprint;
+  const sideways = deposit.rotation % 2 !== 0;
+  return {
+    x: (((sideways ? depth : width) - 1) * grid.metresPerCell) / 2,
+    z: (((sideways ? width : depth) - 1) * grid.metresPerCell) / 2,
+  };
+}
+
+export function rotateOffset(x: number, z: number, rotation: QuarterTurn): [number, number] {
+  switch (rotation) {
+    case 0:
+      return [x, z];
+    case 1:
+      return [z, -x];
+    case 2:
+      return [-x, -z];
+    case 3:
+      return [-z, x];
+  }
+}
+
+export function transformOffset(
+  anchor: WorldPosition,
+  offset: WorldPosition,
+  rotation: QuarterTurn,
+): WorldPosition {
+  const [x, z] = rotateOffset(offset.x, offset.z, rotation);
+  return { x: anchor.x + x, y: anchor.y + offset.y, z: anchor.z + z };
+}
+
+export const cellKey = (cell: GridCell): string => `${cell.column},${cell.row}`;
+
+export const groundHeight: (x: number, z: number) => number = () => 0;
+
+export function foundationPosition(grid: GridDefinition, cell: GridCell): WorldPosition {
+  const position = cellCenter(grid, cell);
+  return { ...position, y: groundHeight(position.x, position.z) };
+}
 
 export function sceneToMetres(position: WorldPosition): WorldPosition {
   return { x: position.x / 100, y: position.y / 100, z: position.z / 100 };

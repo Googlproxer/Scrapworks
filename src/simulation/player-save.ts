@@ -1,16 +1,18 @@
 import type { SimulationSnapshot } from '@contracts/simulation';
-import { requireInvariant as check } from '@contracts/simulation';
+import { CONSTRUCTION_GRID_NEW_GAME, requireInvariant as check } from '@contracts/simulation';
 import { OPENING_CONTENT, OPENING_RECIPES, OPENING_TECHNOLOGIES } from '@content/opening';
 import { assertSnapshot } from './capture';
-import { upgradeOpeningSave } from './legacy-opening-save';
 import { assertFactoryResearch } from './factory-capture';
 import { emptyToolbar } from '@contracts/toolbar';
 import { sameData } from '@core/data-equality';
+import { centredDeposit } from '@core/world-grid';
 import { researchPrerequisitesMet } from '@core/research-prerequisites';
 
 /** Additional invariants for untrusted durable saves; internal laboratory captures remain separate. */
 export function preparePlayerSave(value: unknown): SimulationSnapshot {
-  const candidate = upgradeOpeningSave(value);
+  if (value && typeof value === 'object' && 'version' in value && value.version === 3)
+    throw new Error(CONSTRUCTION_GRID_NEW_GAME);
+  const candidate = value;
   assertSnapshot(candidate, OPENING_CONTENT);
   const save = candidate;
   const player = save.entities.find((entity) => entity.id === save.resources.playerId)!;
@@ -72,7 +74,8 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
         original &&
           entity.deposit.kind === original.kind &&
           entity.deposit.quantity <= original.quantity &&
-          sameData(original.position, p),
+          (sameData(original.position, p) ||
+            sameData(centredDeposit(save.definition.grid, original).position, p)),
         'Invalid saved deposit.',
       );
     }

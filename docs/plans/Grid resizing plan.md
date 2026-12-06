@@ -1,10 +1,11 @@
 # Scrapworks: Modular Construction Grid Implementation Plan
 
-**Status:** Proposed for implementation  
+**Status:** Implemented and verified locally. See the [implementation and qualification record](grid-resizing-implementation.md).
+
 **Scope:** Construction, machinery footprints, placement, logistics and associated simulation systems  
 **Priority:** Before final machinery modelling and integration
 
-The 1 m construction grid requires a new game. Straight conveyor and pipe runs retain their crafting cost per metre. The proposed machinery dimensions remain provisional.
+Upgrading from the 2 m construction grid requires a new game. Existing 1 m saves continue with the centred placement controls and deposits. Straight conveyor and pipe runs retain their crafting cost per metre. The proposed machinery dimensions remain provisional.
 
 ## 1. Background
 
@@ -111,7 +112,7 @@ Preserve existing:
 | Construction | 1 m | Placement, occupancy, local logistics and machinery footprints |
 | Authored and environmental | 2 m on the shipped map | Terrain classification and rendering, authored reservations, pollution, restoration and water bodies |
 
-Project each 2 m authored blocker or deposit footprint cell onto the four aligned construction cells it covers. Derive that reservation from the authored footprint and preserve the object's pose, physical collider, ID and quantity. Keep the authored map format, Editor markers, environmental cell indices and lake IDs. Resolve environmental effects and shoreline attachments through the authored grid, even when their owning machine uses a construction-grid anchor.
+Project each 2 m authored blocker cell onto the four aligned construction cells it covers. Snap each deposit’s runtime position to the centre of one construction tile, which it reserves while live. Retain its physical dimensions, ID and quantity. Keep the authored map format, Editor markers, environmental cell indices and lake IDs. Resolve environmental effects and shoreline attachments through the authored grid, even when their owning machine uses a construction-grid anchor.
 
 ### 5.3 Coordinate handling
 
@@ -200,7 +201,7 @@ Support four orientations:
 
 The placement anchor is the centre of the occupied local `(0, 0)` cell. At zero rotation, +X is east and +Z is north and forward. A positive quarter turn maps local X/Z offsets `(x, z)` to `(z, -x)`, with +Z rotating towards +X. Apply the same transform to occupied offsets, collider parts, attachments, port facings and model presentation.
 
-The selected anchor stays fixed. Rotated offsets may lie on either side, so bounds come from the rotated occupied cells. Four successive quarter turns must return every offset and facing to its original value.
+The pointer stays on the footprint’s middle tile. Choose the lower column or row where an even dimension offers two middle tiles. Derive the stored model anchor from that tile and the rotated occupied bounds so square footprints do not shift as the player turns them. Four successive quarter turns must return every offset and facing to its original value.
 
 ### 6.4 Occupancy tracking
 
@@ -280,7 +281,7 @@ Measure interaction and construction reach against the nearest occupied part of 
 
 ### 8.1 Extractors
 
-Define a local drill area and rotate it with the extractor. It must contain the complete projected reservation of one live, unclaimed deposit. The drill area is the only part of the extractor that may overlap that reservation. Resolve the deposit during validation and store its ID for production and snapshot validation. Preserve extraction rates, resource quantities and the existing ownership and depletion rules.
+Place any of the extractor’s nine occupied cells over the centred tile of exactly one live, unclaimed deposit. Resolve the deposit during validation and store its ID for production and snapshot validation. Preserve extraction rates, resource quantities and the existing ownership and depletion rules.
 
 ### 8.2 Shoreline infrastructure
 
@@ -319,7 +320,7 @@ Standard material and fluid ports belong to occupied cells and sit at the midpoi
 
 ### 9.2 Material transportation
 
-Conveyors and sorters occupy individual 1 m construction cells. Preserve the conveyor's straight and turn configurations, the sorter's existing lanes and filters, and explicit direct links between compatible machines. Inspection identifies each link by its port.
+Conveyors and sorters occupy individual 1 m construction cells. Facing material ports connect automatically. A machine output can feed a conveyor on the tile it faces from any side. A conveyor delivers only through its configured exit, so a belt can pass alongside an input without feeding it. Inspection identifies each link by its port. The [transport catalogue](../design/transport-catalogue.md) owns the current routing rules.
 
 ### 9.3 Fluid transportation
 
@@ -386,7 +387,7 @@ The placement preview must show:
 
 Return the occupied cells, the invalid cells and a rejection reason from placement validation. Highlight only occupied or specifically affected cells. Provide a readable reason as well as colour and reserve space for the feedback so nearby controls stay anchored while the cursor or orientation changes.
 
-Rotation should immediately update the preview and its validation.
+Rotation should immediately update the preview and its validation. While placing an extractor, highlight live deposit tiles and explain that any occupied tile can cover one.
 
 The 1m grid should be visible during construction but should not unnecessarily clutter normal gameplay.
 
@@ -427,7 +428,7 @@ Final asset production remains a separate task.
 
 ### World preservation
 
-Preserve the authored world size, origin, spawn, terrain, water bodies, deposits, obstacles and their physical dimensions and positions. Verify that existing navigation and terrain decoration still use the authored space after projecting construction reservations.
+Preserve the authored world size, origin, spawn, terrain, water bodies and obstacle geometry. Centre the visible deposits and their physical colliders on the construction grid at runtime. Verify that existing navigation and terrain decoration still use the authored space after projecting construction reservations.
 
 ### Save compatibility
 
@@ -436,6 +437,8 @@ Require a new game for the modular grid. Introduce gameplay snapshot version 4 a
 Keep pre-grid revisions listed and exportable in their original format. Validate intact legacy exports at the stored envelope and payload boundary so backup downloads can bypass the current-world gameplay checks. Loading or importing a pre-grid save must show that the 1 m grid requires a new game before candidate worker reconstruction or any save writes. Existing revisions remain available for export and deliberate deletion.
 
 Validate new-grid placements, occupancy, stable connection endpoints and collider ownership before activating a restored candidate. Rebuild occupancy from the validated entity placements. Keep the existing native physics validation and candidate replacement flow.
+
+Existing world-version-4 saves remain playable after the cursor and deposit refinement. Validate the saved deposit transforms and native colliders before aligning the runtime deposits to the 1 m grid.
 
 ### Environmental balance
 
@@ -479,7 +482,7 @@ Use focused unit and component tests and bounded worker fixtures in the existing
 - Both grids cover the same physical bounds. Picking behaves consistently at cell edges, including the negative world origin and the exclusive maximum bounds.
 - Multi-cell rectangular machinery can be placed.
 - L-shaped, T-shaped and other irregular machinery can be placed.
-- Each of the four orientations transforms the occupied cells, collision parts, attachment positions and ports consistently. Four turns restore the original geometry with a fixed anchor.
+- Each of the four orientations transforms the occupied cells, collision parts, attachment positions and ports consistently. Four turns restore the original geometry with a fixed pointer tile.
 - Machinery cannot be placed partially outside world boundaries.
 - Overlapping occupied cells are rejected.
 - Recessed cells remain buildable and walkable where there is clearance. Compound collider parts block the intended areas.
@@ -507,7 +510,7 @@ Use focused unit and component tests and bounded worker fixtures in the existing
 
 ### Special machinery
 
-- Extractors reserve exactly one live deposit through the rotated drill area. Competing claims and overlap outside that area are rejected.
+- Any of an extractor’s nine tiles can claim exactly one live deposit. Competing claims are rejected.
 - Rotated pump and return attachments resolve the intended lake, including sites where the attachment and anchor are separated. Supporting cells remain on land.
 - Operational clearance restrictions behave consistently.
 - Upgrade stages remain spatially interchangeable.

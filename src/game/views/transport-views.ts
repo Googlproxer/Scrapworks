@@ -7,15 +7,13 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { BuildingView, WorldView } from '@contracts/world';
 import type { MaterialPort } from '@contracts/transport';
-import { lanePort, materialPorts, portDirection, TRANSPORT_SETTINGS } from '@content/transport';
+import { lanePort, materialPorts, transportTravelTicks } from '@content/transport';
+import { buildingPort } from '@content/machinery-spatial';
+import { positionConveyorExit } from './port-marker';
 
-const endpoint = (b: BuildingView, port: MaterialPort, radius = 100) => {
-  const d = portDirection(b, port);
-  return new Vector3(
-    b.position.x * 100 + d.column * radius,
-    35,
-    b.position.z * 100 + d.row * radius,
-  );
+const endpoint = (b: BuildingView, port: MaterialPort, inset = 0) => {
+  const { position: p, direction: d } = buildingPort(b, port)!;
+  return new Vector3(p.x * 100 - d.column * inset, p.y * 100, p.z * 100 - d.row * inset);
 };
 
 interface ArrowView {
@@ -45,12 +43,7 @@ export class TransportViews {
       if (!b) continue;
       if (b.buildingId === 'conveyor') {
         const outlet = this.scene.getMeshByName(`${segment.id}:output-port-front`);
-        const port = materialPorts('conveyor', segment.turn).output[0],
-          direction = portDirection({ rotation: 0 }, port);
-        if (outlet) {
-          outlet.position.set(direction.column * 65, 0, direction.row * 65);
-          outlet.rotation.y = direction.column ? Math.PI / 2 : 0;
-        }
+        if (outlet) positionConveyorExit(outlet, segment.turn);
       }
       for (let i = 0; i < segment.units.length; i++) {
         const u = segment.units[i],
@@ -82,7 +75,7 @@ export class TransportViews {
           this.materials.set(u.item, material);
         }
         mesh.material = material;
-        const start = endpoint(b, 'back', 75),
+        const start = endpoint(b, u.entry ?? 'back'),
           centre = new Vector3(
             b.position.x * 100,
             b.buildingId === 'sorter' ? 150 : 35,
@@ -92,15 +85,24 @@ export class TransportViews {
             b.buildingId === 'sorter'
               ? lanePort(u.lane)
               : materialPorts('conveyor', segment.turn).output[0],
-          end = endpoint(b, port, 75);
-        start.y = centre.y;
-        end.y = centre.y;
-        const progress = u.progress / TRANSPORT_SETTINGS.travelTicks;
-        mesh.position.copyFrom(
-          progress < 0.5
-            ? Vector3.Lerp(start, centre, progress * 2)
-            : Vector3.Lerp(centre, end, (progress - 0.5) * 2),
-        );
+          end = endpoint(b, port);
+        const progress = u.progress / transportTravelTicks(segment.turn);
+        if (b.buildingId === 'sorter') {
+          start.y = centre.y;
+          end.y = centre.y;
+          mesh.position.copyFrom(
+            progress < 0.5
+              ? Vector3.Lerp(start, centre, progress * 2)
+              : Vector3.Lerp(centre, end, (progress - 0.5) * 2),
+          );
+        } else if (u.entry) {
+          centre.y = start.y;
+          mesh.position.copyFrom(
+            progress < 0.5
+              ? Vector3.Lerp(start, centre, progress * 2)
+              : Vector3.Lerp(centre, end, (progress - 0.5) * 2),
+          );
+        } else mesh.position.copyFrom(Vector3.Lerp(start, end, progress));
         // Held units remain visibly countable without inventing physical spacing/collisions.
         mesh.position.y += Math.floor(i / 3) * 15;
         mesh.scaling.set(u.item === 'plate' ? 1.3 : 0.7, u.item === 'wire' ? 1.5 : 0.5, 1);
@@ -118,7 +120,7 @@ export class TransportViews {
         b = buildings.get(edge.to);
       if (a && b) {
         arrowIds.add(edge.id);
-        this.syncArrow(edge.id, endpoint(a, edge.output, 60), endpoint(b, edge.input, 60));
+        this.syncArrow(edge.id, endpoint(a, edge.output, 18), endpoint(b, edge.input, 18));
       }
     }
     for (const segment of transport?.segments ?? []) {
@@ -156,7 +158,7 @@ export class TransportViews {
         this.syncArrow(
           id,
           new Vector3(b.position.x * 100, b.buildingId === 'sorter' ? 155 : 55, b.position.z * 100),
-          endpoint(b, port, 80).add(new Vector3(0, b.buildingId === 'sorter' ? 120 : 20, 0)),
+          endpoint(b, port).add(new Vector3(0, b.buildingId === 'sorter' ? 120 : 20, 0)),
           blocked,
         );
       }

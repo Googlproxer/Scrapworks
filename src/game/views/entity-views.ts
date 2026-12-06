@@ -1,5 +1,6 @@
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { WorldDefinition, WorldView } from '@contracts/world';
+import { centredDeposit } from '@core/world-grid';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -33,7 +34,10 @@ export class EntityViews extends PresentationBehavior {
     this.transport = new TransportViews(this.scene);
     for (const name of ['obstacle', 'player-placeholder'])
       this.scene.getMeshByName(name)?.setEnabled(false);
-    this.sync({ deposits: definition.deposits, buildings: [] });
+    this.sync({
+      deposits: definition.deposits.map((deposit) => centredDeposit(definition.grid, deposit)),
+      buildings: [],
+    });
   }
 
   public values(): IterableIterator<EntityView> {

@@ -2,7 +2,7 @@ import type { BuildingView, DepositDefinition, WorldDefinition } from '@contract
 import { cellCenter } from '@core/world-grid';
 import { entityCollider } from '@core/world-collision';
 import type { NamedCollider } from './world-physics';
-import { isPipe } from '@content/environment';
+import { buildingColliders } from '@content/machinery-spatial';
 
 /** Plain authored geometry and live occupancy; no native engine handles. */
 export function staticColliders(
@@ -13,12 +13,19 @@ export function staticColliders(
   const colliders: NamedCollider[] = [
     ...definition.blockers,
     ...deposits.filter((deposit) => deposit.quantity > 0),
-    ...buildings.filter((b) => b.buildingId !== 'conveyor' && !isPipe(b.buildingId)),
   ].map((entity) => ({
     ...entityCollider(definition.grid, entity),
     source: 'entity',
     id: entity.id,
   }));
+  for (const building of buildings)
+    colliders.push(
+      ...buildingColliders(building).map((collider, part) => ({
+        ...collider,
+        source: 'entity' as const,
+        id: `${building.id}:part:${part}`,
+      })),
+    );
   for (let row = 0; row < definition.grid.rows; row++)
     for (let column = 0; column < definition.grid.columns; column++)
       if (definition.terrain[row * definition.grid.columns + column] === 'water')

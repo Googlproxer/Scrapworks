@@ -1,4 +1,6 @@
-import { MACHINE_COLLISION } from '../../src/content/factory';
+import { buildingCells, clearanceCells } from '../../src/content/machinery-spatial';
+import { checkConstructionSite } from '../../src/simulation/factory-placement';
+import { ConstructionIndex, makeBuilding } from '../../src/simulation/construction';
 import type { WorldDefinition } from '../../src/contracts/world';
 import type { EntityData, SimulationSnapshot } from '../../src/contracts/simulation';
 import type { MachineKind } from '../../src/contracts/factory';
@@ -31,27 +33,26 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
   player.opening!.minifab.owned = true;
   player.opening!.moved = true;
   player.inventory!.slots[0] = { item: 'scrap', quantity: 100 };
+  const construction = new ConstructionIndex(definition);
+  const grid = construction.grid;
+  const protectedPositions = snapshot.entities.flatMap((entity) =>
+    entity.transform ? [entity.transform.position] : [],
+  );
   const safe: { column: number; row: number }[] = [];
-  for (let row = 1; row < definition.grid.rows - 1; row++)
-    for (let column = 1; column < definition.grid.columns - 1; column++) {
+  for (let row = 1; row < grid.rows - 1; row++)
+    for (let column = 1; column < grid.columns - 1; column++) {
       const cell = { column, row },
-        p = cellCenter(definition.grid, cell);
-      if (definition.terrain[row * definition.grid.columns + column] === 'water') continue;
-      if (
-        snapshot.entities.some(
-          (e) =>
-            e.transform &&
-            Math.hypot(e.transform.position.x - p.x, e.transform.position.z - p.z) < 3,
-        )
-      )
+        p = cellCenter(grid, cell);
+      if (construction.terrainAt(cell) === 'water') continue;
+      if (protectedPositions.some((position) => Math.hypot(position.x - p.x, position.z - p.z) < 3))
         continue;
       if (definition.blockers.some((e) => Math.hypot(e.position.x - p.x, e.position.z - p.z) < 4))
         continue;
       safe.push(cell);
     }
   safe.sort((a, b) => {
-    const pa = cellCenter(definition.grid, a),
-      pb = cellCenter(definition.grid, b),
+    const pa = cellCenter(grid, a),
+      pb = cellCenter(grid, b),
       p = definition.spawn;
     return (
       Math.hypot(pa.x - p.x, pa.z - p.z) - Math.hypot(pb.x - p.x, pb.z - p.z) ||
@@ -76,9 +77,23 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
   const machines: EntityData[] = [];
   for (let i = 0; i < count; i++) {
     const kind = kinds[i % kinds.length],
-      cell = safe[i],
-      p = cellCenter(definition.grid, cell),
-      id = `building-${snapshot.resources.nextEntityId++}`;
+      id = 'building-' + snapshot.resources.nextEntityId;
+    const anchor = safe.find((cell) => {
+      const candidate = makeBuilding(definition, id, kind, cell, 0);
+      return (
+        checkConstructionSite(construction, candidate, () => true).valid &&
+        [...buildingCells(candidate), ...clearanceCells(candidate)].every((occupied) => {
+          const centre = cellCenter(grid, occupied);
+          return protectedPositions.every(
+            (position) => Math.hypot(position.x - centre.x, position.z - centre.z) >= 2,
+          );
+        })
+      );
+    });
+    if (!anchor) break;
+    const building = makeBuilding(definition, id, kind, anchor, 0);
+    construction.add(building);
+    snapshot.resources.nextEntityId++;
     const machine = newMachine(kind, id, null);
     if (kind === 'basic-fabricator' || kind === 'medium-fabricator')
       machine.recipe =
@@ -118,16 +133,8 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
     const entity: EntityData = {
       id,
       kind: 'building',
-      transform: { position: { ...p }, facing: 0, moving: false, sprinting: false },
-      building: {
-        id,
-        buildingId: kind,
-        collision: { ...MACHINE_COLLISION },
-        position: p,
-        cell,
-        rotation: 0,
-        footprint: { width: 1, depth: 1 },
-      },
+      transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+      building,
       machine,
     };
     snapshot.entities.push(entity);
@@ -148,15 +155,30 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
       snapshot.resources.factory!.connections.push({
         id: `power-${snapshot.resources.nextEntityId++}`,
         from: g.id,
+        fromPort: 'power',
         to: e.id,
+        toPort: 'power',
       });
   }
   // Adjacent bounded conveyors exercise backpressure without requiring an earned save file.
-  for (let i = count; i < Math.min(safe.length, count + 12); i++) {
-    const cell = safe[i],
-      p = cellCenter(definition.grid, cell),
-      id = `building-${snapshot.resources.nextEntityId++}`,
+  let route: typeof safe = [];
+  for (const start of safe) {
+    const candidate: typeof safe = [];
+    for (let offset = 0; offset < 12; offset++) {
+      const cell = { column: start.column + offset, row: start.row };
+      const belt = makeBuilding(definition, 'candidate', 'conveyor', cell, 1);
+      if (!checkConstructionSite(construction, belt, () => true).valid) break;
+      candidate.push(cell);
+    }
+    if (candidate.length > route.length) route = candidate;
+    if (route.length === 12) break;
+  }
+  let previous: string | undefined;
+  for (const cell of route) {
+    const id = 'building-' + snapshot.resources.nextEntityId,
+      building = makeBuilding(definition, id, 'conveyor', cell, 1),
       transport = emptyTransport();
+    snapshot.resources.nextEntityId++;
     transport.units = [
       { item: 'plate', lane: 0, progress: 4 },
       { item: 'wire', lane: 0, progress: 2 },
@@ -164,36 +186,23 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
     const e: EntityData = {
       id,
       kind: 'building',
-      transform: { position: { ...p }, facing: 0, moving: false, sprinting: false },
-      building: {
-        id,
-        buildingId: 'conveyor',
-        position: p,
-        cell,
-        rotation: 1,
-        footprint: { width: 1, depth: 1 },
-      },
+      transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+      building,
       transport,
     };
     snapshot.entities.push(e);
-    const previous = snapshot.entities.find(
-      (a) =>
-        a.transport &&
-        a.id !== id &&
-        a.building!.cell.row === cell.row &&
-        a.building!.cell.column === cell.column - 1,
-    );
     snapshot.resources.factory!.transport ??= { connections: [], cursors: {} };
     if (previous)
       snapshot.resources.factory!.transport.connections.push({
         id: `material-${snapshot.resources.nextEntityId++}`,
-        from: previous.id,
+        from: previous,
         output: 'front',
         to: id,
         input: 'back',
         cooldown: 4,
         lastItem: null,
       });
+    previous = id;
   }
   if (workload === 'renewable') {
     snapshot.resources.research['pollution-mitigation'] = {

@@ -5,15 +5,14 @@ import type {
   WorldDefinition,
   WorldView,
 } from '@contracts/world';
-import { cellCenter, cellInBounds, circleOverlapsCell, footprintCells } from '@core/world-grid';
-import {
-  occupiedCells,
-  PLACEMENT_REACH,
-  PLAYER_RADIUS,
-  TEST_BUILDING_FOOTPRINT,
-} from './world-rules';
+import { MACHINERY_SPATIAL } from '@content/machinery-spatial';
+import { PLACEMENT_REACH } from './world-rules';
+import { ConstructionIndex } from './construction';
+import { validateIndexedPlacement } from './factory-placement';
 
-export { PLACEMENT_REACH, TEST_BUILDING_FOOTPRINT } from './world-rules';
+export { PLACEMENT_REACH } from './world-rules';
+
+export const TEST_BUILDING_FOOTPRINT = MACHINERY_SPATIAL['test-building'].footprint;
 
 export function validatePlacement(
   definition: WorldDefinition,
@@ -21,48 +20,16 @@ export function validatePlacement(
   cell: GridCell,
   rotation: QuarterTurn,
   developerFixture = false,
+  index = new ConstructionIndex(definition, view.buildings),
 ): PlacementResult {
-  if (
-    !Number.isInteger(cell.column) ||
-    !Number.isInteger(cell.row) ||
-    !Number.isInteger(rotation) ||
-    rotation < 0 ||
-    rotation > 3
-  )
-    return { valid: false, reason: 'invalid-cell', cells: [] };
-  const cells = footprintCells(cell, TEST_BUILDING_FOOTPRINT, rotation);
-
-  const reject = (reason: PlacementResult['reason']): PlacementResult => ({
-    valid: false,
-    reason,
-    cells,
-  });
-
-  if (cells.some((item) => !cellInBounds(definition.grid, item))) return reject('out-of-bounds');
-  if (
-    cells.some(
-      (item) => definition.terrain[item.row * definition.grid.columns + item.column] === 'water',
-    )
-  )
-    return reject('terrain');
-  const occupied = new Set(
-    occupiedCells(definition, view.buildings, view.deposits).map(
-      (item) => `${item.column},${item.row}`,
-    ),
+  const site = validateIndexedPlacement(
+    index,
+    view.player,
+    'test-building',
+    cell,
+    rotation,
+    (id) => view.deposits.some((deposit) => deposit.id === id && deposit.quantity > 0),
+    PLACEMENT_REACH,
   );
-  if (cells.some((item) => occupied.has(`${item.column},${item.row}`))) return reject('occupied');
-  if (
-    cells.some((item) =>
-      circleOverlapsCell(definition.grid, view.player.position, PLAYER_RADIUS, item),
-    )
-  )
-    return reject('player-overlap');
-  const centre = cellCenter(definition.grid, cell);
-  if (
-    Math.hypot(centre.x - view.player.position.x, centre.z - view.player.position.z) >
-    PLACEMENT_REACH
-  )
-    return reject('out-of-reach');
-  if (!developerFixture) return reject('unavailable');
-  return { valid: true, reason: null, cells };
+  return site.valid && !developerFixture ? { ...site, valid: false, reason: 'unavailable' } : site;
 }

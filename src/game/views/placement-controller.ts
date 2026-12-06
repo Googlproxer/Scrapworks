@@ -4,18 +4,26 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { QuarterTurn, WorldDefinition, WorldView } from '@contracts/world';
-import { cellCenter } from '@core/world-grid';
+import {
+  cellCenter,
+  cellKey,
+  constructionGrid,
+  depositCell,
+  foundationPosition,
+} from '@core/world-grid';
+import { placementAnchor } from '@content/machinery-spatial';
 import { actionPressed } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import type { SelectionController } from './selection-controller';
 import type { WorldFrame } from './world-frame';
 import { isMachineKind } from '@content/factory';
-import { isTransportKind } from '@content/transport';
+import { conveyorPlacement, isTransportKind } from '@content/transport';
 import { machineGeometry } from './machine-geometry';
 import type { GridCell } from '@contracts/world';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import { powerTerminal, powerWirePoints } from './power-wire';
+import { positionConveyorExit } from './port-marker';
 
 export class PlacementController extends PresentationBehavior {
   private building = false;
@@ -29,6 +37,9 @@ export class PlacementController extends PresentationBehavior {
   private connections?: NonNullable<WorldView['factory']>['connections'];
   private anchor?: { id: string; cell: GridCell };
   private wire?: LinesMesh;
+  private gridLines?: LinesMesh;
+  private footprintLines: LinesMesh[] = [];
+  private footprintKey = '';
   private selectionKey = '';
   private feedback?: ReturnType<NonNullable<WorldFrame['options']['placement']>['preview']>;
 
@@ -40,14 +51,12 @@ export class PlacementController extends PresentationBehavior {
   ) {
     super(node, node.getScene(), frame.scriptOptions, 'PlacementController');
     if (!frame.options.placement) return;
-    this.preview = MeshBuilder.CreateBox(
-      'placement-preview',
-      { width: 400, height: 120, depth: 200 },
-      this.scene,
-    );
+    this.material = new StandardMaterial('placement-feedback', this.scene);
+    this.preview = machineGeometry(this.scene, 'test-building', 'placement-preview', this.material);
+    this.preview.name = 'placement-preview';
+    for (const mesh of this.preview.getChildMeshes()) mesh.isPickable = false;
     this.preview.isPickable = false;
     this.preview.setEnabled(false);
-    this.material = new StandardMaterial('placement-feedback', this.scene);
     this.material.specularColor = Color3.Black();
     this.material.alpha = 0.45;
     this.preview.material = this.material;
@@ -69,14 +78,18 @@ export class PlacementController extends PresentationBehavior {
     if (!active || !this.building || !view) {
       this.clearAnchor();
       this.preview.setEnabled(false);
+      this.gridLines?.setEnabled(false);
+      for (const line of this.footprintLines) line.setEnabled(false);
       if (this.key) options.placementFeedback.next(null);
       this.key = '';
       return;
     }
+    this.showConstructionGrid();
     const current = placement.current?.();
     if (placement.current && !current) {
       this.clearAnchor();
       this.preview.setEnabled(false);
+      for (const line of this.footprintLines) line.setEnabled(false);
       if (this.key !== 'unassigned') {
         this.key = 'unassigned';
         options.placementFeedback.next({ valid: false, reason: 'unavailable' });
@@ -104,11 +117,7 @@ export class PlacementController extends PresentationBehavior {
                 { diameter: 30, segments: 8 },
                 this.scene,
               )
-            : MeshBuilder.CreateBox(
-                'placement-preview',
-                { width: 400, height: 120, depth: 200 },
-                this.scene,
-              );
+            : machineGeometry(this.scene, 'test-building', 'placement-preview', this.material!);
       this.preview.name = 'placement-preview';
       this.preview.material = this.material!;
       for (const mesh of [this.preview, ...this.preview.getChildMeshes()]) mesh.isPickable = false;
@@ -117,18 +126,19 @@ export class PlacementController extends PresentationBehavior {
     const connecting = geometryKey === 'power-connection';
     if (!connecting && actionPressed(input, 'rotatePlacement'))
       this.rotation = ((this.rotation + 1) % 4) as QuarterTurn;
-    const cell = this.selection.cell;
+    const cell = this.anchorUnderCursor(this.rotation);
     const cancelling =
       connecting &&
       !!cell &&
       this.anchor?.cell.column === cell.column &&
       this.anchor.cell.row === cell.row;
-    const key = `${selectionKey}:${this.anchor?.id}:${view.publication}:${cell?.column}:${cell?.row}:${this.rotation}:${view.player.position.x}:${view.player.position.z}`;
+    const hasStock = current ? view.inventory[current.key] > 0 : true;
+    const key = `${selectionKey}:${this.anchor?.id}:${hasStock}:${cell?.column}:${cell?.row}:${this.rotation}:${view.player.position.x}:${view.player.position.z}`;
     if (
       key !== this.key ||
       this.deposits !== view.deposits ||
       this.buildings !== view.buildings ||
-      this.connections !== view.factory?.connections
+      (connecting && this.connections !== view.factory?.connections)
     ) {
       this.key = key;
       this.deposits = view.deposits;
@@ -154,6 +164,7 @@ export class PlacementController extends PresentationBehavior {
       });
       this.frame.validateOwnership();
     }
+    this.showFootprint(connecting, geometryKey === 'extractor' ? view.deposits : []);
     this.showPreview(true, this.rotation, this.feedback?.valid ?? false);
     if (cell && actionPressed(input, 'confirm')) {
       if (!connecting) placement.place(cell, this.rotation);
@@ -177,15 +188,23 @@ export class PlacementController extends PresentationBehavior {
     this.frame.validateOwnership();
   }
 
+  private anchorUnderCursor(rotation: QuarterTurn): GridCell | null {
+    const cursor = this.selection.cell;
+    const kind = this.geometryKey;
+    return cursor && (isMachineKind(kind) || isTransportKind(kind))
+      ? placementAnchor(kind, cursor, rotation)
+      : cursor;
+  }
+
   public showPreview(enabled: boolean, rotation: QuarterTurn, valid: boolean): void {
     if (!this.preview || !this.material) return;
-    const cell = this.selection.cell;
+    const cell = this.anchorUnderCursor(rotation);
     this.preview.setEnabled(enabled && !!cell);
     if (!cell) {
       this.wire?.setEnabled(false);
       return;
     }
-    const centre = cellCenter(this.definition.grid, cell);
+    const centre = foundationPosition(constructionGrid(this.definition.grid), cell);
     if (this.geometryKey === 'power-connection') {
       const view = this.frame.view!;
       const target = view.buildings.find(
@@ -216,25 +235,111 @@ export class PlacementController extends PresentationBehavior {
       } else this.wire?.setEnabled(false);
       return;
     }
-    const footprint = this.frame.options.placement?.current?.()?.footprint ?? {
-      width: 2,
-      depth: 1,
-    };
-    const width = rotation % 2 ? footprint.depth : footprint.width;
-    const depth = rotation % 2 ? footprint.width : footprint.depth;
-    this.preview.position.set(
-      (centre.x + ((width - 1) * this.definition.grid.metresPerCell) / 2) * 100,
-      -this.preview.getBoundingInfo().boundingBox.minimum.y,
-      (centre.z + ((depth - 1) * this.definition.grid.metresPerCell) / 2) * 100,
-    );
-    this.preview.rotation.y = (rotation * Math.PI) / 2;
+    this.preview.position.set(centre.x * 100, centre.y * 100, centre.z * 100);
+    const belt =
+      this.geometryKey === 'conveyor'
+        ? conveyorPlacement(cell, rotation, (neighbour) => {
+            const building = this.selection.buildingAt(neighbour);
+            if (building?.buildingId !== 'conveyor') return undefined;
+            const segment = this.frame.view?.factory?.transport?.segments.find(
+              (segment) => segment.id === building.id,
+            );
+            return segment && { rotation: building.rotation, turn: segment.turn };
+          })
+        : undefined;
+    if (belt) {
+      const outlet = this.scene.getMeshByName('placement-preview:output-port-front');
+      if (outlet) positionConveyorExit(outlet, belt.turn);
+    }
+    this.preview.rotation.y = ((belt?.rotation ?? rotation) * Math.PI) / 2;
     this.material.diffuseColor = valid ? new Color3(0.1, 0.8, 0.45) : new Color3(0.95, 0.16, 0.13);
   }
 
   protected override onDestroy(): void {
+    this.gridLines?.dispose();
+    for (const line of this.footprintLines) line.dispose();
     this.wire?.dispose();
     this.preview?.dispose();
     this.material?.dispose();
+  }
+
+  private showConstructionGrid(): void {
+    if (!this.gridLines) {
+      const { origin, columns, rows } = constructionGrid(this.definition.grid);
+      const x = origin.x * 100,
+        z = origin.z * 100;
+      const lines: Vector3[][] = [];
+      for (let c = 0; c <= columns; c++)
+        lines.push([new Vector3(x + c * 100, 1, z), new Vector3(x + c * 100, 1, z + rows * 100)]);
+      for (let r = 0; r <= rows; r++)
+        lines.push([
+          new Vector3(x, 1, z + r * 100),
+          new Vector3(x + columns * 100, 1, z + r * 100),
+        ]);
+      this.gridLines = MeshBuilder.CreateLineSystem('construction-grid', { lines }, this.scene);
+      this.gridLines.color.set(0.38, 0.56, 0.56);
+      this.gridLines.alpha = 0.48;
+      this.gridLines.isPickable = false;
+    }
+    this.gridLines.setEnabled(true);
+  }
+
+  private showFootprint(connecting: boolean, deposits: WorldView['deposits']): void {
+    const occupied = connecting ? [] : (this.feedback?.cells ?? []);
+    const clearance = connecting ? [] : (this.feedback?.clearanceCells ?? []);
+    const resources = new Map<string, GridCell>();
+    for (const deposit of deposits) {
+      if (deposit.quantity <= 0) continue;
+      const cell = depositCell(this.definition.grid, deposit);
+      if (cell) resources.set(cellKey(cell), cell);
+    }
+    const cells = [
+      ...occupied
+        .filter((cell) => !resources.has(cellKey(cell)))
+        .map((cell) => ({ cell, color: 'occupied' })),
+      ...clearance.map((cell) => ({ cell, color: 'clearance' })),
+      ...Array.from(resources.values(), (cell) => ({ cell, color: 'deposit' })),
+    ];
+    const invalid = new Set((this.feedback?.invalidCells ?? []).map(cellKey));
+
+    const color = (entry: (typeof cells)[number]) =>
+      invalid.has(cellKey(entry.cell)) ? 'rejected' : entry.color;
+
+    const key = cells.map((entry) => `${cellKey(entry.cell)}:${color(entry)}`).join(';');
+    if (key === this.footprintKey) {
+      for (const line of this.footprintLines) line.setEnabled(true);
+      return;
+    }
+    this.footprintKey = key;
+    for (const line of this.footprintLines) line.dispose();
+    this.footprintLines = [];
+    const grid = constructionGrid(this.definition.grid);
+    for (const style of ['occupied', 'clearance', 'rejected', 'deposit']) {
+      const lines = cells
+        .filter((entry) => color(entry) === style)
+        .map(({ cell }) => {
+          const { x, z } = cellCenter(grid, cell);
+          return [
+            [-46, -46],
+            [-46, 46],
+            [46, 46],
+            [46, -46],
+            [-46, -46],
+          ].map(([dx, dz]) => new Vector3(x * 100 + dx, 2, z * 100 + dz));
+        });
+      if (!lines.length) continue;
+      const line = MeshBuilder.CreateLineSystem('construction-footprint', { lines }, this.scene);
+      line.color =
+        style === 'rejected'
+          ? new Color3(1, 0.22, 0.19)
+          : style === 'clearance'
+            ? new Color3(0.99, 0.8, 0.32)
+            : style === 'deposit'
+              ? new Color3(1, 0.93, 0.45)
+              : new Color3(0.18, 1, 0.58);
+      line.isPickable = false;
+      this.footprintLines.push(line);
+    }
   }
 
   private clearAnchor(): void {

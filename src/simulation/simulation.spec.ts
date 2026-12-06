@@ -25,7 +25,7 @@ describe('Simulation', () => {
       {
         type: 'place',
         buildingId: 'test-building',
-        cell: { column: 4, row: 6 },
+        cell: { column: 8, row: 12 },
         rotation: 0,
       },
     ]);

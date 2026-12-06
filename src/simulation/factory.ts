@@ -4,8 +4,6 @@ import {
   MACHINES,
   RECYCLER_OUTCOMES,
   isPlaceable,
-  MACHINE_FOOTPRINT,
-  MACHINE_COLLISION,
 } from '@content/factory';
 import {
   OPENING_CONTENT,
@@ -14,18 +12,19 @@ import {
   OPENING_TECHNOLOGIES,
 } from '@content/opening';
 import type { FactoryCommand, FactorySummary, MachineData, MachineKind } from '@contracts/factory';
+import { POWER_TERMINAL_ID } from '@contracts/factory';
 import type { ItemStack, WorldResources } from '@contracts/simulation';
 import type { CommandResult, WorldDefinition } from '@contracts/world';
-import { cellCenter, distanceToCell } from '@core/world-grid';
 import { emptyInventory, planTransaction, quantity, transact } from './domain/inventory';
 import { researchReady, type ResearchSource } from './domain/research';
 import type { OpeningContext, SimulationEntity } from './opening-context';
-import { validateFactoryPlacement } from './factory-placement';
+import { validateIndexedPlacement } from './factory-placement';
+import { buildingDistance, ConstructionIndex, makeBuilding } from './construction';
 import { machineMaterials } from '@content/machine-materials';
 import { validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
-import { emptyTransport, isTransportKind } from '@content/transport';
-import { isUtilityKind, isPipe } from '@content/environment';
+import { conveyorPlacement, emptyTransport, isTransportKind } from '@content/transport';
+import { isUtilityKind } from '@content/environment';
 import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
@@ -84,6 +83,7 @@ function nextOutcome(machine: MachineData): ItemStack[] {
 
 /** All stock, jobs and networks live on the existing ECS records. No clock or presentation APIs. */
 export class FactorySystem {
+  public readonly construction: ConstructionIndex;
   private readonly transport: TransportSystem;
   private readonly environment: EnvironmentSystem;
   private readonly energy: EnergySystem;
@@ -93,6 +93,10 @@ export class FactorySystem {
   private requested = 0;
 
   public constructor(private readonly context: FactoryContext) {
+    this.construction = new ConstructionIndex(
+      context.definition,
+      [...context.machines].flatMap((entity) => (entity.building ? [entity.building] : [])),
+    );
     this.transport = new TransportSystem(context);
     this.environment = new EnvironmentSystem(context);
     this.energy = new EnergySystem(context, this.environment);
@@ -113,19 +117,17 @@ export class FactorySystem {
   }
 
   private near(entity: SimulationEntity): boolean {
-    const p = entity.building?.position;
+    const building = entity.building;
     const player = this.context.player.transform!.position;
     return (
-      !!p &&
-      distanceToCell(this.context.definition.grid, player, entity.building!.cell) <=
-        OPENING_SETTINGS.reach + 1e-9
+      !!building &&
+      buildingDistance(this.context.definition, player, building) <= OPENING_SETTINGS.reach + 1e-9
     );
   }
 
   public command(command: FactoryCommand): CommandResult {
     this.collisionChanged = false;
     const { player, resources, definition } = this.context;
-    const machines = this.list();
     if (player.opening!.handcraft) return result('busy');
     if (
       command.type === 'fluid-connect' ||
@@ -133,12 +135,7 @@ export class FactorySystem {
       command.type === 'fluid-overflow'
     )
       return this.environment.command(command);
-    if (
-      command.type === 'transport-connect' ||
-      command.type === 'transport-disconnect' ||
-      command.type === 'transport-configure' ||
-      command.type === 'transport-collect'
-    )
+    if (command.type === 'transport-configure' || command.type === 'transport-collect')
       return this.transport.command(command);
     if (command.type === 'factory-place-active') {
       const toolbar = player.opening!.toolbar;
@@ -155,47 +152,55 @@ export class FactorySystem {
     if (command.type === 'factory-place') {
       const blueprint = EQUIPMENT_BLUEPRINTS.find((b) => b.id === command.equipment)!;
       if (!resources.research[blueprint.technology]?.unlocked) return result('locked');
-      const placement = validateFactoryPlacement(
-        definition,
-        {
-          player: player.transform!,
-          buildings: [...this.context.machines].flatMap((e) => (e.building ? [e.building] : [])),
-          deposits: this.context.deposits(),
-        },
+      const liveDeposits = new Set(
+        this.context
+          .deposits()
+          .filter((deposit) => deposit.quantity > 0)
+          .map((deposit) => deposit.id),
+      );
+      const placement = validateIndexedPlacement(
+        this.construction,
+        player.transform!,
         command.equipment,
         command.cell,
         command.rotation,
+        (id) => liveDeposits.has(id),
       );
       if (!placement.valid) return result(placement.reason);
       if (!transact(this.bag, [{ item: command.equipment, quantity: 1 }], [], OPENING_CONTENT))
         return result('missing-input');
       const id = this.context.allocateId('building');
-      const position = cellCenter(definition.grid, command.cell);
-      const deposit =
-        command.equipment === 'extractor'
-          ? this.context
-              .deposits()
-              .find((d) => d.position.x === position.x && d.position.z === position.z)!.id
-          : null;
+      const belt =
+        command.equipment === 'conveyor'
+          ? conveyorPlacement(command.cell, command.rotation, (cell) => {
+              const neighbour = this.construction.buildingAt(cell);
+              if (neighbour?.buildingId !== 'conveyor') return undefined;
+              const transport = this.context.get(neighbour.id)?.transport;
+              return transport && { rotation: neighbour.rotation, turn: transport.turn };
+            })
+          : undefined;
+      const building = makeBuilding(
+        definition,
+        id,
+        command.equipment,
+        command.cell,
+        belt?.rotation ?? command.rotation,
+      );
       this.context.add({
         id,
         kind: 'building',
-        transform: { position: { ...position }, facing: 0, moving: false, sprinting: false },
-        building: {
-          id,
-          buildingId: command.equipment,
-          position,
-          cell: { ...command.cell },
-          rotation: command.rotation,
-          footprint: { ...MACHINE_FOOTPRINT },
-          ...(command.equipment === 'conveyor' || isPipe(command.equipment)
-            ? {}
-            : { collision: { ...MACHINE_COLLISION } }),
+        transform: {
+          position: { ...building.position },
+          facing: 0,
+          moving: false,
+          sprinting: false,
         },
+        building,
         ...(isTransportKind(command.equipment)
-          ? { transport: emptyTransport() }
-          : { machine: newMachine(command.equipment, id, deposit) }),
+          ? { transport: { ...emptyTransport(), turn: belt?.turn ?? 'straight' } }
+          : { machine: newMachine(command.equipment, id, placement.deposit ?? null) }),
       });
+      this.construction.add(building);
       this.collisionChanged = true;
     } else if (command.type === 'factory-connect' || command.type === 'factory-connect-active') {
       if (command.type === 'factory-connect-active') {
@@ -209,7 +214,7 @@ export class FactorySystem {
         definition,
         {
           player: player.transform!,
-          buildings: machines.map((e) => e.building!),
+          buildings: this.list().map((e) => e.building!),
           factory: { connections: this.state.connections },
         },
         from.id,
@@ -223,7 +228,9 @@ export class FactorySystem {
       this.state.connections.push({
         id: this.context.allocateId('connection'),
         from: from.id,
+        fromPort: POWER_TERMINAL_ID,
         to: to.id,
+        toPort: POWER_TERMINAL_ID,
       });
     } else if (command.type === 'factory-disconnect') {
       const connection = this.state.connections.find((c) => c.id === command.connection);
@@ -264,6 +271,7 @@ export class FactorySystem {
         this.transport.detach(target.id);
         this.environment.detach(target);
         this.context.remove(target.id);
+        this.construction.remove(target.building!);
         this.collisionChanged = true;
         this.context.mark(player, true);
         return result();
@@ -350,6 +358,7 @@ export class FactorySystem {
         this.transport.detach(target.id);
         this.environment.detach(target);
         this.context.remove(target.id);
+        this.construction.remove(target.building!);
         this.collisionChanged = true;
       }
       if (command.type !== 'factory-dismantle') this.context.mark(target, true);

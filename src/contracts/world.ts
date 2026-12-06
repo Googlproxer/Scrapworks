@@ -38,7 +38,7 @@ export type CollisionShape =
     }
   | { readonly shape: 'cylinder'; readonly radius: number; readonly height: number };
 
-/** Position is the centre of the footprint's minimum X/Z cell. */
+/** Authored position is the centre of the footprint's minimum X/Z cell. */
 export interface WorldEntityDefinition {
   readonly id: string;
   readonly position: WorldPosition;
@@ -65,6 +65,7 @@ export interface WorldDefinition {
 
 export interface BuildingView extends WorldEntityDefinition {
   readonly buildingId: 'test-building' | PlaceableKind;
+  /** Fixed occupied construction anchor. The position includes its foundation elevation. */
   readonly cell: GridCell;
 }
 
@@ -72,7 +73,10 @@ export type PlacementRejection =
   | 'invalid-cell'
   | 'out-of-bounds'
   | 'terrain'
+  | 'shoreline'
+  | 'deposit-required'
   | 'occupied'
+  | 'clearance'
   | 'player-overlap'
   | 'out-of-reach'
   | 'machine-required'
@@ -85,6 +89,8 @@ export interface PlacementResult {
   readonly valid: boolean;
   readonly reason: PlacementRejection | null;
   readonly cells: readonly GridCell[];
+  readonly invalidCells?: readonly GridCell[];
+  readonly clearanceCells?: readonly GridCell[];
 }
 
 export type WorldCommand =

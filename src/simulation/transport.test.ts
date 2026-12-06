@@ -8,19 +8,21 @@ import {
   OPENING_TECHNOLOGIES,
   validateOpeningCatalogue,
 } from '../content/opening';
-import { MACHINE_COLLISION } from '../content/factory';
+import { buildingCells } from '../content/machinery-spatial';
 import { emptyTransport, facingPorts, materialPorts } from '../content/transport';
 import type { PlaceableKind, MachineKind } from '../contracts/factory';
-import type { MaterialPort } from '../contracts/transport';
+import { ANY_TRANSPORT_FILTER, type MaterialPort } from '../contracts/transport';
 import type { WorldResources, SimulationSnapshot } from '../contracts/simulation';
 import { validWorldCommand } from '../contracts/world-command';
 import { worldFixture } from '../../tests/support/world-fixture';
-import { cellCenter } from '../core/world-grid';
+import { cellCenter, constructionGrid } from '../core/world-grid';
+import { makeBuilding } from './construction';
 import { emptyInventory, transact, quantity } from './domain/inventory';
 import { newMachine, FactorySystem, type FactoryContext } from './factory';
 import { newOpening } from './opening';
 import type { SimulationEntity } from './opening-context';
-import { materialConnectionValid, TransportSystem } from './transport';
+import { TransportSystem } from './transport';
+import { materialEndpointsAlign } from './transport-topology';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
 import { assertSnapshot } from './capture';
@@ -57,7 +59,12 @@ function fixture() {
     inventory: emptyInventory(),
     equipment: { tool: null },
     opening: newOpening(),
-    transform: { position: { ...definition.spawn }, facing: 0, moving: false, sprinting: false },
+    transform: {
+      position: cellCenter(constructionGrid(definition.grid), { column: 5, row: 5 }),
+      facing: 0,
+      moving: false,
+      sprinting: false,
+    },
   };
   const entities: SimulationEntity[] = [];
   const context: FactoryContext = {
@@ -81,45 +88,41 @@ function fixture() {
 
   const add = (kind: PlaceableKind, column: number, row: number, rotation: 0 | 1 | 2 | 3 = 0) => {
     const id = context.allocateId('building'),
-      cell = { column, row },
-      position = cellCenter(definition.grid, cell);
+      building = makeBuilding(definition, id, kind, { column, row }, rotation);
     const e: SimulationEntity = {
       id,
       kind: 'building',
       slot: entities.length + 1,
       generation: 0,
       dirty: 0,
-      transform: { position: { ...position }, facing: 0, moving: false, sprinting: false },
-      building: {
-        id,
-        buildingId: kind,
-        position,
-        cell,
-        rotation,
-        footprint: { width: 1, depth: 1 },
-        ...(kind === 'conveyor' ? {} : { collision: { ...MACHINE_COLLISION } }),
-      },
+      transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+      building,
       ...(['conveyor', 'sorter'].includes(kind)
         ? { transport: emptyTransport() }
         : { machine: newMachine(kind as MachineKind, id, null) }),
     };
     entities.push(e);
+    factory.construction.add(building);
     return e;
   };
 
-  const connect = (
+  const expectLink = (
     a: SimulationEntity,
     b: SimulationEntity,
     output: MaterialPort = 'front',
     input: MaterialPort = 'back',
   ) => {
-    player.transform!.position = { ...a.building!.position };
-    assert(
-      transport.command({ type: 'transport-connect', from: a.id, output, to: b.id, input })
-        .accepted,
+    transport.refreshTopology();
+    const edge = resources.factory!.transport!.connections.find(
+      (route) =>
+        route.from === a.id &&
+        route.to === b.id &&
+        route.output === output &&
+        route.input === input,
     );
-    // Most fixtures examine an established network; startup/reconnect timing has its own test.
-    resources.factory!.transport!.connections.at(-1)!.cooldown = 0;
+    assert(edge, `Missing automatic route from ${a.id}:${output} to ${b.id}:${input}`);
+    // Most fixtures start with an established network.
+    edge.cooldown = 0;
   };
 
   const tick = (n = 1) => {
@@ -141,7 +144,7 @@ function fixture() {
     factory,
     transport,
     add,
-    connect,
+    expectLink,
     tick,
     stock,
   };
@@ -154,28 +157,19 @@ test('transport catalogue conserves paid assembly value and validates direction/
     assert.equal(recipe.technology, 'sorting-logistics');
     assert.equal(
       recipe.inputs.reduce((v, s) => v + OPENING_CONTENT.items[s.item].solidValue * s.quantity, 0),
-      OPENING_CONTENT.items[kind].solidValue,
+      OPENING_CONTENT.items[kind].solidValue * recipe.outputs[0].quantity,
     );
   }
   const f = fixture(),
     a = f.add('conveyor', 5, 5),
     b = f.add('conveyor', 5, 6);
   assert(facingPorts(a.building!, 'front', b.building!, 'back'));
-  assert(!materialConnectionValid(f.entities, [], a.id, 'right', b.id, 'back'));
-  assert(
-    validWorldCommand({
-      type: 'transport-connect',
-      from: a.id,
-      output: 'front',
-      to: b.id,
-      input: 'back',
-    }),
-  );
+  assert(!materialEndpointsAlign(a, 'right', b, 'back'));
   assert(
     !validWorldCommand({
       type: 'transport-connect',
       from: a.id,
-      output: 'diagonal',
+      output: 'front',
       to: b.id,
       input: 'back',
     }),
@@ -191,48 +185,273 @@ test('transport catalogue conserves paid assembly value and validates direction/
   assert.deepEqual(materialPorts('medium-fabricator').input, ['back', 'left', 'right']);
 });
 
-test('new and repeatedly reconnected edges cannot bypass the transfer interval', () => {
+test('aligned machines transfer automatically before conveyor research and respect the transfer interval', () => {
   const f = fixture(),
-    source = f.add('extractor', 5, 4),
-    target = f.add('recycler', 5, 5);
+    source = f.add('extractor', 4, 2),
+    target = f.add('recycler', 4, 5);
+  delete f.resources.research['sorting-logistics'];
   f.stock(source, 'scrap', 20);
-  f.player.transform!.position = { ...source.building!.position };
-
-  const connect = () =>
-    assert(
-      f.transport.command({
-        type: 'transport-connect',
-        from: source.id,
-        output: 'front',
-        to: target.id,
-        input: 'back',
-      }).accepted,
-    );
-
-  const disconnect = () =>
-    assert(
-      f.transport.command({
-        type: 'transport-disconnect',
-        connection: f.resources.factory!.transport!.connections[0].id,
-      }).accepted,
-    );
-
-  for (let n = 0; n < 20; n++) {
-    connect();
-    f.tick();
-    disconnect();
-  }
-  assert.equal(quantity(target.machine!.input, 'scrap'), 0);
   for (let n = 0; n < 3; n++) {
-    connect();
     f.tick(9);
     assert.equal(quantity(target.machine!.input, 'scrap'), n);
     f.tick();
     assert.equal(quantity(target.machine!.input, 'scrap'), n + 1);
-    disconnect();
   }
   assert.equal(quantity(source.machine!.output, 'scrap'), 17);
   assert.deepEqual(f.resources.extractionTotals, {});
+});
+
+test('machines can side-load a belt, which keeps going past inputs until its exit faces them', () => {
+  const f = fixture();
+  const source = f.add('extractor', 4, 2);
+  const belt = f.add('conveyor', 5, 5, 1);
+  const next = f.add('conveyor', 6, 5, 1);
+  const sink = f.add('recycler', 5, 6);
+  f.stock(source, 'scrap', 4);
+  f.tick(10);
+  assert.deepEqual(belt.transport!.units, [
+    { item: 'scrap', progress: 0, lane: 0, entry: 'right' },
+  ]);
+  f.tick(5);
+  assert.equal(next.transport!.units.length, 1);
+  assert.equal(quantity(sink.machine!.input, 'scrap'), 0);
+  assert(!f.transport.summary().connections.some((edge) => edge.to === sink.id));
+
+  f.player.transform!.position = { ...belt.building!.position };
+  assert(
+    f.transport.command({
+      type: 'transport-configure',
+      target: belt.id,
+      turn: 'left',
+      filters: [null, null],
+    }).accepted,
+  );
+  f.tick(9);
+  assert.equal(quantity(sink.machine!.input, 'scrap'), 0);
+  f.tick();
+  assert.equal(quantity(sink.machine!.input, 'scrap'), 1);
+  assert(
+    f.transport.summary().connections.some((edge) => edge.from === belt.id && edge.to === sink.id),
+  );
+  assert.equal(next.transport!.units.length, 1);
+});
+
+test('placement keeps the selected exit and adds a corner only to the new belt', () => {
+  const f = fixture();
+  const seed = new Simulation(f.definition);
+  const snapshot = seed.capture();
+  seed.dispose();
+  snapshot.resources.research = f.resources.research;
+  const player = snapshot.entities.find((entity) => entity.inventory)!;
+  player.inventory!.slots[0] = { item: 'conveyor', quantity: 3 };
+  player.opening!.toolbar!.slots[0] = 'conveyor';
+  const sim = new Simulation(f.definition, { snapshot });
+  try {
+    const result = sim.step({ x: 0, z: 0, sprint: false }, [
+      { type: 'factory-place-active', cell: { column: 12, row: 10 }, rotation: 0 },
+      { type: 'factory-place-active', cell: { column: 12, row: 11 }, rotation: 1 },
+      { type: 'factory-place-active', cell: { column: 13, row: 11 }, rotation: 0 },
+    ]);
+    assert(result.commandResults.every((command) => command.accepted));
+    const view = sim.view;
+
+    const at = (column: number, row: number) =>
+      view.buildings.find((b) => b.cell.column === column && b.cell.row === row)!;
+
+    const first = at(12, 10),
+      corner = at(12, 11),
+      next = at(13, 11);
+    const transport = view.factory!.transport!;
+
+    const turn = (id: string) => transport.segments.find((segment) => segment.id === id)?.turn;
+
+    assert.deepEqual([first.rotation, turn(first.id)], [0, 'straight']);
+    assert.deepEqual([corner.rotation, turn(corner.id)], [0, 'right']);
+    assert.deepEqual([next.rotation, turn(next.id)], [1, 'left']);
+    assert.deepEqual(
+      transport.connections.map((edge) => [edge.from, edge.output, edge.to, edge.input]),
+      [
+        [first.id, 'front', corner.id, 'back'],
+        [corner.id, 'right', next.id, 'back'],
+      ],
+    );
+  } finally {
+    sim.dispose();
+  }
+});
+
+test('a T feed joins only a connected straight line and yields its last slot to through stock', () => {
+  const f = fixture();
+  const back = f.add('conveyor', 5, 4);
+  const middle = f.add('conveyor', 5, 5);
+  const side = f.add('conveyor', 4, 5, 1);
+  f.transport.refreshTopology();
+  assert(!f.transport.summary().connections.some((edge) => edge.from === side.id));
+  const front = f.add('conveyor', 5, 6);
+  f.expectLink(middle, front);
+  f.expectLink(side, middle, 'front', 'left');
+  const state = f.resources.factory!.transport!;
+  const through = state.connections.find((edge) => edge.from === back.id)!;
+  through.cooldown = 4;
+  state.cursors[middle.id] = through.id;
+  back.transport!.units = [{ item: 'wire', progress: 4, lane: 0 }];
+  side.transport!.units = [{ item: 'scrap', progress: 5, lane: 0 }];
+  middle.transport!.units = [{ item: 'plate', progress: 0, lane: 0 }];
+
+  f.tick(3);
+  assert.deepEqual(
+    middle.transport!.units.map((unit) => unit.item),
+    ['plate'],
+  );
+  assert.equal(side.transport!.units[0].item, 'scrap');
+  f.tick();
+  assert.deepEqual(
+    middle.transport!.units.map((unit) => unit.item),
+    ['plate', 'wire'],
+  );
+  assert.equal(side.transport!.units[0].item, 'scrap');
+  f.tick(2);
+  assert.deepEqual(
+    middle.transport!.units.map((unit) => [unit.item, unit.entry]),
+    [
+      ['wire', undefined],
+      ['scrap', 'left'],
+    ],
+  );
+  assert.equal(side.transport!.units.length, 0);
+});
+
+test('a sorter holds the leading belt item until its exact filter has a connected exit', () => {
+  const f = fixture();
+  const source = f.add('conveyor', 5, 4);
+  const sorter = f.add('sorter', 5, 5);
+  const side = f.add('conveyor', 6, 5, 1);
+  sorter.transport!.filters = ['plate', 'wire', null];
+  source.transport!.units = [
+    { item: 'scrap', progress: 5, lane: 0 },
+    { item: 'wire', progress: 5, lane: 0 },
+  ];
+  f.tick(20);
+  assert.equal(sorter.transport!.status, 'incompatible');
+  assert.equal(source.transport!.units.length, 2);
+  assert.equal(side.transport!.units.length, 0);
+
+  f.player.transform!.position = { ...sorter.building!.position };
+  assert(
+    f.transport.command({
+      type: 'transport-configure',
+      target: sorter.id,
+      turn: 'straight',
+      filters: ['plate', 'wire', 'scrap'],
+    }).accepted,
+  );
+  f.tick(20);
+  assert.equal(source.transport!.units.length, 2);
+  const front = f.add('conveyor', 5, 6);
+  f.tick(30);
+  assert.equal(source.transport!.units.length, 0);
+  assert.deepEqual(
+    front.transport!.units.map((unit) => unit.item),
+    ['scrap'],
+  );
+  assert.deepEqual(
+    side.transport!.units.map((unit) => unit.item),
+    ['wire'],
+  );
+});
+
+test('legacy front-lane stock can drain while new items wait for an exact filter', () => {
+  const f = fixture();
+  const source = f.add('conveyor', 5, 4);
+  const sorter = f.add('sorter', 5, 5);
+  const front = f.add('conveyor', 5, 6);
+  sorter.transport!.filters = ['plate', 'wire'];
+  sorter.transport!.units = [{ item: 'scrap', progress: 5, lane: 2 }];
+  source.transport!.units = [{ item: 'scrap', progress: 5, lane: 0 }];
+  f.tick(20);
+  assert.equal(front.transport!.units.length, 1);
+  assert.equal(source.transport!.units.length, 1);
+  assert.equal(sorter.transport!.units.length, 0);
+});
+
+test('Any lanes take unmatched stock and take overflow only after the exact lane fills', () => {
+  const f = fixture();
+  const source = f.add('conveyor', 5, 4);
+  const sorter = f.add('sorter', 5, 5);
+  const left = f.add('conveyor', 4, 5, 3);
+  const right = f.add('conveyor', 6, 5, 1);
+  const front = f.add('conveyor', 5, 6);
+  f.expectLink(source, sorter);
+  f.expectLink(sorter, left, 'left');
+  f.expectLink(sorter, right, 'right');
+  f.expectLink(sorter, front);
+  assert(
+    f.transport.command({
+      type: 'transport-configure',
+      target: sorter.id,
+      turn: 'straight',
+      filters: [ANY_TRANSPORT_FILTER, 'plate', ANY_TRANSPORT_FILTER],
+    }).accepted,
+  );
+  source.transport!.units = ['plate', 'scrap'].map((item) => ({ item, progress: 5, lane: 0 }));
+  f.tick();
+  assert.deepEqual(sorter.transport!.units, [{ item: 'plate', progress: 0, lane: 1 }]);
+  f.tick(10);
+  assert.deepEqual(sorter.transport!.units, [{ item: 'scrap', progress: 0, lane: 0 }]);
+  assert.equal(right.transport!.units[0].item, 'plate');
+
+  const packed = (item: string, lane: number, count: number) =>
+    Array.from({ length: count }, () => ({ item, lane, progress: 5 }));
+
+  right.transport!.units = packed('plate', 0, 2);
+  sorter.transport!.units.push(...packed('plate', 1, 4));
+  source.transport!.units = packed('plate', 0, 1);
+  f.tick(10);
+  assert.deepEqual(sorter.transport!.units.at(-1), { item: 'plate', progress: 0, lane: 0 });
+  assert.equal(sorter.transport!.units.filter((unit) => unit.lane === 1).length, 4);
+
+  left.transport!.units = packed('scrap', 0, 2);
+  sorter.transport!.units.unshift(...packed('scrap', 0, 3));
+  source.transport!.units = packed('plate', 0, 1);
+  f.tick(10);
+  assert.deepEqual(sorter.transport!.units.at(-1), { item: 'plate', progress: 0, lane: 2 });
+
+  front.transport!.units = packed('wire', 0, 2);
+  sorter.transport!.units.unshift(...packed('wire', 2, 3));
+  source.transport!.units = ['plate', 'wire'].map((item) => ({ item, progress: 5, lane: 0 }));
+  f.tick(20);
+  assert.deepEqual(
+    source.transport!.units.map((unit) => unit.item),
+    ['plate', 'wire'],
+  );
+
+  right.transport!.units.pop();
+  f.tick(11);
+  assert.deepEqual(
+    source.transport!.units.map((unit) => unit.item),
+    ['wire'],
+  );
+  assert.deepEqual(sorter.transport!.units.at(-1), { item: 'plate', progress: 5, lane: 1 });
+});
+
+test('two independent material connections can feed the same machinery face', () => {
+  const f = fixture();
+  const recycler = f.add('recycler', 5, 5);
+  const left = f.add('conveyor', 5, 4),
+    middle = f.add('conveyor', 6, 4);
+  f.expectLink(left, recycler, 'front', 'back-2');
+  f.expectLink(middle, recycler, 'front', 'back');
+  for (const belt of [left, middle])
+    belt.transport!.units = [{ item: 'scrap', progress: 4, lane: 0 }];
+  f.tick();
+  assert.equal(quantity(recycler.machine!.input, 'scrap'), 2);
+  assert.deepEqual(
+    f.resources.factory!.transport!.connections.map((edge) => [edge.input, edge.lastItem]),
+    [
+      ['back-2', 'scrap'],
+      ['back', 'scrap'],
+    ],
+  );
 });
 
 test('long chain uses phase-start stock, finite travel and one edge per tick', () => {
@@ -240,42 +459,63 @@ test('long chain uses phase-start stock, finite travel and one edge per tick', (
     a = f.add('conveyor', 5, 4),
     b = f.add('conveyor', 5, 5),
     c = f.add('conveyor', 5, 6);
-  f.connect(a, b);
-  f.connect(b, c);
-  a.transport!.units = [{ item: 'plate', progress: 9, lane: 0 }];
+  f.expectLink(a, b);
+  f.expectLink(b, c);
+  a.transport!.units = [{ item: 'plate', progress: 4, lane: 0 }];
   f.tick();
   assert.equal(a.transport!.units.length, 0);
   assert.equal(b.transport!.units[0].progress, 0);
   assert.equal(c.transport!.units.length, 0);
-  f.tick(9);
+  f.tick(4);
   assert.equal(c.transport!.units.length, 0);
   f.tick();
   assert.equal(c.transport!.units.length, 1);
   f.tick(1000);
-  assert.equal(c.transport!.units[0].progress, 10);
+  assert.equal(c.transport!.units[0].progress, 5);
   assert.equal(c.transport!.status, 'disconnected');
+});
+
+test('two metres of straight conveyor retain the legacy half-second travel and two units/s service', () => {
+  const f = fixture();
+  const source = f.add('extractor', 4, 2);
+  const first = f.add('conveyor', 5, 5);
+  const second = f.add('conveyor', 5, 6);
+  const sink = f.add('recycler', 5, 7);
+  f.expectLink(source, first);
+  f.expectLink(first, second);
+  f.expectLink(second, sink, 'front', 'back-2');
+  f.stock(source, 'scrap', 20);
+
+  f.tick(); // Feed the first piece at progress zero.
+  assert.equal(first.transport!.units[0].progress, 0);
+  f.tick(9);
+  assert.equal(quantity(sink.machine!.input, 'scrap'), 0);
+  f.tick();
+  assert.equal(quantity(sink.machine!.input, 'scrap'), 1);
+  f.tick(20);
+  assert.equal(quantity(sink.machine!.input, 'scrap'), 3);
 });
 
 test('strict blocked sorter lanes let wire and residual scrap continue; no fallback/history', () => {
   const f = fixture(),
-    source = f.add('recycler', 5, 3),
+    source = f.add('recycler', 4, 2),
     sorter = f.add('sorter', 5, 4),
     left = f.add('conveyor', 4, 4, 3),
     right = f.add('conveyor', 6, 4, 1),
     front = f.add('conveyor', 5, 5);
-  sorter.transport!.filters = ['plate', 'wire'];
-  f.connect(source, sorter);
-  f.connect(sorter, left, 'left');
-  f.connect(sorter, right, 'right');
-  f.connect(sorter, front);
-  left.transport!.units = Array.from({ length: 4 }, () => ({
+  sorter.transport!.filters = ['plate', 'wire', 'scrap'];
+  f.expectLink(source, sorter);
+  f.expectLink(sorter, left, 'left');
+  f.expectLink(sorter, right, 'right');
+  f.expectLink(sorter, front);
+  left.transport!.units = Array.from({ length: 2 }, () => ({
     item: 'plate',
-    progress: 10,
+    progress: 5,
     lane: 0,
   }));
   sorter.transport!.units = Array.from({ length: 4 }, () => ({
     item: 'plate',
-    progress: 10,
+    progress: 5,
     lane: 0,
   }));
   f.stock(source, 'plate', 3);
@@ -297,10 +537,10 @@ test('destination reservations merge fairly and do not depend on entity/edge ite
   const create = () => {
     const f = fixture(),
       sink = f.add('recycler', 5, 5),
-      a = f.add('extractor', 4, 5, 1),
-      b = f.add('extractor', 5, 4);
-    f.connect(a, sink, 'front', 'left');
-    f.connect(b, sink);
+      a = f.add('extractor', 2, 6, 1),
+      b = f.add('extractor', 5, 2);
+    f.expectLink(a, sink, 'front', 'left');
+    f.expectLink(b, sink);
     f.stock(a, 'scrap', 20);
     f.stock(b, 'scrap', 20);
     sink.machine!.input.slots = [
@@ -369,39 +609,45 @@ test('packed cycles keep exact stock until a real vacancy appears; turns never c
     d = f.add('conveyor', 4, 3, 3);
   for (const e of [a, b, c, d]) {
     e.transport!.turn = 'right';
-    e.transport!.units = Array.from({ length: 4 }, () => ({ item: 'wire', lane: 0, progress: 10 }));
+    e.transport!.units = Array.from({ length: 2 }, () => ({ item: 'wire', lane: 0, progress: 4 }));
   }
   // A clockwise square: each right-turn output faces the next belt's back input.
-  f.connect(a, b, 'right');
-  f.connect(b, c, 'right');
-  f.connect(c, d, 'right');
-  f.connect(d, a, 'right');
+  f.expectLink(a, b, 'right');
+  f.expectLink(b, c, 'right');
+  f.expectLink(c, d, 'right');
+  f.expectLink(d, a, 'right');
   f.tick(50);
   assert.deepEqual(
     [a, b, c, d].map((e) => e.transport!.units.length),
-    [4, 4, 4, 4],
+    [2, 2, 2, 2],
   );
   d.transport!.units.pop();
   f.tick();
   assert.deepEqual(
     [a, b, c, d].map((e) => e.transport!.units.length),
-    [4, 4, 3, 4],
+    [2, 2, 1, 2],
   );
   assert.equal(
     [a, b, c, d].reduce((n, e) => n + e.transport!.units.length, 0),
-    15,
+    7,
   );
 });
 
 test('new production waits for the next phase and direct transfers never credit it twice', () => {
   const f = fixture(),
-    wind = f.add('wind-turbine', 4, 4),
-    recycler = f.add('recycler', 5, 4),
+    wind = f.add('wind-turbine', 1, 4),
+    recycler = f.add('recycler', 4, 3),
     sink = f.add('basic-fabricator', 5, 5);
   sink.machine!.enabled = false;
   sink.machine!.recipe = 'mechanical-part';
-  f.resources.factory!.connections.push({ id: 'power', from: wind.id, to: recycler.id });
-  f.connect(recycler, sink);
+  f.resources.factory!.connections.push({
+    id: 'power',
+    from: wind.id,
+    fromPort: 'power',
+    to: recycler.id,
+    toPort: 'power',
+  });
+  f.expectLink(recycler, sink);
   recycler.machine!.job = {
     recipe: 'recycle-scrap',
     remaining: 0.05,
@@ -439,8 +685,8 @@ test('source reservations cannot duplicate units and a changed recipe visibly re
     belt = f.add('conveyor', 5, 4),
     sink = f.add('basic-fabricator', 5, 5);
   sink.machine!.recipe = 'mechanical-part';
-  f.connect(belt, sink);
-  belt.transport!.units = [{ item: 'plate', lane: 0, progress: 10 }];
+  f.expectLink(belt, sink);
+  belt.transport!.units = [{ item: 'plate', lane: 0, progress: 5 }];
   sink.machine!.recipe = null;
   f.tick(20);
   assert.equal(belt.transport!.units.length, 1);
@@ -449,16 +695,7 @@ test('source reservations cannot duplicate units and a changed recipe visibly re
   f.tick();
   assert.equal(belt.transport!.units.length, 0);
   assert.equal(quantity(sink.machine!.input, 'plate'), 1);
-  assert.equal(
-    f.transport.command({
-      type: 'transport-connect',
-      from: belt.id,
-      output: 'front',
-      to: sink.id,
-      input: 'back',
-    }).reason,
-    'invalid-request',
-  );
+  assert.equal(f.transport.summary().connections.length, 1);
   f.tick(100);
   assert.equal(quantity(sink.machine!.input, 'plate'), 1);
 });
@@ -467,62 +704,68 @@ test('disconnection/teardown retains transit, cleans cursors and prevents ghost 
   const f = fixture(),
     a = f.add('conveyor', 5, 4),
     b = f.add('conveyor', 5, 5);
-  f.connect(a, b);
-  a.transport!.units = [{ item: 'scrap', lane: 0, progress: 10 }];
+  f.expectLink(a, b);
+  a.transport!.units = [{ item: 'scrap', lane: 0, progress: 5 }];
   f.tick();
   const edge = f.resources.factory!.transport!.connections[0];
   assert.equal(f.resources.factory!.transport!.cursors[b.id], edge.id);
   f.player.transform!.position = { ...b.building!.position };
-  assert(f.transport.command({ type: 'transport-disconnect', connection: edge.id }).accepted);
+  assert(
+    f.transport.command({
+      type: 'transport-configure',
+      target: a.id,
+      turn: 'left',
+      filters: [null, null],
+    }).accepted,
+  );
+  f.tick();
   assert.deepEqual(f.resources.factory!.transport!.cursors, {});
   f.tick(100);
   assert.equal(b.transport!.units.length, 1);
   assert.equal(b.transport!.status, 'disconnected');
   assert(f.factory.command({ type: 'factory-dismantle', target: b.id }).accepted);
-  assert.equal(quantity(f.player.inventory!, 'scrap'), 7);
+  assert.equal(
+    quantity(f.player.inventory!, 'scrap'),
+    1 + OPENING_CONTENT.items['conveyor'].solidValue,
+  );
   f.tick();
   assert(!f.entities.includes(b));
 });
 
-test('the authored ten-by-ten factory has an explicit nineteen-belt return route and distinct fabrication/merge ports', () => {
+test('compact modular factory fits a recessed machine and independent routing and fabrication ports', () => {
   const f = fixture();
-  f.add('wind-turbine', 4, 4, 1);
-  f.add('solar-panel', 2, 4);
-  const extractor = f.add('extractor', 3, 5),
-    recycler = f.add('recycler', 4, 6);
-  f.add('basic-fabricator', 5, 6);
-  f.add('medium-fabricator', 6, 6);
-  f.add('laboratory', 7, 6);
-  f.add('laboratory', 8, 6);
-  const sorter = f.add('sorter', 4, 7),
-    basic = f.add('basic-fabricator', 3, 7),
-    medium = f.add('medium-fabricator', 5, 7),
-    feed = f.add('conveyor', 3, 6);
+  const extractor = f.add('extractor', 5, 8),
+    recycler = f.add('recycler', 7, 11),
+    sorter = f.add('sorter', 8, 13),
+    basic = f.add('basic-fabricator', 6, 13),
+    medium = f.add('medium-fabricator', 9, 12),
+    feed = f.add('conveyor', 6, 11);
   basic.machine!.recipe = 'mechanical-part';
   medium.machine!.recipe = 'electrical-part';
   sorter.transport!.filters = ['plate', 'wire'];
   feed.transport!.turn = 'right';
-  f.connect(extractor, feed);
-  f.connect(feed, recycler, 'right', 'left');
-  f.connect(recycler, sorter);
-  f.connect(sorter, basic, 'left', 'right');
-  f.connect(sorter, medium, 'right', 'left');
+  f.expectLink(extractor, feed);
+  f.expectLink(feed, recycler, 'right', 'left');
+  f.expectLink(recycler, sorter);
+  f.expectLink(sorter, basic, 'left', 'right');
+  f.expectLink(sorter, medium, 'right', 'left');
   const route = SCRAP_RETURN_ROUTE;
   let last = sorter,
     output: MaterialPort = 'front';
   for (const [col, row, rotation, turn] of route) {
     const next = f.add('conveyor', col, row, rotation);
     next.transport!.turn = turn;
-    f.connect(last, next, output);
+    f.expectLink(last, next, output);
     last = next;
     output = turn === 'straight' ? 'front' : turn;
   }
-  f.connect(last, recycler, output, 'back');
+  f.expectLink(last, recycler, output, 'back');
+  const occupied = f.entities.flatMap((e) => buildingCells(e.building!));
   assert.equal(
     new Set(f.entities.map((e) => `${e.building!.cell.column},${e.building!.cell.row}`)).size,
     f.entities.length,
   );
-  assert(!f.entities.some((e) => e.building!.cell.column === 6 && e.building!.cell.row === 4));
+  assert.equal(new Set(occupied.map((c) => c.column + ',' + c.row)).size, occupied.length);
   assert.equal(
     f.entities.filter((e) => e.building!.buildingId === 'conveyor').length,
     TRANSPORT_CONVEYOR_COUNT,
@@ -535,13 +778,13 @@ test('the authored ten-by-ten factory has an explicit nineteen-belt return route
 
 test('the solid ownership ledger includes retained research, committed/pending work and full recovery exactly once', () => {
   const f = fixture(),
-    source = f.add('recycler', 5, 4),
+    source = f.add('recycler', 4, 3),
     sorter = f.add('sorter', 5, 5),
     sink = f.add('basic-fabricator', 4, 5, 3);
   sorter.transport!.filters = ['plate', 'wire'];
   sink.machine!.recipe = 'mechanical-part';
-  f.connect(source, sorter);
-  f.connect(sorter, sink, 'left');
+  f.expectLink(source, sorter);
+  f.expectLink(sorter, sink, 'left');
   f.stock(source, 'plate', 20);
   f.stock(source, 'wire', 10);
   f.stock(source, 'scrap', 5);
@@ -650,12 +893,17 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
   try {
     assert(
       sim.step({ x: 0, z: 0, sprint: false }, [
-        { type: 'factory-place', equipment: 'conveyor', cell: { column: 5, row: 5 }, rotation: 0 },
+        {
+          type: 'factory-place',
+          equipment: 'conveyor',
+          cell: { column: 12, row: 10 },
+          rotation: 0,
+        },
       ]).commandResults[0].accepted,
     );
     assert(
       sim.step({ x: 0, z: 0, sprint: false }, [
-        { type: 'factory-place', equipment: 'sorter', cell: { column: 5, row: 6 }, rotation: 0 },
+        { type: 'factory-place', equipment: 'sorter', cell: { column: 12, row: 11 }, rotation: 0 },
       ]).commandResults[0].accepted,
     );
     const capture = sim.capture(),
@@ -675,18 +923,46 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
     capture.resources.nextEntityId = 4;
     segments[0].transport!.units = [
       { item: 'plate', progress: 4, lane: 0 },
-      { item: 'wire', progress: 2, lane: 0 },
+      { item: 'wire', progress: 2, lane: 0, entry: 'left' },
     ];
     segments[1].transport!.filters = ['plate', 'wire'];
     segments[1].transport!.units = Array.from({ length: 4 }, () => ({
       item: 'plate',
-      progress: 10,
+      progress: 5,
       lane: 0,
     }));
     capture.resources.factory!.transport!.cursors[segments[1].id] = 'material:3';
 
     const durable = (world: SimulationSnapshot) =>
       decodeSave(saveFixture(world, 'transport-test', 'token', '2026-11-09T00:00:00.000Z')).world;
+
+    const unwired = structuredClone(capture);
+    unwired.resources.factory!.transport = { connections: [], cursors: {} };
+    const restoredUnwired = new Simulation(f.definition, {
+      snapshot: preparePlayerSave(durable(unwired)),
+    });
+    try {
+      const state = restoredUnwired.view.factory!.transport!;
+      assert.equal(state.connections[0].from, segments[0].id);
+      assert.equal(state.connections[0].to, segments[1].id);
+      assert.deepEqual(state.segments[0].units, segments[0].transport!.units);
+    } finally {
+      restoredUnwired.dispose();
+    }
+
+    const overflow = structuredClone(capture);
+    const overflowSorter = overflow.entities.find((e) => e.id === segments[1].id)!.transport!;
+    overflowSorter.filters = ['plate', 'wire', ANY_TRANSPORT_FILTER];
+    overflowSorter.units.push({ item: 'plate', progress: 2, lane: 2 });
+    const restoredOverflow = new Simulation(f.definition, {
+      snapshot: preparePlayerSave(durable(overflow)),
+    });
+    try {
+      const sorter = restoredOverflow.capture().entities.find((e) => e.id === segments[1].id)!;
+      assert.deepEqual(sorter.transport, overflowSorter);
+    } finally {
+      restoredOverflow.dispose();
+    }
 
     const prepared = preparePlayerSave(durable(capture)),
       a = new Simulation(f.definition, { snapshot: prepared });
@@ -715,6 +991,11 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
     for (const corrupt of [
       (s: SimulationSnapshot) => {
         s.entities.find((e) => e.transport)!.transport!.units[0].progress = 11;
+      },
+      (s: SimulationSnapshot) => {
+        Object.assign(s.entities.find((e) => e.transport)!.transport!.units[0], {
+          entry: 'back-2',
+        });
       },
       (s: SimulationSnapshot) => {
         s.resources.factory!.transport!.connections[0].input = 'left';
@@ -763,20 +1044,6 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
       corrupt(invalid);
       assert.throws(() => preparePlayerSave(durable(invalid)));
     }
-    const old = structuredClone(start);
-    old.contentVersion = 'factory-1';
-    old.entities.find((e) => e.id === 'player')!.inventory = emptyInventory();
-    delete old.resources.factory!.transport;
-    old.definition.id = 'sorter'; // Authored identifiers are not equipment/content references.
-    old.resources.worldId = old.definition.id;
-    const migrated = preparePlayerSave(durable(old));
-    assert.equal(migrated.contentVersion, OPENING_CONTENT.version);
-    assert.equal(old.contentVersion, 'factory-1');
-    old.entities.find((e) => e.id === 'player')!.inventory!.slots[0] = {
-      item: 'conveyor',
-      quantity: 1,
-    };
-    assert.throws(() => preparePlayerSave(durable(old)), /M6 transport/);
     assertSnapshot(prepared, OPENING_CONTENT);
   } finally {
     sim.dispose();

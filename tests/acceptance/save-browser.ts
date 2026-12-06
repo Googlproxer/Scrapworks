@@ -172,28 +172,7 @@ let lastFactoryProbe: FactoryRouteProbe | undefined;
 try {
   await page.goto(url);
   await page.getByRole('button', { name: 'New Game', exact: true }).click({ trial: true });
-  const fixturePayload = researchMode
-    ? {
-        ...fixture,
-        contentVersion: 'opening-1',
-        world: {
-          ...fixture.world,
-          contentVersion: 'opening-1',
-          resources: Object.fromEntries(
-            Object.entries(fixture.world.resources).filter(([key]) => key !== 'factory'),
-          ),
-          entities: fixture.world.entities.map((entity) => {
-            if (!entity.opening) return entity;
-            const { researchQueue, ...opening } = entity.opening;
-            return {
-              ...entity,
-              opening: { ...opening, fieldTechnology: researchQueue[0] ?? null },
-            };
-          }),
-        },
-      }
-    : fixture;
-  await seedSave(page, fixturePayload);
+  await seedSave(page, fixture);
   await page.reload();
   if (factoryMode) {
     stage = 'prepared factory controls';
@@ -277,8 +256,8 @@ try {
     assert.deepEqual(errors, []);
     console.log('Prepared factory UI controls, industry, shared labs, persistence and AXE passed.');
   } else if (researchMode) {
-    stage = 'shared research queue and M4 compatibility';
-    await checkResearchRoute(page, readSlot, output, root, fixture.contentVersion);
+    stage = 'shared research queue and save continuation';
+    await checkResearchRoute(page, output, root, fixture.contentVersion);
     assert.deepEqual(errors, []);
   } else {
     stage = 'continue saved handcraft';

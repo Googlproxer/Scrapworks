@@ -4,9 +4,11 @@ import type {
   InventoryData,
   SimulationSnapshot,
 } from '@contracts/simulation';
-import { requireInvariant as check } from '@contracts/simulation';
+import { MODULAR_GRID_SNAPSHOT_VERSION, requireInvariant as check } from '@contracts/simulation';
 import { assertWorldDefinition } from '@contracts/world';
-import { cellCenter, cellInBounds } from '@core/world-grid';
+import { constructionCellInBounds, constructionGrid, foundationPosition } from '@core/world-grid';
+import { buildingCells, MACHINERY_SPATIAL } from '@content/machinery-spatial';
+import type { BuildingView } from '@contracts/world';
 import { assertOpening } from './opening-capture';
 import { assertPhysicsBodyDefinition } from '@contracts/world';
 import { RAPIER_VERSION } from '@contracts/physics';
@@ -107,7 +109,7 @@ export function assertSnapshot(
     'physics',
   ]);
   check(
-    s['version'] === 3 && s['contentVersion'] === content.version,
+    s['version'] === MODULAR_GRID_SNAPSHOT_VERSION && s['contentVersion'] === content.version,
     'Unsupported snapshot/content version',
   );
   assertWorldDefinition(s['definition']);
@@ -308,19 +310,19 @@ export function assertSnapshot(
         column: number(cell['column'], true),
         row: number(cell['row'], true),
       };
-      const grid = s['definition'].grid;
-      const rotatedWidth = Number(b['rotation']) % 2 ? depth : width;
-      const rotatedDepth = Number(b['rotation']) % 2 ? width : depth;
-      // Bound geometry arithmetically before collision rebuilding enumerates cells.
+      const grid = constructionGrid(s['definition'].grid);
+      const placed = e['building'] as BuildingView;
+      const footprint = MACHINERY_SPATIAL[placed.buildingId].footprint;
       check(
-        cellInBounds(grid, anchor) &&
-          rotatedWidth <= grid.columns - anchor.column &&
-          rotatedDepth <= grid.rows - anchor.row,
-        'Building footprint outside world bounds',
+        width === footprint.width &&
+          depth === footprint.depth &&
+          placed.collision === undefined &&
+          buildingCells(placed).every((occupied) => constructionCellInBounds(grid, occupied)),
+        'Invalid saved building footprint',
       );
-      const centre = cellCenter(grid, anchor);
+      const centre = foundationPosition(grid, anchor);
       check(
-        p['x'] === centre.x && p['y'] === 0 && p['z'] === centre.z,
+        p['x'] === centre.x && p['y'] === centre.y && p['z'] === centre.z,
         'Building position/cell mismatch',
       );
     }

@@ -15,7 +15,7 @@ import { debugDrawForScene } from '../debug/draw/debug-draw';
 import type { DevelopmentDebugDraw } from '../debug/draw/development-renderer';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { GameSession } from '../../../tools/testing/inline-game-session';
-import { cellCenter } from '@core/world-grid';
+import { cellCenter, constructionGrid } from '@core/world-grid';
 import { machineAtCell, validatePowerConnection } from '@simulation/power-connection';
 import type { GridCell } from '@contracts/world';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
@@ -264,7 +264,7 @@ describe('WorldScene with the exported character and authored scene', () => {
   it('captures placement once on a zero-tick frame and queues it after advancement', () => {
     render(frame({}), 0, false);
     vi.spyOn(world.selection, 'pick').mockImplementation(() => {
-      world.selection.cell = { column: 6, row: 5 };
+      world.selection.cell = { column: 12, row: 10 };
     });
     const place = vi.spyOn(placement, 'place');
     const pressed = { kind: 'button', held: true, pressed: true, released: false } as const;
@@ -283,25 +283,29 @@ describe('WorldScene with the exported character and authored scene', () => {
       {
         id: 'wire-a',
         buildingId: 'wind-turbine' as const,
-        cell: { column: 5, row: 4 },
+        cell: { column: 8, row: 9 },
         rotation: 1 as const,
       },
       {
         id: 'wire-b',
         buildingId: 'recycler' as const,
-        cell: { column: 4, row: 5 },
+        cell: { column: 8, row: 12 },
         rotation: 0 as const,
       },
     ].map((b) => ({
       ...b,
-      position: cellCenter(definition.grid, b.cell),
+      position: cellCenter(constructionGrid(definition.grid), b.cell),
       footprint: { width: 1, depth: 1 },
     }));
     const state = {
       completed: view({
         buildings,
         player: {
-          position: { ...buildings[0].position, x: buildings[0].position.x - 1.5 },
+          position: {
+            ...buildings[0].position,
+            x: buildings[0].position.x - 1.5,
+            z: buildings[0].position.z + 1.5,
+          },
           facing: 0,
           moving: false,
           sprinting: false,
@@ -394,7 +398,7 @@ describe('WorldScene with the exported character and authored scene', () => {
     const completed = session.readView();
     const sample = vi.spyOn(bridge, 'frame').mockReturnValue(completed);
     vi.spyOn(world.selection, 'pick').mockImplementation(() => {
-      world.selection.cell = { column: 6, row: 5 };
+      world.selection.cell = { column: 12, row: 10 };
     });
     const preview = vi.spyOn(placement, 'preview');
     render(frame({}), 0);
@@ -792,10 +796,10 @@ describe('WorldScene with the exported character and authored scene', () => {
       scene.render();
       expect(canvas.getBoundingClientRect().left).toBe(73);
       expect(canvas.getBoundingClientRect().top).toBe(47);
-      const screen = project(new Vector3(300, 0, 300));
+      const screen = project(new Vector3(350, 0, 350));
       world.selection.pick(screen.x, screen.y);
-      expect(world.selection.cell).toEqual({ column: 6, row: 6 });
-      expect(scene.getMeshByName('cell-selection')!.position.asArray()).toEqual([300, 1, 300]);
+      expect(world.selection.cell).toEqual({ column: 13, row: 13 });
+      expect(scene.getMeshByName('cell-selection')!.position.asArray()).toEqual([350, 1, 350]);
 
       const blocker = scene.getMeshByName('entity:blocker-1')!;
       const entityScreen = project(blocker.position);
@@ -808,16 +812,16 @@ describe('WorldScene with the exported character and authored scene', () => {
     },
   );
 
-  it('rotates placement feedback around the selected minimum cell and renders accepted footprints once', () => {
-    world.selection.cell = { column: 6, row: 6 };
+  it('rotates placement feedback around the selected anchor and renders accepted footprints once', () => {
+    world.selection.cell = { column: 13, row: 13 };
     world.placement.showPreview(true, 0, true);
     const preview = scene.getMeshByName('placement-preview')!;
-    expect(preview.position.asArray()).toEqual([400, 60, 300]);
+    expect(preview.position.asArray()).toEqual([350, 0, 350]);
     expect(preview.isEnabled()).toBe(true);
     const material = preview.material as StandardMaterial;
     expect(material.diffuseColor.g).toBeGreaterThan(material.diffuseColor.r);
     world.placement.showPreview(true, 1, false);
-    expect(preview.position.asArray()).toEqual([300, 60, 400]);
+    expect(preview.position.asArray()).toEqual([350, 0, 350]);
     expect(preview.rotation.y).toBeCloseTo(Math.PI / 2);
     expect(material.diffuseColor.r).toBeGreaterThan(material.diffuseColor.g);
     const placed = view({
@@ -826,8 +830,8 @@ describe('WorldScene with the exported character and authored scene', () => {
           id: 'placed-1',
           buildingId: 'test-building',
           cell: world.selection.cell,
-          position: { x: 3, y: 0, z: 3 },
-          footprint: { width: 2, depth: 1 },
+          position: { x: 3.5, y: 0, z: 3.5 },
+          footprint: { width: 4, depth: 2 },
           rotation: 1,
         },
       ],
@@ -836,7 +840,7 @@ describe('WorldScene with the exported character and authored scene', () => {
     present(placed, 0.05, false);
     const buildings = scene.meshes.filter((mesh) => mesh.name === 'entity:placed-1');
     expect(buildings).toHaveLength(1);
-    expect(buildings[0].position.asArray()).toEqual([300, 60, 400]);
+    expect(buildings[0].position.asArray()).toEqual([350, 0, 350]);
     expect(buildings[0].rotation.y).toBeCloseTo(Math.PI / 2);
     world.selection.cell = null;
     world.placement.showPreview(true, 1, true);

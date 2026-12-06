@@ -70,8 +70,13 @@ export interface ContentDefinition {
   technologies: readonly string[];
 }
 
+export const MODULAR_GRID_SNAPSHOT_VERSION = 4;
+
+export const CONSTRUCTION_GRID_NEW_GAME =
+  'The 1 m construction grid requires a new game. You can still export this saved revision.';
+
 export interface SimulationSnapshot {
-  version: 3;
+  version: 3 | 4;
   contentVersion: string;
   definition: EditableData<WorldDefinition>;
   resources: WorldResources;

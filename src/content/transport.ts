@@ -3,17 +3,22 @@ import type {
   MaterialPort,
   TransportData,
   TransportKind,
+  PortFacing,
 } from '../contracts/transport';
-import type { BuildingView } from '../contracts/world';
+import type { BuildingView, GridCell, QuarterTurn } from '../contracts/world';
+import { ANY_TRANSPORT_FILTER } from '../contracts/transport';
+import { buildingPort, PORT_DIRECTIONS, portFacing } from './machinery-spatial';
+import { rotateOffset } from '@core/world-grid';
 
-/** Provisional balance: 2 units/s per edge; 0.5 s travel across a 2 m cell. */
+/** One metre of travel at 4 m/s, with a separate 2 items/s edge cadence. */
 export const TRANSPORT_SETTINGS = Object.freeze({
-  capacity: 4,
-  travelTicks: 10,
+  capacity: 2,
+  sorterCapacity: 4,
+  speedMetresPerSecond: 4,
   intervalTicks: 10,
 });
 
-export const MATERIAL_PORTS: readonly MaterialPort[] = ['front', 'right', 'back', 'left'];
+export const MATERIAL_PORTS: readonly PortFacing[] = ['front', 'right', 'back', 'left'];
 
 export const CONVEYOR_TURNS: readonly ConveyorTurn[] = ['straight', 'left', 'right'];
 
@@ -21,14 +26,14 @@ export const isTransportKind = (value: unknown): value is TransportKind =>
   value === 'conveyor' || value === 'sorter';
 
 export const isMaterialPort = (value: unknown): value is MaterialPort =>
-  MATERIAL_PORTS.includes(value as MaterialPort);
+  value === 'back-2' || MATERIAL_PORTS.includes(value as PortFacing);
 
 export const isConveyorTurn = (value: unknown): value is ConveyorTurn =>
   CONVEYOR_TURNS.includes(value as ConveyorTurn);
 
 export const emptyTransport = (): TransportData => ({
   turn: 'straight',
-  filters: [null, null],
+  filters: [null, null, null],
   units: [],
   status: 'idle',
 });
@@ -37,28 +42,54 @@ export function materialPorts(
   kind: BuildingView['buildingId'],
   turn: ConveyorTurn = 'straight',
 ): { input: readonly MaterialPort[]; output: readonly MaterialPort[] } {
-  if (kind === 'conveyor')
-    return { input: ['back'], output: [turn === 'straight' ? 'front' : turn] };
+  if (kind === 'conveyor') return { input: ['back'], output: [conveyorExit(turn)] };
   if (kind === 'sorter') return { input: ['back'], output: ['left', 'right', 'front'] };
   if (kind === 'extractor') return { input: [], output: ['front'] };
   if (kind === 'laboratory' || kind === 'coal-generator')
     return { input: MATERIAL_PORTS, output: [] };
-  if (kind === 'recycler' || kind === 'basic-fabricator' || kind === 'medium-fabricator')
+  if (kind === 'recycler') return { input: ['back', 'back-2', 'left', 'right'], output: ['front'] };
+  if (kind === 'basic-fabricator' || kind === 'medium-fabricator')
     return { input: ['back', 'left', 'right'], output: ['front'] };
   return { input: [], output: [] };
+}
+
+export const conveyorExit = (turn: ConveyorTurn): PortFacing =>
+  turn === 'straight' ? 'front' : turn;
+
+/** The requested rotation sets the exit. A feeding neighbour can choose the new belt's intake. */
+export function conveyorPlacement(
+  cell: GridCell,
+  exit: QuarterTurn,
+  beltAt: (
+    cell: GridCell,
+  ) => { readonly rotation: QuarterTurn; readonly turn: ConveyorTurn } | undefined,
+): { rotation: QuarterTurn; turn: ConveyorTurn } {
+  for (const [offset, turn] of [
+    [0, 'straight'],
+    [-1, 'right'],
+    [1, 'left'],
+  ] as const) {
+    const rotation = ((exit + offset + 4) % 4) as QuarterTurn;
+    const direction = portDirection({ rotation }, 'front');
+    const feeder = beltAt({
+      column: cell.column - direction.column,
+      row: cell.row - direction.row,
+    });
+    if (!feeder) continue;
+    const feedDirection = portDirection(feeder, conveyorExit(feeder.turn));
+    if (direction.column === feedDirection.column && direction.row === feedDirection.row)
+      return { rotation, turn };
+  }
+  return { rotation: exit, turn: 'straight' };
 }
 
 export function portDirection(
   building: Pick<BuildingView, 'rotation'>,
   port: MaterialPort,
 ): { column: number; row: number } {
-  // Babylon's positive Y rotation takes +Z toward +X.
-  return [
-    { column: 0, row: 1 },
-    { column: 1, row: 0 },
-    { column: 0, row: -1 },
-    { column: -1, row: 0 },
-  ][(MATERIAL_PORTS.indexOf(port) + building.rotation) % 4];
+  const facing = PORT_DIRECTIONS[portFacing(port)];
+  const [column, row] = rotateOffset(facing.column, facing.row, building.rotation);
+  return { column, row };
 }
 
 export function facingPorts(
@@ -66,21 +97,36 @@ export function facingPorts(
   output: MaterialPort,
   b: BuildingView,
   input: MaterialPort,
+  height = 0.55,
 ): boolean {
-  const from = portDirection(a, output),
-    to = portDirection(b, input);
+  const from = buildingPort(a, output, height),
+    to = buildingPort(b, input, height);
   return (
     a.id !== b.id &&
-    a.cell.column + from.column === b.cell.column &&
-    a.cell.row + from.row === b.cell.row &&
-    from.column === -to.column &&
-    from.row === -to.row
+    !!from &&
+    !!to &&
+    from.cell.column + from.direction.column === to.cell.column &&
+    from.cell.row + from.direction.row === to.cell.row &&
+    from.direction.column === -to.direction.column &&
+    from.direction.row === -to.direction.row &&
+    Math.abs(from.position.y - to.position.y) < 1e-9
   );
 }
 
-export function sorterLane(filters: readonly (string | null)[], item: string): number {
-  const index = filters.indexOf(item);
-  return index < 0 ? 2 : index;
+export function transportTravelTicks(turn: ConveyorTurn, stepSeconds = 0.05): number {
+  const metres = turn === 'straight' ? 1 : Math.SQRT1_2;
+  return Math.ceil(metres / (TRANSPORT_SETTINGS.speedMetresPerSecond * stepSeconds));
+}
+
+export const transportCapacity = (kind: BuildingView['buildingId']): number =>
+  kind === 'sorter' ? TRANSPORT_SETTINGS.sorterCapacity : TRANSPORT_SETTINGS.capacity;
+
+export const matchesTransportFilter = (filter: string | null | undefined, item: string): boolean =>
+  filter === item || filter === ANY_TRANSPORT_FILTER;
+
+export function uniqueTransportFilters(filters: readonly (string | null)[]): boolean {
+  const items = filters.filter((filter) => filter !== null && filter !== ANY_TRANSPORT_FILTER);
+  return new Set(items).size === items.length;
 }
 
 export const lanePort = (lane: number): MaterialPort => (['left', 'right', 'front'] as const)[lane];

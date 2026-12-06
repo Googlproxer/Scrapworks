@@ -1,20 +1,29 @@
 /** Local side names rotate with the building; front is +Z at rotation zero. */
 import type { ReadonlyData } from './readonly-data';
 
-export type MaterialPort = 'front' | 'right' | 'back' | 'left';
+export type PortFacing = 'front' | 'right' | 'back' | 'left';
+export type MaterialPort = PortFacing | 'back-2';
 export type TransportKind = 'conveyor' | 'sorter';
 export type ConveyorTurn = 'straight' | 'left' | 'right';
+
+export const ANY_TRANSPORT_FILTER = 'any';
+
+/** An item ID, the Any filter, or a closed output. */
+type ItemFilter = string | null;
+export type TransportFilters = [ItemFilter, ItemFilter] | [ItemFilter, ItemFilter, ItemFilter];
 
 export interface TransitUnit {
   item: string;
   /** Integer simulation ticks, capped while blocked. */
   progress: number;
   lane: number;
+  /** Side feeds retain the edge they entered from for presentation. */
+  entry?: PortFacing;
 }
 
 export interface TransportData {
   turn: ConveyorTurn;
-  filters: [string | null, string | null];
+  filters: TransportFilters;
   units: TransitUnit[];
   status: 'idle' | 'moving' | 'blocked' | 'disconnected' | 'incompatible';
 }
@@ -42,17 +51,9 @@ export interface TransportSummary {
 
 export type TransportCommand =
   | {
-      type: 'transport-connect';
-      from: string;
-      output: MaterialPort;
-      to: string;
-      input: MaterialPort;
-    }
-  | { type: 'transport-disconnect'; connection: string }
-  | {
       type: 'transport-configure';
       target: string;
       turn: ConveyorTurn;
-      filters: [string | null, string | null];
+      filters: TransportFilters;
     }
   | { type: 'transport-collect'; target: string };

@@ -88,15 +88,17 @@ Future generation briefs should use the approved protagonist as a finish referen
 
 ## Machinery progression
 
+Use the [machinery spatial contract](../design/machinery-spatial-contract.md) for occupied cells, shared upgrade anchors, terminals, collision and clearance in Blender blockouts.
+
 The user approved a five-stage visual progression on 24 November 2026, superseding the earlier four-stage concept. The [accepted scrap extractor progression and Blender model sheets](../../art/concepts/extractor-upgrade-progression-v1/README.md) establish the first machine-family reference. Apply the same technological progression to subsequent machine concepts, beginning with the mixed-output recycler.
 
-| Stage | Design language | Construction and material cues |
-| --- | --- | --- |
-| 1 — Improvised salvage | Crusty, barely functional, assembled from whatever could be recovered | Mismatched welded plates, crude repairs, exposed mechanisms, restrained rust and irregular paint; mechanically plausible despite the rough appearance |
-| 2 — Reinforced salvage | The original machine made sturdier and more reliable | Braced frames, stronger joints, better fasteners, tidier cables/pipes, partial guards and fewer improvised repairs |
-| 3 — Manufactured industrial | Purpose-built, dependable factory equipment | Standardised components, deliberate panel breaks, modular housings, painted steel, protected working parts and organised connections |
-| 4 — Refined industrial | Professionally engineered, clean and sleek without losing mechanical mass | Integrated housings, cleaner structural forms, recessed fasteners, enclosed routing, controlled safety markings and minimal wear |
-| 5 — Advanced technology | Ultra-modern, highly integrated, visibly sophisticated | Smooth cream/navy shells, precise joints, restrained coral accents, recessed channels and small cool/cyan status indicators; no excessive sci-fi glow |
+| Stage                       | Design language                                                           | Construction and material cues                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 — Improvised salvage      | Crusty, barely functional, assembled from whatever could be recovered     | Mismatched welded plates, crude repairs, exposed mechanisms, restrained rust and irregular paint; mechanically plausible despite the rough appearance |
+| 2 — Reinforced salvage      | The original machine made sturdier and more reliable                      | Braced frames, stronger joints, better fasteners, tidier cables/pipes, partial guards and fewer improvised repairs                                    |
+| 3 — Manufactured industrial | Purpose-built, dependable factory equipment                               | Standardised components, deliberate panel breaks, modular housings, painted steel, protected working parts and organised connections                  |
+| 4 — Refined industrial      | Professionally engineered, clean and sleek without losing mechanical mass | Integrated housings, cleaner structural forms, recessed fasteners, enclosed routing, controlled safety markings and minimal wear                      |
+| 5 — Advanced technology     | Ultra-modern, highly integrated, visibly sophisticated                    | Smooth cream/navy shells, precise joints, restrained coral accents, recessed channels and small cool/cyan status indicators; no excessive sci-fi glow |
 
 ### Machine-family identity and heavy industry
 

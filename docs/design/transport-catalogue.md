@@ -1,38 +1,45 @@
 # Transport catalogue
 
-Milestone 7 design, 9 November 2026. Numerical values are provisional playtest balance; [player progression](player-progression.md#logistics-and-later-transport) owns the agreed separate sorter, strict destinations and power-free transport. [The delivery plan](../plans/milestone-07-transport.md) owns implementation evidence.
+Milestone 7 design, 9 November 2026. Numerical values are provisional playtest balance. See [player progression](player-progression.md#logistics-and-later-transport) for the separate sorter, overflow rules and power-free transport. See [the delivery plan](../plans/milestone-07-transport.md) for implementation evidence.
 
-| Placeable | Safe assembly inputs | Work | Bag stack | Embodied scrap | Factory assembly |
-| --- | --- | --- | --- | --- | --- |
-| Conveyor | 1 plate + 1 mechanical part | 4 s | 20 | 6 | Medium Fabricator (two distinct inputs) |
-| Sorter | 2 plates + 1 mechanical part + 1 electrical part | 12 s | 5 | 12 | Handcraft/MiniFab; Advanced is deferred |
+| Placeable | Safe assembly inputs                             | Work | Bag stack | Embodied scrap | Factory assembly                        |
+| --------- | ------------------------------------------------ | ---- | --------- | -------------- | --------------------------------------- |
+| Conveyor  | 1 plate + 1 mechanical part                      | 4 s  | 40        | 3 per piece    | Medium Fabricator (two distinct inputs) |
+| Sorter    | 2 plates + 1 mechanical part + 1 electrical part | 12 s | 5         | 12             | Handcraft/MiniFab; Advanced is deferred |
 
-Both recipes produce one item and use the existing `sorting-logistics` technology (four Basic research kits, 60 s). Research and construction are separate payments. No new research prerequisite or free equipment is introduced. A twenty-conveyor/one-sorter allowance costs 132 embodied scrap, in addition to the M6 bootstrap budget of 494; all ingredients already have obtainable hand/MiniFab/factory routes.
+Each conveyor assembly produces two 1 m pieces. Sorter assemblies produce one device. Both recipes use Sorting and Conveyors research, with four Basic Research Kits and 60 seconds of work. A straight 2 m conveyor run still costs one plate and one mechanical part, and dismantling it returns six scrap across its two empty segments.
 
-The acceptance layout uses nineteen conveyors and one sorter (126 scrap), plus an additional Basic/Medium Fabricator (40), two power connections (8) and forty secondary-input plates (80): **254 additional scrap**, or **748** including the M6 construction/research baseline. Existing operating stock can contribute to this allowance. The extractor feed uses one belt; eighteen return belts pass around the authored moving block, preserving the map/save definition. The paid UI route gathers and crafts every addition normally; this budget establishes obtainability, not human pacing.
+The [local factory route](../../tests/acceptance/transport-route.ts) exercises the extractor feed, distinct sorter lanes and the return run around the moving block on the shipped map. A shorter [fixture](../../src/simulation/transport.test.ts) checks that a machine fits into a recessed cell while all routes remain usable.
 
-## Geometry and explicit connections
+## Geometry and automatic connections
 
-Every transport entity occupies one 2 m grid cell with quarter-turn rotation. Conveyors are low, walkable and have no native collider. Sorters use the existing 1.2 × 1.2 × 1.5 m machine collision body. Neither accepts a deposit cell. Toolbar placement consumes one owned item; configure a conveyor's straight/left/right path in its inspector after placing it. A connected output must be disconnected before changing that output side. No extra item is consumed for a turn or adjacent material connection.
+Each conveyor and sorter occupies one 1 m construction cell and rotates in quarter turns. Conveyors are walkable. A sorter’s 0.92 × 0.92 × 1.5 m collider fits within its reservation. Toolbar placement consumes one owned item. Set a conveyor’s straight, left or right path in its inspector. The new exit takes effect automatically, and any held items stay on the belt.
 
-Ports use local front/right/back/left names; front is +Z at rotation zero. Rotation turns the ports with the body. Connect an output to a facing input on the neighbouring cell, one edge per physical port. No long-distance, diagonal, underground or crossing links exist. Connections are explicit, including directly adjacent machines; adjacency alone never moves material.
+During belt placement, the rotation control sets the exit. A neighbouring belt that feeds into the placement tile can set the intake and form a corner. A feed directly behind the selected exit takes priority. When both perpendicular feeds are present, the right-turn approach wins the tie. Only the new belt is oriented by this rule.
 
-| Entity | Inputs | Outputs |
-| --- | --- | --- |
-| Conveyor | Back | Front, left or right, according to its configured path |
-| Sorter | Back | Left filter, right filter, front unmatched |
-| Recycler / Basic / Medium Fabricator | Back, left, right, into their existing local input buffer | Front, from main output |
-| Extractor | None | Front |
-| Laboratory | All four sides, into its local buffer | None |
-| Solar / wind | None | None |
+Ports use stable local IDs and rotate with the machine. Front faces +Z at rotation zero. The recycler has two separately addressed back inputs. Machine outputs automatically feed facing inputs across a shared tile edge at matching heights. A conveyor on the tile faced by a machine output accepts that feed from any side. Belts join through opposing exits and back intakes. A belt feeds a machine only when the belt’s configured exit points into that machine’s input. Side-by-side belts can carry items past machine inputs. Direct machine transfer works before conveyor and sorter research.
+
+A perpendicular belt can feed the side of a straight belt with an active connection at both ends. Through traffic takes the first slot, and a pending through item reserves the last free slot while its transfer is waiting. Side feeds share the slots that remain.
+
+Turquoise arrows point in and mark material inputs. Amber arrows point out and mark material outputs. The arrows appear on placed machines and placement previews, and the material inspector lists the same port names. Blue arrows apply to water, with double-headed arrows for ports that can send or receive it.
+
+| Entity                    | Inputs                                                                           | Outputs                                                |
+| ------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Conveyor                  | Back from belts, side merges on straight runs, any side from machines or sorters | Front, left or right, according to its configured path |
+| Sorter                    | Back                                                                             | Item or Any filters on left, right and front           |
+| Recycler                  | Back, back-2, left, right                                                        | Front                                                  |
+| Basic / Medium Fabricator | Back, left, right                                                                | Front                                                  |
+| Extractor                 | None                                                                             | Front                                                  |
+| Laboratory                | All four sides, into its local buffer                                            | None                                                   |
+| Solar / wind              | None                                                                             | None                                                   |
 
 Side inputs let two fabrication ingredients and extractor/returned-scrap supply merge through distinct real ports. Direct links use the same arbitration and rate rules as belts. Machine recipe/item compatibility is checked again during movement. A changed recipe can make an existing route wait; delivered stock is retained for manual recovery.
 
 ## Bounded movement and sorting
 
-Capacity counts individual units: four per conveyor, four per sorter output lane (twelve total). Machine buffers retain their existing stack capacities. Each unit stores its item, lane and integer travel progress. Travel takes ten 20 Hz ticks (0.5 s; 4 m/s on the 2 m grid), capped at ten while blocked. Each connection transfers at most one unit every ten ticks, or two units/s in steady state. New connections start with the full ten-tick interval, so disconnect/reconnect cannot bypass that rate. Cooldowns cap at ten ticks; no blocked/paused backlog creates a burst. Transport needs no electricity and has no offline progress.
+Each conveyor holds two units. The sorter holds four units per output lane (twelve total). Machine buffers retain their existing stack capacities. Each unit stores its item, lane and integer travel progress. Straight travel takes five 20 Hz ticks (0.25 s at 4 m/s). Turns use the distance between the configured edges. Progress caps at the end of the path while blocked. Each connection transfers at most one unit every ten ticks, or two units/s in steady state. New connections start with the full ten-tick interval, so disconnect/reconnect cannot bypass that rate. Cooldowns cap at ten ticks; no blocked/paused backlog creates a burst. Transport needs no electricity and has no offline progress.
 
-The sorter has two optional exact-item filters and one unmatched lane. Duplicate nonempty filters are rejected. A matched item is assigned to that lane on intake and cannot fall back to unmatched. Each lane can discharge independently. A full lane rejects only its matched intake; other offered types can enter available lanes. Any upstream finite capacity can eventually fill. A missing/disconnected output retains its contents. Drain or collect the sorter's held units before changing its filters; a rejected edit changes nothing. Collecting transfers intact units without history. Dismantling requires enough bag space for every intact unit plus the body's embodied scrap, before topology changes.
+Each sorter exit can filter for an item, accept Any item, or stay closed. Specific item filters must be unique. The sorter tries the matching item exit first, then Any exits in left, right and front order. An exit must lead to a compatible destination and have room in its lane. If the matching lane fills up, new items can take an Any exit. When every eligible lane is full or unavailable, the leading item waits at the input. Each lane releases its assigned items in order. A disconnected output retains its contents. Filter edits must still accept every held item in its assigned lane. Dismantling requires bag space for all held items and the body's embodied scrap.
 
 All decisions use phase-start containers. Reserve both source stock and destination capacity, then commit together; new arrivals are never offered again in the same tick. A unit moves at most one edge per tick. Destination capacity is conservative: outgoing stock does not create a vacancy for incoming stock in the same phase. A completely packed ring can wait until the player removes stock; no simultaneous vacancy solver is added.
 
@@ -48,6 +55,8 @@ For each factory job count unfinished committed inputs **or** its completed pend
 
 ## Persistence and presentation
 
-Content namespace `transport-1` extends the existing schema-1 envelope/world-3/physics-3 format. Keep the object representation; save-format optimisation remains deferred. Validate transport ownership, unit caps/lanes/progress, filters, geometry, unique edge IDs, facing port occupancy, service state and arbitration cursors before candidate replacement. Known `factory-1`, `research-1` and `opening-1` upgrades are detached and reject new transport content masquerading as old stock. Existing jobs, research, power wires, toolbar and run identity remain intact.
+Gameplay snapshot version 4 and content namespace `modular-grid-1` save the stable port IDs, transit progress, service state and arbitration cursors. The worker validates ownership, geometry and capacities before candidate activation. See [save resilience](save-resilience.md#format-and-compatibility) for pre-grid backup access.
 
-Babylon renders procedural transport bodies, directional arrows, material links and bounded unit projections. Angular owns inspection/filter/connection controls and textual blocked/disconnected feedback. No rendered unit owns inventory or requires a physics body. Keep worker detail subscriptions bounded and do not mirror transit as per-item Angular controls.
+Babylon renders procedural transport bodies, directional arrows, material links and bounded unit projections. Angular displays the resulting links and owns belt paths, sorter filters and textual blocked/disconnected feedback. The worker rebuilds topology when a building or belt path changes. Existing saves keep transit, cooldowns and fairness cursors on retained links. New links start with the normal transfer interval. A side-loaded unit also saves its entry side for presentation.
+
+Earlier two-filter sorter saves retain their configured left and right filters. Stock already assigned to the old front lane can drain through its saved exit. Set a front filter to accept new stock on that lane.

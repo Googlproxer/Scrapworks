@@ -9,7 +9,7 @@ const { PresentationCache } = await import('../session/presentation-cache.ts');
 const { assertSnapshot } = await import('./capture.ts');
 const { OPENING_CONTENT: EMPTY_CONTENT } = await import('../content/opening.ts');
 const { validatePlacement } = await import('./placement.ts');
-const { cellCenter } = await import('../core/world-grid.ts');
+const { makeBuilding } = await import('./construction.ts');
 
 const still = { x: 0, z: 0, sprint: false };
 const definition: WorldDefinition = {
@@ -17,7 +17,7 @@ const definition: WorldDefinition = {
   id: 'geometry-regression',
   grid: { origin: { x: 0, z: 0 }, columns: 5, rows: 5, metresPerCell: 2 },
   terrain: Array.from({ length: 25 }, (_, index) => (index === 11 ? 'water' : 'soil')),
-  spawn: { x: 1, y: 0, z: 1 },
+  spawn: { x: 1.5, y: 0, z: 1.5 },
   deposits: [
     {
       id: 'deposit',
@@ -45,7 +45,7 @@ test('removing a deposit clears live collision and placement occupancy across ca
   const cache = new PresentationCache();
   let restored: InstanceType<typeof Simulation> | undefined;
   let placement: InstanceType<typeof Simulation> | undefined;
-  const cell = { column: 1, row: 0 };
+  const cell = { column: 2, row: 0 };
   try {
     cache.apply(world.publish(new Set(['player']), true), 1);
     assert.equal(validatePlacement(definition, cache.read(), cell, 0, true).reason, 'occupied');
@@ -58,11 +58,11 @@ test('removing a deposit clears live collision and placement occupancy across ca
     );
     assert.equal(validatePlacement(definition, cache.read(), cell, 0, true).valid, true);
     assert.equal(
-      validatePlacement(definition, cache.read(), { column: 2, row: 1 }, 0, true).reason,
+      validatePlacement(definition, cache.read(), { column: 4, row: 2 }, 0, true).reason,
       'occupied',
     );
     assert.equal(
-      validatePlacement(definition, cache.read(), { column: 1, row: 2 }, 0, true).reason,
+      validatePlacement(definition, cache.read(), { column: 2, row: 4 }, 0, true).reason,
       'terrain',
     );
     const cleared = world.capture();
@@ -102,18 +102,16 @@ function snapshotWithBuilding(rotation: QuarterTurn = 0): SimulationSnapshot {
   const world = new Simulation(edgeDefinition);
   try {
     const snapshot = world.capture();
-    const cell = { column: rotation % 2 ? 4 : 3, row: rotation % 2 ? 1 : 2 };
+    const cell = [
+      { column: 3, row: 2 },
+      { column: 5, row: 3 },
+      { column: 6, row: 3 },
+      { column: 3, row: 0 },
+    ][rotation];
     snapshot.entities.push({
       id: 'edge-building',
       kind: 'building',
-      building: {
-        id: 'edge-building',
-        buildingId: 'test-building',
-        cell,
-        position: cellCenter(edgeDefinition.grid, cell),
-        footprint: { width: 2, depth: 1 },
-        rotation,
-      },
+      building: makeBuilding(edgeDefinition, 'edge-building', 'test-building', cell, rotation),
     });
     rebuildPhysics(snapshot);
     return snapshot;

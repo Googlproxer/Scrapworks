@@ -6,20 +6,20 @@ Designed 9 November 2026 under the full M8 authorization. All numbers are provis
 
 Energy storage costs four Basic kits/50 field seconds after electrical engineering and labs. Water treatment costs six kits/60 seconds after labs and recycling. Greenhouse restoration costs eight kits/80 seconds after water and storage. Optional coal costs four kits/50 seconds after electrical engineering and labs. Mitigation costs six kits/60 seconds after coal and water. All costs also require the same produced-kit eligibility; lab/field sources retain the shared queue and local payment. Green completion requires 18 kits, independently of coal/mitigation. Every construction recipe uses obtainable plate/wire/mechanical/electrical parts; safe handcraft and personal MiniFab assembly remain available. Basic/Medium factory eligibility follows actual input arity. No Advanced factory or personal liquid/power upgrade is introduced.
 
-| Equipment | Plate | Wire | Mechanical | Electrical | Work / power | Water capacity |
-| --- | ---: | ---: | ---: | ---: | --- | ---: |
-| Water pump | 4 | 0 | 2 | 1 | 60 W, 6 L/s | 12 L |
-| Pipe | 1 | 0 | 0 | 0 | power-free, 8 L/s connections | 12 L |
-| Pipe junction | 2 | 0 | 1 | 0 | power-free, 8 L/s connections | 12 L |
-| Water treatment | 6 | 0 | 2 | 2 | 160 W, 4 L/s | 24 L total raw/clean |
-| Water tank | 6 | 0 | 0 | 0 | power-free | 200 L |
-| Water return | 2 | 0 | 1 | 0 | power-free, 4 L/s | 12 L |
-| Greenhouse | 8 | 0 | 3 | 3 | 180 W, 0.2 L/s, 40 health points/s | 12 L |
-| Grid battery | 4 | 4 | 0 | 3 | 120 kJ, 1.2 kW each way, 95% charge efficiency | 0 L |
-| Coal generator | 10 | 0 | 4 | 3 | 12 kW, 500 kJ per coal | 24 L |
-| Air scrubber | 6 | 0 | 2 | 3 | 120 W, 24 health points/s | 0 L |
+| Equipment       | Plate | Wire | Mechanical | Electrical | Work / power                                   |       Water capacity |
+| --------------- | ----: | ---: | ---------: | ---------: | ---------------------------------------------- | -------------------: |
+| Water pump      |     4 |    0 |          2 |          1 | 60 W, 6 L/s                                    |                 12 L |
+| Pipe            |     1 |    0 |          0 |          0 | power-free, 8 L/s connections                  |        6 L per piece |
+| Pipe junction   |     2 |    0 |          1 |          0 | power-free, 8 L/s connections                  |                 12 L |
+| Water treatment |     6 |    0 |          2 |          2 | 160 W, 4 L/s                                   | 24 L total raw/clean |
+| Water tank      |     6 |    0 |          0 |          0 | power-free                                     |                200 L |
+| Water return    |     2 |    0 |          1 |          0 | power-free, 4 L/s                              |                 12 L |
+| Greenhouse      |     8 |    0 |          3 |          3 | 180 W, 0.2 L/s, 40 health points/s             |                 12 L |
+| Grid battery    |     4 |    4 |          0 |          3 | 120 kJ, 1.2 kW each way, 95% charge efficiency |                  0 L |
+| Coal generator  |    10 |    0 |          4 |          3 | 12 kW, 500 kJ per coal                         |                 24 L |
+| Air scrubber    |     6 |    0 |          2 |          3 | 120 W, 24 health points/s                      |                  0 L |
 
-Assemblies take 12 s, except a pipe takes 4 s. Pipes stack to 20; other equipment stacks to five. All use a one-cell footprint on the existing 2 m grid; pipes/junctions are low and walkable. Water pump/return face an adjacent lake cell. Existing extractors can claim the new coal deposit and output coal rather than scrap; manual salvage can extract either raw resource. Coal has no scrap-equivalent solid value and is not a recipe for minting scrap. Fuel consumption is irreversible; unburned buffered coal remains recoverable.
+Assemblies take 12 s, and a straight-pipe assembly takes 4 s and yields two pieces. Straight pipe pieces stack to 40. A 2 m run has the same 12 L buffer and assembly cost as before. Pipe and junction segments are walkable single cells. Other machinery uses the [spatial contract](machinery-spatial-contract.md). Rotated pump and return attachments sample water beyond the shoreline edge in the authored terrain. Existing extractors can claim the new coal deposit and output coal rather than scrap; manual salvage can extract either raw resource. Coal has no scrap-equivalent solid value and is not a recipe for minting scrap. Fuel consumption is irreversible; unburned buffered coal remains recoverable.
 
 The local green acceptance layout adds one battery, two turbines, pump/treatment/junction/tank/return, three greenhouses, two spare pipes and fifteen cables to earned renewables. Its equipment costs 332 scrap-equivalent and its 18 kits cost 144, for 476 additional scrap before experimentation. The optional coal/scrubber branch, ten kits and four cables add 176. The diagnostic gathers 800 scrap, leaving 148 scrap-equivalent recovery/rebuild margin; each of the three authored scrap deposits supplies 250,000. The full industry/transport route and dedicated M8 Field Research route share this numerical budget. This is a conservative bootstrap budget, not a human pacing measurement.
 

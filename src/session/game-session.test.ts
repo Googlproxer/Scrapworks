@@ -17,7 +17,7 @@ import { worldFixture as definition } from '../../tests/support/world-fixture.ts
 const placement: WorldCommand = {
   type: 'place',
   buildingId: 'test-building',
-  cell: { column: 4, row: 6 },
+  cell: { column: 8, row: 12 },
   rotation: 0,
 };
 
@@ -268,9 +268,9 @@ function delayedRestoration(capture: SimulationCapture) {
 
 const continuationPlacements: WorldCommand[] = [
   placement,
-  { ...placement, cell: { column: 6, row: 5 } },
-  { ...placement, cell: { column: 4, row: 4 } },
-  { ...placement, cell: { column: 6, row: 6 } },
+  { ...placement, cell: { column: 12, row: 10 } },
+  { ...placement, cell: { column: 8, row: 8 } },
+  { ...placement, cell: { column: 12, row: 12 } },
 ];
 
 test('delayed restoration preserves pending commands and commands queued before and after readiness exactly once', async () => {

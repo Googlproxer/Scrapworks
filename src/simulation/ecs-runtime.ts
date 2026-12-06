@@ -15,10 +15,10 @@ import type {
 import {
   requireInvariant as check,
   MAX_DETAIL_SUBSCRIPTIONS,
+  MODULAR_GRID_SNAPSHOT_VERSION,
   PRESENTATION_STRIDE,
 } from '@contracts/simulation';
 import type {
-  BuildingView,
   CommandResult,
   DepositDefinition,
   WorldCommand,
@@ -26,8 +26,8 @@ import type {
   WorldView,
 } from '@contracts/world';
 import { assertWorldDefinition } from '@contracts/world';
-import { cellCenter } from '@core/world-grid';
 import { assertSameAuthoredMap } from '@core/authored-map';
+import { centredDeposit } from '@core/world-grid';
 import { World } from 'miniplex';
 import { assertSnapshot, ownContent } from './capture';
 import { emptyInventory } from './domain/inventory';
@@ -35,7 +35,8 @@ import { newOpening, OpeningSystem } from './opening';
 import type { OpeningContext, SimulationEntity } from './opening-context';
 import { staticColliders } from './physics/collision-definitions';
 import { WorldPhysics } from './physics/world-physics';
-import { TEST_BUILDING_FOOTPRINT, validatePlacement } from './placement';
+import { validatePlacement } from './placement';
+import { makeBuilding } from './construction';
 import { PlayerMotor, type MovementIntent } from './player-motor';
 import { FIXED_STEP_SECONDS } from './world-rules';
 import { FactorySystem } from './factory';
@@ -184,8 +185,9 @@ export class Simulation {
       options.snapshot?.physics,
     );
     try {
+      if (!options.snapshot?.physics) this.alignDeposits();
       this.rebuildCollision();
-      if (options.snapshot?.physics)
+      if (options.snapshot?.physics) {
         this.physics.assertRestoredState(
           player.transform.position,
           Array.from(this.bodiesQuery, (e) => ({
@@ -194,7 +196,9 @@ export class Simulation {
             rotation: e.transform.rotation!,
           })),
         );
-      else this.physics.assertClearance();
+        // Verify the original native shapes before moving deposits from older captures.
+        if (this.alignDeposits()) this.rebuildCollision();
+      } else this.physics.assertClearance();
     } catch (error) {
       this.physics.dispose();
       throw error;
@@ -327,6 +331,20 @@ export class Simulation {
     });
   }
 
+  private alignDeposits(): boolean {
+    let changed = false;
+    for (const entity of this.depositsQuery) {
+      const source = this.authoredDeposits.get(entity.id);
+      if (!source) continue;
+      const { position } = centredDeposit(this.definition.grid, source);
+      const previous = entity.transform.position;
+      if (previous.x === position.x && previous.z === position.z) continue;
+      entity.transform.position = { ...position };
+      changed = true;
+    }
+    return changed;
+  }
+
   private rebuildCollision(): void {
     const buildings = Array.from(this.buildingsQuery, (e) => e.building);
     this.physics.syncStatic(staticColliders(this.definition, buildings, this.readDeposits()));
@@ -358,10 +376,11 @@ export class Simulation {
     this.stepping = true;
     const commandResults: CommandResult[] = [];
     try {
+      let constructionChanged = false;
       for (const command of commands) {
         if (isFactoryCommand(command)) {
           commandResults.push(this.factory.command(command));
-          if (this.factory.collisionChanged) this.rebuildCollision();
+          constructionChanged ||= this.factory.collisionChanged;
           continue;
         }
         if (command.type !== 'place') {
@@ -380,22 +399,24 @@ export class Simulation {
           command.cell,
           command.rotation,
           this.developerFixture,
+          this.factory.construction,
         );
         commandResults.push({ accepted: result.valid, reason: result.reason });
         if (result.valid) {
           const id = this.allocateId('building');
-          const building: BuildingView = {
+          const building = makeBuilding(
+            this.definition,
             id,
-            buildingId: 'test-building',
-            cell: { ...command.cell },
-            position: cellCenter(this.definition.grid, command.cell),
-            footprint: { ...TEST_BUILDING_FOOTPRINT },
-            rotation: command.rotation,
-          };
+            'test-building',
+            command.cell,
+            command.rotation,
+          );
           this.insert({ id, kind: 'building', building });
-          this.rebuildCollision();
+          this.factory.construction.add(building);
+          constructionChanged = true;
         }
       }
+      if (constructionChanged) this.rebuildCollision();
       this.playerMotor.step(movement, this.resources.tick);
       for (const id of this.physics.changedBodies()) {
         const entity = this.ids.get(id);
@@ -559,7 +580,7 @@ export class Simulation {
   public capture(): SimulationSnapshot {
     check(!this.disposed && !this.stepping, 'Invalid capture boundary');
     return {
-      version: 3,
+      version: MODULAR_GRID_SNAPSHOT_VERSION,
       contentVersion: this.content.version,
       definition: structuredClone(this.definition) as EditableData<WorldDefinition>,
       resources: structuredClone(this.resources),

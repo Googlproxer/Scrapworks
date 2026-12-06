@@ -1,7 +1,12 @@
 import { SAVE_SCHEMA, type SaveKind, type SaveMetadata, type SaveSnapshot } from '@contracts/save';
 import type { SimulationSnapshot } from '@contracts/simulation';
 import { RAPIER_VERSION } from '@contracts/physics';
-import { requireInvariant as check } from '@contracts/simulation';
+import {
+  MODULAR_GRID_SNAPSHOT_VERSION,
+  CONSTRUCTION_GRID_NEW_GAME,
+  requireInvariant as check,
+} from '@contracts/simulation';
+import { assertWorldDefinition } from '@contracts/world';
 import { OPENING_CONTENT } from '@content/opening';
 import { authoredMapKey } from '@core/authored-map';
 import { migrateEnvelope } from './save-migrations';
@@ -64,6 +69,18 @@ const id = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 256;
 
 const nullableId = (value: unknown) => value === null || id(value);
+
+const preGridContent = new Set([
+  'opening-1',
+  'research-1',
+  'factory-1',
+  'transport-1',
+  'restoration-1',
+]);
+
+export function requireCurrentGrid(save: SaveSnapshot): void {
+  check(save.world.version !== 3, CONSTRUCTION_GRID_NEW_GAME);
+}
 
 export function saveSlot(runId: string, kind: SaveKind): string {
   return `${runId}/${kind}`;
@@ -139,11 +156,14 @@ export function decodeSave(input: unknown): SaveSnapshot {
   );
   const m = decodeMetadata(save);
   check(
-    save.world?.version === 3 &&
-      save.world.contentVersion === m.contentVersion &&
-      [OPENING_CONTENT.version, 'opening-1', 'research-1', 'factory-1'].includes(m.contentVersion),
+    ((save.world?.version === MODULAR_GRID_SNAPSHOT_VERSION &&
+      m.contentVersion === OPENING_CONTENT.version) ||
+      (save.world?.version === 3 && preGridContent.has(m.contentVersion))) &&
+      save.world.contentVersion === m.contentVersion,
     'Unsupported save content or world version.',
   );
+  assertWorldDefinition(save.world.definition);
+  check(Array.isArray(save.world.entities), 'Missing saved entities.');
   check(
     save.world.resources?.worldId === m.worldId &&
       save.world.definition?.id === m.worldId &&

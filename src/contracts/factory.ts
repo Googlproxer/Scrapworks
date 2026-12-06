@@ -47,10 +47,21 @@ export interface MachineData {
   status: 'idle' | 'disabled' | 'missing-input' | 'no-power' | 'working' | 'blocked' | 'depleted';
 }
 
+export const POWER_TERMINAL_ID = 'power';
+
+export interface PowerConnectionRequest {
+  from: string;
+  to: string;
+  fromPort?: typeof POWER_TERMINAL_ID;
+  toPort?: typeof POWER_TERMINAL_ID;
+}
+
 export interface PowerConnection {
   id: string;
   from: string;
+  fromPort: typeof POWER_TERMINAL_ID;
   to: string;
+  toPort: typeof POWER_TERMINAL_ID;
 }
 
 export interface FactoryResources {
@@ -86,8 +97,8 @@ export type FactoryCommand =
       item: string;
       quantity: number;
     }
-  | { type: 'factory-connect'; from: string; to: string }
-  | { type: 'factory-connect-active'; from: string; to: string }
+  | (PowerConnectionRequest & { type: 'factory-connect' })
+  | (PowerConnectionRequest & { type: 'factory-connect-active' })
   | { type: 'factory-disconnect'; connection: string }
   | { type: 'factory-dismantle'; target: string };
 

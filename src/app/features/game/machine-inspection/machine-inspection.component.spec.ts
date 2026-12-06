@@ -355,7 +355,7 @@ describe('Factory controls', () => {
       session.enqueue({
         type: 'factory-place',
         equipment: 'recycler',
-        cell: { column: 1, row: 0 },
+        cell: { column: 2, row: 0 },
         rotation: 0,
       });
       session.advance(0.05);

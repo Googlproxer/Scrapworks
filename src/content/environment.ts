@@ -48,7 +48,7 @@ export const ENVIRONMENT_SETTINGS = Object.freeze({
 
 export const UTILITIES: Readonly<Record<UtilityKind, { watts: number; litres: number }>> = {
   'water-pump': { watts: 60, litres: 12 },
-  pipe: { watts: 0, litres: 12 },
+  pipe: { watts: 0, litres: 6 },
   'pipe-junction': { watts: 0, litres: 12 },
   'water-treatment': { watts: 160, litres: 24 },
   'water-tank': { watts: 0, litres: 200 },

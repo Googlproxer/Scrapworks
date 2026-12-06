@@ -11,9 +11,11 @@ import type {
   WorldView,
 } from '@contracts/world';
 import { assertWorldDefinition } from '@contracts/world';
-import { cellCenter } from '@core/world-grid';
+import { cellCenter, centredDeposit } from '@core/world-grid';
 import { entityCollider } from '@core/world-collision';
-import { TEST_BUILDING_FOOTPRINT, validatePlacement } from '@simulation/placement';
+import { validatePlacement } from '@simulation/placement';
+import { buildingColliders } from '@content/machinery-spatial';
+import { makeBuilding } from '@simulation/construction';
 import { PlayerMotor, type MovementIntent } from '@simulation/player-motor';
 import { FIXED_STEP_SECONDS } from '@simulation/world-rules';
 import type { PlayerState } from '@simulation/world-state';
@@ -50,7 +52,7 @@ export class ReferenceSimulation {
       equipment: [],
       research: [],
       productionTotals: {},
-      deposits: structuredClone([...definition.deposits]),
+      deposits: definition.deposits.map((deposit) => centredDeposit(definition.grid, deposit)),
       buildings: [],
     };
     this.physics = new WorldPhysics(this.definition, 'player', this.state.player.position);
@@ -62,12 +64,19 @@ export class ReferenceSimulation {
     const colliders: NamedCollider[] = [
       ...this.definition.blockers,
       ...this.state.deposits.filter((deposit) => deposit.quantity > 0),
-      ...this.state.buildings,
     ].map((entity) => ({
       ...entityCollider(this.definition.grid, entity),
       source: 'entity' as const,
       id: entity.id,
     }));
+    for (const building of this.state.buildings)
+      colliders.push(
+        ...buildingColliders(building).map((collider, part) => ({
+          ...collider,
+          source: 'entity' as const,
+          id: building.id + ':part:' + part,
+        })),
+      );
     for (let row = 0; row < this.definition.grid.rows; row++)
       for (let column = 0; column < this.definition.grid.columns; column++)
         if (this.definition.terrain[row * this.definition.grid.columns + column] === 'water')
@@ -109,14 +118,15 @@ export class ReferenceSimulation {
           ),
         );
         while (ids.has(`building-${this.state.nextEntityId}`)) this.state.nextEntityId++;
-        this.state.buildings.push({
-          id: `building-${this.state.nextEntityId++}`,
-          buildingId: 'test-building',
-          cell: { ...command.cell },
-          position: cellCenter(this.definition.grid, command.cell),
-          footprint: { ...TEST_BUILDING_FOOTPRINT },
-          rotation: command.rotation,
-        });
+        this.state.buildings.push(
+          makeBuilding(
+            this.definition,
+            `building-${this.state.nextEntityId++}`,
+            'test-building',
+            command.cell,
+            command.rotation,
+          ),
+        );
       }
     }
     this.commands = [];

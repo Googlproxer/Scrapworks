@@ -25,6 +25,9 @@ try {
   const { Simulation } = (await modules.ssrLoadModule(
     '/src/simulation/ecs-runtime.ts',
   )) as typeof import('../src/simulation/ecs-runtime');
+  const { makeBuilding } = (await modules.ssrLoadModule(
+    '/src/simulation/construction.ts',
+  )) as typeof import('../src/simulation/construction');
   const { newMachine } = (await modules.ssrLoadModule(
     '/src/simulation/factory.ts',
   )) as typeof import('../src/simulation/factory');
@@ -58,8 +61,8 @@ try {
       for (let i = 0; i < count; i++) {
         const id = `building-${i + 1}`,
           kind = i % 5 === 0 ? 'wind-turbine' : 'basic-fabricator';
-        const cell = { column: (i % 60) + 2, row: Math.floor(i / 60) + 2 },
-          position = { x: cell.column * 2 + 1, y: 0, z: cell.row * 2 + 1 };
+        const cell = { column: ((i % 60) + 2) * 2, row: (Math.floor(i / 60) + 2) * 2 };
+        const building = makeBuilding(definition, id, kind, cell, 0);
         const machine = newMachine(kind, id, null);
         if (kind === 'basic-fabricator') {
           machine.recipe = 'mechanical-part';
@@ -68,22 +71,21 @@ try {
           snapshot.resources.factory!.connections.push({
             id: `connection-${count + i + 1}`,
             from: `building-${Math.floor(i / 5) * 5 + 1}`,
+            fromPort: 'power',
             to: id,
+            toPort: 'power',
           });
         }
         const entity: EntityData = {
           id,
           kind: 'building',
-          transform: { position, facing: 0, moving: false, sprinting: false },
-          building: {
-            id,
-            buildingId: kind,
-            cell,
-            position,
-            rotation: 0,
-            footprint: { width: 1, depth: 1 },
-            collision: { shape: 'box', width: 1.2, depth: 1.2, height: 1.5 },
+          transform: {
+            position: { ...building.position },
+            facing: 0,
+            moving: false,
+            sprinting: false,
           },
+          building,
           machine,
         };
         snapshot.entities.push(entity);
@@ -151,7 +153,7 @@ try {
     output,
     JSON.stringify(
       {
-        date: '2026-11-08',
+        date: new Date().toISOString().slice(0, 10),
         node: process.version,
         platform: process.platform,
         cpu: os.cpus()[0]?.model,

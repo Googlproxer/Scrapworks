@@ -21,13 +21,18 @@ const stats = (values: number[]) => {
 };
 const results: Record<string, unknown>[] = [];
 try {
+  const { makeBuilding } = (await modules.ssrLoadModule(
+    '/src/simulation/construction.ts',
+  )) as typeof import('../src/simulation/construction');
   const { Simulation } = (await modules.ssrLoadModule(
     '/src/simulation/ecs-runtime.ts',
   )) as typeof import('../src/simulation/ecs-runtime');
   const { OPENING_TECHNOLOGIES } = (await modules.ssrLoadModule(
     '/src/content/opening.ts',
   )) as typeof import('../src/content/opening');
-  for (const count of [0, 50, 250, 1000]) {
+  for (const referenceConveyors of [0, 50, 250, 1000]) {
+    const count = referenceConveyors * 2;
+    const rowLength = 80;
     const definition: WorldDefinition = {
       version: 1,
       id: 'transport-benchmark',
@@ -51,29 +56,27 @@ try {
       ]),
     );
     for (let i = 0; i < count; i++) {
-      const cell = { column: (i % 40) + 2, row: Math.floor(i / 40) + 2 },
-        position = { x: cell.column * 2 + 1, y: 0, z: cell.row * 2 + 1 },
-        id = `building:${i + 1}`;
+      const cell = { column: (i % rowLength) + 4, row: Math.floor(i / rowLength) * 2 + 4 };
+      const id = 'building:' + (i + 1);
+      const building = makeBuilding(definition, id, 'conveyor', cell, 1);
       snapshot.entities.push({
         id,
         kind: 'building',
-        transform: { position: { ...position }, facing: 0, moving: false, sprinting: false },
-        building: {
-          id,
-          buildingId: 'conveyor',
-          cell,
-          position,
-          rotation: 1,
-          footprint: { width: 1, depth: 1 },
+        transform: {
+          position: { ...building.position },
+          facing: 0,
+          moving: false,
+          sprinting: false,
         },
+        building,
         transport: {
           turn: 'straight',
           filters: [null, null],
-          units: i % 3 === 0 ? [{ item: 'plate', lane: 0, progress: 5 }] : [],
+          units: i % 6 === 0 ? [{ item: 'plate', lane: 0, progress: 2 }] : [],
           status: 'moving',
         },
       });
-      if (i % 40 !== 39 && i + 1 < count)
+      if (i % rowLength !== rowLength - 1 && i + 1 < count)
         snapshot.resources.factory!.transport!.connections.push({
           id: `material:${count + i + 1}`,
           from: id,
@@ -112,6 +115,8 @@ try {
       rebuilt.dispose();
       const packet = sim.publish(watched, true);
       results.push({
+        referenceConveyors,
+        routeMetres: count,
         conveyors: count,
         step: stats(step),
         publication: stats(publication),

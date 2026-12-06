@@ -36,6 +36,8 @@ const own = (sim: Simulation) => {
 test('authored coal retains its resource identity through salvage, extraction, presentation and native player saves', () => {
   const map = {
     ...definition(),
+    spawn: { x: 3.5, y: 0, z: 1.5 },
+    terrain: Array<string>(36).fill('soil'),
     deposits: [
       {
         id: 'coal-source',
@@ -74,7 +76,7 @@ test('authored coal retains its resource identity through salvage, extraction, p
   assert(
     sim
       .step(still, [
-        { type: 'factory-place', equipment: 'extractor', cell: { column: 1, row: 1 }, rotation: 0 },
+        { type: 'factory-place', equipment: 'extractor', cell: { column: 4, row: 4 }, rotation: 2 },
         {
           type: 'factory-place',
           equipment: 'wind-turbine',
@@ -258,7 +260,9 @@ function fixture() {
     resources.factory!.connections.push({
       id: `power:${resources.nextEntityId++}`,
       from: a.id,
+      fromPort: 'power',
       to: b.id,
+      toPort: 'power',
     });
 
   const tick = (count = 1) => {
@@ -539,6 +543,27 @@ test('pipes equalize without pressure, overflow waits for normal capacity, and f
   assert.equal(pump.machine!.status, 'working');
   assert(Math.abs(waterVolume(pump.machine!.utility!.water) - 12) < 1e-8);
 });
+test('two straight one-metre pipes retain 12 litres of storage and deliver eight litres per second', () => {
+  const f = fixture();
+  const source = f.add('water-tank', 1, 1);
+  const a = f.add('pipe', 2, 1),
+    b = f.add('pipe', 3, 1);
+  const sink = f.add('water-tank', 4, 1);
+  f.fill(source, 150);
+  f.resources.environment!.connections = [
+    { id: 'supply', from: source.id, to: a.id, output: 'right', input: 'left' },
+    { id: 'straight', from: a.id, to: b.id, output: 'right', input: 'left' },
+    { id: 'delivery', from: b.id, to: sink.id, output: 'right', input: 'left' },
+  ];
+  f.tick(60);
+  const before = waterVolume(sink.machine!.utility!.water);
+  f.tick(20);
+  assert(Math.abs(waterVolume(sink.machine!.utility!.water) - before - 8) < 1e-8);
+  sink.machine!.enabled = false;
+  f.tick(60);
+  for (const pipe of [a, b]) assert(Math.abs(waterVolume(pipe.machine!.utility!.water) - 6) < 1e-8);
+});
+
 test('seeded weather forecast, event boundaries and renewable floors continue identically after copy', () => {
   const weather = newWeather(),
     copy = structuredClone(weather);
@@ -989,16 +1014,18 @@ test('native same-map saves retain attributed water, partial weather, batteries,
     {
       type: 'factory-place',
       equipment: 'coal-generator',
-      cell: { column: 1, row: 1 },
+      cell: { column: 4, row: 1 },
       rotation: 0,
     },
-    { type: 'factory-place', equipment: 'battery', cell: { column: 2, row: 0 }, rotation: 0 },
+    { type: 'factory-place', equipment: 'battery', cell: { column: 4, row: 0 }, rotation: 0 },
   ];
   assert(a.step(still, commands).commandResults.every((r) => r.accepted));
   const state = a.capture(),
     coal = state.entities.find((e) => e.building?.buildingId === 'coal-generator')!,
     battery = state.entities.find((e) => e.building?.buildingId === 'battery')!;
-  state.resources.factory!.connections = [{ id: 'fixture-wire', from: coal.id, to: battery.id }];
+  state.resources.factory!.connections = [
+    { id: 'fixture-wire', from: coal.id, fromPort: 'power', to: battery.id, toPort: 'power' },
+  ];
   coal.machine!.input.slots[0] = { item: 'coal', quantity: 2 };
   const source = state.resources.environment!.sources[0];
   source.volume -= 24;

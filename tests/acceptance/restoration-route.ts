@@ -5,15 +5,14 @@ import type { Page } from 'playwright';
 import type { FactoryRouteProbe } from './factory-route.ts';
 import type { OpeningRecipe } from '../../src/content/opening.ts';
 import type { ContentDefinition } from '../../src/contracts/simulation.ts';
-import type { BuildingView, QuarterTurn, WorldDefinition } from '../../src/contracts/world.ts';
-import type { MachineKind, PlaceableKind } from '../../src/contracts/factory.ts';
+import type { BuildingView, QuarterTurn } from '../../src/contracts/world.ts';
+import type { PlaceableKind } from '../../src/contracts/factory.ts';
 import type { MaterialPort } from '../../src/contracts/transport.ts';
 import { saveThroughUi, readManualSave } from './manual-save.ts';
 
 interface Ports {
   page: Page;
   output: string;
-  definition: WorldDefinition;
   recipes: readonly OpeningRecipe[];
   content: ContentDefinition;
   read(): Promise<FactoryRouteProbe>;
@@ -30,8 +29,9 @@ interface Ports {
   close(): Promise<void>;
   walk(x: number, z: number): Promise<void>;
   place(kind: PlaceableKind, column: number, row: number, rotation?: QuarterTurn): Promise<void>;
-  wire(from: MachineKind, to: string): Promise<void>;
-  obstacles(): Promise<readonly { minX: number; maxX: number; minZ: number; maxZ: number }[]>;
+  wire(from: string, to: string): Promise<void>;
+  approach(from: BuildingView, to?: BuildingView): Promise<void>;
+  approachCell(column: number, row: number): Promise<void>;
 }
 /** Local/manual only: continues the earned opening/factory/transport UI, never grants stock. */
 export async function checkRestorationRoute(p: Ports): Promise<void> {
@@ -49,100 +49,17 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
   const amount = (v: FactoryRouteProbe, item: string) =>
     v.opening.bag.slots.reduce((n, s) => n + (s?.item === item ? s.quantity : 0), 0);
-  const centre = (cell: { column: number; row: number }) => ({
-    x: p.definition.grid.origin.x + (cell.column + 0.5) * 2,
-    z: p.definition.grid.origin.z + (cell.row + 0.5) * 2,
-  });
   const buildings = async () => (await read()).buildings ?? [];
-  const approach = async (a: { column: number; row: number }, b = a, placing = false) => {
-    await close();
-    const current = await read();
-    const rectangles = [...(await p.obstacles())];
-    for (const building of (await buildings()).filter(
-      (b) => !['conveyor', 'pipe', 'pipe-junction'].includes(b.buildingId),
-    ))
-      rectangles.push({
-        minX: building.position.x - 0.6,
-        maxX: building.position.x + 0.6,
-        minZ: building.position.z - 0.6,
-        maxZ: building.position.z + 0.6,
-      });
-    for (const entity of [...p.definition.blockers, ...p.definition.deposits])
-      rectangles.push({
-        minX: entity.position.x - 0.8,
-        maxX: entity.position.x + 0.8,
-        minZ: entity.position.z - 0.8,
-        maxZ: entity.position.z + 0.8,
-      });
-    for (let i = 0; i < p.definition.terrain.length; i++)
-      if (p.definition.terrain[i] === 'water') {
-        const c = centre({ column: i % 20, row: Math.floor(i / 20) });
-        rectangles.push({ minX: c.x - 1, maxX: c.x + 1, minZ: c.z - 1, maxZ: c.z + 1 });
-      }
-    if (placing) {
-      const c = centre(a);
-      rectangles.push({ minX: c.x - 0.6, maxX: c.x + 0.6, minZ: c.z - 0.6, maxZ: c.z + 0.6 });
-    }
-    const origin = p.definition.grid.origin,
-      point = (x: number, z: number) => ({
-        x: origin.x + 0.5 + x * 0.5,
-        z: origin.z + 0.5 + z * 0.5,
-      });
-    const clear = (c: { x: number; z: number }) =>
-      !rectangles.some(
-        (r) =>
-          c.x > r.minX - 0.31 && c.x < r.maxX + 0.31 && c.z > r.minZ - 0.31 && c.z < r.maxZ + 0.31,
-      );
-    const reaches = (c: { x: number; z: number }, cell: { column: number; row: number }) => {
-      const target = centre(cell);
-      return (
-        Math.hypot(
-          Math.max(0, Math.abs(c.x - target.x) - 1),
-          Math.max(0, Math.abs(c.z - target.z) - 1),
-        ) <= 1.9
-      );
-    };
-    const start = {
-        x: Math.round((current.position.x - origin.x - 0.5) * 2),
-        z: Math.round((current.position.z - origin.z - 0.5) * 2),
-      },
-      queue = [{ ...start, path: [] as { x: number; z: number }[] }],
-      seen = new Set<string>();
-    for (let at = 0; at < queue.length; at++) {
-      const next = queue[at],
-        key = next.x + ',' + next.z;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const c = point(next.x, next.z);
-      if (clear(c) && reaches(c, a) && reaches(c, b)) {
-        const route = [...next.path, { x: next.x, z: next.z }];
-        const corners = route.filter(
-          (step, i) =>
-            i === route.length - 1 ||
-            (i > 0 &&
-              (step.x - route[i - 1].x !== route[i + 1]?.x - step.x ||
-                step.z - route[i - 1].z !== route[i + 1]?.z - step.z)),
-        );
-        for (const corner of corners) {
-          const target = point(corner.x, corner.z);
-          await p.walk(target.x, target.z);
-        }
-        return;
-      }
-      for (const [dx, dz] of [
-        [0, 1],
-        [1, 0],
-        [0, -1],
-        [-1, 0],
-      ]) {
-        const x = next.x + dx,
-          z = next.z + dz;
-        if (x < 0 || z < 0 || x > 78 || z > 78 || seen.has(x + ',' + z) || !clear(point(x, z)))
-          continue;
-        queue.push({ x, z, path: [...next.path, { x: next.x, z: next.z }] });
-      }
-    }
-    throw Error('No restoration approach ' + JSON.stringify([a, b]));
+  const approach = async (a: BuildingView['cell'], b = a) => {
+    const placed = await buildings();
+    const from = placed.find(
+      (building) => building.cell.column === a.column && building.cell.row === a.row,
+    );
+    const to = placed.find(
+      (building) => building.cell.column === b.column && building.cell.row === b.row,
+    );
+    assert(from && to, 'Approach targets must be placed buildings');
+    await p.approach(from, to);
   };
   const select = async (b: BuildingView) => {
     await p.inspect(b);
@@ -200,7 +117,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
       const disable = page.getByRole('button', { name: 'Disable machine', exact: true });
       if (await disable.count()) await disable.click();
     }
-  await approach({ column: 3, row: 5 });
+  await p.approachCell(8, 10);
   await p.walk(-1.2, 1);
   if ((await read()).opening.state.salvage) await page.keyboard.press('KeyG');
   if (
@@ -273,23 +190,34 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
       assert.equal(existing.rotation, rotation);
       return existing;
     }
-    await approach({ column, row }, { column, row }, true);
-    await p.place(kind, column + 1, row + 1, rotation);
+    await p.place(kind, column, row, rotation);
     const b = (await buildings()).find((b) => b.cell.column === column && b.cell.row === row)!;
     console.log(JSON.stringify({ restorationPlaced: kind, column, row, id: b.id }));
     return b;
   };
-  const battery = await place('battery', 9, 4),
-    windA = await place('wind-turbine', 9, 3, 1),
-    windB = await place('wind-turbine', 10, 3, 1),
-    pump = await place('water-pump', 11, 6, 1),
-    treatment = await place('water-treatment', 10, 6),
-    junction = await place('pipe-junction', 10, 7),
-    tank = await place('water-tank', 10, 8),
-    outfall = await place('water-return', 11, 7, 1),
-    greenA = await place('greenhouse', 9, 7),
-    greenB = await place('greenhouse', 9, 8),
-    greenC = await place('greenhouse', 10, 9);
+  const battery = await place('battery', 17, 10),
+    windA = await place('wind-turbine', 17, 8, 1),
+    windB = await place('wind-turbine', 20, 8, 1),
+    pump = await place('water-pump', 22, 13, 1),
+    treatment = await place('water-treatment', 18, 12),
+    junction = await place('pipe-junction', 19, 15),
+    tank = await place('water-tank', 19, 16),
+    outfall = await place('water-return', 22, 15, 1),
+    greenA = await place('greenhouse', 15, 14),
+    greenB = await place('greenhouse', 22, 16),
+    greenC = await place('greenhouse', 17, 19);
+  const addPipe = async (column: number, row: number, branch = false) => {
+    const kind = branch ? 'pipe-junction' : 'pipe';
+    if (!(await buildings()).some((b) => b.cell.column === column && b.cell.row === row))
+      await ensure(kind, 1);
+    return place(kind, column, row);
+  };
+  const outflow = await addPipe(20, 15),
+    split = await addPipe(21, 15, true),
+    north = await addPipe(21, 16),
+    takeoff = await addPipe(21, 17, true),
+    tankNorth = await addPipe(19, 18),
+    tankWest = await addPipe(18, 18);
   const oldWind = (await buildings()).find(
     (b) => b.buildingId === 'wind-turbine' && b.id !== windA.id && b.id !== windB.id,
   )!;
@@ -304,7 +232,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
       return;
     await ensure('power-connection', 1);
     await approach(source.cell);
-    await p.wire(source.buildingId as MachineKind, target.id);
+    await p.wire(source.id, target.id);
   };
   await power(oldWind, battery);
   for (const b of [windA, windB, pump, treatment, greenA, greenB, greenC]) {
@@ -338,9 +266,15 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   await fluid(treatment, 'front', junction, 'back');
   await fluid(junction, 'left', greenA, 'right');
   await fluid(junction, 'front', tank, 'back');
-  await fluid(junction, 'right', outfall, 'back');
-  await fluid(tank, 'left', greenB, 'right');
-  await fluid(tank, 'front', greenC, 'back');
+  await fluid(junction, 'right', outflow, 'left');
+  await fluid(outflow, 'right', split, 'left');
+  await fluid(split, 'right', outfall, 'back');
+  await fluid(tank, 'right', north, 'left');
+  await fluid(north, 'front', takeoff, 'back');
+  await fluid(takeoff, 'right', greenB, 'left');
+  await fluid(tank, 'front', tankNorth, 'back');
+  await fluid(tankNorth, 'left', tankWest, 'right');
+  await fluid(tankWest, 'front', greenC, 'back');
   await approach(junction.cell);
   await select(junction);
   await page.getByRole('button', { name: 'east', exact: true }).click();
@@ -372,12 +306,18 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   await ensure('coal-generator', 1);
   await ensure('air-scrubber', 1);
   await ensure('power-connection', 4);
-  const coal = await place('coal-generator', 11, 8),
-    scrubber = await place('air-scrubber', 12, 9);
+  const coal = await place('coal-generator', 22, 19),
+    scrubber = await place('air-scrubber', 26, 17);
+  const coalLines = [await addPipe(21, 18), await addPipe(21, 19), await addPipe(21, 20)];
   await power(battery, coal);
   await power(battery, scrubber);
-  await fluid(tank, 'right', coal, 'left');
-  await approach({ column: 14, row: 13 });
+  let supply = takeoff;
+  for (const pipe of coalLines) {
+    await fluid(supply, 'front', pipe, 'back');
+    supply = pipe;
+  }
+  await fluid(supply, 'right', coal, 'left');
+  await p.approachCell(27, 27);
   await p.walk(17.2, 17);
   await page.keyboard.press('KeyG');
   await until((v) => amount(v, 'coal') >= 8, 'earned coal fuel', 60000);
@@ -433,7 +373,23 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     'recover polluted cells with earned green equipment',
     120000,
   );
-  for (const b of [pump, treatment, junction, tank, outfall, greenA, greenB, greenC])
+  for (const b of [
+    pump,
+    treatment,
+    junction,
+    tank,
+    outfall,
+    greenA,
+    greenB,
+    greenC,
+    split,
+    takeoff,
+    outflow,
+    north,
+    tankNorth,
+    tankWest,
+    ...coalLines,
+  ])
     await setEnabled(b, false);
   const beforeDismantle = await saveThroughUi(page);
   const litres = beforeDismantle.world.entities.reduce(

@@ -3,7 +3,8 @@ import { requireInvariant as check } from '@contracts/simulation';
 import { ENVIRONMENT_SETTINGS as settings, isUtilityKind, isPipe } from '@content/environment';
 import { lakeSources, waterCapacity, waterVolume } from './water';
 import { fluidPorts } from '@content/environment';
-import { facingPorts, isMaterialPort, portDirection } from '@content/transport';
+import { facingPorts, isMaterialPort } from '@content/transport';
+import { shorelineCell } from './construction';
 
 const record = (value: unknown, keys: readonly string[]): void => {
   check(
@@ -27,7 +28,7 @@ const close = (a: number, b: number) => Math.abs(a - b) <= 1e-5;
 export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
   const state = save.resources.environment;
   if (!state) {
-    check(save.contentVersion !== 'restoration-1', 'Missing environmental saved state');
+    check(save.version !== 4, 'Missing environmental saved state');
     check(!save.entities.some((e) => e.machine?.utility), 'Missing environment');
     return;
   }
@@ -169,20 +170,10 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       'Invalid utility source',
     );
     if (kind === 'water-pump' || kind === 'water-return') {
-      const b = entity.building!,
-        d = portDirection(b, 'front'),
-        x = b.cell.column + d.column,
-        z = b.cell.row + d.row;
-      const source = state.sources.find((s) =>
-        s.cells.includes(z * save.definition.grid.columns + x),
-      );
+      const cell = shorelineCell(save.definition, entity.building!);
+      const source = cell === null ? undefined : state.sources.find((s) => s.cells.includes(cell));
       check(
-        x >= 0 &&
-          z >= 0 &&
-          x < save.definition.grid.columns &&
-          z < save.definition.grid.rows &&
-          source &&
-          (!data.source || source.id === data.source),
+        source && (!data.source || source.id === data.source),
         'Invalid shoreline installation',
       );
     } else check(data.source === null, 'Unexpected source binding');
@@ -293,7 +284,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
         !pairs.has(pair) &&
         fluidPorts(a.building!.buildingId).output.includes(edge.output) &&
         fluidPorts(b.building!.buildingId).input.includes(edge.input) &&
-        facingPorts(a.building!, edge.output, b.building!, edge.input),
+        facingPorts(a.building!, edge.output, b.building!, edge.input, 0.25),
       'Invalid fluid ports',
     );
     outputs.add(output);

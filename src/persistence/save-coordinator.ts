@@ -7,7 +7,13 @@ import type {
   SaveCatalogIssue,
 } from '@contracts/save';
 import type { SimulationSnapshot } from '@contracts/simulation';
-import { createSave, decodeSave, parseBackup, saveMetadata } from './save-codec';
+import {
+  createSave,
+  decodeSave,
+  parseBackup,
+  requireCurrentGrid,
+  saveMetadata,
+} from './save-codec';
 import { SaveConflictError } from './revision-policy';
 
 export interface SaveBinding {
@@ -369,6 +375,7 @@ export class SaveCoordinator {
           await this.readCatalog();
           throw new Error('The selected save revision is no longer available. Check saves again.');
         }
+        if (save) requireCurrentGrid(save);
         this.valid(binding);
         // Read the head before replacement. A later concurrent commit still fails the write CAS.
         const { revisions, issues } = fresh ? this.status : await this.repository.catalog();
@@ -487,6 +494,7 @@ export class SaveCoordinator {
     return this.queue(async () => {
       if (version !== this.inspectionVersion) return;
       const save = parseBackup(text);
+      requireCurrentGrid(save);
       await this.host.validate(save);
       if (this.closed || version !== this.inspectionVersion) return;
       this.inspection = save;
@@ -508,6 +516,7 @@ export class SaveCoordinator {
     const inspected = this.inspection;
     return this.queue(async () => {
       if (!inspected) throw new Error('Choose and validate a backup first.');
+      requireCurrentGrid(inspected);
       this.update('importing', 'Importing as a new run…');
       const save = createSave(inspected.world, this.id(), this.id(), this.now(), {
         name: name.trim(),
@@ -540,7 +549,7 @@ export class SaveCoordinator {
         this.valid(binding);
         save = this.snapshot(world, binding, 'manual', true);
       }
-      await this.host.validate(save);
+      if (save.world.version !== 3) await this.host.validate(save);
       if (this.closed) return;
       output = decodeSave(save);
       this.update('idle', 'Backup ready to download. Browser save status is unchanged.');

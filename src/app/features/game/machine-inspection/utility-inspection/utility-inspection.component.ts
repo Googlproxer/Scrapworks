@@ -58,7 +58,7 @@ export class UtilityInspectionComponent extends OpeningPanel {
       link.source === source.id &&
       this.ports().output.includes(link.output) &&
       this.targetPorts().includes(link.input) &&
-      facingPorts(source, link.output, target, link.input) &&
+      facingPorts(source, link.output, target, link.input, 0.25) &&
       !(this.environment()?.connections ?? []).some(
         (e) =>
           (e.from === source.id && e.output === link.output) ||

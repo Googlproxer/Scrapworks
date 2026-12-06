@@ -2,6 +2,7 @@ import type { WorldCommand } from './world';
 import { isPlaceable } from '@content/factory';
 import { TOOLBAR_SLOTS } from './toolbar';
 import { isMaterialPort, isConveyorTurn } from '@content/transport';
+import { POWER_TERMINAL_ID } from './factory';
 
 /** Validate untrusted worker input before touching a simulation. */
 export function validWorldCommand(value: unknown): value is WorldCommand {
@@ -29,15 +30,6 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
           (typeof command['direction'] === 'string' &&
             ['north', 'east', 'south', 'west'].includes(command['direction'])))
       );
-    case 'transport-connect':
-      return (
-        id(command['from']) &&
-        id(command['to']) &&
-        isMaterialPort(command['output']) &&
-        isMaterialPort(command['input'])
-      );
-    case 'transport-disconnect':
-      return id(command['connection']);
     case 'transport-collect':
       return id(command['target']);
     case 'transport-configure':
@@ -45,7 +37,7 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
         id(command['target']) &&
         isConveyorTurn(command['turn']) &&
         Array.isArray(command['filters']) &&
-        command['filters'].length === 2 &&
+        (command['filters'].length === 2 || command['filters'].length === 3) &&
         command['filters'].every((v) => v === null || id(v))
       );
     case 'toolbar-assign':
@@ -89,7 +81,12 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
       );
     case 'factory-connect':
     case 'factory-connect-active':
-      return id(command['from']) && id(command['to']);
+      return (
+        id(command['from']) &&
+        id(command['to']) &&
+        ((command['fromPort'] === undefined && command['toPort'] === undefined) ||
+          (command['fromPort'] === POWER_TERMINAL_ID && command['toPort'] === POWER_TERMINAL_ID))
+      );
     case 'factory-disconnect':
       return id(command['connection']);
     case 'factory-collect-output':

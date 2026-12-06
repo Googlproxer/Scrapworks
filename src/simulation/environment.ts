@@ -16,7 +16,7 @@ import {
 } from '@content/environment';
 import { facingPorts, portDirection } from '@content/transport';
 import type { MaterialPort } from '@contracts/transport';
-import { distanceToCell } from '@core/world-grid';
+import { authoredCellAt, buildingDistance, shorelineCell } from './construction';
 import { OPENING_SETTINGS } from '@content/opening';
 import { addWater, lakeSources, takeWater, waterQuality, waterSpace, waterVolume } from './water';
 import { advanceWeather, newWeather } from './weather';
@@ -63,28 +63,19 @@ export class EnvironmentSystem {
   }
 
   public sourceFor(entity: SimulationEntity): string | null {
-    const b = entity.building!;
-    const d = portDirection(b, 'front');
-    const x = b.cell.column + d.column,
-      z = b.cell.row + d.row;
-    if (
-      x < 0 ||
-      z < 0 ||
-      x >= this.context.definition.grid.columns ||
-      z >= this.context.definition.grid.rows
-    )
-      return null;
-    const index = z * this.context.definition.grid.columns + x;
-    return this.state.sources.find((s) => s.cells.includes(index))?.id ?? null;
+    const index = shorelineCell(this.context.definition, entity.building!);
+    return index === null
+      ? null
+      : (this.state.sources.find((s) => s.cells.includes(index))?.id ?? null);
   }
 
   private near(entity: SimulationEntity): boolean {
     return (
       !!entity.building &&
-      distanceToCell(
-        this.context.definition.grid,
+      buildingDistance(
+        this.context.definition,
         this.context.player.transform!.position,
-        entity.building.cell,
+        entity.building,
       ) <=
         OPENING_SETTINGS.reach + 1e-9
     );
@@ -106,7 +97,7 @@ export class EnvironmentSystem {
       if (
         !fluidPorts(a.building!.buildingId).output.includes(command.output) ||
         !fluidPorts(b.building!.buildingId).input.includes(command.input) ||
-        !facingPorts(a.building!, command.output, b.building!, command.input) ||
+        !facingPorts(a.building!, command.output, b.building!, command.input, 0.25) ||
         this.state.connections.some(
           (e) =>
             (e.from === a.id && e.output === command.output) ||
@@ -522,7 +513,7 @@ export class EnvironmentSystem {
     if (tick >= this.state.nextUpdate) {
       const influences = this.list().map((e) => ({
         id: e.id,
-        cell: e.building!.cell.row * this.context.definition.grid.columns + e.building!.cell.column,
+        cell: authoredCellAt(this.context.definition, e.building!.position)!,
         positive: e.machine!.utility!.positive,
         negative: e.machine!.utility!.negative,
       }));

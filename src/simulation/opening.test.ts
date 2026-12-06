@@ -21,7 +21,7 @@ const definition: WorldDefinition = {
   id: 'opening-tests',
   grid: { origin: { x: 0, z: 0 }, columns: 10, rows: 10, metresPerCell: 2 },
   terrain: Array.from({ length: 100 }, () => 'soil'),
-  spawn: { x: 1, y: 0, z: 1 },
+  spawn: { x: 1.5, y: 0, z: 1.5 },
   deposits: [
     {
       id: 'scrap',
