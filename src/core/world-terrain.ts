@@ -8,6 +8,8 @@ import type {
 
 export const WORLD_CHUNK_METRES = 64;
 
+export const MAX_WADING_DEPTH = 0.45;
+
 export function worldChunkKey({ column, row }: ChunkCoordinate): string {
   return `${column},${row}`;
 }
@@ -61,6 +63,47 @@ export function waterAtTile(
   tile: GridCell,
 ): AuthoredWater | undefined {
   return terrainIndex(definition).water.get(worldChunkKey(tile));
+}
+
+const surfaceNeighbours = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
+
+/** Extend a banked water surface under land. Sample its colour at the nearest gameplay water tile. */
+export function waterSurfaceAtTile(definition: WorldDefinition, tile: GridCell) {
+  const { columns, rows } = definition.grid;
+  if (tile.column < 0 || tile.row < 0 || tile.column >= columns || tile.row >= rows)
+    return undefined;
+  const { water } = terrainIndex(definition);
+  const ownSource = water.get(worldChunkKey(tile));
+  if (ownSource) return { source: ownSource, sample: tile };
+  for (const [dx, dz] of surfaceNeighbours) {
+    const sample = { column: tile.column + dx, row: tile.row + dz };
+    const source = water.get(worldChunkKey(sample));
+    if (source?.terrainShore) return { source, sample };
+  }
+  return undefined;
+}
+
+/** The visual water surface and terrain give the physical depth at a world point. */
+export function terrainWaterAt(definition: WorldDefinition, x: number, z: number) {
+  if (!definition.landscape) return undefined;
+  const { origin, metresPerCell } = definition.grid;
+  const tile = {
+    column: Math.floor((x - origin.x) / metresPerCell),
+    row: Math.floor((z - origin.z) / metresPerCell),
+  };
+  const source = waterSurfaceAtTile(definition, tile)?.source;
+  if (!source?.terrainShore) return undefined;
+  const depth = source.elevation - terrainHeight(definition, x, z);
+  return depth > 0.00001 ? { source, depth } : undefined;
 }
 
 export function* waterTiles(definition: WorldDefinition): IterableIterator<GridCell> {

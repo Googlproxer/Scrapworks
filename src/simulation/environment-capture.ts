@@ -4,7 +4,7 @@ import { ENVIRONMENT_SETTINGS as settings, isUtilityKind, isPipe } from '@conten
 import { lakeSources, waterCapacity, waterVolume } from './water';
 import { FLUID_PORT_HEIGHT, fluidPorts } from '@content/environment';
 import { facingPorts, isMaterialPort, MATERIAL_PORTS } from '@content/transport';
-import { shorelineCell } from './construction';
+import { landscapeShoreline, shorelineCell } from './construction';
 import { automaticFluidRoutes, fluidRouteKey } from './fluid-topology';
 import {
   ENVIRONMENT_CHUNK_SAMPLES,
@@ -268,12 +268,14 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       'Invalid utility source',
     );
     if (kind === 'water-pump' || kind === 'water-return') {
-      const cell = shorelineCell(save.definition, entity.building!);
-      const source = cell === null ? undefined : state.sources.find((s) => s.cells.includes(cell));
-      check(
-        source && (!data.source || source.id === data.source),
-        'Invalid shoreline installation',
-      );
+      const building = entity.building!;
+      const cell = save.definition.landscape ? null : shorelineCell(save.definition, building);
+      const source = save.definition.landscape
+        ? landscapeShoreline(save.definition, building)?.id
+        : cell === null
+          ? undefined
+          : state.sources.find((s) => s.cells.includes(cell))?.id;
+      check(source && (!data.source || source === data.source), 'Invalid shoreline installation');
     } else check(data.source === null, 'Unexpected source binding');
     check(
       data.overflow === null ||

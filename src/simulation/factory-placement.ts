@@ -8,17 +8,23 @@ import type {
   WorldView,
 } from '@contracts/world';
 import { buildingCells, buildingColliders, clearanceCells } from '@content/machinery-spatial';
-import { circleOverlapsCell, constructionCellInBounds } from '@core/world-grid';
+import {
+  cellCenter,
+  circleOverlapsCell,
+  constructionCellInBounds,
+  worldToCell,
+} from '@core/world-grid';
 import { OPENING_SETTINGS } from '@content/opening';
 import { PLAYER_RADIUS } from './world-rules';
 import {
   buildingDistance,
   buildingFoundation,
   ConstructionIndex,
+  landscapeShoreline,
   makeBuilding,
   shorelineCell,
 } from './construction';
-import { terrainTile, waterAtTile } from '@core/world-terrain';
+import { MAX_WADING_DEPTH, terrainTile, terrainWaterAt, waterAtTile } from '@core/world-terrain';
 import { fitStraightTransport, supportsIncline } from './inclined-transport';
 import { pipePlacement } from '@content/environment';
 import { conveyorPlacement } from '@content/transport';
@@ -46,7 +52,26 @@ export function checkConstructionSite(
 
   const bounds = cells.filter((cell) => !constructionCellInBounds(index.grid, cell));
   if (bounds.length) return reject('out-of-bounds', bounds);
-  const water = cells.filter((cell) => index.terrainAt(cell) === 'water');
+  const { definition } = index;
+  const shorelineMachine =
+    building.buildingId === 'water-pump' || building.buildingId === 'water-return';
+  const water = cells.filter((cell) => {
+    if (!shorelineMachine || !definition.landscape) return index.terrainAt(cell) === 'water';
+    const centre = cellCenter(index.grid, cell);
+    const tile = worldToCell(definition.grid, centre);
+    const source = tile && waterAtTile(definition, tile);
+    if (source && !source.terrainShore) return true;
+    const half = index.grid.metresPerCell / 2;
+    return [
+      [-half, -half],
+      [half, -half],
+      [-half, half],
+      [half, half],
+    ].some(
+      ([dx, dz]) =>
+        (terrainWaterAt(definition, centre.x + dx, centre.z + dz)?.depth ?? 0) > MAX_WADING_DEPTH,
+    );
+  });
   if (water.length) return reject('terrain', water);
   const slopes =
     building.rise === undefined
@@ -68,15 +93,19 @@ export function checkConstructionSite(
     ),
   ];
   if (conflicts.length) return reject('clearance', conflicts);
-  if (building.buildingId === 'water-pump' || building.buildingId === 'water-return') {
-    const shore = shorelineCell(index.definition, building);
-    if (shore === null) return reject('shoreline');
-    const { columns } = index.definition.grid;
-    const tile = { column: shore % columns, row: Math.floor(shore / columns) };
-    if (terrainTile(index.definition, tile) !== 'water') return reject('shoreline');
-    const source = waterAtTile(index.definition, tile);
-    if (source && Math.abs(building.position.y - source.elevation) > 1.5)
-      return reject('shoreline');
+  if (shorelineMachine) {
+    if (definition.landscape) {
+      if (!landscapeShoreline(definition, building)) return reject('shoreline');
+    } else {
+      const shore = shorelineCell(definition, building);
+      if (shore === null) return reject('shoreline');
+      const { columns } = definition.grid;
+      if (
+        terrainTile(definition, { column: shore % columns, row: Math.floor(shore / columns) }) !==
+        'water'
+      )
+        return reject('shoreline');
+    }
   }
   const deposits = new Set(cells.flatMap((cell) => index.depositsAt(cell).filter(hasDeposit)));
   if (building.buildingId === 'extractor') {

@@ -18,6 +18,7 @@ import {
   chunkSurface,
   terrainHeight,
   waterAtTile,
+  waterSurfaceAtTile,
   worldChunkKey,
   WORLD_CHUNK_METRES,
 } from '@core/world-terrain';
@@ -71,11 +72,13 @@ export class LandscapeTerrain {
       true,
     );
     this.waterMaterial.backFaceCulling = false;
+    // The terrain and water meet at the baked rim. Bias only the depth test at contact.
+    this.waterMaterial.zOffset = -1;
     this.waterMaterial.Fragment_Before_Lights(`
       vec2 swWaterP = vPositionW.xz * 0.01;
       float swWaterBands = sin(swWaterP.x * 1.62 + sin(swWaterP.y * 0.89) * 1.35) * sin(swWaterP.y * 0.52);
       float swWaterRibbons = smoothstep(0.61, 0.72, swWaterBands) * 0.035;
-      float swShallow = smoothstep(0.0, 1.0, vColor.g);
+      float swShallow = 1.0 - smoothstep(0.0, 1.0, vColor.g);
       vec3 swWaterDeep = mix(vec3(0.22, 0.31, 0.29), vec3(0.16, 0.55, 0.69), vColor.r);
       vec3 swWaterEdge = mix(vec3(0.40, 0.39, 0.26), vec3(0.43, 0.65, 0.56), vColor.r);
       baseColor.rgb = mix(swWaterDeep, swWaterEdge, swShallow * 0.71) + swWaterRibbons;
@@ -184,15 +187,16 @@ export class LandscapeTerrain {
       indices: number[] = [],
       normals: number[] = [],
       colours: number[] = [];
-    const { metresPerCell: size } = this.definition.grid;
+    const { origin, metresPerCell: size } = this.definition.grid;
     const count = WORLD_CHUNK_METRES / size;
     for (let dz = 0; dz < count; dz++)
       for (let dx = 0; dx < count; dx++) {
-        const source = waterAtTile(this.definition, {
+        const surface = waterSurfaceAtTile(this.definition, {
           column: column * count + dx,
           row: row * count + dz,
         });
-        if (!source) continue;
+        if (!surface) continue;
+        const { source, sample } = surface;
         const x0 = dx * size * 100,
           z0 = dz * size * 100,
           side = size * 100;
@@ -209,19 +213,33 @@ export class LandscapeTerrain {
           normals.push(0, 1, 0);
           const tx = column * count + dx + cornerX,
             tz = row * count + dz + cornerZ;
-          const shore = [
-            [0, 0],
-            [-1, 0],
-            [0, -1],
-            [-1, -1],
-          ].some(
-            ([stepX, stepZ]) =>
-              waterAtTile(this.definition, { column: tx + stepX, row: tz + stepZ })?.id !==
-              source.id,
-          );
-          colours.push(0, Number(shore), 1, 1);
+          const depth = source.terrainShore
+            ? (source.elevation -
+                terrainHeight(
+                  this.definition,
+                  x + (dx + cornerX) * size,
+                  z + (dz + cornerZ) * size,
+                )) /
+              0.85
+            : Number(
+                [
+                  [0, 0],
+                  [-1, 0],
+                  [0, -1],
+                  [-1, -1],
+                ].every(
+                  ([stepX, stepZ]) =>
+                    waterAtTile(this.definition, { column: tx + stepX, row: tz + stepZ })?.id ===
+                    source.id,
+                ),
+              );
+          colours.push(0, depth, 1, 1);
         }
-        samples.push({ x: x + (dx + 0.5) * size, z: z + (dz + 0.5) * size, id: source.id });
+        samples.push({
+          x: origin.x + (sample.column + 0.5) * size,
+          z: origin.z + (sample.row + 0.5) * size,
+          id: source.id,
+        });
       }
     const data = new VertexData();
     data.positions = positions;

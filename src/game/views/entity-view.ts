@@ -3,11 +3,11 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
-import type { GridDefinition, WorldEntityDefinition } from '@contracts/world';
+import type { WorldDefinition, WorldEntityDefinition } from '@contracts/world';
 import { entityCollider } from '@core/world-collision';
 import { attachDebugDraw } from '../debug/draw/debug-draw';
 import type { DebugAttachment } from '../debug/draw/types';
-import { machineGeometry } from './machine-geometry';
+import { fitShorelineAttachment, machineGeometry } from './machine-geometry';
 import { isMachineKind } from '@content/factory';
 import { isTransportKind } from '@content/transport';
 import type { BuildingView } from '@contracts/world';
@@ -25,7 +25,7 @@ export class EntityView {
     scene: Scene,
     item: WorldEntityDefinition,
     private readonly building: boolean,
-    private readonly grid: GridDefinition,
+    private readonly definition: WorldDefinition,
     template?: AbstractMesh | null,
   ) {
     this.item = item;
@@ -72,9 +72,9 @@ export class EntityView {
           ? MeshBuilder.CreateBox(
               `entity:${item.id}`,
               {
-                width: item.footprint.width * grid.metresPerCell * 100,
+                width: item.footprint.width * definition.grid.metresPerCell * 100,
                 height: 120,
-                depth: item.footprint.depth * grid.metresPerCell * 100,
+                depth: item.footprint.depth * definition.grid.metresPerCell * 100,
               },
               scene,
             )
@@ -90,7 +90,7 @@ export class EntityView {
     this.debug = attachDebugDraw(this.mesh, { category: 'collision', space: 'world' }, (draw) => {
       const colliders = this.building
         ? buildingColliders(this.item as BuildingView)
-        : [entityCollider(this.grid, this.item)];
+        : [entityCollider(this.definition.grid, this.item)];
       const color = '#ff9900';
       for (const [part, collider] of colliders.entries()) {
         if (collider.shape === 'box') {
@@ -131,16 +131,18 @@ export class EntityView {
     this.mesh.rotation.y = (item.rotation * Math.PI) / 2;
     if (this.building) {
       inclineSegment(this.mesh, (item as BuildingView).rise);
+      fitShorelineAttachment(this.mesh, this.definition, item as BuildingView);
       this.mesh.position.set(item.position.x * 100, item.position.y * 100, item.position.z * 100);
       return;
     }
     const width = item.rotation % 2 ? item.footprint.depth : item.footprint.width;
     const depth = item.rotation % 2 ? item.footprint.width : item.footprint.depth;
+    const { metresPerCell } = this.definition.grid;
     this.mesh.position.set(
-      (item.position.x + ((width - 1) * this.grid.metresPerCell) / 2) * 100,
+      (item.position.x + ((width - 1) * metresPerCell) / 2) * 100,
       item.position.y * 100 -
         this.mesh.getBoundingInfo().boundingBox.minimum.y * this.mesh.scaling.y,
-      (item.position.z + ((depth - 1) * this.grid.metresPerCell) / 2) * 100,
+      (item.position.z + ((depth - 1) * metresPerCell) / 2) * 100,
     );
   }
 

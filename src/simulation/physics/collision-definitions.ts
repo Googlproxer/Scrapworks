@@ -29,7 +29,7 @@ export function staticColliders(
     );
   if (definition.landscape) {
     const { metresPerCell } = definition.grid;
-    for (const source of definition.landscape.water)
+    for (const source of definition.landscape.water.filter((body) => !body.terrainShore))
       for (const run of source.runs) {
         const center = cellCenter(definition.grid, run);
         colliders.push({

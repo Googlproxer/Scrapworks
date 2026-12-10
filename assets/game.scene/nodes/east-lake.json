@@ -5,7 +5,7 @@
   "type": "TransformNode",
   "position": [
     0,
-    603,
+    580,
     0
   ],
   "rotation": [
@@ -24,6 +24,7 @@
       "version": 1,
       "id": "east-lake",
       "kind": "WaterOutline",
+      "basinDepthCm": 500,
       "outlineCm": [
         [
           2600,

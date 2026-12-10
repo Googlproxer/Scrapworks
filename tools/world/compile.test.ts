@@ -3,7 +3,12 @@ import { test } from 'vitest';
 import { compileMarkers, compileWorld } from './compile.ts';
 import { fixtureMarkers } from './test-fixture.ts';
 import type { FixtureMarker } from './compile.ts';
-import { chunkSurface, terrainHeight } from '../../src/core/world-terrain.ts';
+import {
+  chunkSurface,
+  terrainHeight,
+  waterAtTile,
+  waterSurfaceAtTile,
+} from '../../src/core/world-terrain.ts';
 
 test('compiles the 512 m reclamation basin with grounded landmarks and a named lake', async () => {
   const definition = await compileWorld(new URL('../../assets/game.scene', import.meta.url));
@@ -18,7 +23,7 @@ test('compiles the 512 m reclamation basin with grounded landmarks and a named l
   assert.deepEqual(definition.terrain, []);
   assert.deepEqual(
     definition.landscape?.water.map(({ id, elevation }) => [id, elevation]),
-    [['east-lake', 6.03]],
+    [['east-lake', 5.8]],
   );
   assert.ok(terrainHeight(definition, 11, 160) > 30);
   assert.ok(terrainHeight(definition, 48, 8) < 5);
@@ -40,6 +45,57 @@ test('compiles the 512 m reclamation basin with grounded landmarks and a named l
   for (let row = 0; row < 33; row++)
     assert.equal(west.positions[(row * 33 + 32) * 3 + 1], east.positions[row * 33 * 3 + 1]);
   assert.deepEqual(JSON.parse(JSON.stringify(definition)), definition);
+});
+
+test('East Lake fills its depression with the outer water mesh hidden under the bank', async () => {
+  const definition = await compileWorld(new URL('../../assets/game.scene', import.meta.url));
+  const [lake] = definition.landscape!.water;
+  const { origin, metresPerCell: size } = definition.grid;
+  const ground = (column: number, row: number) =>
+    terrainHeight(definition, origin.x + column * size, origin.z + row * size);
+  assert.equal(lake.terrainShore, true);
+  let surfaceCrossesGameplayEdge = false;
+  const minColumn = Math.min(...lake.runs.map(({ column }) => column));
+  const maxColumn = Math.max(...lake.runs.map(({ column, length }) => column + length));
+  const minRow = Math.min(...lake.runs.map(({ row }) => row));
+  const maxRow = Math.max(...lake.runs.map(({ row }) => row + 1));
+  for (let row = minRow - 1; row <= maxRow; row++) {
+    for (let column = minColumn - 1; column <= maxColumn; column++) {
+      if (waterSurfaceAtTile(definition, { column, row })?.source !== lake) continue;
+      for (const [dx, dz] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ]) {
+        const neighbour = { column: column + dx, row: row + dz };
+        const edgeColumn = column + Math.max(0, dx),
+          edgeRow = row + Math.max(0, dz);
+        const a = ground(edgeColumn, edgeRow);
+        const b = ground(edgeColumn + Math.abs(dz), edgeRow + Math.abs(dx));
+        if (waterSurfaceAtTile(definition, neighbour)?.source !== lake) {
+          assert.ok(
+            Math.min(a, b) > lake.elevation,
+            'the actual end of the water mesh must remain below the bank',
+          );
+        }
+        if (
+          waterAtTile(definition, { column, row }) === lake &&
+          !waterAtTile(definition, neighbour) &&
+          Math.min(a, b) < lake.elevation &&
+          Math.max(a, b) > lake.elevation
+        )
+          surfaceCrossesGameplayEdge = true;
+      }
+    }
+  }
+  assert.ok(surfaceCrossesGameplayEdge, 'the visible shoreline should cross tile edges diagonally');
+  assert.ok(terrainHeight(definition, 48, 8) < lake.elevation - 4);
+  assert.ok(terrainHeight(definition, 16, 4) < lake.elevation, 'starter inlet is submerged');
+  assert.ok(
+    terrainHeight(definition, 42, -20) > lake.elevation,
+    'the south bank rises above the lake',
+  );
 });
 
 test('composes parent translations and quarter-turns once, including rotated footprints', () => {

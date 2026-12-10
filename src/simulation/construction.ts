@@ -7,6 +7,7 @@ import type {
 } from '@contracts/world';
 import {
   buildingCells,
+  buildingPort,
   clearanceCells,
   MACHINERY_SPATIAL,
   shorelinePosition,
@@ -21,10 +22,17 @@ import {
   foundationPosition,
   worldToCell,
 } from '@core/world-grid';
-import { terrainHeight, terrainTile } from '@core/world-terrain';
+import {
+  MAX_WADING_DEPTH,
+  terrainHeight,
+  terrainTile,
+  terrainWaterAt,
+  waterAtTile,
+} from '@core/world-terrain';
 
 const MAX_FOUNDATION_RISE = 0.5;
 const MAX_FOUNDATION_GRADE = Math.tan((10 * Math.PI) / 180);
+const PREFERRED_INTAKE_DEPTH = 0.12;
 
 export function buildingFoundation(definition: WorldDefinition, building: BuildingView) {
   if (!definition.landscape) return { height: 0, invalid: [] };
@@ -60,6 +68,55 @@ export function authoredCellAt(
 export function shorelineCell(definition: WorldDefinition, building: BuildingView): number | null {
   const position = shorelinePosition(building);
   return position ? authoredCellAt(definition, position) : null;
+}
+
+const shorelineOffsets = Array.from({ length: 13 }, (_, i) => i / 8)
+  .flatMap((forward) =>
+    [0, -0.2, 0.2, -0.4, 0.4].map((lateral) => ({ forward: Math.max(0.025, forward), lateral })),
+  )
+  .sort((a, b) => Math.hypot(a.forward, a.lateral) - Math.hypot(b.forward, b.lateral));
+
+/** A short intake can reach nearby shallow water, including across the corner of a tile. */
+export function landscapeShoreline(
+  definition: WorldDefinition,
+  building: BuildingView,
+): { id: string; intake?: WorldPosition } | undefined {
+  if (!definition.landscape) return undefined;
+  const mouth = shorelinePosition(building);
+  if (!mouth) return undefined;
+  const tile = worldToCell(definition.grid, mouth);
+  const direct = tile && waterAtTile(definition, tile);
+  if (direct && !direct.terrainShore && Math.abs(building.position.y - direct.elevation) <= 1.5)
+    return { id: direct.id };
+  if (!definition.landscape.water.some((source) => source.terrainShore)) return undefined;
+  const port = buildingPort(building, 'front', 0)!;
+  const { column, row } = port.direction;
+  let best: { id: string; intake: WorldPosition } | undefined;
+  let bestDepth = 0;
+  for (const { forward, lateral } of shorelineOffsets) {
+    const x = port.position.x + column * forward + row * lateral;
+    const z = port.position.z + row * forward - column * lateral;
+    const water = terrainWaterAt(definition, x, z);
+    if (
+      !water ||
+      water.depth > MAX_WADING_DEPTH ||
+      Math.abs(building.position.y - water.source.elevation) > 1.5
+    )
+      continue;
+    if ((best && water.source.id !== best.id) || water.depth <= bestDepth) continue;
+    const connection = {
+      id: water.source.id,
+      intake: {
+        x,
+        y: water.source.elevation - Math.min(PREFERRED_INTAKE_DEPTH, water.depth / 2),
+        z,
+      },
+    };
+    if (water.depth >= PREFERRED_INTAKE_DEPTH) return connection;
+    best = connection;
+    bestDepth = water.depth;
+  }
+  return best;
 }
 
 export function makeBuilding(
