@@ -115,6 +115,31 @@ describe('GamePageComponent integration', () => {
     expect(client.destroy).toHaveBeenCalledOnce();
   });
 
+  it('offers an accessible Free Cam toggle during gameplay', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    const getToggle = () =>
+      [...root.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'Free Cam',
+      );
+
+    expect(getToggle()).toBeUndefined();
+    states.next({ phase: 'ready', sceneKey: 'Game', errorMessage: null });
+    await fixture.whenStable();
+    const toggle = getToggle()!;
+    client.toggleFreeCam = vi.fn(() => client.freeCamActive$.next(!runtime.freeCamActive()));
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('.game-help [role="status"]')?.textContent).toContain('F8');
+    expect((await axe.run(toggle)).violations).toEqual([]);
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(client.toggleFreeCam).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps Inspector close accessible while hiding the game HUD and restores its trigger focus', async () => {
     states.next({ phase: 'ready', sceneKey: 'Game', errorMessage: null });
     await fixture.whenStable();

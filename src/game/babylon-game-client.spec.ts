@@ -2,6 +2,7 @@ import { menuClientOptions } from '../testing/game-ports';
 import type { PlacementPort } from '@contracts/game-client';
 import type { WorldSessionBridge } from '@contracts/game-client';
 import { AssetContainer } from '@babylonjs/core/assetContainer';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import { Material } from '@babylonjs/core/Materials/material';
@@ -620,6 +621,78 @@ describe('BabylonGameClient in the browser', () => {
       observed.unsubscribe();
       button.remove();
     }
+  }, 45000);
+
+  it('flies independently and starts every Free Cam activation at the live orbit pose', async () => {
+    const dispatch = vi.fn();
+    startClient({ developerFixture: true, actions: { dispatch } });
+    const engine = await waitForMenu();
+    client.setScene('Game');
+    await waitForGameState(client.state$, { sceneKey: 'Game', phase: 'ready' });
+    const scene = engine.scenes[0];
+    const orbit = scene.activeCamera;
+    expect(orbit).toBeInstanceOf(ArcRotateCamera);
+    if (!(orbit instanceof ArcRotateCamera)) throw new Error('Missing player camera');
+    const canvas = host.querySelector('canvas')!;
+    client.input.setContext('gameplay');
+    vi.spyOn(canvas, 'requestPointerLock').mockResolvedValue(undefined);
+
+    const lastFrame = () => firstValueFrom(fromBabylonObservable(scene.onAfterRenderObservable));
+
+    const switchFromViewport = () =>
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'F8', cancelable: true }));
+
+    const assertPose = () => {
+      const flight = scene.activeCamera!;
+      expect(flight).not.toBe(orbit);
+      expect(Vector3.Distance(flight.position, orbit.globalPosition)).toBeLessThan(0.001);
+      expect(
+        Vector3.Dot(flight.getDirection(Vector3.Forward()), orbit.getDirection(Vector3.Forward())),
+      ).toBeCloseTo(1, 6);
+      return flight;
+    };
+
+    client.toggleFreeCam();
+    const flight = assertPose();
+    expect(await firstValueFrom(client.freeCamActive$)).toBe(true);
+    const initialPosition = flight.position.clone();
+    const initialDirection = flight.getDirection(Vector3.Forward());
+    canvas.dispatchEvent(new MouseEvent('mousemove', { movementX: 100, movementY: -50 }));
+    const direction = flight.getDirection(Vector3.Forward());
+    expect(Vector3.Distance(direction, initialDirection)).toBeGreaterThan(0.1);
+    const wheel = new WheelEvent('wheel', { deltaY: -100, cancelable: true });
+    canvas.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(flight.position.equals(initialPosition)).toBe(true);
+    expect(flight.fov).toBe(orbit.fov);
+
+    const sample = vi.spyOn(FrameClock.prototype, 'sample').mockReturnValue(0.05);
+    const player = scene.getTransformNodeByName('player-visual')!;
+    const playerPosition = player.position.clone();
+    dispatch.mockClear();
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', cancelable: true }));
+    await lastFrame();
+    expect(sample).toHaveBeenCalled();
+    const displacement = flight.position.subtract(initialPosition);
+    expect(displacement.length()).toBeCloseTo(100); // 16 m/s increased by one wheel step.
+    expect(Vector3.Dot(displacement.normalize(), direction)).toBeCloseTo(1, 6);
+    expect(player.position.equals(playerPosition)).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
+
+    switchFromViewport();
+    expect(scene.activeCamera).toBe(orbit);
+    expect(flight.isDisposed()).toBe(true);
+    expect(await firstValueFrom(client.freeCamActive$)).toBe(false);
+    orbit.alpha += 0.4;
+    orbit.getViewMatrix(true);
+    switchFromViewport();
+    const restarted = assertPose();
+    const restartPosition = restarted.position.clone();
+    await lastFrame();
+    expect(restarted.position.equals(restartPosition)).toBe(true);
+    client.setScene('MainMenu');
+    expect(await firstValueFrom(client.freeCamActive$)).toBe(false);
+    expect(restarted.isDisposed()).toBe(true);
   }, 45000);
 
   it('publishes ready after a first frame and resizes the renderer with its host', async () => {

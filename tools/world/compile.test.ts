@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import { compileMarkers, compileWorld } from './compile.ts';
 import { fixtureMarkers } from './test-fixture.ts';
 import type { FixtureMarker } from './compile.ts';
+import { cellCenter, constructionGrid, depositCell } from '../../src/core/world-grid.ts';
 import {
   chunkSurface,
   terrainHeight,
@@ -35,16 +36,71 @@ test('compiles the 512 m reclamation basin with grounded landmarks and a named l
     radius: 0.25,
     height: 1.7,
   });
-  for (const deposit of definition.deposits)
-    assert.equal(
-      deposit.position.y,
-      terrainHeight(definition, deposit.position.x, deposit.position.z),
+  for (const deposit of definition.deposits) {
+    const centre = cellCenter(
+      constructionGrid(definition.grid),
+      depositCell(definition.grid, deposit)!,
     );
+    assert.equal(deposit.position.y, terrainHeight(definition, centre.x, centre.z));
+  }
+  assert.deepEqual(definition.deposits.find(({ id }) => id === 'scrap-deposit-3')?.position, {
+    x: 115,
+    y: 6,
+    z: 127,
+  });
   const west = chunkSurface(definition, { column: 4, row: 4 })!;
   const east = chunkSurface(definition, { column: 5, row: 4 })!;
   for (let row = 0; row < 33; row++)
     assert.equal(west.positions[(row * 33 + 32) * 3 + 1], east.positions[row * 33 * 3 + 1]);
   assert.deepEqual(JSON.parse(JSON.stringify(definition)), definition);
+});
+
+test('a deposit on gentle relief uses its construction centre height without changing the terrain', () => {
+  const nodes = fixtureMarkers();
+  nodes[0].metadata.scrapworks.defaultElevationCm = 600;
+  const hill: FixtureMarker = {
+    position: [-600, 40, 100],
+    metadata: {
+      scrapworks: { version: 1, id: 'hill', kind: 'TerrainRelief', radiusCm: [600, 600] },
+    },
+  };
+  const terrain = compileMarkers([...nodes.filter((node) => node !== nodes[2]), hill]);
+  const occupied = compileMarkers([...nodes, hill]);
+  assert.deepEqual(occupied.landscape, terrain.landscape);
+  const [deposit] = occupied.deposits;
+  assert.equal(deposit.position.y, terrainHeight(terrain, -2.5, 1.5));
+  assert.notEqual(deposit.position.y, terrainHeight(terrain, -3, 1));
+});
+
+test('deposit clearance must stay inside the map and off slopes and water even beyond the footprint', () => {
+  const nodes = fixtureMarkers();
+  nodes[0].metadata.scrapworks.defaultElevationCm = 600;
+  const bank: FixtureMarker = {
+    position: [-600, 600, 100],
+    metadata: {
+      scrapworks: { version: 1, id: 'bank', kind: 'TerrainRelief', radiusCm: [150, 150] },
+    },
+  };
+  assert.throws(() => compileMarkers([...nodes, bank]), /Deposit scrap .*no steeper than 10°/);
+  const pond: FixtureMarker = {
+    position: [0, 600, 0],
+    metadata: {
+      scrapworks: {
+        version: 1,
+        id: 'pond',
+        kind: 'WaterOutline',
+        outlineCm: [
+          [-200, 0],
+          [0, 0],
+          [0, 200],
+          [-200, 200],
+        ],
+      },
+    },
+  };
+  assert.throws(() => compileMarkers([...nodes, pond]), /Deposit scrap .*dry ground/);
+  nodes[2].position[0] = -900;
+  assert.throws(() => compileMarkers(nodes), /Deposit scrap .*clearance inside the world/);
 });
 
 test('East Lake fills its depression with the outer water mesh hidden under the bank', async () => {

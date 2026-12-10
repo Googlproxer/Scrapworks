@@ -4,6 +4,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { ActionFrame } from '@contracts/input';
+import type { WorldDefinition } from '@contracts/world';
+import { metresToScene } from '@core/world-grid';
 import { actionHeld } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import type { WorldFrame } from './world-frame';
@@ -16,7 +18,7 @@ export class CameraController extends PresentationBehavior {
     node: TransformNode,
     private readonly player: TransformNode,
     private readonly frame: WorldFrame,
-    landscape = false,
+    definition: WorldDefinition,
   ) {
     super(node, node.getScene(), frame.scriptOptions, 'CameraController');
     const scene = node.getScene();
@@ -26,11 +28,22 @@ export class CameraController extends PresentationBehavior {
         `Game requires an authored ArcRotateCamera; received ${camera?.getClassName() ?? 'no active camera'}.`,
       );
     this.camera = camera;
-    camera.maxZ = landscape ? 12500 : 10000;
     camera.lowerBetaLimit = Math.PI / 9;
     camera.upperBetaLimit = (Math.PI * 5) / 12;
     camera.lowerRadiusLimit = 600;
-    camera.upperRadiusLimit = landscape ? 4800 : 2400;
+    camera.upperRadiusLimit = definition.landscape ? 4800 : 2400;
+    const { columns, rows, metresPerCell } = definition.grid;
+    const { x: width, z: depth } = metresToScene({
+      x: columns * metresPerCell,
+      y: 0,
+      z: rows * metresPerCell,
+    });
+    // Cover the map from its opposite corners with room to pull back for an overview.
+    camera.maxZ = Math.max(
+      camera.maxZ,
+      definition.landscape ? 12500 : 10000,
+      2 * Math.hypot(width, depth) + camera.upperRadiusLimit,
+    );
     camera.allowUpsideDown = false;
     camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
     camera.movement.input.inputMap = [
@@ -89,6 +102,10 @@ export class CameraController extends PresentationBehavior {
     );
 
     this.camera.getViewMatrix(true);
+    if (this.scene.activeCamera !== this.camera) {
+      this.restoreOcclusion();
+      return;
+    }
     const direction = target.subtract(this.camera.position),
       length = direction.length();
     const hit = this.scene.pickWithRay(

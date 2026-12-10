@@ -42,6 +42,8 @@ export function clientNotifications() {
     placementFeedback$: new BehaviorSubject<PlacementFeedback | null>(null),
     inspectorState$: new BehaviorSubject<InspectorState>({ phase: 'closed', errorMessage: null }),
     debugDrawStatus$: new BehaviorSubject<DebugDrawStatus>({ available: false, categories: [] }),
+    freeCamActive$: new BehaviorSubject(false),
+    toggleFreeCam: (): void => undefined,
   };
 }
 

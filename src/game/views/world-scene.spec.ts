@@ -141,6 +141,18 @@ describe('WorldScene with the exported character and authored scene', () => {
     }
   }
 
+  it('keeps the entire authored landscape within the far plane and loads its distant ground and water', () => {
+    const { columns, rows, metresPerCell } = definition.grid;
+    expect(camera.maxZ).toBeGreaterThan(100 * Math.hypot(columns, rows) * metresPerCell);
+    // Let the two-patch-per-frame terrain queue fill without walking away from spawn.
+    for (let index = 0; index < 32; index++) render(frame({}), 0, false);
+    const ground = scene.meshes.filter((mesh) => mesh.name.startsWith('environment-cells:'));
+    expect(ground).toHaveLength(64);
+    expect(scene.getMeshByName('environment-cells:7,7')).not.toBeNull();
+    expect(scene.meshes.some((mesh) => mesh.name.startsWith('environment-water:'))).toBe(true);
+    expect(scene.meshes.some((mesh) => mesh.name.startsWith('landscape-scatter:7,7:'))).toBe(false);
+  });
+
   it('settles into animated idle with UI input ownership and freezes clips only for a pausing UI', () => {
     const moving = frame({ move: { kind: 'vector2', value: { x: 1, y: 0 } } });
     for (let i = 0; i < 12; i++) render(moving, 0.05);

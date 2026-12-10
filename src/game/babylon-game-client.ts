@@ -18,6 +18,7 @@ import { InputManager } from './input/input-manager';
 import { BrowserActivity } from './lifecycle/browser-activity';
 import { fromBabylonObservable } from './lifecycle/from-babylon-observable';
 import { FrameClock } from './timing/frame-clock';
+import { FreeCam } from './debug/free-cam';
 import { loadInspector } from './debug/inspector-loader';
 import { SceneInspector, type InspectorLoader } from './debug/scene-inspector';
 import type { Context } from '@contracts/input';
@@ -51,10 +52,12 @@ export class BabylonGameClient implements GameClient {
     available: false,
     categories: [],
   });
+  private readonly freeCamSource = new BehaviorSubject(false);
   public readonly selection$ = this.selectionSource.asObservable();
   public readonly placementFeedback$ = this.placementSource.asObservable();
   public readonly inspectorState$ = this.inspectorSource.asObservable();
   public readonly debugDrawStatus$ = this.debugSource.asObservable();
+  public readonly freeCamActive$ = this.freeCamSource.asObservable();
   private readonly stateSubject = new BehaviorSubject<GameState>({
     phase: 'loading',
     sceneKey: null,
@@ -73,6 +76,7 @@ export class BabylonGameClient implements GameClient {
   private currentScene?: Scene;
   private currentAssets?: AssetContainer;
   private world?: WorldScene;
+  private freeCam?: FreeCam;
   private graphicsSettings: GraphicsSettings = defaultGraphicsSettings;
   private graphicsStatus: GraphicsStatus = { shadows: 'medium', renderScale: 100, notice: null };
   private sceneDebug?: SceneDebugDraw;
@@ -184,6 +188,19 @@ export class BabylonGameClient implements GameClient {
       this.subscriptions.add(
         fromEvent(this.canvas, 'wheel').subscribe(() => this.inputManager.markPointerActivity()),
       );
+      if (options.developerFixture)
+        this.subscriptions.add(
+          fromEvent<KeyboardEvent>(this.canvas, 'keydown', { capture: true }).subscribe((event) => {
+            if (
+              event.code !== 'F8' ||
+              event.repeat ||
+              (!this.freeCam && !this.inputManager.enabled)
+            )
+              return;
+            event.preventDefault();
+            this.toggleFreeCam();
+          }),
+        );
       let resizeSetupError: Error | undefined;
       this.subscriptions.add(
         fromEventPattern<void>(
@@ -257,6 +274,7 @@ export class BabylonGameClient implements GameClient {
     this.placementSource.complete();
     this.inspectorSource.complete();
     this.debugSource.complete();
+    this.freeCamSource.complete();
     this.loadingSource.complete();
   }
 
@@ -475,6 +493,32 @@ export class BabylonGameClient implements GameClient {
     if (host) await this.inspector.toggle(this.currentScene, host);
   }
 
+  public toggleFreeCam(): void {
+    const scene = this.currentScene;
+    const orbit = this.world?.camera.camera;
+    if (!this.options.developerFixture || !scene || !orbit || this.inspectorActive) return;
+    if (this.freeCam) {
+      this.stopFreeCam();
+    } else {
+      if (!this.canRender() || !this.world?.initialized) return;
+      this.freeCam = new FreeCam(orbit, this.canvas);
+      orbit.detachControl();
+      scene.activeCamera = this.freeCam.camera;
+    }
+    this.inputManager.clear();
+    this.canvas.focus({ preventScroll: true });
+    this.attachCamera();
+    this.freeCam?.lockPointer();
+    this.freeCamSource.next(!!this.freeCam);
+  }
+
+  private stopFreeCam(): void {
+    if (!this.freeCam) return;
+    if (this.currentScene && this.world) this.currentScene.activeCamera = this.world.camera.camera;
+    this.freeCam.dispose();
+    this.freeCam = undefined;
+  }
+
   public setDebugDrawSettings(settings: DebugDrawSettings): void {
     if (this.destroyed) return;
     this.debugSettings = {
@@ -673,9 +717,14 @@ export class BabylonGameClient implements GameClient {
   }
 
   private attachCamera(): void {
+    const active = this.canRender() && this.inputManager.enabled;
+    if (this.freeCam) {
+      this.freeCam.setInputActive(active);
+      return;
+    }
     const camera = this.currentScene?.activeCamera;
     if (!camera) return;
-    if (this.canRender() && this.inputManager.enabled) {
+    if (active) {
       camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
       camera.attachControl(this.canvas, true);
     } else camera.detachControl();
@@ -694,6 +743,8 @@ export class BabylonGameClient implements GameClient {
 
   private disposeCurrentScene(): void {
     this.scenePrepared = false;
+    const wasFlying = !!this.freeCam;
+    this.stopFreeCam();
     this.unsubscribeDebug?.();
     this.unsubscribeDebug = undefined;
     this.sceneDebug?.dispose();
@@ -722,6 +773,7 @@ export class BabylonGameClient implements GameClient {
         .finally(() => this.pendingSceneDisposals.delete(pending))
         .catch((error: unknown) => console.error('Scene cleanup failed', error));
     } else release();
+    if (wasFlying) this.freeCamSource.next(false);
   }
 
   private reportError(error: unknown): void {
@@ -755,7 +807,7 @@ export class BabylonGameClient implements GameClient {
     try {
       const frame = this.inputManager.takeFrame();
       // UI polling is independent of scene readiness and rendering capability.
-      this.options.actions.dispatch(frame);
+      if (!this.freeCam || frame.context !== 'gameplay') this.options.actions.dispatch(frame);
       if (!this.isCurrentTransition(transition) || !this.inputManager.isCurrent(frame)) return;
       const scene = this.currentScene;
       if (!scene || !this.canRender()) {
@@ -763,7 +815,8 @@ export class BabylonGameClient implements GameClient {
         return;
       }
       const seconds = Math.min(0.25, this.clock.sample(this.ownerWindow.performance.now()));
-      const active = frame.context === 'gameplay' && this.inputManager.enabled;
+      const active = frame.context === 'gameplay' && this.inputManager.enabled && !this.freeCam;
+      this.freeCam?.update(seconds);
       const world = this.world;
       if (world) {
         const rect = this.canvas.getBoundingClientRect();

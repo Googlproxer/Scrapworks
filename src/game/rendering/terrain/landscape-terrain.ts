@@ -56,6 +56,11 @@ export class LandscapeTerrain {
   private readonly waterMaterial;
   private readonly scatterMaterials;
   private readonly patches = new Map<string, Patch>();
+  private centre?: ChunkCoordinate;
+  private terrainQueue: ChunkCoordinate[] = [];
+  private health?: HealthChunks;
+  private blocked?: ReadonlySet<number>;
+  private readonly detail = new Set<Patch>();
 
   public constructor(
     private readonly owner: TransformNode,
@@ -332,73 +337,88 @@ export class LandscapeTerrain {
   public update(position: WorldPosition, health: HealthChunks, blocked: ReadonlySet<number>): void {
     const { origin, columns, rows, metresPerCell } = this.definition.grid;
     const centre = chunkAt(position.x, position.z, origin);
-    const wanted = new Map<string, { coordinate: ChunkCoordinate; distance: number }>();
-    for (let dz = -2; dz <= 2; dz++)
-      for (let dx = -2; dx <= 2; dx++) {
-        const coordinate = { column: centre.column + dx, row: centre.row + dz };
-        if (
-          coordinate.column < 0 ||
-          coordinate.row < 0 ||
-          coordinate.column * WORLD_CHUNK_METRES >= columns * metresPerCell ||
-          coordinate.row * WORLD_CHUNK_METRES >= rows * metresPerCell
-        )
-          continue;
-        wanted.set(worldChunkKey(coordinate), {
-          coordinate,
-          distance: Math.max(Math.abs(dx), Math.abs(dz)),
-        });
-      }
-    for (const [key, patch] of this.patches)
-      if (!wanted.has(key)) {
-        patch.water?.dispose();
-        patch.ground.dispose();
-        this.patches.delete(key);
-      }
-    let created = 0;
-    for (const [key, { coordinate, distance }] of [...wanted].sort(
-      ([, a], [, b]) => a.distance - b.distance,
-    )) {
-      if (!this.patches.has(key) && created < 2) {
-        const patch = this.create(coordinate);
-        if (patch) this.patches.set(key, patch);
-        created++;
-      }
-      const patch = this.patches.get(key);
-      if (!patch) continue;
-      const neighbors = [];
-      for (let dz = -1; dz <= 1; dz++)
-        for (let dx = -1; dx <= 1; dx++)
-          neighbors.push(
-            health[worldChunkKey({ column: coordinate.column + dx, row: coordinate.row + dz })],
-          );
-      const changed =
-        !patch.health || neighbors.some((neighbor, index) => neighbor !== patch.health![index]);
-      if (changed) {
-        patch.health = neighbors;
-        for (let i = 0; i < patch.positions.length; i += 3)
-          patch.colours[(i / 3) * 4] = this.blendedHealth(
-            health,
-            patch.x + patch.positions[i],
-            patch.z + patch.positions[i + 2],
-          );
-        patch.ground.updateVerticesData(VertexBuffer.ColorKind, patch.colours);
-        if (patch.water) {
-          for (const [sampleIndex, { x, z, id }] of patch.waterSamples.entries()) {
-            const value = this.healthAt(health, x, z, id);
-            for (let corner = 0; corner < 4; corner++)
-              patch.waterColours[sampleIndex * 16 + corner * 4] = value;
-          }
-          patch.water.updateVerticesData(VertexBuffer.ColorKind, patch.waterColours);
+    const moved = this.centre?.column !== centre.column || this.centre.row !== centre.row;
+
+    const distance = (coordinate: ChunkCoordinate) =>
+      Math.max(Math.abs(centre.column - coordinate.column), Math.abs(centre.row - coordinate.row));
+
+    if (moved) {
+      this.centre = centre;
+      this.terrainQueue = [];
+      // Keep the entire ground and shoreline visible, adding the nearest missing patches first.
+      for (let row = 0; row * WORLD_CHUNK_METRES < rows * metresPerCell; row++)
+        for (let column = 0; column * WORLD_CHUNK_METRES < columns * metresPerCell; column++) {
+          const coordinate = { column, row };
+          if (!this.patches.has(worldChunkKey(coordinate))) this.terrainQueue.push(coordinate);
         }
+      this.terrainQueue.sort((a, b) => distance(b) - distance(a));
+      for (const patch of this.detail) {
+        if (distance(patch.coordinate) <= 1) continue;
+        for (const batch of patch.scatter) batch.mesh.dispose();
+        patch.scatter.length = 0;
+        this.detail.delete(patch);
       }
-      if (distance <= 1) {
-        const first = !patch.scatter.length;
-        if (first) this.addScatter(patch);
-        if (first || changed || patch.blocked !== blocked)
-          this.updateScatter(patch, health, blocked);
-        for (const batch of patch.scatter) batch.mesh.setEnabled(batch.mesh.thinInstanceCount > 0);
+    }
+    const created: Patch[] = [];
+    for (let i = 0; i < 2; i++) {
+      const coordinate = this.terrainQueue.pop();
+      if (!coordinate) break;
+      const patch = this.create(coordinate);
+      if (!patch) continue;
+      this.patches.set(worldChunkKey(coordinate), patch);
+      created.push(patch);
+    }
+    const recolour = this.health !== health;
+    if (!moved && !recolour && this.blocked === blocked && !created.length) return;
+    this.health = health;
+    this.blocked = blocked;
+    for (const patch of recolour ? this.patches.values() : created)
+      this.updateColours(patch, health);
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const patch = this.patches.get(
+          worldChunkKey({
+            column: centre.column + dx,
+            row: centre.row + dz,
+          }),
+        );
+        if (!patch) continue;
+        if (!this.detail.has(patch)) {
+          this.detail.add(patch);
+          this.addScatter(patch);
+        } else if (!recolour && patch.blocked === blocked) continue;
+        this.updateScatter(patch, health, blocked);
         patch.blocked = blocked;
-      } else for (const batch of patch.scatter) batch.mesh.setEnabled(false);
+      }
+  }
+
+  private updateColours(patch: Patch, health: HealthChunks): void {
+    const { coordinate } = patch;
+    const neighbors = [];
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++)
+        neighbors.push(
+          health[worldChunkKey({ column: coordinate.column + dx, row: coordinate.row + dz })],
+        );
+    const changed =
+      !patch.health || neighbors.some((neighbor, index) => neighbor !== patch.health![index]);
+    if (changed) {
+      patch.health = neighbors;
+      for (let i = 0; i < patch.positions.length; i += 3)
+        patch.colours[(i / 3) * 4] = this.blendedHealth(
+          health,
+          patch.x + patch.positions[i],
+          patch.z + patch.positions[i + 2],
+        );
+      patch.ground.updateVerticesData(VertexBuffer.ColorKind, patch.colours);
+      if (patch.water) {
+        for (const [sampleIndex, { x, z, id }] of patch.waterSamples.entries()) {
+          const value = this.healthAt(health, x, z, id);
+          for (let corner = 0; corner < 4; corner++)
+            patch.waterColours[sampleIndex * 16 + corner * 4] = value;
+        }
+        patch.water.updateVerticesData(VertexBuffer.ColorKind, patch.waterColours);
+      }
     }
   }
 

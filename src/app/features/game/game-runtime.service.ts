@@ -201,6 +201,8 @@ export class GameRuntimeService {
     categories: [],
   });
   public readonly debugDrawStatus = this.debugDrawStatusValue.asReadonly();
+  private readonly freeCamActiveValue = signal(false);
+  public readonly freeCamActive = this.freeCamActiveValue.asReadonly();
   private readonly inspectionValue = signal<Inspection | null>(null);
   public readonly inspection = this.inspectionValue.asReadonly();
   private readonly machineInspectionValue = signal<string | null>(null);
@@ -600,6 +602,9 @@ export class GameRuntimeService {
         selection: onSelection,
         inspectorState: onInspectorState,
         debugDrawStatus: onDebugDrawStatus,
+        freeCamActive: (active) => {
+          if (generation === this.generation) this.freeCamActiveValue.set(active);
+        },
         placementFeedback: (feedback) => this.placementValue.set(feedback),
       });
 
@@ -653,6 +658,7 @@ export class GameRuntimeService {
     this.inputCoordinator.detach();
     this.inspectorValue.set({ phase: 'closed', errorMessage: null });
     this.debugDrawStatusValue.set({ available: false, categories: [] });
+    this.freeCamActiveValue.set(false);
     this.inspectorReturnFocus = undefined;
     this.session?.clearInput();
     this.session?.setPaused(true);
@@ -772,6 +778,12 @@ export class GameRuntimeService {
     if (!environment.dev) return;
     this.debugDrawSettingsValue.update((settings) => ({ ...settings, enabled }));
     this.renderer.configureDebug(this.debugDrawSettings());
+  }
+
+  public toggleFreeCam(): void {
+    if (!environment.dev || this.currentSceneKey() !== 'Game' || this.inspectorActive()) return;
+    if (!this.freeCamActive() && !this.isReady()) return;
+    this.requestWorkExit(() => this.client?.toggleFreeCam());
   }
 
   public setDebugDrawCategory(category: string, enabled: boolean): void {
