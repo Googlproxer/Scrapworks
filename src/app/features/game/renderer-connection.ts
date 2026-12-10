@@ -14,6 +14,7 @@ interface RendererNotifications {
   placementFeedback(value: PlacementFeedback | null): void;
   inspectorState(value: InspectorState): void;
   debugDrawStatus(value: DebugDrawStatus): void;
+  freeCamActive(value: boolean): void;
 }
 
 /** Owns the renderer and all subscriptions to that renderer generation. */
@@ -76,6 +77,7 @@ export class RendererConnection {
     listen(client.selection$, handlers.selection);
     listen(client.inspectorState$, handlers.inspectorState);
     listen(client.debugDrawStatus$, handlers.debugDrawStatus);
+    listen(client.freeCamActive$, handlers.freeCamActive);
     listen(client.placementFeedback$, handlers.placementFeedback);
     return () => subscriptions.unsubscribe();
   }

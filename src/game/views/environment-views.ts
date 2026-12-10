@@ -3,10 +3,11 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { WorldDefinition, WorldView } from '@contracts/world';
 import type { WorldFrame } from './world-frame';
-import { circleOverlapsCell } from '@core/world-grid';
+import { circleOverlapsCell, sceneToMetres } from '@core/world-grid';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import { LayeredTerrain } from '../rendering/terrain/layered-terrain';
 import { LandscapeTerrain } from '../rendering/terrain/landscape-terrain';
@@ -17,6 +18,7 @@ export class EnvironmentViews extends PresentationBehavior {
   private readonly surface?: LayeredTerrain;
   private readonly landscape?: LandscapeTerrain;
   private occupied: ReadonlySet<number> = new Set();
+  private readonly emptyHealth = {};
   private buildings?: WorldView['buildings'];
   private deposits?: WorldView['deposits'];
   private waterLines?: LinesMesh;
@@ -29,11 +31,13 @@ export class EnvironmentViews extends PresentationBehavior {
     private readonly owner: TransformNode,
     private readonly definition: WorldDefinition,
     private readonly frame: WorldFrame,
+    private readonly playerCamera: Camera,
   ) {
     super(owner, owner.getScene(), frame.scriptOptions, 'EnvironmentViews');
     if (definition.landscape) {
       this.landscape = new LandscapeTerrain(owner, definition);
-      this.landscape.update(definition.spawn, {}, this.blocked());
+      this.occupied = this.blocked();
+      this.landscape.update(definition.spawn, this.emptyHealth, this.occupied);
     } else {
       this.surface = new LayeredTerrain(owner, definition);
       this.surface.update(
@@ -82,19 +86,24 @@ export class EnvironmentViews extends PresentationBehavior {
   protected override onUpdate(): void {
     const view = this.frame.view,
       environment = view?.factory?.environment;
-    if (!view || !environment) return;
-    if (this.landscape && environment.landscapeHealth) {
-      if (this.buildings !== view.buildings || this.deposits !== view.deposits) {
-        this.buildings = view.buildings;
-        this.deposits = view.deposits;
+    if (this.landscape) {
+      if (this.buildings !== view?.buildings || this.deposits !== view?.deposits) {
+        this.buildings = view?.buildings;
+        this.deposits = view?.deposits;
         this.occupied = this.blocked(view);
       }
+      const camera = this.scene.activeCamera;
+      const focus =
+        camera && camera !== this.playerCamera
+          ? sceneToMetres(camera.position)
+          : (view?.player.position ?? this.definition.spawn);
       this.landscape.update(
-        view.player.position,
-        environment.landscapeHealth.chunks,
+        focus,
+        environment?.landscapeHealth?.chunks ?? this.emptyHealth,
         this.occupied,
       );
     }
+    if (!view || !environment) return;
     if (
       view.publication !== undefined &&
       view.publication === this.publication &&

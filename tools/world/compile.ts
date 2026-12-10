@@ -5,7 +5,9 @@ import { assertWorldDefinition } from '../../src/contracts/world.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import { hasCode } from '../shared.ts';
 import { terrainHeight } from '../../src/core/world-terrain.ts';
+import { cellCenter, constructionGrid, depositCell } from '../../src/core/world-grid.ts';
 import { compileLandscape, type LakeOutline, type TerrainBrush } from './compile-landscape.ts';
+import { assertDepositSite } from './deposit-site.ts';
 
 export interface MarkerData {
   version: number;
@@ -300,11 +302,13 @@ export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
   };
   assertWorldDefinition(definition);
   if (landscape) {
-    for (const item of [
-      ...definition.deposits,
-      ...definition.blockers,
-      ...(definition.bodies ?? []),
-    ])
+    const construction = constructionGrid(definition.grid);
+    for (const deposit of definition.deposits) {
+      assertDepositSite(definition, deposit);
+      const centre = cellCenter(construction, depositCell(definition.grid, deposit)!);
+      deposit.position.y += terrainHeight(definition, centre.x, centre.z);
+    }
+    for (const item of [...definition.blockers, ...(definition.bodies ?? [])])
       item.position.y += terrainHeight(definition, item.position.x, item.position.z);
     definition.spawn.y += terrainHeight(definition, definition.spawn.x, definition.spawn.z);
     assertWorldDefinition(definition);

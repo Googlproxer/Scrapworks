@@ -44,12 +44,14 @@ export interface GameClient {
   readonly placementFeedback$: Observable<PlacementFeedback | null>;
   readonly inspectorState$: Observable<InspectorState>;
   readonly debugDrawStatus$: Observable<DebugDrawStatus>;
+  readonly freeCamActive$: Observable<boolean>;
   destroy(): void;
   setScene(key: SceneKey): void;
   setInputEnabled(on: boolean): void;
   setDebugDrawSettings(settings: DebugDrawSettings): void;
   setGraphicsSettings(settings: GraphicsSettings): GraphicsStatus;
   toggleInspector(): Promise<void>;
+  toggleFreeCam(): void;
   prepareWorld?(
     definition: WorldDefinition,
     session: WorldSessionBridge,

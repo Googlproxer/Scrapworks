@@ -169,7 +169,7 @@
     font-size: 0.85rem;
     padding-inline: 12px;
   }
-  .game-help p:first-child {
+  .game-help p:first-child:not(.free-cam-help) {
     display: none;
   }
   .asset-credits {
@@ -229,7 +229,7 @@
   .preload-status {
     flex-basis: 100%;
   }
-  .game-help p:first-child {
+  .game-help p:first-child:not(.free-cam-help) {
     display: none;
   }
 }
