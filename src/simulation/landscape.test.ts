@@ -2,14 +2,107 @@ import { expect, test } from 'vitest';
 import { createSave, decodeSave } from '../persistence/save-codec';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
-import { terrainHeight } from '../core/world-terrain';
+import { MAX_WADING_DEPTH, terrainHeight, terrainWaterAt } from '../core/world-terrain';
 import { environmentAddress, environmentAreas } from '../core/environment-grid';
 import { LandscapeHealth } from './landscape-health';
 import type { WorldDefinition } from '../contracts/world';
 import { assertSameAuthoredMap, PreviousWorldSaveError } from '../core/authored-map';
 import { worldFixture } from '../../tests/support/world-fixture';
 import { validateFactoryPlacement } from './factory-placement';
-import { buildingPort } from '../content/machinery-spatial';
+import { buildingPort, shorelinePosition } from '../content/machinery-spatial';
+import { landscapeShoreline } from './construction';
+
+const shoreline: WorldDefinition = {
+  version: 2,
+  id: 'wading-fixture',
+  grid: { origin: { x: 0, z: 0 }, columns: 10, rows: 6, metresPerCell: 2 },
+  terrain: [],
+  landscape: {
+    elevationSpacing: 2,
+    defaultElevation: 2,
+    elevation: [
+      {
+        column: 0,
+        row: 0,
+        columns: 10,
+        rows: 6,
+        heights: Array.from({ length: 77 }, (_, index) =>
+          Math.max(0, 2 - Math.max(0, (index % 11) * 2 - 4) * 0.14),
+        ),
+      },
+    ],
+    water: [
+      {
+        id: 'inlet',
+        elevation: 2,
+        terrainShore: true,
+        runs: Array.from({ length: 6 }, (_, row) => ({ column: 2, row, length: 8 })),
+      },
+    ],
+  },
+  spawn: { x: 2.5, y: 2, z: 5.5 },
+  deposits: [],
+  blockers: [],
+};
+
+test('the player wades to the submerged depth contour and can walk back onto land after reloading', () => {
+  const sim = new Simulation(shoreline);
+  const intoWater = { x: 1, z: 0, sprint: true };
+  const ontoLand = { x: -1, z: 0, sprint: false };
+  try {
+    for (let step = 0; step < 100; step++) sim.step(intoWater);
+    const { x, z } = sim.view.player.position;
+    const water = terrainWaterAt(shoreline, x, z);
+    expect(water?.depth).toBeGreaterThan(0.3);
+    expect(water?.depth).toBeLessThanOrEqual(MAX_WADING_DEPTH);
+    expect(sim.view.player.position.y).toBeCloseTo(terrainHeight(shoreline, x, z), 1);
+    const resumed = new Simulation(shoreline, { snapshot: preparePlayerSave(sim.capture()) });
+    try {
+      for (let step = 0; step < 60; step++) {
+        sim.step(ontoLand);
+        resumed.step(ontoLand);
+      }
+      const dry = resumed.view.player.position;
+      expect(dry.x).toBeLessThan(4);
+      expect(terrainWaterAt(shoreline, dry.x, dry.z)).toBeUndefined();
+      expect(resumed.capture()).toEqual(sim.capture());
+    } finally {
+      resumed.dispose();
+    }
+  } finally {
+    sim.dispose();
+  }
+});
+
+test.each(['water-pump', 'water-return'] as const)(
+  '%s can reach shallow water beyond a dry port',
+  (kind) => {
+    const view = {
+      player: { position: shoreline.spawn, facing: 0, moving: false, sprinting: false },
+      deposits: [],
+      buildings: [],
+    };
+    const placement = validateFactoryPlacement(shoreline, view, kind, { column: 1, row: 7 }, 1);
+    expect(placement.valid).toBe(true);
+    const mouth = shorelinePosition(placement.building!)!;
+    expect(terrainWaterAt(shoreline, mouth.x, mouth.z)).toBeUndefined();
+    const connection = landscapeShoreline(shoreline, placement.building!)!;
+    expect(connection.id).toBe('inlet');
+    const { x, y, z } = connection.intake!;
+    expect(terrainWaterAt(shoreline, x, z)?.depth).toBeLessThanOrEqual(MAX_WADING_DEPTH);
+    expect(y).toBeGreaterThan(terrainHeight(shoreline, x, z));
+    expect(y).toBeLessThan(2);
+    expect(validateFactoryPlacement(shoreline, view, kind, { column: 4, row: 7 }, 1).valid).toBe(
+      true,
+    );
+    expect(validateFactoryPlacement(shoreline, view, kind, { column: 0, row: 7 }, 1).reason).toBe(
+      'shoreline',
+    );
+    expect(validateFactoryPlacement(shoreline, view, kind, { column: 7, row: 7 }, 1).reason).toBe(
+      'terrain',
+    );
+  },
+);
 
 test('a small elevated world boots on authored ground and resumes a durable save exactly', () => {
   const definition: WorldDefinition = {

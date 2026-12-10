@@ -1,9 +1,10 @@
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
-import type { BuildingView } from '@contracts/world';
+import type { BuildingView, QuarterTurn, WorldDefinition } from '@contracts/world';
 import type { ConveyorTurn } from '@contracts/transport';
 import { materialPorts } from '@content/transport';
 import { isPipe, fluidPorts } from '@content/environment';
@@ -14,8 +15,46 @@ import {
   powerTerminalPosition,
   shorelinePosition,
 } from '@content/machinery-spatial';
-import { metresToScene } from '@core/world-grid';
+import { metresToScene, rotateOffset } from '@core/world-grid';
+import { landscapeShoreline } from '@simulation/construction';
 import { CONVEYOR_PORT_MARKER_HEIGHT, createPortMarker } from './port-marker';
+
+const shoreAttachments = new WeakMap<AbstractMesh, { arm: Mesh; tip: Mesh; mount: Vector3 }>();
+
+export function fitShorelineAttachment(
+  root: AbstractMesh,
+  world: WorldDefinition,
+  building: BuildingView,
+): void {
+  const parts = shoreAttachments.get(root);
+  if (!parts) return;
+  const { arm, tip, mount } = parts;
+  const intake = landscapeShoreline(world, building)?.intake;
+  if (!intake) {
+    arm.position.copyFromFloats(mount.x, mount.y, mount.z + 22.5);
+    arm.rotationQuaternion = null;
+    arm.rotation.x = Math.PI / 2;
+    arm.scaling.y = 1;
+    tip.setEnabled(false);
+    return;
+  }
+  const inverse = ((4 - building.rotation) % 4) as QuarterTurn;
+  const [x, z] = rotateOffset(
+    intake.x - building.position.x,
+    intake.z - building.position.z,
+    inverse,
+  );
+  const end = new Vector3(x * 100, (intake.y - building.position.y) * 100, z * 100);
+  const elbow = new Vector3(end.x, Math.max(mount.y, end.y + 12), end.z);
+  const direction = elbow.subtract(mount);
+  arm.position.copyFrom(Vector3.Center(mount, elbow));
+  arm.scaling.y = direction.length() / 45;
+  arm.rotationQuaternion ??= new Quaternion();
+  Quaternion.FromUnitVectorsToRef(Vector3.Up(), direction.normalize(), arm.rotationQuaternion);
+  tip.position.copyFrom(Vector3.Center(elbow, end));
+  tip.scaling.y = elbow.y - end.y;
+  tip.setEnabled(true);
+}
 
 /** Original editable procedural prototype silhouettes; centimetres, presentation only. */
 export function machineGeometry(
@@ -199,7 +238,11 @@ export function machineGeometry(
   const shoreline = shorelinePosition(layout);
   if (shoreline) {
     const { x, z } = metresToScene(shoreline);
-    cylinder('shoreline-attachment', 25, 45, x, 18, z - 20).rotation.x = Math.PI / 2;
+    const arm = cylinder('shoreline-attachment', 25, 45, x, 18, z - 20);
+    const tip = cylinder('shoreline-tip', 25, 1, x, 18, z);
+    arm.rotation.x = Math.PI / 2;
+    tip.setEnabled(false);
+    shoreAttachments.set(root, { arm, tip, mount: new Vector3(x, 18, z - 42.5) });
   }
   const ports = materialPorts(kind);
   const fluids = fluidPorts(kind, pipeTurn);

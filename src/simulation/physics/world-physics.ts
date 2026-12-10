@@ -5,6 +5,7 @@ import type { WorldCollider } from '@core/world-collision';
 import { FIXED_STEP_SECONDS, PLAYER_RADIUS } from '../world-rules';
 import { PHYSICS_ENGINE_VERSION, RAPIER } from './rapier';
 import { assertFixedPose, assertRestoredBody } from './snapshot-validation';
+import { wadingBarrier } from './wading-barrier';
 import { chunkAt, chunkSurface, worldChunkKey, WORLD_CHUNK_METRES } from '@core/world-terrain';
 
 export const PHYSICS_SUBSTEPS = 3;
@@ -172,6 +173,8 @@ export class WorldPhysics {
           const key = `ground:${worldChunkKey(tile)}`;
           if (wanted.has(key)) continue;
           wanted.add(key);
+          const waterKey = `deep-water:${worldChunkKey(tile)}`;
+          if (this.terrainKeys.has(waterKey)) wanted.add(waterKey);
           if (this.terrainKeys.has(key)) continue;
           const surface = chunkSurface(this.definition, tile)!;
           this.fixed(
@@ -180,6 +183,16 @@ export class WorldPhysics {
             RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices),
           );
           this.terrainKeys.add(key);
+          const barrier = wadingBarrier(this.definition, surface);
+          if (barrier) {
+            this.fixed(
+              waterKey,
+              { x: surface.x, y: 0, z: surface.z },
+              RAPIER.ColliderDesc.trimesh(barrier.positions, barrier.indices),
+            );
+            this.terrainKeys.add(waterKey);
+            wanted.add(waterKey);
+          }
         }
     for (const key of this.terrainKeys) {
       if (wanted.has(key)) continue;

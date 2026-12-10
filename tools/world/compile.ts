@@ -20,6 +20,7 @@ export interface MarkerData {
   elevationSpacingCm?: number;
   radiusCm?: readonly [number, number];
   outlineCm?: readonly (readonly [number, number])[];
+  basinDepthCm?: number;
   resource?: string;
   quantity?: number;
   footprint?: { width: number; depth: number };
@@ -197,7 +198,12 @@ export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
         const [a, b] = finiteVector(point, [0, 0], 'Water vertex');
         return [x + a / 100, z + b / 100] as const;
       });
-      lakes.push({ id: data.id, elevation: y, points });
+      lakes.push({
+        id: data.id,
+        elevation: y,
+        points,
+        ...(data.basinDepthCm === undefined ? {} : { depth: data.basinDepthCm / 100 }),
+      });
     }
   }
   const landscape =

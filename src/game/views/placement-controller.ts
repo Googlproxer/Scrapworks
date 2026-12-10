@@ -22,7 +22,7 @@ import { isMachineKind } from '@content/factory';
 import { pipePlacement } from '@content/environment';
 import { conveyorPlacement, isTransportKind } from '@content/transport';
 import type { ConveyorTurn } from '@contracts/transport';
-import { machineGeometry } from './machine-geometry';
+import { fitShorelineAttachment, machineGeometry } from './machine-geometry';
 import type { GridCell } from '@contracts/world';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
@@ -308,8 +308,18 @@ export class PlacementController extends PresentationBehavior {
       const outlet = this.scene.getMeshByName('placement-preview:output-port-front');
       if (outlet) positionConveyorExit(outlet, belt.turn);
     }
-    this.preview.rotation.y =
-      ((pose?.rotation ?? belt?.rotation ?? pipe?.rotation ?? rotation) * Math.PI) / 2;
+    const orientation = pose?.rotation ?? belt?.rotation ?? pipe?.rotation ?? rotation;
+    this.preview.rotation.y = (orientation * Math.PI) / 2;
+    if (this.geometryKey === 'water-pump' || this.geometryKey === 'water-return') {
+      const suggested = makeBuilding(
+        this.definition,
+        'placement-preview',
+        this.geometryKey,
+        cell,
+        orientation,
+      );
+      fitShorelineAttachment(this.preview, this.definition, { ...suggested, position: centre });
+    }
     this.material.diffuseColor = valid ? new Color3(0.1, 0.8, 0.45) : new Color3(0.95, 0.16, 0.13);
   }
 

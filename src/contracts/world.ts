@@ -37,6 +37,8 @@ export interface ElevationChunk extends ChunkCoordinate {
 export interface AuthoredWater {
   readonly id: string;
   readonly elevation: number;
+  /** The baked bank can cover water rendered past the gameplay tile edges. */
+  readonly terrainShore?: true;
   /** Horizontal runs of authored shoreline tiles. Coordinates are local to the world grid. */
   readonly runs: readonly {
     readonly column: number;
@@ -292,6 +294,8 @@ export function assertWorldDefinition(value: unknown): asserts value is WorldDef
         fail('invalid water body');
       sourceIds.add(id as string);
       finite(body['elevation']);
+      if (body['terrainShore'] !== undefined && body['terrainShore'] !== true)
+        fail('invalid terrain shoreline');
       for (const rawRun of runs as unknown[]) {
         const run = object(rawRun);
         const row = integer(run['row'], 0, rows - 1);

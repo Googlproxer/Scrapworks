@@ -5,13 +5,18 @@ import type {
   FluidCommand,
   WaterBatch,
 } from '@contracts/environment';
-import type { CommandResult, WorldDefinition, WorldPosition } from '@contracts/world';
+import type { BuildingView, CommandResult, WorldDefinition, WorldPosition } from '@contracts/world';
 import type { SimulationEntity } from './opening-context';
 import type { FactoryContext } from './factory';
 import { ENVIRONMENT_SETTINGS as settings, UTILITIES, isUtilityKind } from '@content/environment';
 import { portDirection } from '@content/transport';
 import type { MaterialPort } from '@contracts/transport';
-import { authoredCellAt, buildingDistance, shorelineCell } from './construction';
+import {
+  authoredCellAt,
+  buildingDistance,
+  landscapeShoreline,
+  shorelineCell,
+} from './construction';
 import { OPENING_SETTINGS } from '@content/opening';
 import {
   addWater,
@@ -25,7 +30,6 @@ import {
 import { advanceWeather, newWeather } from './weather';
 import { restoreCells } from './restoration';
 import { LandscapeHealth } from './landscape-health';
-import { waterAtTile } from '@core/world-terrain';
 import { automaticFluidRoutes, fluidPairKey, fluidRouteKey } from './fluid-topology';
 
 const epsilon = 1e-8;
@@ -51,6 +55,7 @@ export class EnvironmentSystem {
   private pollution: WorldPosition[] = [];
   private mixed = false;
   private readonly bypassed = new Map<string, number>();
+  private readonly shoreSources = new WeakMap<BuildingView, string | null>();
   private treatmentLimit = 0;
   public renewableAvailable = 0;
   public renewableUsed = 0;
@@ -105,16 +110,16 @@ export class EnvironmentSystem {
   }
 
   public sourceFor(entity: SimulationEntity): string | null {
-    const index = shorelineCell(this.context.definition, entity.building!);
-    if (index !== null && this.context.definition.landscape) {
-      const { columns } = this.context.definition.grid;
-      return (
-        waterAtTile(this.context.definition, {
-          column: index % columns,
-          row: Math.floor(index / columns),
-        })?.id ?? null
-      );
+    const building = entity.building!;
+    const { definition } = this.context;
+    if (definition.landscape) {
+      const previous = this.shoreSources.get(building);
+      if (previous !== undefined) return previous;
+      const source = landscapeShoreline(definition, building)?.id ?? null;
+      this.shoreSources.set(building, source);
+      return source;
     }
+    const index = shorelineCell(definition, building);
     return index === null
       ? null
       : (this.state.sources.find((s) => s.cells.includes(index))?.id ?? null);

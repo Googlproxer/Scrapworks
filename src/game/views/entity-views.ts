@@ -90,7 +90,7 @@ export class EntityViews extends PresentationBehavior {
           entity?.dispose();
           this.entities.set(
             item.id,
-            new EntityView(this.scene, item, building, this.definition.grid, template),
+            new EntityView(this.scene, item, building, this.definition, template),
           );
         }
       }
@@ -112,7 +112,7 @@ export class EntityViews extends PresentationBehavior {
           entity?.dispose();
           this.entities.set(
             item.id,
-            new EntityView(this.scene, item, building, this.definition.grid, template),
+            new EntityView(this.scene, item, building, this.definition, template),
           );
         }
       }
