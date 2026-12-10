@@ -229,6 +229,8 @@ export class FactorySystem {
         command.cell,
         command.rotation,
         (id) => liveDeposits.has(id),
+        undefined,
+        (id) => this.context.get(id)?.transport?.turn ?? 'straight',
       );
       if (!placement.valid) return result(placement.reason);
       if (
@@ -237,7 +239,7 @@ export class FactorySystem {
         return result('missing-input');
       const id = this.context.allocateId('building');
       const belt =
-        command.equipment === 'conveyor'
+        command.equipment === 'conveyor' && !placement.building
           ? conveyorPlacement(command.cell, command.rotation, (cell) => {
               const neighbour = this.construction.buildingAt(cell);
               if (neighbour?.buildingId !== 'conveyor') return undefined;
@@ -245,14 +247,16 @@ export class FactorySystem {
               return transport && { rotation: neighbour.rotation, turn: transport.turn };
             })
           : undefined;
-      let building = makeBuilding(
-        definition,
-        id,
-        command.equipment,
-        command.cell,
-        belt?.rotation ?? command.rotation,
-      );
-      if (command.equipment === 'pipe') {
+      let building = placement.building
+        ? { ...placement.building, id }
+        : makeBuilding(
+            definition,
+            id,
+            command.equipment,
+            command.cell,
+            belt?.rotation ?? command.rotation,
+          );
+      if (command.equipment === 'pipe' && !placement.building) {
         const shape = pipePlacement(building, (cell) => this.construction.buildingAt(cell));
         building = { ...building, rotation: shape.rotation, pipeTurn: shape.turn };
       }
@@ -267,7 +271,7 @@ export class FactorySystem {
         },
         building,
         ...(isTransportKind(command.equipment)
-          ? { transport: { ...emptyTransport(), turn: belt?.turn ?? 'straight' } }
+          ? { transport: { ...emptyTransport(), turn: placement.turn ?? belt?.turn ?? 'straight' } }
           : { machine: newMachine(command.equipment, id, placement.deposit ?? null) }),
       });
       this.construction.add(building);
@@ -672,7 +676,7 @@ export class FactorySystem {
           (this.context.resources.productionTotals[stack.item] ?? 0) + stack.quantity;
   }
 
-  public summary(includeOpening = false): FactorySummary {
+  public summary(includeOpening = false, full = true, publish = false): FactorySummary {
     const factors = weatherFactors(this.environment.state.weather, this.context.resources.tick);
     const used = this.energyUsed / 0.05;
     return {
@@ -690,7 +694,7 @@ export class FactorySystem {
             },
           }
         : {}),
-      environment: this.environment.summary(),
+      environment: this.environment.summary(full, publish),
       transport: this.transport.summary(),
       ...factors,
       available: this.available,
@@ -725,6 +729,10 @@ export class FactorySystem {
       machine.random.cursor > 1 ||
       (machine.random.cursor > 0 && !machine.job);
     return !!processed && this.connectedExtractor(recycler.id, [extractor.id]);
+  }
+
+  public advanceEnvironment(): boolean {
+    return this.environment.advanceEpoch();
   }
 
   public finishStep(delta: number): void {

@@ -1,11 +1,23 @@
 {
-  "name": "Scrap Deposit",
+  "name": "Valley Salvage",
   "id": "scrap-deposit",
   "uniqueId": 900000003,
   "type": "TransformNode",
-  "position": [-300, 0, 100],
-  "rotation": [0, 0, 0],
-  "scaling": [1, 1, 1],
+  "position": [
+    -300,
+    0,
+    100
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
   "isEnabled": true,
   "metadata": {
     "scrapworks": {
@@ -14,8 +26,15 @@
       "id": "scrap-deposit-1",
       "resource": "scrap",
       "quantity": 250000,
-      "footprint": { "width": 1, "depth": 1 },
-      "collision": { "shape": "cylinder", "radius": 25, "height": 170 }
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "collision": {
+        "shape": "cylinder",
+        "radius": 25,
+        "height": 170
+      }
     }
   }
 }

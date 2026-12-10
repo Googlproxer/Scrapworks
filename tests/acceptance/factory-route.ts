@@ -28,6 +28,7 @@ export interface FactoryRouteProbe {
   buildings?: BuildingView[];
   details?: readonly Inspection[];
 }
+
 interface RoutePorts {
   restoration?: boolean;
   transport?: boolean;
@@ -75,8 +76,13 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   const authoredCollision = await modules.import<
     typeof import('../../src/core/world-collision.ts')
   >('../../src/core/world-collision.ts');
+  const terrain = await modules.import<typeof import('../../src/core/world-terrain.ts')>(
+    '../../src/core/world-terrain.ts',
+  );
+
   const amount = (p: FactoryRouteProbe, item: string) =>
     p.opening.bag.slots.reduce((n, s) => n + (s?.item === item ? s.quantity : 0), 0);
+
   const metadata = JSON.parse(
     await fs.readFile(
       path.join(ports.buildRoot ?? path.join(root, 'dist/scrapworks'), 'browser-stats.json'),
@@ -102,6 +108,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     ...authored.blockers,
     ...authored.deposits.map((deposit) => centredDeposit(authored.grid, deposit)),
   ].map((entity) => groundRectangle(authoredCollision.entityCollider(authored.grid, entity)));
+
   const obstacles = async () => {
     const bodies = await page.evaluate(async (file) => {
       const module: Record<string, unknown> = await import(new URL(file, document.baseURI).href);
@@ -148,11 +155,12 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       }
     return bodies;
   };
+
   const pointAt = async (x: number, z: number, entityId?: string) => {
     let lastPick: { point: { x: number; y: number }; selected: number[] | undefined } | undefined;
     for (let attempt = 0; attempt < 12; attempt++) {
       const point = await page.evaluate(
-        async ({ file, x, z, entityId, attempt }) => {
+        async ({ file, x, y, z, entityId, attempt }) => {
           const module: Record<string, unknown> = await import(
             new URL(file, document.baseURI).href
           );
@@ -172,7 +180,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
           const candidate = candidates[attempt % candidates.length];
           const m = scene.getTransformMatrix().m,
             worldX = candidate?.x ?? x * 100,
-            worldY = candidate?.y ?? 0,
+            worldY = candidate?.y ?? y * 100,
             worldZ = candidate?.z ?? z * 100,
             w = worldX * m[3] + worldY * m[7] + worldZ * m[11] + m[15],
             clipX = (worldX * m[0] + worldY * m[4] + worldZ * m[8] + m[12]) / w,
@@ -190,7 +198,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
                 engine.getRenderHeight(),
           };
         },
-        { file: engineChunk, x, z, entityId, attempt },
+        { file: engineChunk, x, y: terrain.terrainHeight(authored, x, z), z, entityId, attempt },
       );
       await page.mouse.move(point.x, point.y);
       await page.evaluate(() => window.testEvents.frames(2));
@@ -215,6 +223,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     }
     throw new Error(`Cannot point at world footprint ${x},${z}: ${JSON.stringify(lastPick)}`);
   };
+
   const closeInspection = async () => {
     const inspectionClose = page.getByRole('button', {
       name: 'Close machine inspection',
@@ -227,12 +236,14 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     }
     await inspectionClose.waitFor({ state: 'hidden' });
   };
+
   const open = async (tab = 'Factory') => {
     await closeInspection();
     if (!(await page.locator('#field-kit').isVisible()))
       await page.getByRole('button', { name: /Open field kit/ }).click();
     await page.getByRole('tab', { name: tab, exact: true }).click();
   };
+
   const close = async () => {
     await closeInspection();
     if (await page.locator('#field-kit').isVisible()) {
@@ -242,6 +253,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     }
     await page.locator('canvas').focus();
   };
+
   const assign = async (item: PlaceableKind | 'power-connection', slot: number) => {
     await open('Inventory & Crafting');
     const inventory = page.getByRole('button', { name: 'Inventory', exact: true });
@@ -251,6 +263,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await page.locator(`[data-bag-item="${item}"]`).first().click();
     await page.locator(`#field-kit [data-slot="${slot}"]`).click();
   };
+
   const walk = async (x: number, z: number) => {
     await close();
     for (let attempt = 0; attempt < 500; attempt++) {
@@ -278,12 +291,20 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       `Cannot reach factory waypoint ${x},${z}; ${JSON.stringify((await read()).position)}`,
     );
   };
+
+  // Route diagrams use a fixed local frame around the starter valley.
+  const site = (column: number, row: number) => ({
+    column: column - 10 - authored.grid.origin.x,
+    row: row - 10 - authored.grid.origin.z,
+  });
+
   const planBuilding = (
     kind: PlaceableKind,
     column: number,
     row: number,
     rotation: QuarterTurn = 0,
-  ) => construction.makeBuilding(authored, 'preview', kind, { column, row }, rotation);
+  ) => construction.makeBuilding(authored, 'preview', kind, site(column, row), rotation);
+
   const approach = async (a: BuildingView, b = a, placing = false) => {
     await close();
     const view = await read();
@@ -296,11 +317,10 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     ];
     // A preview's footprint must be clear at the destination. It is not an obstacle to walking out.
     const reservedFootprint = placing ? spatial.buildingColliders(a).map(groundRectangle) : [];
-    const { origin, columns, metresPerCell } = authored.grid;
-    for (const [i, tile] of authored.terrain.entries()) {
-      if (tile !== 'water') continue;
-      const minX = origin.x + (i % columns) * metresPerCell;
-      const minZ = origin.z + Math.floor(i / columns) * metresPerCell;
+    const { origin, metresPerCell } = authored.grid;
+    for (const tile of terrain.waterTiles(authored)) {
+      const minX = origin.x + tile.column * metresPerCell;
+      const minZ = origin.z + tile.row * metresPerCell;
       rectangles.push({ minX, maxX: minX + metresPerCell, minZ, maxZ: minZ + metresPerCell });
     }
     for (const point of constructionApproach(
@@ -313,8 +333,10 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     ))
       await walk(point.x, point.z);
   };
+
   const approachCell = (column: number, row: number) =>
     approach(planBuilding('conveyor', column, row));
+
   await page.setViewportSize({ width: 1280, height: 900 });
   const equipment = [
     ['solar-panel', 1],
@@ -326,6 +348,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     ['laboratory', 2],
     ['power-connection', 8],
   ] as const;
+
   const ensure = async (item: string, needed: number): Promise<void> => {
     while (amount(await read(), item) < needed) {
       const recipe = recipes.find((r) => r.outputs.some((s) => s.item === item));
@@ -342,6 +365,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
       await craft(recipe.id, count);
     }
   };
+
   const unlock = async (id: string): Promise<void> => {
     if ((await read()).opening.ledgers[id]?.unlocked) return;
     const tech = technologies.find((entry) => entry.id === id)!;
@@ -352,6 +376,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     }
     await research(tech.name, id);
   };
+
   const gather = async (quantity: number) => {
     await walk(-1.2, 1);
     await page.keyboard.press('KeyG');
@@ -360,6 +385,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await close();
     await open('Inventory & Crafting');
   };
+
   const initial = await read();
   const needsBootstrap =
     !ports.prepared &&
@@ -432,6 +458,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
           row: b.cell.row,
         });
   let placementRotation = 0;
+
   const place = async (
     kind: PlaceableKind,
     column: number,
@@ -478,7 +505,9 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await page.getByText('Placement available', { exact: true }).waitFor();
     await page.mouse.click(pointer.x, pointer.y);
     const p = await until((p) => (p.buildings?.length ?? 0) === before + 1, `place ${kind}`);
-    const b = p.buildings!.find((b) => b.cell.column === column && b.cell.row === row)!;
+    const b = p.buildings!.find(
+      (b) => b.cell.column === proposed.cell.column && b.cell.row === proposed.cell.row,
+    )!;
     assert.equal(b.buildingId, kind);
     const turn = p.factory?.transport?.segments.find((segment) => segment.id === b.id)?.turn;
     const exit = (b.rotation + (turn === 'right' ? 1 : turn === 'left' ? 3 : 0)) % 4;
@@ -491,15 +520,18 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     placed.push({ id: b.id, kind, column, row });
     console.log(JSON.stringify({ factoryPlaced: kind, column, row }));
   };
+
   if (!ports.earlyLine && !ports.resumeTransport && !ports.restorationDirect)
     for (const [kind, col, row] of placements) await place(kind, col, row);
   if (!ports.earlyLine && !ports.resumeTransport && !ports.restorationDirect) {
     await place('solar-panel', 2, 8);
   }
+
   const inspect = async (building: BuildingView) => {
     await approach(building);
     await interactWithMachine(page, engineChunk, building);
   };
+
   const select = async (kind: MachineKind, index = 0) => {
     const m = placed.filter((b) => b.kind === kind)[index];
     const building = (await read()).buildings!.find((b) => b.id === m.id)!;
@@ -507,6 +539,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await page.getByRole('button', { name: 'Disable machine', exact: true }).waitFor();
     return m;
   };
+
   const wire = async (from: string, toId: string) => {
     const buildings = (await read()).buildings!;
     const source =
@@ -548,6 +581,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     assert.equal(amount(await read(), 'power-connection'), stock - 1);
     await page.keyboard.press('KeyB');
   };
+
   if (ports.earlyLine) {
     const revised = content.version !== 'modular-grid-1';
     const solar = ports.earlyLine === 'solar';
@@ -660,6 +694,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   }
   if (ports.resumeRestoration || ports.restorationDirect) {
     await checkRestorationRoute({
+      site,
       page,
       inspect,
       read,
@@ -685,6 +720,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     for (const target of placed.filter((b) => b.kind !== 'wind-turbine'))
       await wire('wind-turbine', target.id);
   }
+
   const load = async (item: string, count: number) => {
     const before = amount(await read(), item);
     await page.getByLabel('Material', { exact: true }).selectOption(item);
@@ -692,9 +728,11 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     await page.getByRole('button', { name: 'Load input from bag', exact: true }).click();
     await until((p) => amount(p, item) === before - count, 'local transfer processed');
   };
+
   if (!ports.resumeTransport) {
     await select('recycler');
     await load('scrap', 80);
+
     const refined = async (item: string, min: number) => {
       await page.getByLabel('Transfer quantity', { exact: true }).fill('1');
       while (amount(await read(), item) < min) {
@@ -714,11 +752,13 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
         await until((p) => amount(p, item) === before + 1, 'collection committed to bag');
       }
     };
+
     // Refined machine output, rather than personal recovery, supplies the industrial demonstration.
     const oldPlate = amount(await read(), 'plate'),
       oldWire = amount(await read(), 'wire');
     await refined('plate', oldPlate + 12);
     await refined('wire', oldWire + 8);
+
     const configure = async (recipe: string) => {
       await chooseFabricationRecipe(page, recipe);
       await until(
@@ -726,6 +766,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
         'recipe committed',
       );
     };
+
     const collectFour = async (item: string, label: string) => {
       await page.getByLabel('Transfer quantity', { exact: true }).fill('1');
       const before = amount(await read(), item);
@@ -746,6 +787,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
         await until((p) => amount(p, item) === previous + 1, 'fabricated output committed to bag');
       }
     };
+
     await select('basic-fabricator');
     await configure('mechanical-part');
     await load('plate', 8);
@@ -786,6 +828,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   }
   const transportProof = ports.transport
     ? await checkTransportRoute({
+        site,
         page,
         inspect,
         read,
@@ -927,6 +970,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   );
   if (ports.restoration)
     await checkRestorationRoute({
+      site,
       page,
       inspect,
       read,

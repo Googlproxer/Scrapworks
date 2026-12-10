@@ -1,0 +1,33 @@
+{
+  "name": "Southern Approach",
+  "id": "south-pass",
+  "uniqueId": 900001010,
+  "type": "TransformNode",
+  "position": [
+    5300,
+    700,
+    -5800
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "south-pass",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        5100,
+        3800
+      ]
+    }
+  }
+}

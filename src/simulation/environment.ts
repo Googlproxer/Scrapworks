@@ -5,7 +5,7 @@ import type {
   FluidCommand,
   WaterBatch,
 } from '@contracts/environment';
-import type { CommandResult, WorldDefinition } from '@contracts/world';
+import type { CommandResult, WorldDefinition, WorldPosition } from '@contracts/world';
 import type { SimulationEntity } from './opening-context';
 import type { FactoryContext } from './factory';
 import { ENVIRONMENT_SETTINGS as settings, UTILITIES, isUtilityKind } from '@content/environment';
@@ -24,6 +24,8 @@ import {
 } from './water';
 import { advanceWeather, newWeather } from './weather';
 import { restoreCells } from './restoration';
+import { LandscapeHealth } from './landscape-health';
+import { waterAtTile } from '@core/world-terrain';
 import { automaticFluidRoutes, fluidPairKey, fluidRouteKey } from './fluid-topology';
 
 const epsilon = 1e-8;
@@ -33,6 +35,7 @@ type FlowRoute = FluidConnection & { limit?: number; equalized?: true };
 export function newEnvironment(definition: WorldDefinition): EnvironmentResources {
   return {
     health: definition.terrain.map(() => 0),
+    ...(definition.landscape ? { landscapeHealth: {}, returnedWork: {}, detachedWork: [] } : {}),
     sources: lakeSources(definition),
     weather: newWeather(),
     connections: [],
@@ -43,6 +46,9 @@ export function newEnvironment(definition: WorldDefinition): EnvironmentResource
 }
 
 export class EnvironmentSystem {
+  private readonly landscape?: LandscapeHealth;
+  private epoch?: Generator<void, void>;
+  private pollution: WorldPosition[] = [];
   private mixed = false;
   private readonly bypassed = new Map<string, number>();
   private treatmentLimit = 0;
@@ -56,6 +62,19 @@ export class EnvironmentSystem {
 
   public constructor(private readonly context: FactoryContext) {
     context.resources.environment ??= newEnvironment(context.definition);
+    if (this.state.landscapeHealth) {
+      this.landscape = new LandscapeHealth(
+        context.definition,
+        this.state.landscapeHealth,
+        this.state.sources,
+      );
+      const previous = this.state.epoch;
+      if (previous) {
+        this.epoch = this.landscape.plan(previous.work, previous.returns);
+        for (let i = 0; i < previous.visits; i++)
+          if (this.epoch.next().done) throw new Error('Invalid environmental epoch position');
+      }
+    }
   }
 
   public get state(): EnvironmentResources {
@@ -87,6 +106,15 @@ export class EnvironmentSystem {
 
   public sourceFor(entity: SimulationEntity): string | null {
     const index = shorelineCell(this.context.definition, entity.building!);
+    if (index !== null && this.context.definition.landscape) {
+      const { columns } = this.context.definition.grid;
+      return (
+        waterAtTile(this.context.definition, {
+          column: index % columns,
+          row: Math.floor(index / columns),
+        })?.id ?? null
+      );
+    }
     return index === null
       ? null
       : (this.state.sources.find((s) => s.cells.includes(index))?.id ?? null);
@@ -397,6 +425,10 @@ export class EnvironmentSystem {
   }
 
   public begin(delta: number): void {
+    if (this.landscape)
+      this.pollution = this.list().flatMap((entity) =>
+        entity.machine!.utility!.negative > epsilon ? [entity.building!.position] : [],
+      );
     if (!this.mixed) {
       for (const entity of this.list()) {
         const data = entity.machine!.utility!,
@@ -467,6 +499,12 @@ export class EnvironmentSystem {
     const kind = entity.building!.buildingId,
       data = entity.machine!.utility!;
     if (!isUtilityKind(kind) || !entity.machine!.enabled) return 0;
+    if (
+      this.landscape &&
+      (kind === 'greenhouse' || kind === 'air-scrubber') &&
+      !this.landscape.hasRoom(entity.id, entity.building!.position, kind, this.pollution)
+    )
+      return 0;
     if (kind === 'water-pump')
       return data.source &&
         this.state.sources.find((s) => s.id === data.source)!.volume > epsilon &&
@@ -493,8 +531,7 @@ export class EnvironmentSystem {
     if (kind === 'water-pump') {
       const source = this.state.sources.find((s) => s.id === data.source)!;
       const volume = Math.min(settings.pumpRate * seconds, source.volume, waterSpace(entity));
-      const quality =
-        source.cells.reduce((n, i) => n + this.state.health[i], 0) / source.cells.length;
+      const quality = this.quality(source);
       addWater(data.water, [{ source: source.id, volume, quality }]);
       source.volume -= volume;
       source.extracted += volume;
@@ -555,13 +592,24 @@ export class EnvironmentSystem {
       const source = this.state.sources.find((s) => s.id === batch.source)!;
       const receiving = target ?? source;
       if (improve) {
-        const mean =
-          receiving.cells.reduce((n, i) => n + this.state.health[i], 0) / receiving.cells.length;
-        const gain =
-          (batch.volume * settings.returnInfluence * Math.max(0, (batch.quality - mean) / 100)) /
-          receiving.cells.length;
-        for (const cell of receiving.cells)
-          this.state.health[cell] = Math.min(100, this.state.health[cell] + gain);
+        const work =
+          batch.volume *
+          settings.returnInfluence *
+          Math.max(0, (batch.quality - this.quality(receiving)) / 100);
+        if (this.state.returnedWork) {
+          if (work > 0) {
+            const before = Object.hasOwn(this.state.returnedWork, receiving.id)
+              ? this.state.returnedWork[receiving.id]
+              : 0;
+            this.state.returnedWork[receiving.id] = before + work * 4;
+          }
+        } else {
+          for (const cell of receiving.cells)
+            this.state.health[cell] = Math.min(
+              100,
+              this.state.health[cell] + work / receiving.cells.length,
+            );
+        }
       }
       receiving.volume += batch.volume;
       source.returned += batch.volume;
@@ -572,7 +620,29 @@ export class EnvironmentSystem {
     }
   }
 
+  private quality(source: EnvironmentResources['sources'][number]): number {
+    return (
+      this.landscape?.quality(source.id) ??
+      source.cells.reduce((n, i) => n + this.state.health[i], 0) / source.cells.length
+    );
+  }
+
+  private influence(entity: SimulationEntity) {
+    return {
+      id: entity.id,
+      position: { ...entity.building!.position },
+      kind: entity.building!.buildingId,
+      positive: entity.machine!.utility!.positive * 4,
+      negative: entity.machine!.utility!.negative * 4,
+    };
+  }
+
   public detach(entity: SimulationEntity): void {
+    this.landscape?.detach(entity.id);
+    if (this.state.detachedWork && entity.machine?.utility) {
+      const work = this.influence(entity);
+      if (work.positive || work.negative) this.state.detachedWork.push(work);
+    }
     const connected = new Set([entity.id]);
     for (const id of connected)
       for (const edge of this.state.connections) {
@@ -596,19 +666,38 @@ export class EnvironmentSystem {
   public finish(): void {
     const tick = this.context.resources.tick + 1;
     if (tick >= this.state.nextUpdate) {
-      const influences = this.list().map((e) => ({
-        id: e.id,
-        cell: authoredCellAt(this.context.definition, e.building!.position)!,
-        positive: e.machine!.utility!.positive,
-        negative: e.machine!.utility!.negative,
-      }));
-      restoreCells(this.state.health, this.context.definition.grid.columns, influences);
-      for (const e of this.list()) {
+      const entities = this.list();
+      if (this.landscape) {
+        const work = [
+          ...this.state.detachedWork!,
+          ...entities.map((e) => this.influence(e)),
+        ].filter((entry) => entry.positive > 0 || entry.negative > 0);
+        const returns = this.state.returnedWork!;
+        if (work.length || Object.keys(returns).length) {
+          this.state.epoch = { work, returns, visits: 0 };
+          this.epoch = this.landscape.plan(work, returns);
+        }
+        this.state.detachedWork = [];
+        this.state.returnedWork = {};
+      } else {
+        const influences = entities.map((e) => ({
+          id: e.id,
+          cell: authoredCellAt(this.context.definition, e.building!.position)!,
+          positive: e.machine!.utility!.positive,
+          negative: e.machine!.utility!.negative,
+        }));
+        restoreCells(this.state.health, this.context.definition.grid.columns, influences);
+      }
+      for (const e of entities) {
         e.machine!.utility!.positive = 0;
         e.machine!.utility!.negative = 0;
       }
       this.state.nextUpdate = tick + settings.cadenceTicks;
-      if (!this.state.completed && this.state.health.every((h) => h >= 100 - epsilon)) {
+      if (
+        !this.landscape &&
+        !this.state.completed &&
+        this.state.health.every((h) => h >= 100 - epsilon)
+      ) {
         this.state.health.fill(100);
         this.state.completed = true;
         this.state.completedTick = tick;
@@ -617,15 +706,39 @@ export class EnvironmentSystem {
     for (const e of this.list()) this.context.mark(e, true);
   }
 
-  public summary(): EnvironmentSummary {
+  /** Each worker step credit runs one deterministic slice before the next gameplay tick. */
+  public advanceEpoch(): boolean {
+    if (!this.epoch) return true;
+    for (let visit = 0; visit < 2048; visit++) {
+      if (this.epoch.next().done) {
+        this.epoch = undefined;
+        delete this.state.epoch;
+        return true;
+      }
+      this.state.epoch!.visits++;
+    }
+    return this.context.resources.tick + 1 < this.state.nextUpdate;
+  }
+
+  public summary(full = true, consume = false): EnvironmentSummary {
     const batteries = this.list().filter((e) => e.building!.buildingId === 'battery');
     return {
       columns: this.context.definition.grid.columns,
       health: [...this.state.health],
-      sources: structuredClone(this.state.sources),
+      ...(this.landscape ? { landscapeHealth: this.landscape.publication(full, consume) } : {}),
+      sources: this.landscape
+        ? this.state.sources.map((source) => ({
+            ...source,
+            cells: [],
+            quality: this.quality(source),
+            area: source.cells.length * this.context.definition.grid.metresPerCell ** 2,
+          }))
+        : structuredClone(this.state.sources),
       connections: this.state.connections.map((e) => ({ ...e })),
       weather: { ...this.state.weather },
-      average: this.state.health.reduce((n, h) => n + h, 0) / this.state.health.length,
+      average:
+        this.landscape?.average ??
+        this.state.health.reduce((n, h) => n + h, 0) / this.state.health.length,
       restored: this.state.health.filter((h) => h >= 100 - epsilon).length,
       completed: this.state.completed,
       storedEnergy: batteries.reduce((n, e) => n + e.machine!.utility!.charge, 0),

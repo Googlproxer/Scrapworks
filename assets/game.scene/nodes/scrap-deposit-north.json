@@ -1,12 +1,12 @@
 {
-  "name": "scrap-deposit-north",
+  "name": "Northern Ridge Salvage",
   "id": "scrap-deposit-north",
   "uniqueId": 900000022,
   "type": "TransformNode",
   "position": [
-    -500,
+    11500,
     0,
-    1900
+    14300
   ],
   "rotation": [
     0,

@@ -1,0 +1,33 @@
+{
+  "name": "West Shoulder of North Ridge",
+  "id": "north-ridge-west",
+  "uniqueId": 900001001,
+  "type": "TransformNode",
+  "position": [
+    -10100,
+    2000,
+    13400
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "north-ridge-west",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        8300,
+        4500
+      ]
+    }
+  }
+}

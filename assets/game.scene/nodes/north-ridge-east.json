@@ -1,0 +1,33 @@
+{
+  "name": "North Ridge East Bluff",
+  "id": "north-ridge-east",
+  "uniqueId": 900001003,
+  "type": "TransformNode",
+  "position": [
+    10200,
+    2700,
+    16200
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "north-ridge-east",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        5900,
+        3400
+      ]
+    }
+  }
+}

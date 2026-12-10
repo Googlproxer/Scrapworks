@@ -59,7 +59,8 @@ export function assertTransportSnapshot(
     );
     record(t, ['turn', 'filters', 'units', 'status', 'lastAnyLane']);
     check(
-      isConveyorTurn(t.turn) && (b.buildingId !== 'sorter' || t.turn === 'straight'),
+      isConveyorTurn(t.turn) &&
+        ((b.buildingId !== 'sorter' && b.rise === undefined) || t.turn === 'straight'),
       'Invalid conveyor direction',
     );
     check(
@@ -89,7 +90,7 @@ export function assertTransportSnapshot(
       record(u, ['item', 'progress', 'lane', 'entry']);
       check(
         item(u.item) &&
-          integer(u.progress, transportTravelTicks(t.turn, save.resources.stepSeconds)) &&
+          integer(u.progress, transportTravelTicks(t.turn, save.resources.stepSeconds, b.rise)) &&
           integer(u.lane, b.buildingId === 'sorter' ? 2 : 0),
         'Invalid transit unit',
       );

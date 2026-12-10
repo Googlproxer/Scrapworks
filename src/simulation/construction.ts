@@ -21,6 +21,33 @@ import {
   foundationPosition,
   worldToCell,
 } from '@core/world-grid';
+import { terrainHeight, terrainTile } from '@core/world-terrain';
+
+const MAX_FOUNDATION_RISE = 0.5;
+const MAX_FOUNDATION_GRADE = Math.tan((10 * Math.PI) / 180);
+
+export function buildingFoundation(definition: WorldDefinition, building: BuildingView) {
+  if (!definition.landscape) return { height: 0, invalid: [] };
+  const { origin } = definition.grid;
+  const supports = buildingCells(building).map((cell) => {
+    const x = origin.x + cell.column,
+      z = origin.z + cell.row;
+    const a = terrainHeight(definition, x, z),
+      b = terrainHeight(definition, x + 1, z);
+    const c = terrainHeight(definition, x, z + 1),
+      d = terrainHeight(definition, x + 1, z + 1);
+    const grade = Math.max(Math.hypot(b - a, d - b), Math.hypot(d - c, c - a));
+    return { cell, minimum: Math.min(a, b, c, d), maximum: Math.max(a, b, c, d), grade };
+  });
+  const height = Math.max(...supports.map((support) => support.maximum));
+  const invalid = supports
+    .filter(
+      ({ minimum, grade }) =>
+        height - minimum > MAX_FOUNDATION_RISE || grade > MAX_FOUNDATION_GRADE,
+    )
+    .map(({ cell }) => cell);
+  return { height, invalid };
+}
 
 export function authoredCellAt(
   definition: WorldDefinition,
@@ -42,7 +69,7 @@ export function makeBuilding(
   cell: GridCell,
   rotation: BuildingView['rotation'],
 ): BuildingView {
-  return {
+  const building: BuildingView = {
     id,
     buildingId,
     cell: { ...cell },
@@ -50,6 +77,8 @@ export function makeBuilding(
     position: foundationPosition(constructionGrid(definition.grid), cell),
     footprint: { ...MACHINERY_SPATIAL[buildingId].footprint },
   };
+  const { height } = buildingFoundation(definition, building);
+  return { ...building, position: { ...building.position, y: height } };
 }
 
 export function buildingDistance(
@@ -141,7 +170,7 @@ export class ConstructionIndex {
   }
 
   public terrainAt(cell: GridCell): string | undefined {
-    const index = authoredCellAt(this.definition, cellCenter(this.grid, cell));
-    return index === null ? undefined : this.definition.terrain[index];
+    const tile = worldToCell(this.definition.grid, cellCenter(this.grid, cell));
+    return tile ? terrainTile(this.definition, tile) : undefined;
   }
 }

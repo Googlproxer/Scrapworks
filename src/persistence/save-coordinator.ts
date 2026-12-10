@@ -15,6 +15,7 @@ import {
   saveMetadata,
 } from './save-codec';
 import { SaveConflictError } from './revision-policy';
+import { PreviousWorldSaveError } from '@core/authored-map';
 
 export interface SaveBinding {
   readonly runId: string;
@@ -549,7 +550,13 @@ export class SaveCoordinator {
         this.valid(binding);
         save = this.snapshot(world, binding, 'manual', true);
       }
-      if (save.world.version !== 3) await this.host.validate(save);
+      if (save.world.version !== 3) {
+        try {
+          await this.host.validate(save);
+        } catch (error) {
+          if (!token || !(error instanceof PreviousWorldSaveError)) throw error;
+        }
+      }
       if (this.closed) return;
       output = decodeSave(save);
       this.update('idle', 'Backup ready to download. Browser save status is unchanged.');

@@ -4,7 +4,11 @@ import type {
   InventoryData,
   SimulationSnapshot,
 } from '@contracts/simulation';
-import { MODULAR_GRID_SNAPSHOT_VERSION, requireInvariant as check } from '@contracts/simulation';
+import {
+  LANDSCAPE_SNAPSHOT_VERSION,
+  MODULAR_GRID_SNAPSHOT_VERSION,
+  requireInvariant as check,
+} from '@contracts/simulation';
 import { assertWorldDefinition } from '@contracts/world';
 import { constructionCellInBounds, constructionGrid, foundationPosition } from '@core/world-grid';
 import { buildingCells, MACHINERY_SPATIAL } from '@content/machinery-spatial';
@@ -19,6 +23,8 @@ import { assertTransportSnapshot } from './transport-capture';
 import { assertEnvironmentSnapshot } from './environment-capture';
 import { sameData } from '@core/data-equality';
 import { openingCatalogue } from '@content/opening';
+import { buildingFoundation } from './construction';
+import { supportsIncline } from './inclined-transport';
 
 const object = (v: unknown, keys?: readonly string[]): Record<string, unknown> => {
   check(!!v && typeof v === 'object' && !Array.isArray(v), 'Expected snapshot object');
@@ -109,14 +115,16 @@ export function assertSnapshot(
     'entities',
     'physics',
   ]);
-  check(
-    s['version'] === MODULAR_GRID_SNAPSHOT_VERSION && s['contentVersion'] === content.version,
-    'Unsupported snapshot/content version',
-  );
   const catalogue = openingCatalogue(content.version);
   check(catalogue, 'Unsupported snapshot catalogue');
   assertWorldDefinition(s['definition']);
   const definition = s['definition'];
+  check(
+    s['version'] ===
+      (definition.landscape ? LANDSCAPE_SNAPSHOT_VERSION : MODULAR_GRID_SNAPSHOT_VERSION) &&
+      s['contentVersion'] === content.version,
+    'Unsupported snapshot/content version',
+  );
   {
     const physics = object(s['physics'], [
       'format',
@@ -222,7 +230,11 @@ export function assertSnapshot(
       for (const key of ['x', 'y', 'z'])
         check(typeof p[key] === 'number' && Number.isFinite(p[key]), 'Invalid transform');
       check(
-        (e['kind'] === 'body' || e['kind'] === 'player' || e['kind'] === 'pile' || p['y'] === 0) &&
+        (definition.landscape ||
+          e['kind'] === 'body' ||
+          e['kind'] === 'player' ||
+          e['kind'] === 'pile' ||
+          p['y'] === 0) &&
           typeof t['facing'] === 'number' &&
           Number.isFinite(t['facing']) &&
           typeof t['moving'] === 'boolean' &&
@@ -292,6 +304,7 @@ export function assertSnapshot(
         'rotation',
         'collision',
         'pipeTurn',
+        'rise',
       ]);
       const p = object(b['position'], ['x', 'y', 'z']);
       const f = object(b['footprint'], ['width', 'depth']);
@@ -331,8 +344,13 @@ export function assertSnapshot(
         'Invalid saved building footprint',
       );
       const centre = foundationPosition(grid, anchor);
+      const support = buildingFoundation(definition, placed);
+      const supported =
+        placed.rise === undefined
+          ? p['y'] === support.height && support.invalid.length === 0
+          : supportsIncline(definition, placed);
       check(
-        p['x'] === centre.x && p['y'] === centre.y && p['z'] === centre.z,
+        p['x'] === centre.x && p['z'] === centre.z && supported,
         'Building position/cell mismatch',
       );
     }

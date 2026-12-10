@@ -51,6 +51,24 @@ export function lakeSources(definition: WorldDefinition): WaterSource[] {
   const seen = new Set<number>();
   const sources: WaterSource[] = [];
   const columns = definition.grid.columns;
+  if (definition.landscape) {
+    return definition.landscape.water.map(({ id, runs }) => {
+      const cells = runs.flatMap(({ column, row, length }) =>
+        Array.from({ length }, (_, offset) => row * columns + column + offset),
+      );
+      return {
+        id,
+        cells,
+        volume: cells.length * settings.sourceLitresPerCell,
+        extracted: 0,
+        consumed: 0,
+        returned: 0,
+        refilled: 0,
+        transferredIn: 0,
+        transferredOut: 0,
+      };
+    });
+  }
   for (let start = 0; start < definition.terrain.length; start++) {
     if (seen.has(start) || definition.terrain[start] !== 'water') continue;
     const cells = [start];

@@ -69,7 +69,10 @@ vec3 swGroundColour(vec2 p, float health) {
   return mix(soil, green, coverage);
 }`);
   material.Fragment_Before_Lights(
-    'baseColor.rgb = swGroundColour(vPositionW.xz * 0.01, clamp(vColor.r, 0.0, 1.0));',
+    definition.landscape
+      ? `float rock = smoothstep(0.02,0.8,vColor.g);
+baseColor.rgb = mix(swGroundColour(vPositionW.xz * 0.01, clamp(vColor.r, 0.0, 1.0) * (1.0 - rock * 0.65)), vec3(0.43,0.42,0.39), rock * 0.75);`
+      : 'baseColor.rgb = swGroundColour(vPositionW.xz * 0.01, clamp(vColor.r, 0.0, 1.0));',
   );
   return material;
 }

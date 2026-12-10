@@ -1,4 +1,5 @@
 import { freezePresentation } from './freeze-presentation';
+import type { LandscapeHealthUpdate } from '@contracts/environment';
 import type { BuildingView, DepositDefinition, WorldView } from '@contracts/world';
 import type { GroundItemView } from '@contracts/opening';
 import type { PhysicsBodyView } from '@contracts/physics';
@@ -32,6 +33,7 @@ export class PresentationCache {
   private depositViews: readonly DepositDefinition[] = [];
   private buildingViews: readonly BuildingView[] = [];
   private current?: WorldView;
+  private healthChunks: LandscapeHealthUpdate['chunks'] = {};
   private readonly details = new Map<string, Inspection>();
   private versionValue = 0;
 
@@ -279,6 +281,16 @@ export class PresentationCache {
     if (bodiesChanged) this.bodyViews = Array.from(this.bodies.values());
     const inventory: Record<string, number> = {};
     const opening = packet.opening;
+    const factory = packet.factory ? structuredClone(packet.factory) : undefined;
+    const health = factory?.environment?.landscapeHealth;
+    if (health && (health.full || Object.keys(health.chunks).length)) {
+      const chunks = health.full ? {} : { ...this.healthChunks };
+      for (const [key, value] of Object.entries(health.chunks)) {
+        if (value) chunks[key] = value;
+        else delete chunks[key];
+      }
+      this.healthChunks = chunks;
+    }
     for (const slot of opening?.bag.slots ?? [])
       if (slot) inventory[slot.item] = (inventory[slot.item] ?? 0) + slot.quantity;
     this.current = {
@@ -297,7 +309,19 @@ export class PresentationCache {
       endpoints: packet.endpoints,
       inventory,
       ...(packet.opening ? { opening: structuredClone(packet.opening) } : {}),
-      ...(packet.factory ? { factory: structuredClone(packet.factory) } : {}),
+      ...(factory
+        ? {
+            factory: health
+              ? {
+                  ...factory,
+                  environment: {
+                    ...factory.environment!,
+                    landscapeHealth: { ...health, full: true, chunks: this.healthChunks },
+                  },
+                }
+              : factory,
+          }
+        : {}),
       equipment: opening?.tool ? [opening.tool] : [],
       research: packet.research,
       productionTotals: packet.productionTotals,

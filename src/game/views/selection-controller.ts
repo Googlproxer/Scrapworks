@@ -5,6 +5,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { GridCell, WorldDefinition } from '@contracts/world';
 import { cellCenter, constructionGrid, sceneToMetres, worldToCell } from '@core/world-grid';
+import { terrainHeight } from '@core/world-terrain';
 import { ConstructionIndex } from '@simulation/construction';
 import { isMachineKind } from '@content/factory';
 import type { WorldView } from '@contracts/world';
@@ -31,7 +32,7 @@ export class SelectionController extends PresentationBehavior {
     super(node, node.getScene(), frame.scriptOptions, 'SelectionController');
     this.index = new ConstructionIndex(definition);
     const ground = this.scene.getMeshByName('ground');
-    if (ground) {
+    if (ground && !definition.landscape) {
       ground.metadata = { ...ground.metadata, terrain: true };
       ground.isPickable = true;
     }
@@ -152,7 +153,11 @@ export class SelectionController extends PresentationBehavior {
     this.selector.setEnabled(!!this.cell);
     if (this.cell) {
       const centre = cellCenter(grid, this.cell);
-      this.selector.position.set(centre.x * 100, 1, centre.z * 100);
+      this.selector.position.set(
+        centre.x * 100,
+        terrainHeight(this.definition, centre.x, centre.z) * 100 + 1,
+        centre.z * 100,
+      );
     }
   }
 

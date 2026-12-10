@@ -22,6 +22,36 @@ export interface GridDefinition {
   readonly metresPerCell: number;
 }
 
+export interface ChunkCoordinate {
+  readonly column: number;
+  readonly row: number;
+}
+
+/** A patch owns quads. Its last row and column repeat the neighbours' shared vertices. */
+export interface ElevationChunk extends ChunkCoordinate {
+  readonly columns: number;
+  readonly rows: number;
+  readonly heights: readonly number[];
+}
+
+export interface AuthoredWater {
+  readonly id: string;
+  readonly elevation: number;
+  /** Horizontal runs of authored shoreline tiles. Coordinates are local to the world grid. */
+  readonly runs: readonly {
+    readonly column: number;
+    readonly row: number;
+    readonly length: number;
+  }[];
+}
+
+export interface WorldLandscape {
+  readonly elevationSpacing: number;
+  readonly defaultElevation: number;
+  readonly elevation: readonly ElevationChunk[];
+  readonly water: readonly AuthoredWater[];
+}
+
 export type QuarterTurn = 0 | 1 | 2 | 3;
 
 export interface Footprint {
@@ -54,10 +84,11 @@ export interface DepositDefinition extends WorldEntityDefinition {
 }
 
 export interface WorldDefinition {
-  readonly version: 1;
+  readonly version: 1 | 2;
   readonly id: string;
   readonly grid: GridDefinition;
   readonly terrain: readonly string[];
+  readonly landscape?: WorldLandscape;
   readonly spawn: WorldPosition;
   readonly deposits: readonly DepositDefinition[];
   readonly blockers: readonly WorldEntityDefinition[];
@@ -69,6 +100,8 @@ export interface BuildingView extends WorldEntityDefinition {
   /** Fixed occupied construction anchor. The position includes its foundation elevation. */
   readonly cell: GridCell;
   readonly pipeTurn?: ConveyorTurn;
+  /** Elevation change between the rear and front of a supported straight segment. */
+  readonly rise?: number;
 }
 
 export type PlacementRejection =
@@ -93,6 +126,11 @@ export interface PlacementResult {
   readonly cells: readonly GridCell[];
   readonly invalidCells?: readonly GridCell[];
   readonly clearanceCells?: readonly GridCell[];
+  readonly pose?: {
+    readonly position: WorldPosition;
+    readonly rotation: QuarterTurn;
+    readonly rise?: number;
+  };
 }
 
 export type WorldCommand =
@@ -179,30 +217,110 @@ export function assertWorldDefinition(value: unknown): asserts value is WorldDef
   };
 
   const record = object(value);
-  if (record['version'] !== 1) fail('unsupported version');
+  if (record['version'] !== 1 && record['version'] !== 2) fail('unsupported version');
   if (typeof record['id'] !== 'string' || !record['id']) fail('missing world ID');
   const grid = object(record['grid']);
   const origin = object(grid['origin']);
   const x = finite(origin['x']);
   const z = finite(origin['z']);
-  const columns = integer(grid['columns'], 1, 1000);
-  const rows = integer(grid['rows'], 1, 1000);
+  const landscapeWorld = record['version'] === 2;
+  const columns = integer(grid['columns'], 1, landscapeWorld ? 2048 : 1000);
+  const rows = integer(grid['rows'], 1, landscapeWorld ? 2048 : 1000);
   const size = finite(grid['metresPerCell']);
   if (size <= 0) fail('cell size must be positive');
   if (
     !Array.isArray(record['terrain']) ||
-    record['terrain'].length !== columns * rows ||
+    record['terrain'].length !== (landscapeWorld ? 0 : columns * rows) ||
     !record['terrain'].every((terrain) => ['soil', 'rock', 'grass', 'water'].includes(terrain))
   )
-    fail('terrain must contain one supported ID per cell');
+    fail('invalid authored terrain');
+
+  if (landscapeWorld) {
+    const landscape = object(record['landscape']);
+    const spacing = finite(landscape['elevationSpacing']);
+    const elevationColumns = (columns * size) / spacing,
+      elevationRows = (rows * size) / spacing;
+    if (
+      ![1, 2, 4].includes(spacing) ||
+      size !== 2 ||
+      !Number.isInteger(elevationColumns) ||
+      !Number.isInteger(elevationRows)
+    )
+      fail('unsupported landscape spacing');
+    const base = finite(landscape['defaultElevation']);
+    if (base < 0 || base > 80) fail('invalid default elevation');
+    const patches = landscape['elevation'];
+    const bodies = landscape['water'];
+    if (!Array.isArray(patches) || !Array.isArray(bodies)) fail('missing landscape data');
+    const chunkKeys = new Set<string>();
+    const quadsPerChunk = 64 / spacing;
+    const patchesAcross = Math.ceil(elevationColumns / quadsPerChunk);
+    const patchesDown = Math.ceil(elevationRows / quadsPerChunk);
+    for (const raw of patches as unknown[]) {
+      const patch = object(raw);
+      const col = integer(patch['column'], 0, patchesAcross - 1);
+      const row = integer(patch['row'], 0, patchesDown - 1);
+      const width = Math.min(quadsPerChunk, elevationColumns - col * quadsPerChunk);
+      const depth = Math.min(quadsPerChunk, elevationRows - row * quadsPerChunk);
+      const key = `${col},${row}`;
+      if (
+        chunkKeys.has(key) ||
+        patch['columns'] !== width ||
+        patch['rows'] !== depth ||
+        !Array.isArray(patch['heights']) ||
+        patch['heights'].length !== (width + 1) * (depth + 1) ||
+        !patch['heights'].every(
+          (h) => typeof h === 'number' && Number.isFinite(h) && h >= 0 && h <= 80,
+        )
+      )
+        fail('invalid elevation chunk');
+      chunkKeys.add(key);
+    }
+    const sourceIds = new Set<string>();
+    const shoreline = new Set<string>();
+    for (const raw of bodies as unknown[]) {
+      const body = object(raw);
+      const id = body['id'];
+      const runs = body['runs'];
+      if (
+        typeof id !== 'string' ||
+        !/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) ||
+        sourceIds.has(id) ||
+        !Array.isArray(runs) ||
+        !runs.length
+      )
+        fail('invalid water body');
+      sourceIds.add(id as string);
+      finite(body['elevation']);
+      for (const rawRun of runs as unknown[]) {
+        const run = object(rawRun);
+        const row = integer(run['row'], 0, rows - 1);
+        const col = integer(run['column'], 0, columns - 1);
+        const length = integer(run['length'], 1, columns - col);
+        for (let i = col; i < col + length; i++) {
+          const key = `${i},${row}`;
+          if (shoreline.has(key)) fail('overlapping water outlines');
+          shoreline.add(key);
+        }
+      }
+    }
+  } else if (record['landscape'] !== undefined) fail('unexpected landscape on a flat fixture');
 
   const position = (candidate: unknown) => {
     const item = object(candidate);
     const px = finite(item['x']);
     const py = finite(item['y']);
     const pz = finite(item['z']);
-    if (py !== 0 || px < x || pz < z || px >= x + columns * size || pz >= z + rows * size)
-      fail('position outside the flat world bounds');
+    if (
+      (!landscapeWorld && py !== 0) ||
+      py < 0 ||
+      py > 80 ||
+      px < x ||
+      pz < z ||
+      px >= x + columns * size ||
+      pz >= z + rows * size
+    )
+      fail('position outside world bounds');
     return { x: px, z: pz };
   };
 

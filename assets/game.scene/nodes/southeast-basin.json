@@ -1,0 +1,33 @@
+{
+  "name": "Coal Basin Floor",
+  "id": "southeast-basin",
+  "uniqueId": 900001012,
+  "type": "TransformNode",
+  "position": [
+    14700,
+    -300,
+    -10400
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "southeast-basin",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        4900,
+        4900
+      ]
+    }
+  }
+}

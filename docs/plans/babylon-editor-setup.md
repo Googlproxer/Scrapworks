@@ -10,13 +10,9 @@ Scrapworks is an Editor 5.5.2 project and an Angular browser app. Open
 
 Open `assets/main-menu.scene` or `assets/game.scene` from the Editor's Assets
 browser. MainMenu contains ground, camera and light; Angular displays the title
-and menu controls. Game contains the 20 metre ground, reusable capsule/cube,
-camera, light, WorldSettings/Spawn/Deposit/Blocker markers and a neutral
-`player-visual` anchor. The runtime binds the animated character derivative.
-Editor Play previews authored geometry; use `/` to test the complete Angular/runtime flow.
+and menu controls. Game contains the Reclamation Basin terrain, lake, spawn and deposit markers, together with camera, lights and a neutral `player-visual` anchor. The runtime draws the compiled landscape and binds the animated character derivative. Use `/` to inspect the terrain shape, construction and movement after saving marker edits.
 
-Scene coordinates are centimetres: the ground is 2,000 units wide and its grid
-cells are 200 units. Marker compilation converts once to gameplay metres.
+Scene coordinates are centimetres. Reclamation Basin spans 51,200 units on each side. Marker compilation converts once to gameplay metres.
 The neutral character anchor has unit scale; the model adapter owns the one-time
 glTF scale conversion. Original model sources remain under `art/characters/`.
 The retired serialized rig and complete prior scenes are recoverable from Git commit
@@ -43,7 +39,7 @@ Run `yarn scenes:export` before invoking Angular CLI targets directly. The
 export wrapper packs an isolated workspace copy and checks dependencies before
 publishing. It disables the CLI's unconditional physics flag only after verifying
 that no authored/packed physics bodies exist. Physics bodies produce an explicit
-error until intentional runtime physics is implemented. The current fixture is a flat 10 by 10 two-metre grid.
+error for unexpected native Editor collider components. The worker builds landscape collision from the authored height data.
 
 Attached presentation components are loaded through the Editor-generated script
 map and the official `babylonjs-editor-tools` loader. Keep Babylon presentation

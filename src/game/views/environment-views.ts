@@ -9,11 +9,16 @@ import type { WorldFrame } from './world-frame';
 import { circleOverlapsCell } from '@core/world-grid';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import { LayeredTerrain } from '../rendering/terrain/layered-terrain';
+import { LandscapeTerrain } from '../rendering/terrain/landscape-terrain';
 import { terrainBlockedCells } from '../rendering/terrain/terrain-layout';
 
 /** Presentation only: layered land and CC0 scatter, retaining the existing water/fog rules. */
 export class EnvironmentViews extends PresentationBehavior {
-  private readonly surface: LayeredTerrain;
+  private readonly surface?: LayeredTerrain;
+  private readonly landscape?: LandscapeTerrain;
+  private occupied: ReadonlySet<number> = new Set();
+  private buildings?: WorldView['buildings'];
+  private deposits?: WorldView['deposits'];
   private waterLines?: LinesMesh;
   private signature = '';
   private linesKey = '';
@@ -21,16 +26,21 @@ export class EnvironmentViews extends PresentationBehavior {
   private generation = -1;
 
   public constructor(
-    node: TransformNode,
+    private readonly owner: TransformNode,
     private readonly definition: WorldDefinition,
     private readonly frame: WorldFrame,
   ) {
-    super(node, node.getScene(), frame.scriptOptions, 'EnvironmentViews');
-    this.surface = new LayeredTerrain(node, definition);
-    this.surface.update(
-      definition.terrain.map(() => 0),
-      this.blocked(),
-    );
+    super(owner, owner.getScene(), frame.scriptOptions, 'EnvironmentViews');
+    if (definition.landscape) {
+      this.landscape = new LandscapeTerrain(owner, definition);
+      this.landscape.update(definition.spawn, {}, this.blocked());
+    } else {
+      this.surface = new LayeredTerrain(owner, definition);
+      this.surface.update(
+        definition.terrain.map(() => 0),
+        this.blocked(),
+      );
+    }
   }
 
   private blocked(view?: WorldView): Set<number> {
@@ -73,6 +83,18 @@ export class EnvironmentViews extends PresentationBehavior {
     const view = this.frame.view,
       environment = view?.factory?.environment;
     if (!view || !environment) return;
+    if (this.landscape && environment.landscapeHealth) {
+      if (this.buildings !== view.buildings || this.deposits !== view.deposits) {
+        this.buildings = view.buildings;
+        this.deposits = view.deposits;
+        this.occupied = this.blocked(view);
+      }
+      this.landscape.update(
+        view.player.position,
+        environment.landscapeHealth.chunks,
+        this.occupied,
+      );
+    }
     if (
       view.publication !== undefined &&
       view.publication === this.publication &&
@@ -81,11 +103,13 @@ export class EnvironmentViews extends PresentationBehavior {
       return;
     this.publication = view.publication ?? -1;
     this.generation = view.worldGeneration ?? -1;
-    const occupied = this.blocked(view);
-    const signature = JSON.stringify([environment.health, [...occupied].sort((a, b) => a - b)]);
-    if (signature !== this.signature) {
-      this.signature = signature;
-      this.surface.update(environment.health, occupied);
+    if (this.surface) {
+      const occupied = this.blocked(view);
+      const signature = JSON.stringify([environment.health, [...occupied].sort((a, b) => a - b)]);
+      if (signature !== this.signature) {
+        this.signature = signature;
+        this.surface.update(environment.health, occupied);
+      }
     }
     const linesKey = JSON.stringify(environment.connections);
     if (linesKey !== this.linesKey) {
@@ -98,15 +122,15 @@ export class EnvironmentViews extends PresentationBehavior {
         return a && b
           ? [
               [
-                new Vector3(a.position.x * 100, 35, a.position.z * 100),
-                new Vector3(b.position.x * 100, 35, b.position.z * 100),
+                new Vector3(a.position.x * 100, a.position.y * 100 + 35, a.position.z * 100),
+                new Vector3(b.position.x * 100, b.position.y * 100 + 35, b.position.z * 100),
               ],
             ]
           : [];
       });
       if (lines.length) {
         this.waterLines = MeshBuilder.CreateLineSystem('water-connections', { lines }, this.scene);
-        this.waterLines.parent = this.surface.ground.parent;
+        this.waterLines.parent = this.owner;
         this.waterLines.color = Color3.FromHexString('#72cde0');
         this.waterLines.isPickable = false;
       }
@@ -124,7 +148,8 @@ export class EnvironmentViews extends PresentationBehavior {
 
   protected override onDestroy(): void {
     this.waterLines?.dispose();
-    this.surface.dispose();
+    this.surface?.dispose();
+    this.landscape?.dispose();
     this.scene.fogMode = Scene.FOGMODE_NONE;
   }
 }

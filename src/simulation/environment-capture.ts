@@ -6,6 +6,14 @@ import { FLUID_PORT_HEIGHT, fluidPorts } from '@content/environment';
 import { facingPorts, isMaterialPort, MATERIAL_PORTS } from '@content/transport';
 import { shorelineCell } from './construction';
 import { automaticFluidRoutes, fluidRouteKey } from './fluid-topology';
+import {
+  ENVIRONMENT_CHUNK_SAMPLES,
+  ENVIRONMENT_SAMPLE_METRES,
+  UNIFORM_LAND_SLOT,
+  environmentAddress,
+  environmentAreas,
+  environmentCellFromAddress,
+} from '@core/environment-grid';
 
 const record = (value: unknown, keys: readonly string[]): void => {
   check(
@@ -29,7 +37,7 @@ const close = (a: number, b: number) => Math.abs(a - b) <= 1e-5;
 export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
   const state = save.resources.environment;
   if (!state) {
-    check(save.version !== 4, 'Missing environmental saved state');
+    check(save.version < 4, 'Missing environmental saved state');
     check(!save.entities.some((e) => e.machine?.utility), 'Missing environment');
     return;
   }
@@ -42,6 +50,10 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
     'nextUpdate',
     'completed',
     'completedTick',
+    'landscapeHealth',
+    'returnedWork',
+    'detachedWork',
+    'epoch',
   ]);
   check(
     state.automaticConnections === undefined || state.automaticConnections === true,
@@ -53,6 +65,86 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       state.health.every((h) => finite(h, 100)),
     'Invalid cell health',
   );
+  if (save.definition.landscape) {
+    const { landscapeHealth, returnedWork, detachedWork } = state;
+    check(
+      landscapeHealth && returnedWork && Array.isArray(detachedWork),
+      'Missing landscape restoration state',
+    );
+    record(landscapeHealth, Object.keys(landscapeHealth));
+    record(
+      returnedWork,
+      save.definition.landscape.water.map((source) => source.id),
+    );
+    for (const work of Object.values(returnedWork))
+      check(finite(work), 'Invalid returned restoration work');
+    for (const [chunk, samples] of Object.entries(landscapeHealth)) {
+      check(/^\d+,\d+$/.test(chunk), 'Invalid environmental chunk');
+      record(samples, Object.keys(samples));
+      for (const [slot, health] of Object.entries(samples)) {
+        if (slot === UNIFORM_LAND_SLOT) {
+          check(
+            Object.keys(samples).length === 1 && health === 100,
+            'Invalid uniform environmental chunk',
+          );
+          for (let index = 0; index < ENVIRONMENT_CHUNK_SAMPLES; index++) {
+            const { cell } = environmentCellFromAddress(chunk, String(index));
+            check(
+              environmentAreas(save.definition, cell).get(undefined) ===
+                ENVIRONMENT_SAMPLE_METRES ** 2,
+              'Uniform chunk must own full land samples',
+            );
+          }
+          continue;
+        }
+        const { cell, source } = environmentCellFromAddress(chunk, slot);
+        const address = environmentAddress(cell, source);
+        check(
+          address.chunk === chunk &&
+            address.slot === slot &&
+            environmentAreas(save.definition, cell).has(source) &&
+            finite(health, 100) &&
+            health > 0,
+          'Invalid environmental sample',
+        );
+      }
+    }
+    const epoch = state.epoch;
+    if (epoch) {
+      record(epoch, ['work', 'returns', 'visits']);
+      check(
+        integer(epoch.visits, 10_000_000) &&
+          Array.isArray(epoch.work) &&
+          epoch.work.length <= 250_000,
+        'Invalid restoration epoch',
+      );
+      record(
+        epoch.returns,
+        save.definition.landscape.water.map((source) => source.id),
+      );
+      for (const work of Object.values(epoch.returns))
+        check(finite(work), 'Invalid frozen water restoration work');
+    }
+    for (const work of [...detachedWork, ...(epoch?.work ?? [])]) {
+      record(work, ['id', 'kind', 'position', 'positive', 'negative']);
+      record(work.position, ['x', 'y', 'z']);
+      check(
+        typeof work.id === 'string' &&
+          isUtilityKind(work.kind) &&
+          finite(work.positive) &&
+          finite(work.negative) &&
+          [work.position.x, work.position.y, work.position.z].every(Number.isFinite),
+        'Invalid detached environmental work',
+      );
+    }
+  } else
+    check(
+      state.landscapeHealth === undefined &&
+        state.returnedWork === undefined &&
+        state.detachedWork === undefined &&
+        state.epoch === undefined,
+      'Unexpected landscape restoration state',
+    );
   check(
     integer(state.nextUpdate) &&
       state.nextUpdate > save.resources.tick &&

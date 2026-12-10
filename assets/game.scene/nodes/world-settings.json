@@ -1,12 +1,12 @@
 {
-  "name": "World Settings (20 x 20, 2m cells)",
-  "id": "world-settings",
-  "uniqueId": 900000001,
+  "name": "Reclamation Basin (512 m)",
+  "id": "reclamation-basin-v1",
+  "uniqueId": 900001000,
   "type": "TransformNode",
   "position": [
-    -1000,
+    -25600,
     0,
-    -1000
+    -25600
   ],
   "rotation": [
     0,
@@ -22,54 +22,12 @@
   "metadata": {
     "scrapworks": {
       "version": 1,
+      "id": "reclamation-basin-v1",
       "kind": "WorldSettings",
-      "id": "migration-world-v1",
-      "columns": 20,
-      "rows": 20,
+      "columns": 256,
+      "rows": 256,
       "cellSizeCm": 200,
-      "terrainId": "soil",
-      "terrainCells": [
-        {
-          "column": 12,
-          "row": 6,
-          "terrainId": "water"
-        },
-        {
-          "column": 13,
-          "row": 6,
-          "terrainId": "water"
-        },
-        {
-          "column": 14,
-          "row": 6,
-          "terrainId": "water"
-        },
-        {
-          "column": 15,
-          "row": 6,
-          "terrainId": "water"
-        },
-        {
-          "column": 12,
-          "row": 7,
-          "terrainId": "water"
-        },
-        {
-          "column": 13,
-          "row": 7,
-          "terrainId": "water"
-        },
-        {
-          "column": 14,
-          "row": 7,
-          "terrainId": "water"
-        },
-        {
-          "column": 15,
-          "row": 7,
-          "terrainId": "water"
-        }
-      ]
+      "defaultElevationCm": 600
     }
   }
 }

@@ -16,6 +16,7 @@ import {
   requireInvariant as check,
   MAX_DETAIL_SUBSCRIPTIONS,
   MODULAR_GRID_SNAPSHOT_VERSION,
+  LANDSCAPE_SNAPSHOT_VERSION,
   PRESENTATION_STRIDE,
 } from '@contracts/simulation';
 import type {
@@ -390,6 +391,7 @@ export class Simulation {
     this.stepping = true;
     const commandResults: CommandResult[] = [];
     try {
+      if (!this.factory.advanceEnvironment()) return { deferred: true, commandResults, events: [] };
       let constructionChanged = false;
       for (const command of commands) {
         if (isFactoryCommand(command)) {
@@ -578,7 +580,7 @@ export class Simulation {
         .map(([id]) => id),
       productionTotals: { ...this.resources.productionTotals },
       opening: this.opening.view(true),
-      factory: this.factory.summary(true),
+      factory: this.factory.summary(true, full, true),
       ...(rotations.length ? { rotations: new Float64Array(rotations).buffer } : {}),
     };
     // Retain bounded backing storage, release component references, and avoid
@@ -594,7 +596,9 @@ export class Simulation {
   public capture(): SimulationSnapshot {
     check(!this.disposed && !this.stepping, 'Invalid capture boundary');
     return {
-      version: MODULAR_GRID_SNAPSHOT_VERSION,
+      version: this.definition.landscape
+        ? LANDSCAPE_SNAPSHOT_VERSION
+        : MODULAR_GRID_SNAPSHOT_VERSION,
       contentVersion: this.content.version,
       definition: structuredClone(this.definition) as EditableData<WorldDefinition>,
       resources: structuredClone(this.resources),

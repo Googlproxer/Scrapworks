@@ -1,0 +1,33 @@
+{
+  "name": "Southern Hills",
+  "id": "south-hills",
+  "uniqueId": 900001009,
+  "type": "TransformNode",
+  "position": [
+    -4100,
+    1700,
+    -11500
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "south-hills",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        9900,
+        6600
+      ]
+    }
+  }
+}

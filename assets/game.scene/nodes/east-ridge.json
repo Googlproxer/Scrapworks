@@ -1,0 +1,33 @@
+{
+  "name": "Eastern Pass Overlook",
+  "id": "east-ridge",
+  "uniqueId": 900001006,
+  "type": "TransformNode",
+  "position": [
+    18300,
+    3000,
+    2200
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "east-ridge",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        4900,
+        11700
+      ]
+    }
+  }
+}

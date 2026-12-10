@@ -19,6 +19,13 @@ function shapeMatches(actual: RAPIER.Shape, expected: RAPIER.Shape): boolean {
     return vectorMatches(actual.halfExtents, expected.halfExtents);
   if (actual instanceof RAPIER.HalfSpace && expected instanceof RAPIER.HalfSpace)
     return vectorMatches(actual.normal, expected.normal);
+  if (actual instanceof RAPIER.TriMesh && expected instanceof RAPIER.TriMesh)
+    return (
+      actual.vertices.length === expected.vertices.length &&
+      actual.indices.length === expected.indices.length &&
+      actual.vertices.every((coordinate, index) => coordinate === expected.vertices[index]) &&
+      actual.indices.every((index, offset) => index === expected.indices[offset])
+    );
   if (
     (actual instanceof RAPIER.Cylinder && expected instanceof RAPIER.Cylinder) ||
     (actual instanceof RAPIER.Capsule && expected instanceof RAPIER.Capsule)

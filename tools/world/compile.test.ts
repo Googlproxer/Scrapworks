@@ -3,39 +3,42 @@ import { test } from 'vitest';
 import { compileMarkers, compileWorld } from './compile.ts';
 import { fixtureMarkers } from './test-fixture.ts';
 import type { FixtureMarker } from './compile.ts';
+import { chunkSurface, terrainHeight } from '../../src/core/world-terrain.ts';
 
-test('compiles saved authored markers into the finite 20x20 restoration world', async () => {
+test('compiles the 512 m reclamation basin with grounded landmarks and a named lake', async () => {
   const definition = await compileWorld(new URL('../../assets/game.scene', import.meta.url));
   assert.deepEqual(definition.grid, {
-    origin: { x: -10, z: -10 },
-    columns: 20,
-    rows: 20,
+    origin: { x: -256, z: -256 },
+    columns: 256,
+    rows: 256,
     metresPerCell: 2,
   });
-  assert.deepEqual(definition.spawn, { x: 1, y: 0, z: 1 });
-  assert.equal(definition.terrain.length, 400);
-  assert.equal(definition.terrain.filter(t => t === 'water').length, 8);
-  assert.equal(definition.deposits.length, 4);
-  assert.equal(definition.deposits.filter(d => d.kind === 'coal').length, 1);
-  assert.equal(definition.blockers.length, 1);
-  assert.equal(definition.bodies?.length, 6);
-  assert.equal(definition.bodies.filter((body) => body.motion === 'dynamic').length, 5);
-  assert.deepEqual(definition.bodies.find((body) => body.id === 'physics-mover')?.travel, {
-    axis: 'x',
-    distance: 4,
-    periodTicks: 160,
-  });
-  assert.deepEqual(definition.blockers[0].collision, {
-    shape: 'box',
-    width: 1.5,
-    height: 1.5,
-    depth: 1.5,
-  });
-  assert.deepEqual(definition.deposits[0].collision, {
+  assert.equal(definition.version, 2);
+  assert.deepEqual(definition.spawn, { x: 1, y: 6, z: 1 });
+  assert.deepEqual(definition.terrain, []);
+  assert.deepEqual(
+    definition.landscape?.water.map(({ id, elevation }) => [id, elevation]),
+    [['east-lake', 6.03]],
+  );
+  assert.ok(terrainHeight(definition, 11, 160) > 30);
+  assert.ok(terrainHeight(definition, 48, 8) < 5);
+  assert.equal(definition.deposits.length, 5);
+  assert.equal(definition.deposits.filter((d) => d.kind === 'coal').length, 1);
+  assert.equal(definition.bodies, undefined);
+  assert.deepEqual(definition.deposits.find(({ id }) => id === 'scrap-deposit-1')?.collision, {
     shape: 'cylinder',
     radius: 0.25,
     height: 1.7,
   });
+  for (const deposit of definition.deposits)
+    assert.equal(
+      deposit.position.y,
+      terrainHeight(definition, deposit.position.x, deposit.position.z),
+    );
+  const west = chunkSurface(definition, { column: 4, row: 4 })!;
+  const east = chunkSurface(definition, { column: 5, row: 4 })!;
+  for (let row = 0; row < 33; row++)
+    assert.equal(west.positions[(row * 33 + 32) * 3 + 1], east.positions[row * 33 * 3 + 1]);
   assert.deepEqual(JSON.parse(JSON.stringify(definition)), definition);
 });
 

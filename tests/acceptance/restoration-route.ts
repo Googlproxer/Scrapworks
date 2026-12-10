@@ -10,6 +10,7 @@ import type { PlaceableKind } from '../../src/contracts/factory.ts';
 import { saveThroughUi, readManualSave } from './manual-save.ts';
 
 interface Ports {
+  site(column: number, row: number): BuildingView['cell'];
   page: Page;
   output: string;
   recipes: readonly OpeningRecipe[];
@@ -32,9 +33,11 @@ interface Ports {
   approach(from: BuildingView, to?: BuildingView): Promise<void>;
   approachCell(column: number, row: number): Promise<void>;
 }
+
 /** Local/manual only: continues the earned opening/factory/transport UI, never grants stock. */
 export async function checkRestorationRoute(p: Ports): Promise<void> {
   const { page, read, until, open, close } = p;
+
   const research = async (name: string, id: string) => {
     if ((await read()).opening.ledgers[id]?.unlocked) return;
     await open('Research');
@@ -45,10 +48,14 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     await until((v) => !!v.opening.ledgers[id]?.unlocked, name);
     console.log(JSON.stringify({ restorationResearched: id, tick: (await read()).tick }));
   };
+
   await page.setViewportSize({ width: 1280, height: 900 });
+
   const amount = (v: FactoryRouteProbe, item: string) =>
     v.opening.bag.slots.reduce((n, s) => n + (s?.item === item ? s.quantity : 0), 0);
+
   const buildings = async () => (await read()).buildings ?? [];
+
   const approach = async (a: BuildingView['cell'], b = a) => {
     const placed = await buildings();
     const from = placed.find(
@@ -60,10 +67,12 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     assert(from && to, 'Approach targets must be placed buildings');
     await p.approach(from, to);
   };
+
   const select = async (b: BuildingView) => {
     await p.inspect(b);
     await until((v) => !!v.details?.some((d) => d.id === b.id), 'restoration inspection');
   };
+
   const setEnabled = async (b: BuildingView, enabled: boolean) => {
     await approach(b.cell);
     await select(b);
@@ -76,6 +85,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
       .getByRole('button', { name: enabled ? 'Disable machine' : 'Enable machine', exact: true })
       .waitFor();
   };
+
   const ensure = async (item: string, needed: number): Promise<void> => {
     while (amount(await read(), item) < needed) {
       const recipe = p.recipes.find((r) => r.outputs.some((s) => s.item === item));
@@ -93,6 +103,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
       await p.craft(recipe.id, count);
     }
   };
+
   await close();
   const zoomTick = (await read()).tick;
   await page.keyboard.down('Minus');
@@ -175,14 +186,16 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
       Math.max(0, count - (item === 'wind-turbine' ? Math.max(0, existing - 1) : existing)),
     );
   }
+
   const place = async (
     kind: PlaceableKind,
     column: number,
     row: number,
     rotation: QuarterTurn = 0,
   ) => {
+    const target = p.site(column, row);
     const existing = (await buildings()).find(
-      (b) => b.cell.column === column && b.cell.row === row,
+      (b) => b.cell.column === target.column && b.cell.row === target.row,
     );
     if (existing) {
       assert.equal(existing.buildingId, kind);
@@ -191,10 +204,13 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
       return existing;
     }
     await p.place(kind, column, row, rotation);
-    const b = (await buildings()).find((b) => b.cell.column === column && b.cell.row === row)!;
+    const b = (await buildings()).find(
+      (b) => b.cell.column === target.column && b.cell.row === target.row,
+    )!;
     console.log(JSON.stringify({ restorationPlaced: kind, column, row, id: b.id }));
     return b;
   };
+
   const battery = await place('battery', 17, 10),
     windA = await place('wind-turbine', 17, 8, 1),
     windB = await place('wind-turbine', 20, 8, 1),
@@ -206,6 +222,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     greenA = await place('greenhouse', 15, 14),
     greenB = await place('greenhouse', 22, 16),
     greenC = await place('greenhouse', 17, 19);
+
   const addPipe = async (
     column: number,
     row: number,
@@ -213,10 +230,14 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     branch = false,
   ) => {
     const kind = branch ? 'pipe-junction' : 'pipe';
-    if (!(await buildings()).some((b) => b.cell.column === column && b.cell.row === row))
+    const target = p.site(column, row);
+    if (
+      !(await buildings()).some((b) => b.cell.column === target.column && b.cell.row === target.row)
+    )
       await ensure(kind, 1);
     return place(kind, column, row, rotation);
   };
+
   const outflow = await addPipe(20, 15, 1),
     north = await addPipe(21, 16),
     split = await addPipe(21, 15, 0, true),
@@ -226,6 +247,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   const oldWind = (await buildings()).find(
     (b) => b.buildingId === 'wind-turbine' && b.id !== windA.id && b.id !== windB.id,
   )!;
+
   const power = async (source: BuildingView, target: BuildingView) => {
     if (
       (await read()).factory!.connections.some(
@@ -239,10 +261,12 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     await approach(source.cell);
     await p.wire(source.id, target.id);
   };
+
   await power(oldWind, battery);
   for (const b of [windA, windB, pump, treatment, greenA, greenB, greenC]) {
     await power(battery, b);
   }
+
   const fluid = (a: BuildingView, b: BuildingView) =>
     until(
       (v) =>
@@ -253,6 +277,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
         ),
       `automatic water connection ${a.buildingId} to ${b.buildingId}`,
     );
+
   for (const [a, b] of [
     [pump, treatment],
     [treatment, junction],
@@ -273,6 +298,30 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   await select(junction);
   await page.getByRole('button', { name: 'east', exact: true }).click();
   await until((v) => (v.factory?.environment?.average ?? 0) > 0, 'earned greenhouse restoration');
+  if (initial.world.definition.landscape) {
+    const restored = await until(
+      (v) => (v.factory?.environment?.landscapeHealth?.restoredArea ?? 0) >= 16,
+      'a fully restored local area on renewable power',
+      300000,
+      5000,
+    );
+    const green = await saveThroughUi(page);
+    const chunks = green.world.resources.environment?.landscapeHealth ?? {};
+    assert(
+      Object.values(chunks).some((samples) =>
+        Object.entries(samples).some(([slot, health]) => !slot.includes('/') && health === 100),
+      ),
+    );
+    assert(!restored.opening.ledgers['coal-power']?.unlocked);
+    await fs.writeFile(path.join(p.output, 'earned-green-checkpoint.json'), JSON.stringify(green));
+    console.log(
+      JSON.stringify({
+        restoredArea: restored.factory?.environment?.landscapeHealth?.restoredArea,
+        tick: green.tick,
+      }),
+    );
+    return;
+  }
   await until(
     (v) => !!v.factory?.environment?.completed,
     'all 400 cells restored without coal',

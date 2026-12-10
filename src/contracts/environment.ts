@@ -69,6 +69,10 @@ export interface WeatherState {
 
 export interface EnvironmentResources {
   health: number[];
+  landscapeHealth?: LandscapeHealthChunks;
+  returnedWork?: Record<string, number>;
+  detachedWork?: EnvironmentalWork[];
+  epoch?: EnvironmentalEpoch;
   sources: WaterSource[];
   weather: WeatherState;
   connections: FluidConnection[];
@@ -78,10 +82,39 @@ export interface EnvironmentResources {
   completedTick: number | null;
 }
 
+export interface EnvironmentalWork {
+  readonly id: string;
+  readonly position: { readonly x: number; readonly y: number; readonly z: number };
+  readonly kind: string;
+  readonly positive: number;
+  readonly negative: number;
+}
+
+export interface EnvironmentalEpoch {
+  readonly work: EnvironmentalWork[];
+  readonly returns: Record<string, number>;
+  visits: number;
+}
+
+/** A chunk key owns 16 x 16 environmental samples. Absent values represent zero health. */
+export type LandscapeHealthChunks = Record<string, Record<string, number>>;
+
+export interface LandscapeHealthUpdate {
+  readonly full: boolean;
+  readonly chunks: Readonly<Record<string, Readonly<Record<string, number>> | null>>;
+  readonly landArea: number;
+  readonly waterArea: number;
+  readonly restoredArea: number;
+}
+
 export interface EnvironmentSummary {
   readonly columns: number;
   readonly health: readonly number[];
-  readonly sources: readonly Readonly<WaterSource>[];
+  readonly landscapeHealth?: LandscapeHealthUpdate;
+  readonly sources: readonly (Readonly<WaterSource> & {
+    readonly quality?: number;
+    readonly area?: number;
+  })[];
   readonly connections: readonly Readonly<FluidConnection>[];
   readonly weather: Readonly<WeatherState>;
   readonly average: number;

@@ -5,6 +5,7 @@ import type { WorldCollider } from '@core/world-collision';
 import { FIXED_STEP_SECONDS, PLAYER_RADIUS } from '../world-rules';
 import { PHYSICS_ENGINE_VERSION, RAPIER } from './rapier';
 import { assertFixedPose, assertRestoredBody } from './snapshot-validation';
+import { chunkAt, chunkSurface, worldChunkKey, WORLD_CHUNK_METRES } from '@core/world-terrain';
 
 export const PHYSICS_SUBSTEPS = 3;
 
@@ -30,6 +31,9 @@ export class WorldPhysics {
   private readonly kinematics = new Map<string, PhysicsBodyDefinition>();
   private previousActive = new Set<string>();
   private readonly fixedKeys = new Map<string, string>();
+  private readonly terrainKeys = new Set<string>();
+  private terrainActors = new Set<string>();
+  private terrainAnchor = '';
   private readonly controller: RAPIER.KinematicCharacterController;
   private readonly player: RAPIER.RigidBody;
   private readonly playerCollider: RAPIER.Collider;
@@ -40,7 +44,7 @@ export class WorldPhysics {
   private readonly playerKey: string;
 
   public constructor(
-    definition: WorldDefinition,
+    private readonly definition: WorldDefinition,
     playerId: string,
     position: WorldPosition,
     snapshot?: PhysicsSnapshot,
@@ -64,6 +68,7 @@ export class WorldPhysics {
           check(id && !this.bodies.has(id), 'Invalid physics body identity');
           this.bodies.set(id, body);
           this.bodyKeys.set(body.handle, id);
+          if (id.startsWith('entity:')) this.terrainActors.add(id);
         });
         check(index === snapshot.bodyIds.length, 'Physics snapshot population mismatch');
         this.verticalVelocity = snapshot.verticalVelocity;
@@ -82,16 +87,21 @@ export class WorldPhysics {
       const cz = origin.z + depth / 2;
       this.fixed(
         'floor',
-        { x: 0, y: 0, z: 0 },
+        { x: 0, y: definition.landscape ? -2 : 0, z: 0 },
         new RAPIER.ColliderDesc(new RAPIER.HalfSpace({ x: 0, y: 1, z: 0 })),
       );
+      this.syncTerrain(position);
       for (const [id, x, z, w, d] of [
         ['west', origin.x - 0.5, cz, 1, depth + 2],
         ['east', origin.x + width + 0.5, cz, 1, depth + 2],
         ['south', cx, origin.z - 0.5, width + 2, 1],
         ['north', cx, origin.z + depth + 0.5, width + 2, 1],
       ] as const)
-        this.fixed(`boundary:${id}`, { x, y: 5, z }, RAPIER.ColliderDesc.cuboid(w / 2, 5, d / 2));
+        this.fixed(
+          `boundary:${id}`,
+          { x, y: definition.landscape ? 49 : 5, z },
+          RAPIER.ColliderDesc.cuboid(w / 2, definition.landscape ? 51 : 5, d / 2),
+        );
       if (!snapshot) {
         const player = this.world.createRigidBody(
           RAPIER.RigidBodyDesc.kinematicPositionBased()
@@ -126,12 +136,60 @@ export class WorldPhysics {
       this.controller.setSlideEnabled(true);
       this.controller.setCharacterMass(70);
       this.controller.setApplyImpulsesToDynamicBodies(true);
-      this.controller.setMaxSlopeClimbAngle(Math.PI / 4);
+      this.controller.setMaxSlopeClimbAngle(
+        definition.landscape ? (38 * Math.PI) / 180 : Math.PI / 4,
+      );
       this.world.propagateModifiedBodyPositionsToColliders();
     } catch (error) {
       this.world.free();
       throw error;
     }
+  }
+
+  private syncTerrain(position: WorldPosition): void {
+    if (!this.definition.landscape) return;
+    const { origin, columns, rows, metresPerCell } = this.definition.grid;
+    const coordinates = [chunkAt(position.x, position.z, origin)];
+    for (const id of this.terrainActors) {
+      const actor = this.bodies.get(id)!.translation();
+      coordinates.push(chunkAt(actor.x, actor.z, origin));
+    }
+    const signature = [...new Set(coordinates.map(worldChunkKey))].sort().join(';');
+    if (this.terrainAnchor === signature) return;
+    this.terrainAnchor = signature;
+    const wanted = new Set<string>();
+    for (const coordinate of coordinates)
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const tile = { column: coordinate.column + dx, row: coordinate.row + dz };
+          if (
+            tile.column < 0 ||
+            tile.row < 0 ||
+            tile.column * WORLD_CHUNK_METRES >= columns * metresPerCell ||
+            tile.row * WORLD_CHUNK_METRES >= rows * metresPerCell
+          )
+            continue;
+          const key = `ground:${worldChunkKey(tile)}`;
+          if (wanted.has(key)) continue;
+          wanted.add(key);
+          if (this.terrainKeys.has(key)) continue;
+          const surface = chunkSurface(this.definition, tile)!;
+          this.fixed(
+            key,
+            { x: surface.x, y: 0, z: surface.z },
+            RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices),
+          );
+          this.terrainKeys.add(key);
+        }
+    for (const key of this.terrainKeys) {
+      if (wanted.has(key)) continue;
+      const body = this.bodies.get(key)!;
+      this.world.removeRigidBody(body);
+      this.bodyKeys.delete(body.handle);
+      this.bodies.delete(key);
+      this.terrainKeys.delete(key);
+    }
+    this.world.propagateModifiedBodyPositionsToColliders();
   }
 
   private shape(shape: PhysicsBodyDefinition['collision']): RAPIER.ColliderDesc {
@@ -205,6 +263,8 @@ export class WorldPhysics {
     if (this.restoringActors)
       for (const key of retained) this.previousActive.add(key.slice('entity:'.length));
     this.restoringActors = false;
+    this.terrainActors = retained;
+    this.syncTerrain(this.player.translation());
     this.world.propagateModifiedBodyPositionsToColliders();
   }
 
@@ -248,6 +308,7 @@ export class WorldPhysics {
       'boundary:south',
       'boundary:north',
       this.playerKey,
+      ...this.terrainKeys,
       ...this.fixedKeys.keys(),
       ...poses.map((pose) => `entity:${pose.id}`),
     ]);
@@ -333,6 +394,7 @@ export class WorldPhysics {
       this.world.step();
     }
     const position = this.player.translation();
+    this.syncTerrain(position);
     const feet = position.y - PLAYER_HEIGHT / 2 - COLLISION_SKIN;
     return { x: position.x, y: Math.abs(feet) < 0.02 ? 0 : feet, z: position.z };
   }

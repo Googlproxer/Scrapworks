@@ -1,6 +1,6 @@
 # World architecture and environmental restoration
 
-**Status:** Agreed design direction for future work; implementation and numerical balance are not yet authorised by this record.
+**Status:** Reclamation Basin implements the world, terrain and machine-restoration portions of this design. Natural recovery, regional objectives and long-range logistics are follow-up work. Tuning values are provisional.
 
 **Recorded:** 2026-12-06
 
@@ -8,7 +8,18 @@
 
 ## 1. Context and goals
 
-Scrapworks is a browser-first 3D factory-restoration game (Angular, Babylon.js, TypeScript, Miniplex simulation worker). The active gameplay world is approximately 40 × 40 m. The 1 m modular construction grid, multi-cell machinery footprints and precise ports are already implemented (master commit e3b6c1bff7c9fca3bfcf4ef3caa9a9af6dffc7f8); do not reimplement them. Existing terrain-elevation and future rail designs remain separate workstreams.
+Scrapworks is a browser-first 3D factory-restoration game with an Angular UI, Babylon.js presentation and a TypeScript simulation worker. Reclamation Basin is the sole live world and spans 512 × 512 m. The original 40 m world is preserved on `codex/flat-world-milestone`. Small flat worlds serve as test fixtures. Reclamation Basin starts a new save lineage, and previous-world saves require the milestone version of the game.
+
+### First playable world
+
+- The Editor Game scene owns the starting valley, East Lake, the northern ridge, the western wreck field and the southeast coal basin. The opening salvage and level construction land sit near the spawn. The lake inlet has a level shoreline work area. Distant deposits have separate factory pads.
+- The 1 m construction grid, 2 m elevation lattice and 4 m environmental sampling share world coordinates. A 64 m chunk owns the elevation quads and environmental addresses within its boundaries. Terrain height is piecewise linear across the southwest-to-northeast diagonal. The worker and renderer use the same triangle geometry. Babylon loads nearby terrain and a smaller window of instanced scatter, while worker collision residency follows the player and physical actors. Factory production stays independent of both windows.
+- Greenhouses reach 12 m and scrubbers reach 8 m by horizontal sample-centre distance. Coal retains a 6 m Manhattan pollution range. Clean water returns contribute to the receiving lake. Work uses applicable area and preserves separate land and lake health at the same shoreline sample. Worker credits process saved environmental epochs in 2,048-visit slices. If a second epoch is due while one is in flight, the worker drains the current epoch before accepting another gameplay tick.
+- New gameplay saves use landscape snapshot version 5. The authored fingerprint covers terrain, shoreline, deposits and spawn. Chunk health and unfinished work survive saves. The save catalogue keeps previous-world revisions available for backup and deletion.
+
+### Expanding the world later
+
+Chunk coordinates, terrain sampling, construction occupancy and environmental addresses are independent of render residency and of the authoring process. Unvisited land has implicit zero health. Environment work depends on contributors and affected samples. A future generator can supply the same chunk data with stable coordinates and source IDs. To support an unbounded world, add chunk acquisition and persistent storage, an origin-rebasing policy for Babylon and Rapier, and a region-based reporting denominator. The finite world still uses explicit edges and packages its authored chunk data in one export. Keep those policies at the world-loading and presentation boundaries as the world grows.
 
 The next world must be large enough to justify geographically distributed factories and eventually long-range freight logistics. Retain the defining transformation from a dead landscape to living ecosystems as industry restores it.
 
@@ -175,10 +186,10 @@ Phase numbers retain the original discussion's sequence. Each phase should be se
 | Phase | Status | Scope / exit condition |
 | --- | --- | --- |
 | 1. Modular construction grid | Implemented | Existing 1 m grid, variable footprints and ports; preserve it, do not redo. |
-| 2. World architecture | Proposed next | Audit fixed-size assumptions; introduce spatial queries, chunk keys/storage, independent layers, bounds and save contracts. Verify flat prototype behaviour. |
-| 3. Terrain elevation | Proposed | Follow existing elevation and elevation-aware industry designs; flat and varied fixtures, grounding, level foundations, shoreline and 3D connection rules. |
-| 4. Environmental refactor | Proposed | Decouple health resolution, bounded contributors, sparse active frontier, signed work accounting and resumable scheduling. Test on small world before expansion. |
-| 5. Handcrafted world expansion | Proposed | Intermediate 256 m fixture, candidate 512 m main world, geographically distributed resources, playable opening and chunked presentation. |
+| 2. World architecture | Implemented for the finite world | Independent spatial layers, chunk addresses and versioned world identity. |
+| 3. Terrain elevation | Implemented | Worker grounding, terrain-aware construction, level water and inclined transport on the shared surface. |
+| 4. Environmental refactor | Implemented | Area-based health, bounded work, sparse chunks and resumable scheduling. |
+| 5. Handcrafted world expansion | Reclamation Basin | 512 m playable world with distributed resources and distance-based presentation residency. The 256 m scale fixture remains available for environmental profiling. |
 | 6. Ecological recovery | Proposed | Add slow bounded passive recovery and explicit ecological properties; validate industry remains necessary. |
 | 7. Regional objectives | Proposed | Regional health summaries, milestones, overlays and optional full finite-world recovery. |
 | 8. Long-range logistics | Deferred | Freight stations, trains and separate terrain-engineering design; bridges/tunnels later. |
@@ -204,7 +215,7 @@ Required regression cases:
 - Smooth health textures, vegetation stability, terrain seams, memory and renderer streaming on representative browser hardware.
 - Earned opening, expansion and restoration remain accessible without coal and without a fail state.
 
-Keep full gameplay routes, restoration benchmarks and expensive real-renderer diagnostics local/manual as required by AGENTS.md. Use focused unit/component and bounded integration fixtures for CI. No implementation, CI workflow edits or performance claims are made by this document.
+Keep full gameplay routes, restoration benchmarks and expensive real-renderer diagnostics local/manual as required by AGENTS.md. Use focused unit/component and bounded integration fixtures for CI. Run `node tools/restoration-bench.ts --scales` to compare the same work on five world sizes. The first Ryzen 9 7900X3D run processed exactly 87,977 visits across 700 epochs at every size from 40 to 2,048 m and produced the same 39 nonzero samples. Per-epoch p95 ranged from 0.05 to 0.12 ms in that isolated Node diagnostic. Browser frame time and large factory throughput require separate measurements.
 
 ## 11. Deferred decisions and non-goals
 

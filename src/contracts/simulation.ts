@@ -72,11 +72,13 @@ export interface ContentDefinition {
 
 export const MODULAR_GRID_SNAPSHOT_VERSION = 4;
 
+export const LANDSCAPE_SNAPSHOT_VERSION = 5;
+
 export const CONSTRUCTION_GRID_NEW_GAME =
   'The 1 m construction grid requires a new game. You can still export this saved revision.';
 
 export interface SimulationSnapshot {
-  version: 3 | 4;
+  version: 3 | 4 | 5;
   contentVersion: string;
   definition: EditableData<WorldDefinition>;
   resources: WorldResources;
@@ -160,6 +162,7 @@ export interface SimulationInput {
 }
 
 export interface SimulationStepResult {
+  readonly deferred?: true;
   readonly commandResults: readonly CommandResult[];
   readonly events: readonly OpeningEvent[];
 }

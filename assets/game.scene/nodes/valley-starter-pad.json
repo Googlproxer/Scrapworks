@@ -1,0 +1,33 @@
+{
+  "name": "Starting Valley Works",
+  "id": "valley-starter-pad",
+  "uniqueId": 900001014,
+  "type": "TransformNode",
+  "position": [
+    -200,
+    600,
+    0
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "valley-starter-pad",
+      "kind": "TerrainPad",
+      "radiusCm": [
+        2600,
+        2100
+      ]
+    }
+  }
+}
