@@ -13,6 +13,25 @@ export function available(inventory: InventoryData, item: string): number {
   return quantity(inventory, item);
 }
 
+export function planSlotWithdrawal(
+  inventory: InventoryData,
+  sourceSlot: number,
+  { item, quantity }: ItemStack,
+): (ItemStack | null)[] | null {
+  const source = inventory.slots[sourceSlot];
+  if (
+    source?.item !== item ||
+    !Number.isSafeInteger(quantity) ||
+    quantity <= 0 ||
+    source.quantity < quantity
+  )
+    return null;
+  const slots = [...inventory.slots];
+  const remaining = source.quantity - quantity;
+  slots[sourceSlot] = remaining ? { item, quantity: remaining } : null;
+  return slots;
+}
+
 function totals(items: readonly ItemStack[]): Map<string, number> {
   const result = new Map<string, number>();
   for (const item of items) {

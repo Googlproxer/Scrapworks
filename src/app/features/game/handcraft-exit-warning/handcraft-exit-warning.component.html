@@ -1,0 +1,23 @@
+<section
+  class="sw-shell"
+  role="alertdialog"
+  aria-modal="true"
+  aria-labelledby="exit-title"
+  aria-describedby="exit-description"
+  cdkTrapFocus
+  [cdkTrapFocusAutoCapture]="true"
+>
+  <div class="warning-content sw-scroll-region">
+    <h2 class="sw-title" id="exit-title">Cancel unfinished handcrafting?</h2>
+    <p id="exit-description">
+      Completed items remain. The unfinished unit’s original ingredients return to your bag; its
+      partial work is discarded.
+    </p>
+    <div class="sw-dialog-actions">
+      <button type="button" #stayButton cdkFocusInitial (click)="runtime.resolveWorkExit(false)">
+        Stay and continue
+      </button>
+      <button type="button" (click)="runtime.resolveWorkExit(true)">Cancel and leave</button>
+    </div>
+  </div>
+</section>

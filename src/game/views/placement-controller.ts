@@ -17,7 +17,9 @@ import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import type { SelectionController } from './selection-controller';
 import type { WorldFrame } from './world-frame';
 import { isMachineKind } from '@content/factory';
+import { pipePlacement } from '@content/environment';
 import { conveyorPlacement, isTransportKind } from '@content/transport';
+import type { ConveyorTurn } from '@contracts/transport';
 import { machineGeometry } from './machine-geometry';
 import type { GridCell } from '@contracts/world';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -29,6 +31,7 @@ export class PlacementController extends PresentationBehavior {
   private building = false;
   private rotation: QuarterTurn = 0;
   private preview?: Mesh;
+  private previewPipeTurn: ConveyorTurn = 'straight';
   private readonly material?: StandardMaterial;
   private key = '';
   private geometryKey = 'legacy';
@@ -112,6 +115,7 @@ export class PlacementController extends PresentationBehavior {
     }
     if (geometryKey !== this.geometryKey) {
       this.preview.dispose();
+      this.previewPipeTurn = 'straight';
       this.preview =
         isMachineKind(geometryKey) || isTransportKind(geometryKey)
           ? machineGeometry(this.scene, geometryKey, 'placement-preview', this.material!, false)
@@ -248,6 +252,34 @@ export class PlacementController extends PresentationBehavior {
       } else this.wire?.setEnabled(false);
       return;
     }
+    const pipe =
+      this.geometryKey === 'pipe'
+        ? pipePlacement(
+            {
+              id: 'placement-preview',
+              buildingId: 'pipe',
+              cell,
+              rotation,
+              position: centre,
+              footprint: { width: 1, depth: 1 },
+            },
+            (neighbour) => this.selection.buildingAt(neighbour),
+          )
+        : undefined;
+    if (pipe && pipe.turn !== this.previewPipeTurn) {
+      this.preview.dispose();
+      this.preview = machineGeometry(
+        this.scene,
+        'pipe',
+        'placement-preview',
+        this.material,
+        false,
+        pipe.turn,
+      );
+      this.preview.name = 'placement-preview';
+      this.preview.setEnabled(enabled);
+      this.previewPipeTurn = pipe.turn;
+    }
     this.preview.position.set(centre.x * 100, centre.y * 100, centre.z * 100);
     const belt =
       this.geometryKey === 'conveyor'
@@ -264,7 +296,7 @@ export class PlacementController extends PresentationBehavior {
       const outlet = this.scene.getMeshByName('placement-preview:output-port-front');
       if (outlet) positionConveyorExit(outlet, belt.turn);
     }
-    this.preview.rotation.y = ((belt?.rotation ?? rotation) * Math.PI) / 2;
+    this.preview.rotation.y = ((belt?.rotation ?? pipe?.rotation ?? rotation) * Math.PI) / 2;
     this.material.diffuseColor = valid ? new Color3(0.1, 0.8, 0.45) : new Color3(0.95, 0.16, 0.13);
   }
 

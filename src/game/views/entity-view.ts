@@ -59,7 +59,14 @@ export class EntityView {
     }
     this.mesh =
       building && (kind === 'test-building' || isMachineKind(kind) || isTransportKind(kind))
-        ? machineGeometry(scene, kind, item.id, this.material!)
+        ? machineGeometry(
+            scene,
+            kind,
+            item.id,
+            this.material!,
+            true,
+            (item as BuildingView).pipeTurn,
+          )
         : building
           ? MeshBuilder.CreateBox(
               `entity:${item.id}`,
@@ -110,6 +117,11 @@ export class EntityView {
         }
       }
     });
+  }
+
+  public matchesBuilding(building: BuildingView): boolean {
+    const previous = this.item as BuildingView;
+    return previous.buildingId === building.buildingId && previous.pipeTurn === building.pipeTurn;
   }
 
   public sync(item: WorldEntityDefinition & { quantity?: number }): void {

@@ -7,7 +7,6 @@ import type { OpeningRecipe } from '../../src/content/opening.ts';
 import type { ContentDefinition } from '../../src/contracts/simulation.ts';
 import type { BuildingView, QuarterTurn } from '../../src/contracts/world.ts';
 import type { PlaceableKind } from '../../src/contracts/factory.ts';
-import type { MaterialPort } from '../../src/contracts/transport.ts';
 import { saveThroughUi, readManualSave } from './manual-save.ts';
 
 interface Ports {
@@ -187,7 +186,8 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     );
     if (existing) {
       assert.equal(existing.buildingId, kind);
-      assert.equal(existing.rotation, rotation);
+      const turn = existing.pipeTurn === 'left' ? -1 : existing.pipeTurn === 'right' ? 1 : 0;
+      assert.equal((existing.rotation + turn + 4) % 4, rotation);
       return existing;
     }
     await p.place(kind, column, row, rotation);
@@ -206,17 +206,22 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     greenA = await place('greenhouse', 15, 14),
     greenB = await place('greenhouse', 22, 16),
     greenC = await place('greenhouse', 17, 19);
-  const addPipe = async (column: number, row: number, branch = false) => {
+  const addPipe = async (
+    column: number,
+    row: number,
+    rotation: QuarterTurn = 0,
+    branch = false,
+  ) => {
     const kind = branch ? 'pipe-junction' : 'pipe';
     if (!(await buildings()).some((b) => b.cell.column === column && b.cell.row === row))
       await ensure(kind, 1);
-    return place(kind, column, row);
+    return place(kind, column, row, rotation);
   };
-  const outflow = await addPipe(20, 15),
-    split = await addPipe(21, 15, true),
+  const outflow = await addPipe(20, 15, 1),
     north = await addPipe(21, 16),
-    takeoff = await addPipe(21, 17, true),
-    tankNorth = await addPipe(19, 18),
+    split = await addPipe(21, 15, 0, true),
+    takeoff = await addPipe(21, 17, 0, true),
+    tankNorth = await addPipe(19, 18, 3),
     tankWest = await addPipe(18, 18);
   const oldWind = (await buildings()).find(
     (b) => b.buildingId === 'wind-turbine' && b.id !== windA.id && b.id !== windB.id,
@@ -238,43 +243,32 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   for (const b of [windA, windB, pump, treatment, greenA, greenB, greenC]) {
     await power(battery, b);
   }
-  const fluid = async (
-    a: BuildingView,
-    output: MaterialPort,
-    b: BuildingView,
-    input: MaterialPort,
-  ) => {
-    if (
-      (await read()).factory!.environment!.connections.some(
-        (e) => e.from === a.id && e.to === b.id && e.output === output && e.input === input,
-      )
-    )
-      return;
-    await approach(a.cell, b.cell);
-    await select(a);
-    await page.getByLabel('Source port', { exact: true }).selectOption(output);
-    await page.getByLabel('Destination', { exact: true }).selectOption(b.id);
-    await page.getByLabel('Destination port', { exact: true }).selectOption(input);
-    const count = (await read()).factory!.environment!.connections.length;
-    await page.getByRole('button', { name: 'Connect water', exact: true }).click();
-    await until(
-      (v) => v.factory!.environment!.connections.length === count + 1,
-      'fluid link committed',
+  const fluid = (a: BuildingView, b: BuildingView) =>
+    until(
+      (v) =>
+        v.factory!.environment!.connections.some(
+          (e) =>
+            (e.from === a.id && e.to === b.id) ||
+            (e.bidirectional && e.from === b.id && e.to === a.id),
+        ),
+      `automatic water connection ${a.buildingId} to ${b.buildingId}`,
     );
-  };
-  await fluid(pump, 'back', treatment, 'right');
-  await fluid(treatment, 'front', junction, 'back');
-  await fluid(junction, 'left', greenA, 'right');
-  await fluid(junction, 'front', tank, 'back');
-  await fluid(junction, 'right', outflow, 'left');
-  await fluid(outflow, 'right', split, 'left');
-  await fluid(split, 'right', outfall, 'back');
-  await fluid(tank, 'right', north, 'left');
-  await fluid(north, 'front', takeoff, 'back');
-  await fluid(takeoff, 'right', greenB, 'left');
-  await fluid(tank, 'front', tankNorth, 'back');
-  await fluid(tankNorth, 'left', tankWest, 'right');
-  await fluid(tankWest, 'front', greenC, 'back');
+  for (const [a, b] of [
+    [pump, treatment],
+    [treatment, junction],
+    [junction, greenA],
+    [junction, tank],
+    [junction, outflow],
+    [outflow, split],
+    [split, outfall],
+    [tank, north],
+    [north, takeoff],
+    [takeoff, greenB],
+    [tank, tankNorth],
+    [tankNorth, tankWest],
+    [tankWest, greenC],
+  ])
+    await fluid(a, b);
   await approach(junction.cell);
   await select(junction);
   await page.getByRole('button', { name: 'east', exact: true }).click();
@@ -308,15 +302,15 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   await ensure('power-connection', 4);
   const coal = await place('coal-generator', 22, 19),
     scrubber = await place('air-scrubber', 26, 17);
-  const coalLines = [await addPipe(21, 18), await addPipe(21, 19), await addPipe(21, 20)];
+  const coalLines = [await addPipe(21, 18), await addPipe(21, 19), await addPipe(21, 20, 1)];
   await power(battery, coal);
   await power(battery, scrubber);
   let supply = takeoff;
   for (const pipe of coalLines) {
-    await fluid(supply, 'front', pipe, 'back');
+    await fluid(supply, pipe);
     supply = pipe;
   }
-  await fluid(supply, 'right', coal, 'left');
+  await fluid(supply, coal);
   await p.approachCell(27, 27);
   await p.walk(17.2, 17);
   await page.keyboard.press('KeyG');

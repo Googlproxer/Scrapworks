@@ -15,7 +15,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { timer, Subscription } from 'rxjs';
 import { FIELD_MANUAL, guideStep } from './opening-guide';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { HandcraftExitWarningComponent } from '../handcraft-exit-warning/handcraft-exit-warning.component';
 
 import { GameRuntimeService } from '../game-runtime.service';
 import { InventoryPanelComponent } from './inventory-panel/inventory-panel.component';
@@ -43,7 +43,7 @@ import { HelpHint } from '@app/shared/help-hint/help-hint';
     ResearchPanelComponent,
     FactoryPanelComponent,
     MaterialPlanComponent,
-    CdkTrapFocus,
+    HandcraftExitWarningComponent,
     PlaceableToolbarComponent,
     NgTemplateOutlet,
     HelpHint,
@@ -196,10 +196,10 @@ export class FieldKitComponent {
       });
     });
     afterRenderEffect(() => {
-      if (this.runtime.workExitWarning())
-        this.element.nativeElement.querySelector<HTMLButtonElement>('[data-stay]')?.focus();
-      else if (
+      if (
         this.runtime.fieldKitOpen() &&
+        !this.runtime.workExitWarning() &&
+        !this.runtime.machineInspectionId?.() &&
         !this.targeting &&
         (this.runtime.canFocusCrafting?.() ?? true)
       )

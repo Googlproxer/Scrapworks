@@ -11,14 +11,17 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { form, FormField } from '@angular/forms/signals';
 import { canFabricate } from '@content/first-factory';
-import { FACTORY_SETTINGS, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
+import { FACTORY_SETTINGS, MACHINES, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
+import { hasPowerTerminal } from '@content/machinery-spatial';
 import { machineMaterials } from '@content/machine-materials';
 import type { FactoryCommand } from '@contracts/factory';
 import type { ItemStack } from '@contracts/simulation';
 import { OpeningPanel } from '../field-kit/opening-panel';
 import { TransportPanelComponent } from '../field-kit/transport-panel/transport-panel.component';
 import { UtilityInspectionComponent } from './utility-inspection/utility-inspection.component';
-import { InventorySlotsComponent } from '../inventory-slots/inventory-slots.component';
+import { inventorySpace } from '../inventory-slots/inventory-slot-capacity';
+import { MachineBufferTransferComponent } from './machine-buffer-transfer/machine-buffer-transfer.component';
+import { HandcraftExitWarningComponent } from '../handcraft-exit-warning/handcraft-exit-warning.component';
 import { MACHINE_ADVICE, MACHINE_STATUS, machineAdvice } from '../field-kit/machine-advice';
 import { QuantityControl } from '@app/shared/quantity-control/quantity-control';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
@@ -28,14 +31,15 @@ import { RecipeBrowser } from '../field-kit/recipe-browser/recipe-browser';
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 
 @Component({
-  host: { class: 'sw-shell sw-dialog' },
+  host: { class: 'sw-shell sw-dialog', '[class.with-item-buffers]': 'hasBuffers()' },
   imports: [
     ItemSprite,
     FormField,
     NgTemplateOutlet,
     TransportPanelComponent,
     UtilityInspectionComponent,
-    InventorySlotsComponent,
+    MachineBufferTransferComponent,
+    HandcraftExitWarningComponent,
     QuantityControl,
     HelpHint,
     RecipePreview,
@@ -69,7 +73,6 @@ export class MachineInspectionComponent extends OpeningPanel {
   public readonly count = signal(1);
   public readonly requestLimit = Number.MAX_SAFE_INTEGER;
   public readonly quantityValid = signal(true);
-  public readonly maxFor = signal('load');
   public readonly world = this.runtime.world;
   public readonly selected = computed(() => {
     const detail = this.runtime.inspection();
@@ -78,15 +81,25 @@ export class MachineInspectionComponent extends OpeningPanel {
       : null;
   });
   public readonly selectedId = this.runtime.machineInspectionId;
+  public readonly warningOpen = computed(() => this.runtime.workExitWarning?.() ?? false);
 
   public close(): void {
     this.runtime.closeMachineInspection();
   }
 
   public readonly bagMaterials = computed(() => this.buffer(this.opening()?.bag.slots ?? []));
-  public readonly hasOutput = computed(
-    () => this.selected()?.machine?.output.slots.some((slot) => slot !== null) ?? false,
-  );
+  public readonly hasBuffers = computed(() => {
+    const machine = this.selected()?.machine;
+    return !!(machine?.input.slots.length || machine?.output.slots.length);
+  });
+  public readonly showsPowerDemand = computed(() => {
+    const kind = this.machineKind();
+    return isMachineKind(kind) && MACHINES[kind].watts > 0;
+  });
+  public readonly showsWiring = computed(() => {
+    const kind = this.machineKind();
+    return !!kind && hasPowerTerminal(kind);
+  });
   public readonly loadMaterials = computed(() => {
     const stock = new Map(this.bagMaterials().map((entry) => [entry.item, entry.quantity]));
     return this.acceptedMaterials().input.map((item) => ({ item, quantity: stock.get(item) ?? 0 }));
@@ -101,8 +114,12 @@ export class MachineInspectionComponent extends OpeningPanel {
       this.count() <= this.transferMaximum('input', 'load', this.model().item)
     );
   });
+  public readonly canLoadMaterials = computed(
+    () => !!this.selected()?.machine?.input.slots.length && this.loadMaterials().length > 0,
+  );
   public readonly selectedMaximum = computed(() => {
     const target = this.maxFor();
+    if (!target) return 0;
     if (target === 'load') return this.transferMaximum('input', 'load', this.model().item);
     const [buffer, item] = target.split(':');
     return this.transferMaximum(buffer === 'input' ? 'input' : 'output', 'unload', item ?? '');
@@ -238,6 +255,27 @@ export class MachineInspectionComponent extends OpeningPanel {
       ]),
     };
   });
+  public readonly transferTargets = computed(() => {
+    const machine = this.selected()?.machine;
+    const targets = this.canLoadMaterials()
+      ? [{ value: 'load', label: `Load ${this.name(this.model().item)}` }]
+      : [];
+    for (const buffer of ['input', 'output'] as const) {
+      if (!machine?.[buffer].slots.length) continue;
+      for (const item of this.bufferItems()[buffer]) {
+        targets.push({
+          value: `${buffer}:${item}`,
+          label: `Collect ${this.name(item)} from ${buffer}`,
+        });
+      }
+    }
+    return targets;
+  });
+  public readonly maxFor = linkedSignal<readonly { value: string; label: string }[], string>({
+    source: this.transferTargets,
+    computation: (targets, previous) =>
+      targets.find((target) => target.value === previous?.value)?.value ?? targets[0]?.value ?? '',
+  });
   public readonly eligibleRecipes = computed(() => {
     const kind = this.selected()?.building?.buildingId;
     const tier =
@@ -288,16 +326,7 @@ export class MachineInspectionComponent extends OpeningPanel {
       return 0;
     const source = direction === 'load' ? bag : machine[buffer].slots;
     const destination = direction === 'load' ? machine[buffer].slots : bag;
-    const space = destination.reduce(
-      (sum, stack) =>
-        sum +
-        (stack === null
-          ? definition.stackLimit
-          : stack.item === item
-            ? definition.stackLimit - stack.quantity
-            : 0),
-      0,
-    );
+    const space = inventorySpace(destination, item, definition.stackLimit);
     return Math.min(this.stock(source, item), space);
   }
 

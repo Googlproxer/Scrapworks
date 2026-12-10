@@ -278,6 +278,45 @@ describe('WorldScene with the exported character and authored scene', () => {
     expect(place).toHaveBeenCalledTimes(1);
   });
 
+  it('previews the same pipe corner requested by the placement command', () => {
+    const cell = { column: 12, row: 11 };
+    const feeder = { column: 12, row: 10 };
+    const footprint = { width: 1, depth: 1 };
+    vi.spyOn(bridge, 'frame').mockReturnValue(
+      view({
+        inventory: { pipe: 1 },
+        buildings: [
+          {
+            id: 'feeder',
+            buildingId: 'pipe',
+            cell: feeder,
+            rotation: 0,
+            pipeTurn: 'straight',
+            footprint,
+            position: cellCenter(constructionGrid(definition.grid), feeder),
+          },
+        ],
+      }),
+    );
+    const pick = world.selection.pick.bind(world.selection);
+    vi.spyOn(world.selection, 'pick').mockImplementation((x, y) => {
+      pick(x, y);
+      world.selection.cell = cell;
+    });
+    placement.current = () => ({ key: 'pipe', footprint });
+    const place = vi.spyOn(placement, 'place').mockImplementation(() => undefined);
+    const pressed = { kind: 'button', held: true, pressed: true, released: false } as const;
+    render(frame({}), 0);
+    render(frame({ build: pressed, rotatePlacement: pressed, confirm: pressed }), 0);
+    const preview = scene.getMeshByName('placement-preview')!;
+    expect(preview.rotation.y).toBe(0);
+    expect(scene.getMeshByName('placement-preview:water-both-back')).toBeTruthy();
+    expect(scene.getMeshByName('placement-preview:water-both-right')).toBeTruthy();
+    expect(scene.getMeshByName('placement-preview:water-both-front')).toBeNull();
+    expect(scene.getMeshByName('feeder:water-both-front')).toBeTruthy();
+    expect(place).toHaveBeenCalledWith(cell, 1);
+  });
+
   function connectionFixture() {
     const buildings = [
       {

@@ -48,6 +48,35 @@
   outline: 2px solid var(--sw-highlight);
   outline-offset: -2px;
 }
+.transfer-source {
+  grid-template-columns: repeat(var(--sw-transfer-columns, 4), minmax(0, 1fr));
+}
+.bag.transfer-source li {
+  block-size: var(--sw-transfer-slot-size, 64px);
+}
+.transfer-source .slot-number {
+  z-index: 1;
+  pointer-events: none;
+}
+.transfer-stack {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  cursor: grab;
+  user-select: none;
+  --sw-item-sprite-size: min(80%, 36px);
+}
+.transfer-stack app-item-sprite {
+  pointer-events: none;
+}
+.transfer-stack[aria-pressed='true'] {
+  outline: 2px solid var(--sw-highlight);
+  outline-offset: -2px;
+}
 .item-info {
   min-block-size: 2.5em;
   margin-block: 2px;

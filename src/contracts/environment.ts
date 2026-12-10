@@ -55,6 +55,7 @@ export interface FluidConnection {
   output: MaterialPort;
   to: string;
   input: MaterialPort;
+  bidirectional?: true;
 }
 
 export interface WeatherState {
@@ -71,6 +72,7 @@ export interface EnvironmentResources {
   sources: WaterSource[];
   weather: WeatherState;
   connections: FluidConnection[];
+  automaticConnections?: true;
   nextUpdate: number;
   completed: boolean;
   completedTick: number | null;
@@ -96,7 +98,8 @@ export interface EnvironmentSummary {
   readonly restorationRate: number;
 }
 
-export type FluidCommand =
-  | { type: 'fluid-connect'; from: string; output: MaterialPort; to: string; input: MaterialPort }
-  | { type: 'fluid-disconnect'; connection: string }
-  | { type: 'fluid-overflow'; target: string; direction: CardinalDirection | null };
+export interface FluidCommand {
+  type: 'fluid-overflow';
+  target: string;
+  direction: CardinalDirection | null;
+}

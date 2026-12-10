@@ -717,6 +717,56 @@ test('manual transfers validate compatibility, capacity, reach and active handcr
   assert.deepEqual(f.machines[0], before);
 });
 
+test('stack transfers debit the chosen slot and leave both inventories intact on rejection', () => {
+  const f = fixture(['recycler']);
+  const bag = f.player.inventory!;
+  const machine = f.machines[0].machine!;
+  const target = f.machines[0].id;
+  bag.slots[0] = { item: 'scrap', quantity: 20 };
+  bag.slots[1] = { item: 'scrap', quantity: 14 };
+  machine.input.slots[0] = { item: 'scrap', quantity: 96 };
+  machine.input.slots[1] = { item: 'scrap', quantity: 100 };
+  const load = {
+    type: 'factory-transfer',
+    target,
+    buffer: 'input',
+    direction: 'load',
+    item: 'scrap',
+    quantity: 4,
+    sourceSlot: 1,
+  } as const;
+
+  assert(validWorldCommand(load));
+  assert(!validWorldCommand({ ...load, sourceSlot: -1 }));
+  assert(!validWorldCommand({ ...load, sourceSlot: 0.5 }));
+  const before = structuredClone({ bag, machine });
+  assert.equal(f.factory.command({ ...load, quantity: 5 }).reason, 'capacity');
+  assert.equal(f.factory.command({ ...load, sourceSlot: 100 }).reason, 'missing-input');
+  assert.equal(f.factory.command({ ...load, buffer: 'output' }).reason, 'invalid-request');
+  assert.deepEqual({ bag, machine }, before);
+
+  assert(f.factory.command(load).accepted);
+  assert.deepEqual(
+    bag.slots.slice(0, 2).map((slot) => slot?.quantity),
+    [20, 10],
+  );
+  assert.equal(machine.input.slots[0]?.quantity, 100);
+  assert(f.factory.command({ ...load, direction: 'unload' }).accepted);
+  assert.deepEqual(
+    machine.input.slots.map((slot) => slot?.quantity),
+    [100, 96],
+  );
+
+  machine.output.slots[0] = { item: 'plate', quantity: 10 };
+  machine.output.slots[1] = { item: 'plate', quantity: 2 };
+  const unload = { ...load, direction: 'unload', buffer: 'output', item: 'plate' } as const;
+  assert.equal(f.factory.command(unload).reason, 'missing-input');
+  assert(f.factory.command({ ...unload, quantity: 2 }).accepted);
+  assert.equal(machine.output.slots[1], null);
+  assert.equal(machine.output.slots[0]?.quantity, 10);
+  assert.equal(quantity(bag, 'plate'), 2);
+});
+
 test('whole dismantling rejects full bags without cancelling work or wires, then recovers value once', () => {
   const f = fixture(['wind-turbine', 'recycler']);
   f.connect();

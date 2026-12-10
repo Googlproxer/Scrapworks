@@ -1,7 +1,7 @@
 import { saveFixture } from '../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
-import type { WorldDefinition, WorldCommand } from '../contracts/world';
+import type { WorldDefinition, WorldCommand, QuarterTurn } from '../contracts/world';
 import type { WorldResources } from '../contracts/simulation';
 import type { MachineKind } from '../contracts/factory';
 import {
@@ -21,6 +21,7 @@ import { restoreCells } from './restoration';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
 import { decodeSave } from '../persistence/save-codec';
+import { makeBuilding } from './construction';
 
 const still = { x: 0, z: 0, sprint: false };
 const owned: Simulation[] = [];
@@ -123,7 +124,7 @@ function definition(): WorldDefinition {
   };
 }
 
-test('paid connected pipes remain walkable and retain valid topology through native save restoration', () => {
+function researchedWaterSnapshot() {
   const initial = own(new Simulation(definition(), { contentVersion: OPENING_CONTENT.version })),
     snapshot = initial.capture();
   for (const t of OPENING_TECHNOLOGIES) {
@@ -134,35 +135,111 @@ test('paid connected pipes remain walkable and retain valid topology through nat
     };
     for (const s of t.eligibility) snapshot.resources.productionTotals[s.item] = 1000;
   }
+  return snapshot;
+}
+
+test('pipe placement turns toward a feeding neighbour and leaves closed sides closed through native restoration', () => {
+  const snapshot = researchedWaterSnapshot();
   snapshot.entities.find((e) => e.kind === 'player')!.inventory!.slots[0] = {
     item: 'pipe',
-    quantity: 2,
+    quantity: 4,
   };
   const sim = own(new Simulation(snapshot.definition, { snapshot }));
   assert(
     sim
       .step(still, [
         { type: 'factory-place', equipment: 'pipe', cell: { column: 2, row: 0 }, rotation: 0 },
-        { type: 'factory-place', equipment: 'pipe', cell: { column: 2, row: 1 }, rotation: 0 },
+        { type: 'factory-place', equipment: 'pipe', cell: { column: 2, row: 1 }, rotation: 1 },
+        { type: 'factory-place', equipment: 'pipe', cell: { column: 3, row: 1 }, rotation: 1 },
+        { type: 'factory-place', equipment: 'pipe', cell: { column: 3, row: 2 }, rotation: 2 },
       ])
       .commandResults.every((r) => r.accepted),
   );
   const a = sim.view.buildings.find((b) => b.cell.row === 0)!,
-    b = sim.view.buildings.find((b) => b.cell.row === 1)!;
+    b = sim.view.buildings.find((b) => b.cell.row === 1 && b.cell.column === 2)!,
+    c = sim.view.buildings.find((b) => b.cell.row === 1 && b.cell.column === 3)!;
   assert.equal(sim.view.inventory['pipe'] ?? 0, 0);
-  const link = sim.step(still, [
-    { type: 'fluid-connect', from: a.id, output: 'front', to: b.id, input: 'back' },
-  ]).commandResults[0];
-  assert(
-    link.accepted,
-    JSON.stringify({ link, a: a.cell, b: b.cell, player: sim.view.player.position }),
+  assert.deepEqual([a.rotation, a.pipeTurn, b.rotation, b.pipeTurn], [0, 'straight', 0, 'right']);
+  assert.deepEqual(
+    sim.view.factory!.environment!.connections.map((link) => [
+      link.from,
+      link.output,
+      link.to,
+      link.input,
+      link.bidirectional,
+    ]),
+    [
+      [a.id, 'front', b.id, 'back', true],
+      [b.id, 'right', c.id, 'back', true],
+    ],
   );
   for (let n = 0; n < 90; n++) sim.step({ x: 1, z: 0, sprint: false });
   assert(sim.view.player.position.x > 7, 'The native player passes through the pipe cell');
   const saved = preparePlayerSave(sim.capture()),
     restored = own(new Simulation(saved.definition, { snapshot: saved }));
-  assert.equal(saved.resources.environment!.connections.length, 1);
+  assert.equal(saved.resources.environment!.connections.length, 2);
   assert.deepEqual(restored.capture(), saved);
+});
+
+test('legacy branching pipes load as junctions and old elbow routes keep their world sides and water', () => {
+  const legacy = researchedWaterSnapshot();
+
+  const add = (id: string, column: number, row: number, rotation: QuarterTurn = 0) => {
+    const building = makeBuilding(legacy.definition, id, 'pipe', { column, row }, rotation);
+    const record = {
+      id,
+      kind: 'building' as const,
+      building,
+      transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+      machine: newMachine('pipe', id, null),
+    };
+    legacy.entities.push(record);
+    return record;
+  };
+
+  const branch = add('branch', 3, 2);
+  const elbow = add('elbow', 4, 2);
+  add('west', 2, 2, 1);
+  add('north', 3, 3);
+  add('south', 3, 1);
+  add('end', 4, 3);
+  const state = legacy.resources.environment!;
+  delete state.automaticConnections;
+  state.connections = [
+    { id: 'legacy-west', from: 'west', output: 'front', to: 'branch', input: 'left' },
+    { id: 'legacy-north', from: 'branch', output: 'front', to: 'north', input: 'back' },
+    { id: 'legacy-south', from: 'south', output: 'front', to: 'branch', input: 'back' },
+    { id: 'legacy-east', from: 'branch', output: 'right', to: 'elbow', input: 'left' },
+    { id: 'legacy-end', from: 'elbow', output: 'front', to: 'end', input: 'back' },
+  ];
+  for (const pipe of [branch, elbow]) {
+    const [source] = state.sources;
+    pipe.machine.utility!.water = [{ source: source.id, volume: 3, quality: 70 }];
+    source.extracted += 3;
+    source.volume -= 3;
+  }
+  const migrated = own(
+    new Simulation(legacy.definition, { snapshot: preparePlayerSave(legacy) }),
+  ).capture();
+
+  const restored = (id: string) => migrated.entities.find((e) => e.id === id)!;
+
+  assert.equal(restored('branch').building!.buildingId, 'pipe-junction');
+  assert.equal(restored('elbow').building!.buildingId, 'pipe');
+  assert.equal(restored('elbow').building!.pipeTurn, 'left');
+  assert.deepEqual(restored('branch').machine!.utility!.water, branch.machine.utility!.water);
+  assert.deepEqual(restored('elbow').machine!.utility!.water, elbow.machine.utility!.water);
+  assert.deepEqual(migrated.resources.environment!.sources, state.sources);
+  assert.deepEqual(
+    migrated.resources.environment!.connections.map((link) => link.id).sort(),
+    state.connections.map((link) => link.id).sort(),
+  );
+  assert(migrated.resources.environment!.connections.every((link) => link.bidirectional));
+  assert.equal(branch.building.buildingId, 'pipe');
+  assert.deepEqual(
+    own(new Simulation(migrated.definition, { snapshot: preparePlayerSave(migrated) })).capture(),
+    migrated,
+  );
 });
 
 function fixture() {
@@ -562,6 +639,49 @@ test('two straight one-metre pipes retain 12 litres of storage and deliver eight
   sink.machine!.enabled = false;
   f.tick(60);
   for (const pipe of [a, b]) assert(Math.abs(waterVolume(pipe.machine!.utility!.water) - 6) < 1e-8);
+});
+
+test('automatic two-ended pipes feed a consumer from either end without changing their shape', () => {
+  const f = fixture();
+  const left = f.add('water-tank', 1, 3);
+  const pipe = f.add('pipe', 2, 3);
+  const right = f.add('water-tank', 3, 3);
+  const sinkLeft = f.add('greenhouse', 1, 4);
+  const sinkRight = f.add('greenhouse', 3, 4);
+  f.resources.environment!.connections = [
+    {
+      id: 'left-pipe',
+      from: left.id,
+      output: 'right',
+      to: pipe.id,
+      input: 'back',
+      bidirectional: true,
+    },
+    {
+      id: 'pipe-right',
+      from: pipe.id,
+      output: 'front',
+      to: right.id,
+      input: 'left',
+      bidirectional: true,
+    },
+    { id: 'left-sink', from: left.id, output: 'front', to: sinkLeft.id, input: 'back' },
+    { id: 'right-sink', from: right.id, output: 'front', to: sinkRight.id, input: 'back' },
+  ];
+
+  const volume = (entity: SimulationEntity) => waterVolume(entity.machine!.utility!.water);
+
+  sinkLeft.machine!.enabled = false;
+  f.fill(left, 4);
+  for (let i = 0; i < 30; i++) f.environment.begin(0.05);
+  assert(Math.abs(volume(sinkRight) - 4) < 1e-8);
+  assert.equal(volume(sinkLeft), 0);
+  sinkRight.machine!.enabled = false;
+  sinkLeft.machine!.enabled = true;
+  f.fill(right, 3);
+  for (let i = 0; i < 30; i++) f.environment.begin(0.05);
+  assert(Math.abs(volume(sinkLeft) - 3) < 1e-8);
+  assert(Math.abs(volume(sinkRight) - 4) < 1e-8);
 });
 
 test('seeded weather forecast, event boundaries and renewable floors continue identically after copy', () => {

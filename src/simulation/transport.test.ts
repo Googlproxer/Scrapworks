@@ -374,7 +374,7 @@ test('legacy front-lane stock can drain while new items wait for an exact filter
   assert.equal(sorter.transport!.units.length, 0);
 });
 
-test('Any lanes take unmatched stock and take overflow only after the exact lane fills', () => {
+test('Any lanes alternate for unmatched stock and overflow while skipping full lanes', () => {
   const f = fixture();
   const source = f.add('conveyor', 5, 4);
   const sorter = f.add('sorter', 5, 5);
@@ -407,11 +407,11 @@ test('Any lanes take unmatched stock and take overflow only after the exact lane
   sorter.transport!.units.push(...packed('plate', 1, 4));
   source.transport!.units = packed('plate', 0, 1);
   f.tick(10);
-  assert.deepEqual(sorter.transport!.units.at(-1), { item: 'plate', progress: 0, lane: 0 });
+  assert.deepEqual(sorter.transport!.units.at(-1), { item: 'plate', progress: 0, lane: 2 });
   assert.equal(sorter.transport!.units.filter((unit) => unit.lane === 1).length, 4);
 
   left.transport!.units = packed('scrap', 0, 2);
-  sorter.transport!.units.unshift(...packed('scrap', 0, 3));
+  sorter.transport!.units.unshift(...packed('scrap', 0, 4));
   source.transport!.units = packed('plate', 0, 1);
   f.tick(10);
   assert.deepEqual(sorter.transport!.units.at(-1), { item: 'plate', progress: 0, lane: 2 });
@@ -432,6 +432,46 @@ test('Any lanes take unmatched stock and take overflow only after the exact lane
     ['wire'],
   );
   assert.deepEqual(sorter.transport!.units.at(-1), { item: 'plate', progress: 5, lane: 1 });
+});
+
+test('three Any outputs split a mixed stream in left, right, front order', () => {
+  const f = fixture();
+  const source = f.add('conveyor', 5, 4);
+  const sorter = f.add('sorter', 5, 5);
+  const left = f.add('conveyor', 4, 5, 3);
+  const right = f.add('conveyor', 6, 5, 1);
+  const front = f.add('conveyor', 5, 6);
+  f.expectLink(source, sorter);
+  f.expectLink(sorter, left, 'left');
+  f.expectLink(sorter, right, 'right');
+  f.expectLink(sorter, front);
+  assert(
+    f.transport.command({
+      type: 'transport-configure',
+      target: sorter.id,
+      turn: 'straight',
+      filters: [ANY_TRANSPORT_FILTER, ANY_TRANSPORT_FILTER, ANY_TRANSPORT_FILTER],
+    }).accepted,
+  );
+
+  for (const item of ['scrap', 'wire', 'plate', 'plate', 'scrap', 'wire']) {
+    source.transport!.units.push({ item, progress: 5, lane: 0 });
+    f.tick(10);
+  }
+
+  assert.equal(sorter.transport!.units.length, 0);
+  assert.deepEqual(
+    left.transport!.units.map((unit) => unit.item),
+    ['scrap', 'plate'],
+  );
+  assert.deepEqual(
+    right.transport!.units.map((unit) => unit.item),
+    ['wire', 'scrap'],
+  );
+  assert.deepEqual(
+    front.transport!.units.map((unit) => unit.item),
+    ['plate', 'wire'],
+  );
 });
 
 test('two independent material connections can feed the same machinery face', () => {
@@ -952,8 +992,9 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
 
     const overflow = structuredClone(capture);
     const overflowSorter = overflow.entities.find((e) => e.id === segments[1].id)!.transport!;
-    overflowSorter.filters = ['plate', 'wire', ANY_TRANSPORT_FILTER];
+    overflowSorter.filters = [ANY_TRANSPORT_FILTER, 'wire', ANY_TRANSPORT_FILTER];
     overflowSorter.units.push({ item: 'plate', progress: 2, lane: 2 });
+    overflowSorter.lastAnyLane = 2;
     const restoredOverflow = new Simulation(f.definition, {
       snapshot: preparePlayerSave(durable(overflow)),
     });
@@ -1011,6 +1052,12 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
           'plate',
           'plate',
         ];
+      },
+      (s: SimulationSnapshot) => {
+        s.entities.find((e) => e.building?.buildingId === 'sorter')!.transport!.lastAnyLane = 3;
+      },
+      (s: SimulationSnapshot) => {
+        s.entities.find((e) => e.building?.buildingId === 'conveyor')!.transport!.lastAnyLane = 0;
       },
       (s: SimulationSnapshot) => {
         s.resources.factory!.transport!.cursors.noSuchTarget = 'missing';

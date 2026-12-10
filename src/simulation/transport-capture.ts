@@ -4,6 +4,7 @@ import {
   isTransportKind,
   MATERIAL_PORTS,
   matchesTransportFilter,
+  SORTER_OUTPUTS,
   TRANSPORT_SETTINGS,
   transportCapacity,
   transportTravelTicks,
@@ -56,7 +57,7 @@ export function assertTransportSnapshot(
         sameData(e.transform?.position, b.position),
       'Invalid transport geometry',
     );
-    record(t, ['turn', 'filters', 'units', 'status']);
+    record(t, ['turn', 'filters', 'units', 'status', 'lastAnyLane']);
     check(
       isConveyorTurn(t.turn) && (b.buildingId !== 'sorter' || t.turn === 'straight'),
       'Invalid conveyor direction',
@@ -69,6 +70,11 @@ export function assertTransportSnapshot(
       'Invalid sorter filters',
     );
     check(b.buildingId !== 'conveyor' || t.filters.every((f) => f === null), 'Filters on conveyor');
+    check(
+      t.lastAnyLane === undefined ||
+        (b.buildingId === 'sorter' && integer(t.lastAnyLane, SORTER_OUTPUTS.length - 1)),
+      'Invalid sorter Any lane cursor',
+    );
     check(
       ['idle', 'moving', 'blocked', 'disconnected', 'incompatible'].includes(t.status),
       'Invalid transport status',

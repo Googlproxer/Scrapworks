@@ -45,6 +45,7 @@ export class UiService {
     );
     effect(() => {
       const id = this.gameRuntimeService.machineInspectionId?.();
+      const warning = this.gameRuntimeService.workExitWarning?.() ?? false;
       untracked(() => {
         if (id && !this.machineDialog) {
           this.machineDialog = this.openDialog(
@@ -58,6 +59,7 @@ export class UiService {
             'live',
           );
         } else if (!id) this.machineDialog?.close();
+        if (this.machineDialog) this.machineDialog.disableClose = warning;
       });
     });
     this.gameRuntimeService.events$
@@ -125,6 +127,8 @@ export class UiService {
           this.gameRuntimeService.setInputEnabled(true);
         if (key === 'machine-inspection') {
           this.machineDialog = undefined;
+          if (this.gameRuntimeService.workExitWarning?.())
+            this.gameRuntimeService.resolveWorkExit(false);
           this.gameRuntimeService.closeMachineInspection();
           if (
             !this.openDialogs.size &&

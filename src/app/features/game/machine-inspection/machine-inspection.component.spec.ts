@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import axe from 'axe-core';
+import { EMPTY } from 'rxjs';
+import { page, userEvent } from 'vitest/browser';
 import type { WorldCommand, WorldView } from '@contracts/world';
 import type { Inspection } from '@contracts/simulation';
 import { Simulation } from '@simulation/simulation';
@@ -8,6 +11,8 @@ import { OPENING_TECHNOLOGIES } from '@content/opening';
 import { newMachine } from '@simulation/factory';
 import { MachineInspectionComponent } from './machine-inspection.component';
 import { GameRuntimeService } from '../game-runtime.service';
+import { FieldKitComponent } from '../field-kit/field-kit.component';
+import { UiService } from '../../ui/ui.service';
 import { editableView } from '../../../../testing/editable-view';
 import { RECYCLER_OUTCOMES } from '@content/factory';
 import type { FactoryJob, MachineData, MachineKind } from '@contracts/factory';
@@ -35,6 +40,14 @@ describe('Factory controls', () => {
     command: vi.fn(() => ({ status: 'queued' as const, sequence: 1, generation: 1 })),
     machineInspectionId: selected,
     closeMachineInspection: vi.fn(() => selected.set(null)),
+    errorMessage: signal(null),
+    fieldKitOpen: signal(false),
+    workExitWarning: signal(false),
+    resolveWorkExit: vi.fn<(cancel: boolean) => void>(() => runtime.workExitWarning.set(false)),
+    toolbar: () => world()?.opening?.state.toolbar,
+    setUiFocused: vi.fn(),
+    isReady: () => false,
+    events$: EMPTY,
   };
   beforeEach(() => {
     const sim = new Simulation(definition),
@@ -46,10 +59,12 @@ describe('Factory controls', () => {
     world.set(view);
     inspection.set(null);
     selected.set(null);
+    runtime.fieldKitOpen.set(false);
+    runtime.workExitWarning.set(false);
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       imports: [MachineInspectionComponent],
-      providers: [{ provide: GameRuntimeService, useValue: runtime }],
+      providers: [UiService, { provide: GameRuntimeService, useValue: runtime }],
     });
   });
 
@@ -85,9 +100,17 @@ describe('Factory controls', () => {
       const before = structuredClone(inspection());
       const fixture = TestBed.createComponent(MachineInspectionComponent);
       await fixture.whenStable();
-      const advice = (fixture.nativeElement as HTMLElement).querySelector('[data-machine-advice]')!;
+      const root = fixture.nativeElement as HTMLElement;
+      const advice = root.querySelector('[data-machine-advice]')!;
       expect(advice.textContent).toContain('generation');
       expect(advice.textContent).not.toMatch(/recipe|input count/);
+      expect(
+        root.querySelector('app-machine-buffer-transfer, #factory-item, #factory-count'),
+      ).toBeNull();
+      expect(root.querySelector('.power-readout')).toBeNull();
+      expect(root.querySelector('#factory-wiring')).not.toBeNull();
+      expect(root.textContent).toContain('Disable machine');
+      expect(root.textContent).toContain('Dismantle machine');
       expect(runtime.command).not.toHaveBeenCalled();
       expect(inspection()).toEqual(before);
     },
@@ -105,6 +128,9 @@ describe('Factory controls', () => {
     const advice = () => root.querySelector('[data-machine-advice]')!.textContent!;
 
     expect(advice()).toContain('Queue a technology');
+    expect(root.querySelector('[aria-label="Machine input slots"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="Machine output slots"]')).toBeNull();
+    expect(root.textContent).not.toContain('Collect all output');
     expect(advice()).not.toContain('Load the recipe');
 
     const view = editableView(world()!);
@@ -166,6 +192,9 @@ describe('Factory controls', () => {
     const advice = () => root.querySelector('[data-machine-advice]')!.textContent!;
 
     expect(advice()).toContain('downstream water buffers');
+    expect(root.querySelector('app-machine-buffer-transfer')).toBeNull();
+    expect(root.querySelector('[data-fluid-buffer]')).not.toBeNull();
+    expect(root.textContent).not.toMatch(/Fuel remaining|Stored energy/);
     inspectMachine('water-pump', { status: 'no-power' });
     await fixture.whenStable();
     expect(advice()).toContain('power connections');
@@ -264,6 +293,194 @@ describe('Factory controls', () => {
     expect(slotHeight).toBe(getComputedStyle(input.querySelector('li')!).height);
     expect(parseFloat(slotHeight)).toBeGreaterThanOrEqual(64);
     expect((await axe.run(root)).violations).toEqual([]);
+  });
+
+  it('uses native dragging and selection to move an exact stack in each direction', async () => {
+    const view = editableView(world()!);
+    view.opening!.bag.slots[0] = { item: 'scrap', quantity: 10 };
+    view.opening!.bag.slots[2] = { item: 'scrap', quantity: 25 };
+    world.set(view);
+    const machine = newMachine('recycler', 'advice-machine', null);
+    machine.input.slots[0] = { item: 'scrap', quantity: 95 };
+    machine.input.slots[1] = { item: 'scrap', quantity: 100 };
+    machine.output.slots[1] = { item: 'plate', quantity: 6 };
+    inspectMachine('recycler', machine);
+
+    const original = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1366, 768);
+      const fixture = TestBed.createComponent(MachineInspectionComponent);
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const bag = root.querySelector('[aria-labelledby="machine-bag-title"]')!;
+      const input = root.querySelector('[aria-labelledby="machine-input-title"]')!;
+      const output = root.querySelector('[aria-labelledby="machine-output-title"]')!;
+      const secondStack = bag.querySelector('li:nth-child(3) button')!;
+
+      await userEvent.dragAndDrop(secondStack, input, { steps: 12 });
+      expect(runtime.command).toHaveBeenLastCalledWith({
+        type: 'factory-transfer',
+        target: 'advice-machine',
+        buffer: 'input',
+        direction: 'load',
+        item: 'scrap',
+        quantity: 5,
+        sourceSlot: 2,
+      });
+      const plate = output.querySelector('button.transfer-stack')!;
+      await userEvent.hover(plate);
+      await userEvent.dragAndDrop(plate, bag.querySelector('h3')!, { steps: 12 });
+      expect(runtime.command).toHaveBeenLastCalledWith({
+        type: 'factory-transfer',
+        target: 'advice-machine',
+        buffer: 'output',
+        direction: 'unload',
+        item: 'plate',
+        quantity: 6,
+        sourceSlot: 1,
+      });
+      const inputStack = input.querySelector<HTMLButtonElement>('li:nth-child(1) button')!;
+      inputStack.focus();
+      await userEvent.keyboard('{Enter}');
+      expect(inputStack.getAttribute('aria-pressed')).toBe('true');
+      expect(bag.classList.contains('drop-ready')).toBe(true);
+      const move = page.getByRole('button', { name: 'Move to bag', exact: true });
+      await move.click();
+      expect(runtime.command).toHaveBeenLastCalledWith({
+        type: 'factory-transfer',
+        target: 'advice-machine',
+        buffer: 'input',
+        direction: 'unload',
+        item: 'scrap',
+        quantity: 95,
+        sourceSlot: 0,
+      });
+      expect(runtime.command).toHaveBeenCalledTimes(3);
+      expect((await axe.run(root)).violations).toEqual([]);
+    } finally {
+      await page.viewport(...original);
+    }
+  });
+
+  it('clears cancelled drags and ignores invalid destinations and a full bag', async () => {
+    const view = editableView(world()!);
+    view.opening!.bag.slots.fill({ item: 'scrap', quantity: 100 });
+    world.set(view);
+    const machine = newMachine('recycler', 'advice-machine', null);
+    machine.output.slots[0] = { item: 'plate', quantity: 1 };
+    inspectMachine('recycler', machine);
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const bag = root.querySelector('[aria-labelledby="machine-bag-title"]')!;
+    const input = root.querySelector('[aria-labelledby="machine-input-title"]')!;
+    const output = root.querySelector('[aria-labelledby="machine-output-title"]')!;
+    const bagStack = bag.querySelector('button')!;
+    const outputStack = output.querySelector('button')!;
+    const dataTransfer = new DataTransfer();
+
+    const dispatch = (element: Element, type: string) =>
+      element.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+
+    dispatch(bagStack, 'dragstart');
+    expect(dispatch(input, 'dragover')).toBe(false);
+    dispatch(bagStack, 'dragend');
+    expect(dispatch(input, 'dragover')).toBe(true);
+    dispatch(input, 'drop');
+    dispatch(bagStack, 'dragstart');
+    expect(dispatch(output, 'dragover')).toBe(true);
+    dispatch(output, 'drop');
+    dispatch(bagStack, 'dragend');
+    dispatch(outputStack, 'dragstart');
+    expect(dispatch(bag, 'dragover')).toBe(true);
+    dispatch(bag, 'drop');
+    expect(runtime.command).not.toHaveBeenCalled();
+  });
+
+  it('rechecks a source after the in-dialog handcraft confirmation', async () => {
+    inspectMachine('recycler');
+    let continuation: (() => void) | undefined;
+    runtime.requestWorkExit.mockImplementationOnce((action) => {
+      continuation = action;
+      runtime.workExitWarning.set(true);
+    });
+    runtime.resolveWorkExit.mockImplementationOnce((cancel) => {
+      runtime.workExitWarning.set(false);
+      if (cancel) continuation?.();
+    });
+    TestBed.inject(UiService);
+    TestBed.tick();
+    const dialog = TestBed.inject(Dialog).openDialogs[0];
+    await page.getByRole('button', { name: 'Mixed scrap, 100 in slot 1' }).click();
+    await page.getByRole('button', { name: 'Move to input' }).click();
+    const warning = page.getByRole('alertdialog');
+    await expect.element(warning.getByRole('button', { name: 'Stay and continue' })).toHaveFocus();
+    expect(dialog.disableClose).toBe(true);
+    const view = editableView(world()!);
+    view.opening!.bag.slots[0] = { item: 'wire', quantity: 2 };
+    world.set(view);
+    await warning.getByRole('button', { name: 'Cancel and leave' }).click();
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'stack or destination changed' }))
+      .toBeVisible();
+    expect(runtime.command).not.toHaveBeenCalled();
+    dialog.close();
+  });
+
+  it('matches the mounted Field Kit footprint and keeps the header and status outside the scroll region', async () => {
+    inspectMachine('recycler');
+    const original = [window.innerWidth, window.innerHeight] as const;
+    runtime.fieldKitOpen.set(true);
+    const kit = TestBed.createComponent(FieldKitComponent);
+    await kit.whenStable();
+    TestBed.inject(UiService);
+    TestBed.tick();
+    const dialog = TestBed.inject(Dialog).openDialogs[0];
+    const root = dialog.overlayRef.overlayElement.querySelector('app-machine-inspection')!;
+    const body = root.querySelector<HTMLElement>('.inspection-content')!;
+    const bag = body.querySelector('.bag-area')!;
+    const buffers = body.querySelector('.buffer-grid')!;
+    const close = root.querySelector('header button')!;
+    const status = root.querySelector('.request-status')!;
+    const kitFrame = (kit.nativeElement as HTMLElement).querySelector('#field-kit')!;
+    try {
+      for (const [width, height] of [
+        [1920, 1080],
+        [1366, 768],
+        [1280, 720],
+        [390, 844],
+        [640, 360],
+      ]) {
+        await page.viewport(width, height);
+        await kit.whenStable();
+        body.scrollTop = 0;
+        const frame = root.getBoundingClientRect();
+        const expected = kitFrame.getBoundingClientRect();
+        expect(frame.width).toBeCloseTo(expected.width, 0);
+        expect(frame.height).toBeCloseTo(expected.height, 0);
+        expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+        const bagBounds = bag.getBoundingClientRect();
+        const bufferBounds = buffers.getBoundingClientRect();
+        if (width >= 1280) {
+          expect(bagBounds.right).toBeLessThan(bufferBounds.left);
+          expect(bagBounds.top).toBe(bufferBounds.top);
+          expect(
+            Math.max(bagBounds.bottom, bufferBounds.bottom),
+            `${width}×${height}`,
+          ).toBeLessThanOrEqual(body.getBoundingClientRect().bottom);
+        } else {
+          expect(bagBounds.bottom).toBeLessThan(bufferBounds.top);
+        }
+        const fixed = [close, status].map((element) => element.getBoundingClientRect().top);
+        body.scrollTop = body.scrollHeight;
+        expect([close, status].map((element) => element.getBoundingClientRect().top)).toEqual(
+          fixed,
+        );
+      }
+    } finally {
+      dialog.close();
+      await page.viewport(...original);
+    }
   });
 
   it('lists each bag material once and requests the full combined quantity across stacks', async () => {
@@ -600,7 +817,7 @@ describe('Factory controls', () => {
     machine.recipe = null;
     publish();
     await fixture.whenStable();
-    expect(materials()).toEqual(['']);
+    expect(root.querySelector('#factory-item')).toBeNull();
     expect(collections()).toEqual([
       'Collect Metal plate from input',
       'Collect Electrical part from output',
@@ -666,7 +883,7 @@ describe('Factory controls', () => {
         const root = fixture.nativeElement as HTMLElement;
         root.style.width = `${width}px`;
         root.style.height = '800px';
-        const material = root.querySelector<HTMLSelectElement>('#factory-item')!;
+        const material = root.querySelector<HTMLSelectElement>('#transfer-max-target')!;
         const power = root.querySelector('.power-controls')!;
         expect(power.querySelector('button')?.textContent).toContain('Disable machine');
         expect(

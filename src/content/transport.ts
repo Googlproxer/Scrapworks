@@ -20,6 +20,8 @@ export const TRANSPORT_SETTINGS = Object.freeze({
 
 export const MATERIAL_PORTS: readonly PortFacing[] = ['front', 'right', 'back', 'left'];
 
+export const SORTER_OUTPUTS = ['left', 'right', 'front'] as const;
+
 export const CONVEYOR_TURNS: readonly ConveyorTurn[] = ['straight', 'left', 'right'];
 
 export const isTransportKind = (value: unknown): value is TransportKind =>
@@ -43,7 +45,7 @@ export function materialPorts(
   turn: ConveyorTurn = 'straight',
 ): { input: readonly MaterialPort[]; output: readonly MaterialPort[] } {
   if (kind === 'conveyor') return { input: ['back'], output: [conveyorExit(turn)] };
-  if (kind === 'sorter') return { input: ['back'], output: ['left', 'right', 'front'] };
+  if (kind === 'sorter') return { input: ['back'], output: SORTER_OUTPUTS };
   if (kind === 'extractor') return { input: [], output: ['front'] };
   if (kind === 'laboratory' || kind === 'coal-generator')
     return { input: MATERIAL_PORTS, output: [] };
@@ -64,6 +66,20 @@ export function conveyorPlacement(
     cell: GridCell,
   ) => { readonly rotation: QuarterTurn; readonly turn: ConveyorTurn } | undefined,
 ): { rotation: QuarterTurn; turn: ConveyorTurn } {
+  return snapPlacementTurn(cell, exit, (neighbour, direction) => {
+    const feeder = beltAt(neighbour);
+    if (!feeder) return false;
+    const feedDirection = portDirection(feeder, conveyorExit(feeder.turn));
+    return direction.column === feedDirection.column && direction.row === feedDirection.row;
+  });
+}
+
+/** Keep the aimed exit and try the opposite side, then the two possible corners. */
+export function snapPlacementTurn(
+  cell: GridCell,
+  exit: QuarterTurn,
+  connects: (neighbour: GridCell, direction: GridCell, rotation: QuarterTurn) => boolean,
+): { rotation: QuarterTurn; turn: ConveyorTurn } {
   for (const [offset, turn] of [
     [0, 'straight'],
     [-1, 'right'],
@@ -71,14 +87,8 @@ export function conveyorPlacement(
   ] as const) {
     const rotation = ((exit + offset + 4) % 4) as QuarterTurn;
     const direction = portDirection({ rotation }, 'front');
-    const feeder = beltAt({
-      column: cell.column - direction.column,
-      row: cell.row - direction.row,
-    });
-    if (!feeder) continue;
-    const feedDirection = portDirection(feeder, conveyorExit(feeder.turn));
-    if (direction.column === feedDirection.column && direction.row === feedDirection.row)
-      return { rotation, turn };
+    const neighbour = { column: cell.column - direction.column, row: cell.row - direction.row };
+    if (connects(neighbour, direction, rotation)) return { rotation, turn };
   }
   return { rotation: exit, turn: 'straight' };
 }
@@ -129,4 +139,4 @@ export function uniqueTransportFilters(filters: readonly (string | null)[]): boo
   return new Set(items).size === items.length;
 }
 
-export const lanePort = (lane: number): MaterialPort => (['left', 'right', 'front'] as const)[lane];
+export const lanePort = (lane: number): MaterialPort => SORTER_OUTPUTS[lane];

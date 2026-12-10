@@ -42,7 +42,8 @@
       } @else {
         <p>
           Item filters get first choice. Use Any to pass unmatched items or take overflow from a
-          backed-up exit. Items wait at the input when no eligible exit has room.
+          backed-up exit. Multiple Any outputs take turns. Items wait at the input when no eligible
+          exit has room.
         </p>
         @for (port of filterPorts; track port) {
           <label [for]="'sorter-' + port">{{ portNames[port] }} output filter</label>

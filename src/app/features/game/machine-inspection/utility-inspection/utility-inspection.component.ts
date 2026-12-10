@@ -1,15 +1,12 @@
-import { Component, computed, linkedSignal, signal } from '@angular/core';
-import { form, FormField } from '@angular/forms/signals';
-import type { MaterialPort } from '@contracts/transport';
+import { Component, computed, signal } from '@angular/core';
 import type { CardinalDirection, FluidCommand } from '@contracts/environment';
-import { facingPorts } from '@content/transport';
 import { ENVIRONMENT_SETTINGS, UTILITIES, isUtilityKind, fluidPorts } from '@content/environment';
 import { OpeningPanel } from '../../field-kit/opening-panel';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 
 @Component({
-  imports: [ItemSprite, FormField],
+  imports: [ItemSprite],
   selector: 'app-utility-inspection',
   styleUrl: './utility-inspection.component.scss',
   templateUrl: './utility-inspection.component.html',
@@ -25,47 +22,9 @@ export class UtilityInspectionComponent extends OpeningPanel {
       ? detail.entity
       : null;
   });
-  public readonly ports = computed(() => fluidPorts(this.selected()?.building?.buildingId ?? ''));
-  public readonly targets = computed(() =>
-    (this.world()?.buildings ?? []).filter(
-      (b) =>
-        isUtilityKind(b.buildingId) &&
-        b.id !== this.selected()?.id &&
-        fluidPorts(b.buildingId).input.length,
-    ),
-  );
-  public readonly link = linkedSignal({
-    source: this.runtime.selectedEntityId,
-    computation: (source) => ({
-      source: source ?? '',
-      target: '',
-      output: 'front' as MaterialPort,
-      input: 'back' as MaterialPort,
-    }),
-  });
-  public readonly fields = form(this.link);
-  public readonly targetPorts = computed(
-    () =>
-      fluidPorts(this.targets().find((b) => b.id === this.link().target)?.buildingId ?? '').input,
-  );
-  public readonly validLink = computed(() => {
-    const source = this.selected()?.building,
-      target = this.targets().find((b) => b.id === this.link().target),
-      link = this.link();
-    return (
-      !!source &&
-      !!target &&
-      link.source === source.id &&
-      this.ports().output.includes(link.output) &&
-      this.targetPorts().includes(link.input) &&
-      facingPorts(source, link.output, target, link.input, 0.25) &&
-      !(this.environment()?.connections ?? []).some(
-        (e) =>
-          (e.from === source.id && e.output === link.output) ||
-          (e.to === target.id && e.input === link.input) ||
-          (e.from === target.id && e.to === source.id),
-      )
-    );
+  public readonly ports = computed(() => {
+    const building = this.selected()?.building;
+    return fluidPorts(building?.buildingId ?? '', building?.pipeTurn);
   });
   public readonly connections = computed(
     () =>
@@ -124,7 +83,7 @@ export class UtilityInspectionComponent extends OpeningPanel {
       return 'Lake empty; natural refill allows pumping to resume.';
     if (kind === 'water-treatment')
       return 'Clean water bypasses at no cost; other water requires treatment power.';
-    return 'Flow uses available buffers. Disconnecting retains water; dismantling returns the connected network to its extraction sources.';
+    return 'Flow uses available buffers. Dismantling returns water in the connected network to its extraction sources.';
   });
 
   public send(command: FluidCommand): void {
@@ -138,16 +97,9 @@ export class UtilityInspectionComponent extends OpeningPanel {
     });
   }
 
-  public connect(): void {
-    if (!this.validLink()) return;
-    const link = this.link();
-    this.send({
-      type: 'fluid-connect',
-      from: link.source,
-      output: link.output,
-      to: link.target,
-      input: link.input,
-    });
+  public endpoint(id: string): string {
+    const building = this.world()?.buildings.find((candidate) => candidate.id === id);
+    return building ? this.name(building.buildingId) : 'Removed equipment';
   }
 
   public overflow(direction: CardinalDirection | null): void {

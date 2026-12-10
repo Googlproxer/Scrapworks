@@ -1,10 +1,16 @@
 import type { UtilityKind } from '../contracts/environment';
 import type { EquipmentBlueprint } from './first-factory';
 import type { OpeningTechnology } from './opening';
-import type { MaterialPort } from '../contracts/transport';
-import { MATERIAL_PORTS } from './transport';
+import type { ConveyorTurn, MaterialPort } from '../contracts/transport';
+import type { BuildingView, GridCell } from '../contracts/world';
+import { conveyorExit, facingPorts, MATERIAL_PORTS, snapPlacementTurn } from './transport';
 
-export function fluidPorts(kind: string): {
+export const FLUID_PORT_HEIGHT = 0.25;
+
+export function fluidPorts(
+  kind: string,
+  turn: ConveyorTurn = 'straight',
+): {
   input: readonly MaterialPort[];
   output: readonly MaterialPort[];
 } {
@@ -13,9 +19,28 @@ export function fluidPorts(kind: string): {
   if (kind === 'water-treatment') return { input: ['back', 'left', 'right'], output: ['front'] };
   if (kind === 'greenhouse' || kind === 'coal-generator')
     return { input: MATERIAL_PORTS, output: [] };
-  if (kind === 'pipe' || kind === 'pipe-junction' || kind === 'water-tank')
+  if (kind === 'pipe') {
+    const ports = ['back', conveyorExit(turn)] as const;
+    return { input: ports, output: ports };
+  }
+  if (kind === 'pipe-junction' || kind === 'water-tank')
     return { input: MATERIAL_PORTS, output: MATERIAL_PORTS };
   return { input: [], output: [] };
+}
+
+/** A pipe's aimed end stays fixed. A feeding terminal can guide its other end. */
+export function pipePlacement(
+  pipe: BuildingView,
+  buildingAt: (cell: GridCell) => BuildingView | undefined,
+) {
+  return snapPlacementTurn(pipe.cell, pipe.rotation, (cell, _direction, rotation) => {
+    const neighbour = buildingAt(cell);
+    if (!neighbour) return false;
+    const ports = fluidPorts(neighbour.buildingId, neighbour.pipeTurn);
+    return ports.output.some((port) =>
+      facingPorts({ ...pipe, rotation }, 'back', neighbour, port, FLUID_PORT_HEIGHT),
+    );
+  });
 }
 
 /** Provisional M8 balance: metres, seconds, litres, watts, joules and health percentage points. */

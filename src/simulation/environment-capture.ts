@@ -2,9 +2,10 @@ import type { SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
 import { ENVIRONMENT_SETTINGS as settings, isUtilityKind, isPipe } from '@content/environment';
 import { lakeSources, waterCapacity, waterVolume } from './water';
-import { fluidPorts } from '@content/environment';
-import { facingPorts, isMaterialPort } from '@content/transport';
+import { FLUID_PORT_HEIGHT, fluidPorts } from '@content/environment';
+import { facingPorts, isMaterialPort, MATERIAL_PORTS } from '@content/transport';
 import { shorelineCell } from './construction';
+import { automaticFluidRoutes, fluidRouteKey } from './fluid-topology';
 
 const record = (value: unknown, keys: readonly string[]): void => {
   check(
@@ -37,10 +38,15 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
     'sources',
     'weather',
     'connections',
+    'automaticConnections',
     'nextUpdate',
     'completed',
     'completedTick',
   ]);
+  check(
+    state.automaticConnections === undefined || state.automaticConnections === true,
+    'Invalid fluid connection mode',
+  );
   check(
     Array.isArray(state.health) &&
       state.health.length === save.definition.terrain.length &&
@@ -259,8 +265,26 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
     outputs = new Set<string>(),
     inputs = new Set<string>(),
     pairs = new Set<string>();
+  const allowed = new Set(
+    state.automaticConnections
+      ? automaticFluidRoutes(utilities.map((e) => e.building!)).map(fluidRouteKey)
+      : [],
+  );
+  if (state.automaticConnections)
+    check(
+      utilities.every(
+        ({ building }) => building?.buildingId !== 'pipe' || building.pipeTurn !== undefined,
+      ),
+      'Missing automatic pipe shape',
+    );
+
+  const legacyPorts = (building: NonNullable<(typeof utilities)[number]['building']>) =>
+    building.buildingId === 'pipe' && building.pipeTurn === undefined
+      ? { input: MATERIAL_PORTS, output: MATERIAL_PORTS }
+      : fluidPorts(building.buildingId, building.pipeTurn);
+
   for (const edge of state.connections) {
-    record(edge, ['id', 'from', 'to', 'input', 'output']);
+    record(edge, ['id', 'from', 'to', 'input', 'output', 'bidirectional']);
     const a = utilities.find((e) => e.id === edge.from),
       b = utilities.find((e) => e.id === edge.to);
     check(
@@ -271,20 +295,26 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
         a &&
         b &&
         isMaterialPort(edge.output) &&
-        isMaterialPort(edge.input),
+        isMaterialPort(edge.input) &&
+        (edge.bidirectional === undefined || edge.bidirectional === true),
       'Invalid fluid endpoints',
     );
     ids.add(edge.id);
+    if (state.automaticConnections) {
+      check(allowed.delete(fluidRouteKey(edge)), 'Invalid automatic fluid ports');
+      continue;
+    }
     const output = JSON.stringify([edge.from, edge.output]),
       input = JSON.stringify([edge.to, edge.input]),
       pair = JSON.stringify([edge.from, edge.to].sort());
     check(
-      !outputs.has(output) &&
+      edge.bidirectional === undefined &&
+        !outputs.has(output) &&
         !inputs.has(input) &&
         !pairs.has(pair) &&
-        fluidPorts(a.building!.buildingId).output.includes(edge.output) &&
-        fluidPorts(b.building!.buildingId).input.includes(edge.input) &&
-        facingPorts(a.building!, edge.output, b.building!, edge.input, 0.25),
+        legacyPorts(a.building!).output.includes(edge.output) &&
+        legacyPorts(b.building!).input.includes(edge.input) &&
+        facingPorts(a.building!, edge.output, b.building!, edge.input, FLUID_PORT_HEIGHT),
       'Invalid fluid ports',
     );
     outputs.add(output);

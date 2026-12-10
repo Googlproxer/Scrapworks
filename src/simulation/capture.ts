@@ -291,6 +291,7 @@ export function assertSnapshot(
         'cell',
         'rotation',
         'collision',
+        'pipeTurn',
       ]);
       const p = object(b['position'], ['x', 'y', 'z']);
       const f = object(b['footprint'], ['width', 'depth']);
@@ -316,6 +317,11 @@ export function assertSnapshot(
       };
       const grid = constructionGrid(s['definition'].grid);
       const placed = e['building'] as BuildingView;
+      check(
+        placed.pipeTurn === undefined ||
+          (placed.buildingId === 'pipe' && ['straight', 'left', 'right'].includes(placed.pipeTurn)),
+        'Invalid pipe shape',
+      );
       const footprint = MACHINERY_SPATIAL[placed.buildingId].footprint;
       check(
         width === footprint.width &&

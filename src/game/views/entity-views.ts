@@ -1,5 +1,5 @@
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { WorldDefinition, WorldView } from '@contracts/world';
+import type { BuildingView, WorldDefinition, WorldView } from '@contracts/world';
 import { centredDeposit } from '@core/world-grid';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -84,12 +84,15 @@ export class EntityViews extends PresentationBehavior {
     ] as const)
       for (const item of items) {
         const entity = this.entities.get(item.id);
-        if (entity) entity.sync(item);
-        else
+        if (entity && (!building || entity.matchesBuilding(item as BuildingView)))
+          entity.sync(item);
+        else {
+          entity?.dispose();
           this.entities.set(
             item.id,
             new EntityView(this.scene, item, building, this.definition.grid, template),
           );
+        }
       }
   }
 
@@ -103,12 +106,15 @@ export class EntityViews extends PresentationBehavior {
       for (const item of items) {
         ids.add(item.id);
         const entity = this.entities.get(item.id);
-        if (entity) entity.sync(item);
-        else
+        if (entity && (!building || entity.matchesBuilding(item as BuildingView)))
+          entity.sync(item);
+        else {
+          entity?.dispose();
           this.entities.set(
             item.id,
             new EntityView(this.scene, item, building, this.definition.grid, template),
           );
+        }
       }
     }
     for (const [id, entity] of this.entities)

@@ -5,6 +5,7 @@ import {
   lanePort,
   materialPorts,
   matchesTransportFilter,
+  SORTER_OUTPUTS,
   transportCapacity,
   transportTravelTicks,
   uniqueTransportFilters,
@@ -205,13 +206,16 @@ export class TransportSystem {
     const sorterLanes = (sorter: SimulationEntity, item: string): number[] => {
       const lanes: number[] = [];
       const exits = outgoingByEntity.get(sorter.id) ?? [];
-      sorter.transport!.filters.forEach((filter, lane) => {
-        if (!matchesTransportFilter(filter, item)) return;
+      const { filters, lastAnyLane = -1 } = sorter.transport!;
+      for (let offset = 1; offset <= SORTER_OUTPUTS.length; offset++) {
+        const lane = (lastAnyLane + offset) % SORTER_OUTPUTS.length;
+        const filter = filters[lane];
+        if (!matchesTransportFilter(filter, item)) continue;
         const edge = exits.find((candidate) => candidate.output === lanePort(lane));
-        if (!edge || !this.accepts(byId.get(edge.to)!, item)) return;
+        if (!edge || !this.accepts(byId.get(edge.to)!, item)) continue;
         if (filter === ANY_TRANSPORT_FILTER) lanes.push(lane);
         else lanes.unshift(lane);
-      });
+      }
       return lanes;
     };
 
@@ -312,6 +316,8 @@ export class TransportSystem {
               unit.entry = edge.input as PortFacing;
             arrivals.push(unit);
             incoming.set(id, arrivals);
+            if (targetKind === 'sorter' && target.transport.filters[lane] === ANY_TRANSPORT_FILTER)
+              target.transport.lastAnyLane = lane;
           } else {
             destBags.set(id, { slots: addition! });
             if (scrapOrigin && targetKind === 'recycler')
