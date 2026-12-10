@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { compileWorld } from '../../tools/world/compile';
 import { createSave, decodeSave } from '../persistence/save-codec';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
@@ -12,8 +11,30 @@ import { worldFixture } from '../../tests/support/world-fixture';
 import { validateFactoryPlacement } from './factory-placement';
 import { buildingPort } from '../content/machinery-spatial';
 
-test('the live landscape boots on authored ground and resumes a durable save exactly', async () => {
-  const definition = await compileWorld(new URL('../../assets/game.scene', import.meta.url));
+test('a small elevated world boots on authored ground and resumes a durable save exactly', () => {
+  const definition: WorldDefinition = {
+    version: 2,
+    id: 'elevated-save-fixture',
+    grid: { origin: { x: -6, z: -6 }, columns: 6, rows: 6, metresPerCell: 2 },
+    terrain: [],
+    landscape: {
+      elevationSpacing: 2,
+      defaultElevation: 4,
+      elevation: [
+        {
+          column: 0,
+          row: 0,
+          columns: 6,
+          rows: 6,
+          heights: Array.from({ length: 49 }, (_, index) => 4 + (index % 7) / 10),
+        },
+      ],
+      water: [],
+    },
+    spawn: { x: 1, y: 4.35, z: 1 },
+    deposits: [],
+    blockers: [],
+  };
   expect(() => assertSameAuthoredMap(worldFixture(), definition)).toThrow(PreviousWorldSaveError);
   const sim = new Simulation(definition);
   const direction = { x: -1, z: 0, sprint: true };
