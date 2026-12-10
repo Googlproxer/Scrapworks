@@ -3,6 +3,8 @@ import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { EnvironmentViews } from './environment-views';
 import { WorldFrame } from './world-frame';
 import { testScenePorts } from '../../testing/game-ports';
@@ -33,7 +35,13 @@ describe('Environmental world presentation', () => {
       view = editableView(sim.view);
     sim.dispose();
     frame.view = view;
-    const projection = new Projection(new TransformNode('ecology', scene), definition, frame);
+    const camera = new FreeCamera('player-camera', Vector3.Zero(), scene);
+    const projection = new Projection(
+      new TransformNode('ecology', scene),
+      definition,
+      frame,
+      camera,
+    );
     try {
       projection.pulse();
       const terrain = scene.getMeshByName('environment-cells')!,
