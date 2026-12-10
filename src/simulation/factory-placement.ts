@@ -11,9 +11,24 @@ import { buildingCells, buildingColliders, clearanceCells } from '@content/machi
 import { circleOverlapsCell, constructionCellInBounds } from '@core/world-grid';
 import { OPENING_SETTINGS } from '@content/opening';
 import { PLAYER_RADIUS } from './world-rules';
-import { buildingDistance, ConstructionIndex, makeBuilding, shorelineCell } from './construction';
+import {
+  buildingDistance,
+  buildingFoundation,
+  ConstructionIndex,
+  makeBuilding,
+  shorelineCell,
+} from './construction';
+import { terrainTile, waterAtTile } from '@core/world-terrain';
+import { fitStraightTransport, supportsIncline } from './inclined-transport';
+import { pipePlacement } from '@content/environment';
+import { conveyorPlacement } from '@content/transport';
+import type { ConveyorTurn } from '@contracts/transport';
 
-type FactoryPlacement = PlacementResult & { readonly deposit?: string };
+type FactoryPlacement = PlacementResult & {
+  readonly deposit?: string;
+  readonly building?: BuildingView;
+  readonly turn?: ConveyorTurn;
+};
 
 export function checkConstructionSite(
   index: ConstructionIndex,
@@ -33,6 +48,13 @@ export function checkConstructionSite(
   if (bounds.length) return reject('out-of-bounds', bounds);
   const water = cells.filter((cell) => index.terrainAt(cell) === 'water');
   if (water.length) return reject('terrain', water);
+  const slopes =
+    building.rise === undefined
+      ? buildingFoundation(index.definition, building).invalid
+      : supportsIncline(index.definition, building)
+        ? []
+        : cells;
+  if (slopes.length) return reject('terrain', slopes);
   const blocked = cells.filter((cell) => index.blocked(cell));
   if (blocked.length) return reject('occupied', blocked);
   const conflicts = [
@@ -48,7 +70,13 @@ export function checkConstructionSite(
   if (conflicts.length) return reject('clearance', conflicts);
   if (building.buildingId === 'water-pump' || building.buildingId === 'water-return') {
     const shore = shorelineCell(index.definition, building);
-    if (shore === null || index.definition.terrain[shore] !== 'water') return reject('shoreline');
+    if (shore === null) return reject('shoreline');
+    const { columns } = index.definition.grid;
+    const tile = { column: shore % columns, row: Math.floor(shore / columns) };
+    if (terrainTile(index.definition, tile) !== 'water') return reject('shoreline');
+    const source = waterAtTile(index.definition, tile);
+    if (source && Math.abs(building.position.y - source.elevation) > 1.5)
+      return reject('shoreline');
   }
   const deposits = new Set(cells.flatMap((cell) => index.depositsAt(cell).filter(hasDeposit)));
   if (building.buildingId === 'extractor') {
@@ -72,6 +100,7 @@ export function validateIndexedPlacement(
   rotation: QuarterTurn,
   hasDeposit: (id: string) => boolean,
   reach: number = OPENING_SETTINGS.reach,
+  turnOf: (id: string) => ConveyorTurn = () => 'straight',
 ): FactoryPlacement {
   if (
     !Number.isInteger(cell.column) ||
@@ -81,7 +110,24 @@ export function validateIndexedPlacement(
     rotation > 3
   )
     return { valid: false, reason: 'invalid-cell', cells: [] };
-  const building = makeBuilding(index.definition, 'preview', equipment, cell, rotation);
+  let building = makeBuilding(index.definition, 'preview', equipment, cell, rotation);
+  let turn: ConveyorTurn = 'straight';
+  if (index.definition.landscape) {
+    if (equipment === 'pipe') {
+      const shape = pipePlacement(building, (target) => index.buildingAt(target));
+      building = { ...building, rotation: shape.rotation, pipeTurn: shape.turn };
+    } else if (equipment === 'conveyor') {
+      const shape = conveyorPlacement(cell, rotation, (target) => {
+        const neighbor = index.buildingAt(target);
+        if (neighbor?.buildingId === 'conveyor')
+          return { rotation: neighbor.rotation, turn: turnOf(neighbor.id) };
+        return undefined;
+      });
+      building = { ...building, rotation: shape.rotation };
+      turn = shape.turn;
+    }
+    building = fitStraightTransport(index, building, turn, turnOf);
+  }
   const site = checkConstructionSite(index, building, hasDeposit);
   if (!site.valid) return site;
   if (buildingDistance(index.definition, player.position, building) > reach + 1e-9)
@@ -100,18 +146,33 @@ export function validateIndexedPlacement(
         ),
       };
   }
-  return site;
+  return index.definition.landscape
+    ? {
+        ...site,
+        building,
+        turn,
+        pose: { position: building.position, rotation: building.rotation, rise: building.rise },
+      }
+    : site;
 }
 
 export function validateFactoryPlacement(
   definition: WorldDefinition,
-  view: Pick<WorldView, 'player' | 'buildings' | 'deposits'>,
+  view: Pick<WorldView, 'player' | 'buildings' | 'deposits' | 'factory'>,
   equipment: PlaceableKind,
   cell: GridCell,
   rotation: QuarterTurn,
   index = new ConstructionIndex(definition, view.buildings),
 ): FactoryPlacement {
-  return validateIndexedPlacement(index, view.player, equipment, cell, rotation, (id) =>
-    view.deposits.some((deposit) => deposit.id === id && deposit.quantity > 0),
+  return validateIndexedPlacement(
+    index,
+    view.player,
+    equipment,
+    cell,
+    rotation,
+    (id) => view.deposits.some((deposit) => deposit.id === id && deposit.quantity > 0),
+    undefined,
+    (id) =>
+      view.factory?.transport?.segments.find((segment) => segment.id === id)?.turn ?? 'straight',
   );
 }

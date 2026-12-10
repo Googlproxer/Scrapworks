@@ -1,5 +1,6 @@
 import type { WorldDefinition, WorldEntityDefinition, GridDefinition } from '@contracts/world';
 import { circleOverlapsCell, footprintCells, worldToCell } from '@core/world-grid';
+import { terrainTile } from '@core/world-terrain';
 import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes';
 
 export interface ScatterCandidate {
@@ -84,7 +85,7 @@ export function scatterFits(
     for (let column = first.column; column <= last.column; column++) {
       const index = row * grid.columns + column;
       if (
-        (blocked.has(index) || definition.terrain[index] === 'water') &&
+        (blocked.has(index) || terrainTile(definition, { column, row }) === 'water') &&
         circleOverlapsCell(grid, { x, y: 0, z }, radius, { row, column })
       )
         return false;
@@ -92,28 +93,45 @@ export function scatterFits(
   return true;
 }
 
-export function createTerrainScatter(definition: WorldDefinition): readonly ScatterCandidate[] {
+export function createTerrainScatter(
+  definition: WorldDefinition,
+  bounds?: {
+    readonly minX: number;
+    readonly minZ: number;
+    readonly maxX: number;
+    readonly maxZ: number;
+  },
+): readonly ScatterCandidate[] {
   const seed = terrainSeed(definition.id),
     grid = definition.grid;
   const samples: ScatterCandidate[] = [];
-  for (const [kind, spacing, salt] of [
+  for (const [kind, baseSpacing, salt] of [
     ['rock', 1.15, 103],
     ['grass', 0.58, 241],
     ['shrub', 1.85, 977],
   ] as const) {
+    const spacing = bounds ? baseSpacing * 2.7 : baseSpacing;
     const models = kaykitScatter
       .map((model, index) => ({ model, index }))
       .filter(({ model }) => model.kind === kind);
-    for (let row = 0; row < Math.ceil((grid.rows * grid.metresPerCell) / spacing); row++)
-      for (
-        let column = 0;
-        column < Math.ceil((grid.columns * grid.metresPerCell) / spacing);
-        column++
-      ) {
+    const firstRow = bounds ? Math.max(0, Math.floor((bounds.minZ - grid.origin.z) / spacing)) : 0;
+    const firstColumn = bounds
+      ? Math.max(0, Math.floor((bounds.minX - grid.origin.x) / spacing))
+      : 0;
+    const endRow = Math.ceil(
+      (bounds ? bounds.maxZ - grid.origin.z : grid.rows * grid.metresPerCell) / spacing,
+    );
+    const endColumn = Math.ceil(
+      (bounds ? bounds.maxX - grid.origin.x : grid.columns * grid.metresPerCell) / spacing,
+    );
+    for (let row = firstRow; row < endRow; row++)
+      for (let column = firstColumn; column < endColumn; column++) {
         const random = (stream: number) => terrainHash(column, row, seed ^ (salt + stream * 7919));
 
         const x = grid.origin.x + (column + 0.12 + random(1) * 0.76) * spacing;
         const z = grid.origin.z + (row + 0.12 + random(2) * 0.76) * spacing;
+        if (bounds && (x < bounds.minX || x >= bounds.maxX || z < bounds.minZ || z >= bounds.maxZ))
+          continue;
         const cell = worldToCell(grid, { x, y: 0, z });
         if (!cell) continue;
         const patch = terrainNoise(

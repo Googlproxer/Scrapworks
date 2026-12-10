@@ -7,6 +7,17 @@ import type { GridCell, WorldPosition } from '@contracts/world';
 import { metresToScene } from '@core/world-grid';
 import { conveyorExit, portDirection } from '@content/transport';
 import type { ConveyorTurn } from '@contracts/transport';
+import { Matrix } from '@babylonjs/core/Maths/math.vector';
+
+const slopes = new WeakMap<AbstractMesh, number>();
+
+export function inclineSegment(mesh: AbstractMesh, rise = 0): void {
+  if ((slopes.get(mesh) ?? 0) === rise) return;
+  const matrix = Matrix.Identity();
+  matrix.setRowFromFloats(2, 0, rise, 1, 0);
+  mesh.setPreTransformMatrix(matrix);
+  slopes.set(mesh, rise);
+}
 
 type PortFlow = 'input' | 'output' | 'both';
 

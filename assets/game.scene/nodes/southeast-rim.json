@@ -1,0 +1,33 @@
+{
+  "name": "Coal Basin Rim",
+  "id": "southeast-rim",
+  "uniqueId": 900001011,
+  "type": "TransformNode",
+  "position": [
+    19400,
+    2400,
+    -15100
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "southeast-rim",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        6000,
+        4400
+      ]
+    }
+  }
+}

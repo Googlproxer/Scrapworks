@@ -12,6 +12,8 @@ import {
   foundationPosition,
 } from '@core/world-grid';
 import { placementAnchor } from '@content/machinery-spatial';
+import { terrainHeight } from '@core/world-terrain';
+import { makeBuilding } from '@simulation/construction';
 import { actionPressed } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import type { SelectionController } from './selection-controller';
@@ -25,7 +27,7 @@ import type { GridCell } from '@contracts/world';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import { powerTerminal, powerWirePoints } from './power-wire';
-import { positionConveyorExit } from './port-marker';
+import { inclineSegment, positionConveyorExit } from './port-marker';
 
 export class PlacementController extends PresentationBehavior {
   private building = false;
@@ -41,6 +43,7 @@ export class PlacementController extends PresentationBehavior {
   private anchor?: { id: string; cell: GridCell };
   private wire?: LinesMesh;
   private gridLines?: LinesMesh;
+  private gridArea = '';
   private footprintLines: LinesMesh[] = [];
   private footprintKey = '';
   private selectionKey = '';
@@ -218,7 +221,15 @@ export class PlacementController extends PresentationBehavior {
       this.wire?.setEnabled(false);
       return;
     }
-    const centre = foundationPosition(constructionGrid(this.definition.grid), cell);
+    const pose = this.feedback?.pose;
+    const centre =
+      pose?.position ??
+      (isMachineKind(this.geometryKey) ||
+      isTransportKind(this.geometryKey) ||
+      this.geometryKey === 'test-building'
+        ? makeBuilding(this.definition, 'placement-preview', this.geometryKey, cell, rotation)
+            .position
+        : foundationPosition(constructionGrid(this.definition.grid), cell));
     const hint = this.frame.options.guidance?.();
     const guided = hint?.kind === 'placement' && hint.item === this.geometryKey;
     this.material.emissiveColor.set(guided ? 0.2 : 0, guided ? 0.13 : 0, 0);
@@ -281,6 +292,7 @@ export class PlacementController extends PresentationBehavior {
       this.previewPipeTurn = pipe.turn;
     }
     this.preview.position.set(centre.x * 100, centre.y * 100, centre.z * 100);
+    inclineSegment(this.preview, pose?.rise);
     const belt =
       this.geometryKey === 'conveyor'
         ? conveyorPlacement(cell, rotation, (neighbour) => {
@@ -296,7 +308,8 @@ export class PlacementController extends PresentationBehavior {
       const outlet = this.scene.getMeshByName('placement-preview:output-port-front');
       if (outlet) positionConveyorExit(outlet, belt.turn);
     }
-    this.preview.rotation.y = ((belt?.rotation ?? pipe?.rotation ?? rotation) * Math.PI) / 2;
+    this.preview.rotation.y =
+      ((pose?.rotation ?? belt?.rotation ?? pipe?.rotation ?? rotation) * Math.PI) / 2;
     this.material.diffuseColor = valid ? new Color3(0.1, 0.8, 0.45) : new Color3(0.95, 0.16, 0.13);
   }
 
@@ -309,6 +322,45 @@ export class PlacementController extends PresentationBehavior {
   }
 
   private showConstructionGrid(): void {
+    const grid = constructionGrid(this.definition.grid);
+    if (this.definition.landscape) {
+      const cell = this.selection.cell;
+      if (!cell) {
+        this.gridLines?.setEnabled(false);
+        return;
+      }
+      const column = Math.floor(cell.column / 4) * 4;
+      const row = Math.floor(cell.row / 4) * 4;
+      const area = `${column},${row}`;
+      if (this.gridArea !== area) {
+        this.gridArea = area;
+        this.gridLines?.dispose();
+        const minColumn = Math.max(0, column - 4),
+          maxColumn = Math.min(grid.columns, column + 8);
+        const minRow = Math.max(0, row - 4),
+          maxRow = Math.min(grid.rows, row + 8);
+
+        const point = (c: number, r: number) => {
+          const x = grid.origin.x + c,
+            z = grid.origin.z + r;
+          return new Vector3(x * 100, terrainHeight(this.definition, x, z) * 100 + 1.4, z * 100);
+        };
+
+        const lines: Vector3[][] = [];
+        for (let c = minColumn; c <= maxColumn; c++)
+          lines.push(Array.from({ length: maxRow - minRow + 1 }, (_, i) => point(c, minRow + i)));
+        for (let r = minRow; r <= maxRow; r++)
+          lines.push(
+            Array.from({ length: maxColumn - minColumn + 1 }, (_, i) => point(minColumn + i, r)),
+          );
+        this.gridLines = MeshBuilder.CreateLineSystem('construction-grid', { lines }, this.scene);
+        this.gridLines.color.set(0.38, 0.56, 0.56);
+        this.gridLines.alpha = 0.48;
+        this.gridLines.isPickable = false;
+      }
+      this.gridLines?.setEnabled(true);
+      return;
+    }
     if (!this.gridLines) {
       const { origin, columns, rows } = constructionGrid(this.definition.grid);
       const x = origin.x * 100,
@@ -370,7 +422,14 @@ export class PlacementController extends PresentationBehavior {
             [46, 46],
             [46, -46],
             [-46, -46],
-          ].map(([dx, dz]) => new Vector3(x * 100 + dx, 2, z * 100 + dz));
+          ].map(
+            ([dx, dz]) =>
+              new Vector3(
+                x * 100 + dx,
+                terrainHeight(this.definition, x + dx / 100, z + dz / 100) * 100 + 2,
+                z * 100 + dz,
+              ),
+          );
         });
       if (!lines.length) continue;
       const line = MeshBuilder.CreateLineSystem('construction-footprint', { lines }, this.scene);

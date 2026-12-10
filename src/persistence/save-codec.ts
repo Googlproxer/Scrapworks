@@ -3,6 +3,7 @@ import type { SimulationSnapshot } from '@contracts/simulation';
 import { RAPIER_VERSION } from '@contracts/physics';
 import {
   MODULAR_GRID_SNAPSHOT_VERSION,
+  LANDSCAPE_SNAPSHOT_VERSION,
   CONSTRUCTION_GRID_NEW_GAME,
   requireInvariant as check,
 } from '@contracts/simulation';
@@ -35,6 +36,13 @@ const metadataKeys = [
 /** Bounded plain-data walk before cloning, migration or native reconstruction. */
 export function assertSaveData(input: unknown): void {
   const pending: { value: unknown; depth: number }[] = [{ value: input, depth: 0 }];
+
+  const ownValue = (value: unknown, key: string): unknown =>
+    value && typeof value === 'object'
+      ? Object.getOwnPropertyDescriptor(value, key)?.value
+      : undefined;
+
+  const nativeBytes = ownValue(ownValue(ownValue(input, 'world'), 'physics'), 'bytes');
   const seen = new Set<object>();
   let size = 0,
     entries = 0;
@@ -48,6 +56,25 @@ export function assertSaveData(input: unknown): void {
     } else if (value && typeof value === 'object') {
       check(!seen.has(value), 'Save must contain detached, acyclic plain data.');
       seen.add(value);
+      // Native snapshots are flat byte buffers. Validate their members without building
+      // a pending stack the size of the physics broadphase.
+      if (value === nativeBytes && Array.isArray(value)) {
+        check(value.length <= 16 * 1024 * 1024, 'Save physics buffer is too large.');
+        for (let index = 0; index < value.length; index++) {
+          const byte = ownValue(value, String(index));
+          check(
+            typeof byte === 'number' && Number.isInteger(byte) && byte >= 0 && byte <= 255,
+            'Invalid saved physics bytes.',
+          );
+        }
+        check(
+          Object.getOwnPropertyNames(value).length === value.length + 1,
+          'Unexpected saved physics properties.',
+        );
+        size += value.length * 4;
+        check(size <= MAX_SAVE_BYTES, 'Save is too large.');
+        continue;
+      }
       check(
         Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype,
         'Save must contain plain data.',
@@ -156,13 +183,18 @@ export function decodeSave(input: unknown): SaveSnapshot {
   );
   const m = decodeMetadata(save);
   check(
-    ((save.world?.version === MODULAR_GRID_SNAPSHOT_VERSION &&
+    (((save.world?.version === MODULAR_GRID_SNAPSHOT_VERSION ||
+      save.world?.version === LANDSCAPE_SNAPSHOT_VERSION) &&
       openingCatalogue(m.contentVersion) !== undefined) ||
       (save.world?.version === 3 && preGridContent.has(m.contentVersion))) &&
       save.world.contentVersion === m.contentVersion,
     'Unsupported save content or world version.',
   );
   assertWorldDefinition(save.world.definition);
+  check(
+    (save.world.version === LANDSCAPE_SNAPSHOT_VERSION) === !!save.world.definition.landscape,
+    'Save format disagrees with its landscape.',
+  );
   check(Array.isArray(save.world.entities), 'Missing saved entities.');
   check(
     save.world.resources?.worldId === m.worldId &&

@@ -16,13 +16,15 @@ export class EnvironmentPanelComponent extends OpeningPanel {
     return (
       env?.sources.map((source) => ({
         ...source,
-        quality: source.cells.reduce((n, cell) => n + env.health[cell], 0) / source.cells.length,
+        quality:
+          source.quality ??
+          source.cells.reduce((n, cell) => n + env.health[cell], 0) / source.cells.length,
       })) ?? []
     );
   });
   public readonly healthRows = computed(() => {
     const env = this.environment();
-    if (!env) return [];
+    if (!env || env.landscapeHealth) return [];
     const water = new Set(env.sources.flatMap((source) => source.cells));
     return Array.from({ length: Math.ceil(env.health.length / env.columns) }, (_, row) =>
       env.health

@@ -20,6 +20,7 @@ import type { SaveSnapshot } from '../../src/contracts/save.ts';
 import { saveThroughUi, seedSave } from './manual-save.ts';
 
 type Probe = FactoryRouteProbe;
+
 const root = path.resolve(import.meta.dirname, '../..');
 const buildArgument = process.argv
   .find((arg) => arg.startsWith('--build-dir='))
@@ -165,6 +166,7 @@ try {
   await play.click();
   let worker = await created;
   await installWorkerEvents(worker);
+
   const installProbe = async (target: Worker) =>
     target.evaluate(() => {
       const scope = globalThis as unknown as {
@@ -205,6 +207,7 @@ try {
         return send(message, ...rest);
       };
     });
+
   await installProbe(worker);
   let probeReady = Promise.resolve();
   // Reload/Continue creates a new worker. Retain observation, never the retired worker handle.
@@ -215,6 +218,7 @@ try {
       await installProbe(current);
     })();
   });
+
   const read = async () => {
     await probeReady;
     lastProbe = await worker.evaluate(
@@ -222,6 +226,7 @@ try {
     );
     return lastProbe;
   };
+
   const until = async (
     predicate: (probe: Probe) => boolean | Promise<boolean>,
     label: string,
@@ -271,12 +276,14 @@ try {
       }
     }
   };
+
   const mark = async (name: string) => {
     const probe = await read();
     const checkpoint = { name, seconds: (performance.now() - start) / 1000, tick: probe.tick };
     checkpoints.push(checkpoint);
     console.log(JSON.stringify(checkpoint));
   };
+
   const verifyFocusPause = async () => {
     // Chromium headless reports all tabs focused, even after bringToFront/CDP focus emulation.
     // Inject only the browser focus signal; never alter session/world state or time.
@@ -295,6 +302,7 @@ try {
     });
     await until((probe) => probe.tick > pausedTick, 'resume after window focus returns', 5000);
   };
+
   await until((probe) => probe.tick > 0, 'first completed tick');
   const initial = await read();
   if (!resumeSave) {
@@ -306,6 +314,7 @@ try {
       resumeRestoration || initial.opening.ledgers['sorting-logistics']?.unlocked,
       'Transport resume requires an already-earned logistics unlock',
     );
+
   const inspectPresentation = (settleIdle = false) =>
     page.evaluate(
       async ({ file, settleIdle }) => {
@@ -333,6 +342,7 @@ try {
       },
       { file: engineStoreChunk, settleIdle },
     );
+
   const verifyGameplayUi = async () => {
     await page.locator('canvas').focus();
     const beforeMovement = await read();
@@ -406,6 +416,7 @@ try {
       ),
     );
   };
+
   const research = async (name: string, id: string) => {
     await page.getByRole('tab', { name: 'Research', exact: true }).click();
     // Optional reference itinerary includes reading/decision time, never a gameplay wait.
@@ -417,17 +428,38 @@ try {
     await until((probe) => !!probe.opening.ledgers[id]?.unlocked, name);
     await mark(name);
   };
+
   const chooseRecipe = async (recipe: string) => {
     const recipes = page.getByRole('button', { name: 'Recipes', exact: true });
     if (await recipes.isVisible()) await recipes.click();
     await page.locator(`[data-recipe="${recipe}"]`).click();
   };
+
   const chooseQuantity = async (label: string, count: number) => {
     const field = page.getByLabel(label, { exact: true });
     await field.fill(String(count));
-    await field.press('Enter');
+    await field.blur();
     await page.evaluate(() => window.testEvents.frames(2));
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const current = Number(await field.inputValue());
+      if (current === count) return;
+      const distance = Math.abs(count - current);
+      const direction = current < count ? 'Increase' : 'Decrease';
+      const modifiers =
+        distance >= 50
+          ? (['Control', 'Shift'] as const)
+          : distance >= 10
+            ? (['Control'] as const)
+            : distance >= 5
+              ? (['Shift'] as const)
+              : [];
+      await page
+        .getByRole('button', { name: `${direction} ${label.toLowerCase()}`, exact: true })
+        .click({ modifiers: [...modifiers] });
+    }
+    throw new Error(`Could not set ${label} to ${count}`);
   };
+
   const craft = async (recipe: string, count: number) => {
     await page.getByRole('tab', { name: 'Inventory & Crafting', exact: true }).click();
     if (relaxed) await page.waitForTimeout(40000);
@@ -466,6 +498,7 @@ try {
       await page.getByRole('heading', { name: 'Mini Fabricator', exact: true }).waitFor();
     else await page.locator('.handcraft-status progress').waitFor({ state: 'hidden' });
   };
+
   if (resumeFactory) {
     await page.addScriptTag({ path: path.join(root, 'node_modules/axe-core/axe.min.js') });
     const checkpoint = await until(
@@ -660,11 +693,13 @@ try {
       if (attempt === 179) throw new Error('Could not walk into salvage reach');
     }
     await mark('walked to scrap');
+
     const amount = (probe: Probe, item: string) =>
       probe.opening.bag.slots.reduce(
         (sum, slot) => sum + (slot?.item === item ? slot.quantity : 0),
         0,
       );
+
     await page.keyboard.press('KeyG');
     await until((probe) => amount(probe, 'scrap') >= 8, 'eight hand-salvaged scrap', 35000);
     await page.keyboard.press('KeyG');
@@ -718,10 +753,12 @@ try {
     await chooseQuantity('Batch size', 1);
     await page.getByRole('button', { name: 'Handcraft 1', exact: true }).click();
     const closeCrafting = page.getByRole('button', { name: 'Close', exact: true });
+
     // Observe both the worker's job and the rendered confirmation context before leaving.
     const craftVisible = async (probe: Probe) =>
       !!probe.opening.state.handcraft &&
       (await page.locator('.handcraft-status progress').isVisible());
+
     await until(craftVisible, 'warning-test handcraft', 5000, 50, () =>
       closeCrafting.dispatchEvent('click'),
     );
@@ -820,6 +857,7 @@ try {
       await page.keyboard.up('ArrowUp');
       assert.equal((await read()).opening.state.minifab.charge, held);
       const bounds = (await handle.boundingBox())!;
+
       const point = (step: number) => ({
         x:
           bounds.x +
@@ -830,6 +868,7 @@ try {
           bounds.height / 2 +
           Math.sin(((step * 22.5 - 90) * Math.PI) / 180) * bounds.height * 0.375,
       });
+
       const first = point(0);
       await page.mouse.move(first.x, first.y);
       await page.mouse.down();

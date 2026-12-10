@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { assertWorldDefinition } from '../../src/contracts/world.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import { hasCode } from '../shared.ts';
+import { terrainHeight } from '../../src/core/world-terrain.ts';
+import { compileLandscape, type LakeOutline, type TerrainBrush } from './compile-landscape.ts';
 
 export interface MarkerData {
   version: number;
@@ -14,6 +16,10 @@ export interface MarkerData {
   cellSizeCm?: number;
   terrainId?: string;
   terrainCells?: { column: number; row: number; terrainId: string }[];
+  defaultElevationCm?: number;
+  elevationSpacingCm?: number;
+  radiusCm?: readonly [number, number];
+  outlineCm?: readonly (readonly [number, number])[];
   resource?: string;
   quantity?: number;
   footprint?: { width: number; depth: number };
@@ -120,7 +126,16 @@ export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
     const marker = node.metadata.scrapworks;
     if (marker.version !== 1) throw new Error('Unsupported world marker version');
     if (
-      !['WorldSettings', 'PlayerSpawn', 'Deposit', 'Blocker', 'PhysicsBody'].includes(marker.kind)
+      ![
+        'WorldSettings',
+        'PlayerSpawn',
+        'Deposit',
+        'Blocker',
+        'PhysicsBody',
+        'TerrainRelief',
+        'TerrainPad',
+        'WaterOutline',
+      ].includes(marker.kind)
     )
       throw new Error(`Unsupported marker kind ${marker.kind}`);
     if (typeof marker.id !== 'string' || !marker.id || ids.has(marker.id))
@@ -155,6 +170,51 @@ export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
   )
     throw new Error('Invalid authored grid dimensions');
 
+  const grid = {
+    origin: { x: settingsTransform.position[0] / 100, z: settingsTransform.position[2] / 100 },
+    columns: metadata.columns,
+    rows: metadata.rows,
+    metresPerCell: metadata.cellSizeCm / 100,
+  };
+  const brushes: TerrainBrush[] = [];
+  const lakes: LakeOutline[] = [];
+  for (const node of markers) {
+    const data = node.metadata.scrapworks;
+    if (data.kind === 'TerrainRelief' || data.kind === 'TerrainPad') {
+      const [x, z] = finiteVector(data.radiusCm, [0, 0], 'Terrain radius');
+      if (x <= 0 || z <= 0 || transform(node).quarter % 4 !== 0)
+        throw new Error('Invalid terrain brush');
+      brushes.push({ ...toMetres(node), radius: [x / 100, z / 100], kind: data.kind });
+    } else if (data.kind === 'WaterOutline') {
+      const { x, y, z } = toMetres(node);
+      if (
+        !Array.isArray(data.outlineCm) ||
+        data.outlineCm.length < 3 ||
+        transform(node).quarter % 4 !== 0
+      )
+        throw new Error('Invalid water outline');
+      const points = data.outlineCm.map((point) => {
+        const [a, b] = finiteVector(point, [0, 0], 'Water vertex');
+        return [x + a / 100, z + b / 100] as const;
+      });
+      lakes.push({ id: data.id, elevation: y, points });
+    }
+  }
+  const landscape =
+    metadata.defaultElevationCm === undefined
+      ? undefined
+      : compileLandscape(
+          grid,
+          metadata.defaultElevationCm / 100,
+          brushes,
+          lakes,
+          (metadata.elevationSpacingCm ?? 200) / 100,
+        );
+  if (!landscape && (brushes.length || lakes.length))
+    throw new Error('Terrain markers require a landscape');
+  if (landscape && metadata.terrainCells?.length)
+    throw new Error('Use water outlines for landscape worlds');
+
   const entity = (node: FixtureMarker) => ({
     id: node.metadata.scrapworks.id,
     position: toMetres(node),
@@ -172,26 +232,34 @@ export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
       : {}),
   });
 
-  const terrain: string[] = Array<string>(metadata.columns * metadata.rows).fill(metadata.terrainId);
+  const terrain: string[] = landscape
+    ? []
+    : Array<string>(metadata.columns * metadata.rows).fill(metadata.terrainId);
   const terrainCells = metadata.terrainCells ?? [];
   if (!Array.isArray(terrainCells)) throw new Error('Invalid authored terrain cells');
   const changed = new Set<number>();
   for (const cell of terrainCells) {
-    if (!Number.isSafeInteger(cell.column) || !Number.isSafeInteger(cell.row) || cell.column < 0 || cell.row < 0 || cell.column >= metadata.columns || cell.row >= metadata.rows || !['soil','rock','grass','water'].includes(cell.terrainId)) throw new Error('Invalid authored terrain cell');
+    if (
+      !Number.isSafeInteger(cell.column) ||
+      !Number.isSafeInteger(cell.row) ||
+      cell.column < 0 ||
+      cell.row < 0 ||
+      cell.column >= metadata.columns ||
+      cell.row >= metadata.rows ||
+      !['soil', 'rock', 'grass', 'water'].includes(cell.terrainId)
+    )
+      throw new Error('Invalid authored terrain cell');
     const index = cell.row * metadata.columns + cell.column;
     if (changed.has(index)) throw new Error('Duplicate authored terrain cell');
-    changed.add(index); terrain[index] = cell.terrainId;
+    changed.add(index);
+    terrain[index] = cell.terrainId;
   }
   const definition = {
-    version: 1,
+    version: landscape ? 2 : 1,
     id: metadata.id,
-    grid: {
-      origin: { x: settingsTransform.position[0] / 100, z: settingsTransform.position[2] / 100 },
-      columns: metadata.columns,
-      rows: metadata.rows,
-      metresPerCell: metadata.cellSizeCm / 100,
-    },
+    grid,
     terrain,
+    ...(landscape ? { landscape } : {}),
     spawn: toMetres(spawns[0]),
     deposits: markers
       .filter((node) => node.metadata.scrapworks.kind === 'Deposit')
@@ -225,6 +293,16 @@ export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
         }),
   };
   assertWorldDefinition(definition);
+  if (landscape) {
+    for (const item of [
+      ...definition.deposits,
+      ...definition.blockers,
+      ...(definition.bodies ?? []),
+    ])
+      item.position.y += terrainHeight(definition, item.position.x, item.position.z);
+    definition.spawn.y += terrainHeight(definition, definition.spawn.x, definition.spawn.z);
+    assertWorldDefinition(definition);
+  }
   return definition;
 }
 

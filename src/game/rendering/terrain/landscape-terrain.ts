@@ -1,0 +1,397 @@
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { LandscapeHealthUpdate } from '@contracts/environment';
+import type { ChunkCoordinate, WorldDefinition, WorldPosition } from '@contracts/world';
+import {
+  ENVIRONMENT_SAMPLE_METRES,
+  UNIFORM_LAND_SLOT,
+  environmentAddress,
+  environmentCell,
+} from '@core/environment-grid';
+import {
+  chunkAt,
+  chunkSurface,
+  terrainHeight,
+  waterAtTile,
+  worldChunkKey,
+  WORLD_CHUNK_METRES,
+} from '@core/world-terrain';
+import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes';
+import { featheredCell } from '../../../../art/shaders/protagonist-builtins/feathered-cell';
+import { createTerrainScatter, scatterFits, type ScatterCandidate } from './terrain-layout';
+import { terrainMaterial } from './terrain-material';
+
+type HealthChunks = LandscapeHealthUpdate['chunks'];
+
+interface ScatterBatch {
+  readonly mesh: Mesh;
+  readonly candidates: readonly ScatterCandidate[];
+  readonly matrices: Float32Array;
+}
+
+interface Patch {
+  readonly coordinate: ChunkCoordinate;
+  readonly ground: Mesh;
+  readonly colours: Float32Array;
+  readonly water?: Mesh;
+  readonly waterColours: number[];
+  readonly waterSamples: readonly { x: number; z: number; id: string }[];
+  readonly scatter: ScatterBatch[];
+  readonly x: number;
+  readonly z: number;
+  readonly positions: Float32Array;
+  health?: readonly HealthChunks[string][];
+  blocked?: ReadonlySet<number>;
+}
+
+export class LandscapeTerrain {
+  private readonly scene;
+  private readonly material;
+  private readonly waterMaterial;
+  private readonly scatterMaterials;
+  private readonly patches = new Map<string, Patch>();
+
+  public constructor(
+    private readonly owner: TransformNode,
+    private readonly definition: WorldDefinition,
+  ) {
+    this.scene = owner.getScene();
+    this.material = terrainMaterial(this.scene, definition);
+    this.waterMaterial = featheredCell(
+      'landscape-water',
+      this.scene,
+      null,
+      Color3.White(),
+      0.03,
+      true,
+    );
+    this.waterMaterial.backFaceCulling = false;
+    this.waterMaterial.Fragment_Before_Lights(`
+      vec2 swWaterP = vPositionW.xz * 0.01;
+      float swWaterBands = sin(swWaterP.x * 1.62 + sin(swWaterP.y * 0.89) * 1.35) * sin(swWaterP.y * 0.52);
+      float swWaterRibbons = smoothstep(0.61, 0.72, swWaterBands) * 0.035;
+      float swShallow = smoothstep(0.0, 1.0, vColor.g);
+      vec3 swWaterDeep = mix(vec3(0.22, 0.31, 0.29), vec3(0.16, 0.55, 0.69), vColor.r);
+      vec3 swWaterEdge = mix(vec3(0.40, 0.39, 0.26), vec3(0.43, 0.65, 0.56), vColor.r);
+      baseColor.rgb = mix(swWaterDeep, swWaterEdge, swShallow * 0.71) + swWaterRibbons;
+    `);
+    this.scatterMaterials = {
+      rock: this.colourMaterial('landscape-stone', Color3.FromHexString('#77756f')),
+      grass: this.colourMaterial('landscape-grass', Color3.FromHexString('#82984e')),
+      shrub: this.colourMaterial('landscape-shrub', Color3.FromHexString('#637836')),
+    };
+    const placeholder = this.scene.getMeshByName('ground');
+    if (placeholder) placeholder.setEnabled(false);
+  }
+
+  private colourMaterial(name: string, colour: Color3): StandardMaterial {
+    const material = new StandardMaterial(name, this.scene);
+    material.diffuseColor = colour;
+    material.specularColor = Color3.Black();
+    material.backFaceCulling = false;
+    return material;
+  }
+
+  private healthAt(health: HealthChunks, x: number, z: number, source?: string): number {
+    const address = environmentAddress(environmentCell(this.definition, x, z), source);
+    const chunk = health[address.chunk];
+    return (chunk?.[address.slot] ?? (!source ? (chunk?.[UNIFORM_LAND_SLOT] ?? 0) : 0)) / 100;
+  }
+
+  private blendedHealth(health: HealthChunks, x: number, z: number): number {
+    const half = ENVIRONMENT_SAMPLE_METRES / 2;
+    const { origin } = this.definition.grid;
+    const u = (x - origin.x - half) / ENVIRONMENT_SAMPLE_METRES;
+    const v = (z - origin.z - half) / ENVIRONMENT_SAMPLE_METRES;
+    const firstX = origin.x + Math.floor(u) * ENVIRONMENT_SAMPLE_METRES + half;
+    const firstZ = origin.z + Math.floor(v) * ENVIRONMENT_SAMPLE_METRES + half;
+    const dx = u - Math.floor(u),
+      dz = v - Math.floor(v);
+    const a = this.healthAt(health, firstX, firstZ),
+      b = this.healthAt(health, firstX + half * 2, firstZ);
+    const c = this.healthAt(health, firstX, firstZ + half * 2),
+      d = this.healthAt(health, firstX + half * 2, firstZ + half * 2);
+    return (a + (b - a) * dx) * (1 - dz) + (c + (d - c) * dx) * dz;
+  }
+
+  private create(coordinate: ChunkCoordinate): Patch | undefined {
+    const geometry = chunkSurface(this.definition, coordinate);
+    if (!geometry) return undefined;
+    const { x, z, indices, positions } = geometry;
+    const key = worldChunkKey(coordinate);
+    const ground = new Mesh(`environment-cells:${key}`, this.scene);
+    ground.parent = this.owner;
+    ground.position.set(x * 100, 0, z * 100);
+    ground.material = this.material;
+    ground.metadata = { terrain: true };
+    ground.receiveShadows = true;
+    const colours = new Float32Array((positions.length / 3) * 4);
+    const normals = new Float32Array(positions.length);
+    for (let i = 0; i < positions.length; i += 3) {
+      const px = x + positions[i],
+        pz = z + positions[i + 2];
+      const dx =
+        (terrainHeight(this.definition, px + 1, pz) - terrainHeight(this.definition, px - 1, pz)) /
+        2;
+      const dz =
+        (terrainHeight(this.definition, px, pz + 1) - terrainHeight(this.definition, px, pz - 1)) /
+        2;
+      const length = Math.hypot(dx, dz, 1);
+      normals.set([-dx / length, 1 / length, -dz / length], i);
+      const rock = Math.min(1, Math.max(0, (positions[i + 1] - 9) / 16 + (length - 1) * 2));
+      colours.set([0, rock, 1, 1], (i / 3) * 4);
+    }
+    const data = new VertexData();
+    data.positions = positions.map((value) => value * 100);
+    data.indices = indices;
+    data.normals = normals;
+    data.colors = colours;
+    data.applyToMesh(ground, true);
+
+    const waterData = this.waterGeometry(coordinate, x, z);
+    const water = waterData.samples.length
+      ? new Mesh(`environment-water:${key}`, this.scene)
+      : undefined;
+    if (water) {
+      water.parent = this.owner;
+      water.position.copyFrom(ground.position);
+      water.material = this.waterMaterial;
+      water.isPickable = false;
+      waterData.data.applyToMesh(water, true);
+    }
+    return {
+      coordinate,
+      ground,
+      colours,
+      water,
+      waterColours: waterData.colours,
+      waterSamples: waterData.samples,
+      scatter: [],
+      x,
+      z,
+      positions,
+    };
+  }
+
+  private waterGeometry({ column, row }: ChunkCoordinate, x: number, z: number) {
+    const samples: Patch['waterSamples'][number][] = [];
+    const positions: number[] = [],
+      indices: number[] = [],
+      normals: number[] = [],
+      colours: number[] = [];
+    const { metresPerCell: size } = this.definition.grid;
+    const count = WORLD_CHUNK_METRES / size;
+    for (let dz = 0; dz < count; dz++)
+      for (let dx = 0; dx < count; dx++) {
+        const source = waterAtTile(this.definition, {
+          column: column * count + dx,
+          row: row * count + dz,
+        });
+        if (!source) continue;
+        const x0 = dx * size * 100,
+          z0 = dz * size * 100,
+          side = size * 100;
+        const y = source.elevation * 100,
+          i = positions.length / 3;
+        positions.push(x0, y, z0, x0 + side, y, z0, x0 + side, y, z0 + side, x0, y, z0 + side);
+        indices.push(i, i + 2, i + 1, i, i + 3, i + 2);
+        for (const [cornerX, cornerZ] of [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ]) {
+          normals.push(0, 1, 0);
+          const tx = column * count + dx + cornerX,
+            tz = row * count + dz + cornerZ;
+          const shore = [
+            [0, 0],
+            [-1, 0],
+            [0, -1],
+            [-1, -1],
+          ].some(
+            ([stepX, stepZ]) =>
+              waterAtTile(this.definition, { column: tx + stepX, row: tz + stepZ })?.id !==
+              source.id,
+          );
+          colours.push(0, Number(shore), 1, 1);
+        }
+        samples.push({ x: x + (dx + 0.5) * size, z: z + (dz + 0.5) * size, id: source.id });
+      }
+    const data = new VertexData();
+    data.positions = positions;
+    data.indices = indices;
+    data.normals = normals;
+    data.colors = colours;
+    return { data, samples, colours };
+  }
+
+  private addScatter(patch: Patch): void {
+    const groups = new Map<number, ScatterCandidate[]>();
+    for (const candidate of createTerrainScatter(this.definition, {
+      minX: patch.x,
+      minZ: patch.z,
+      maxX: patch.x + WORLD_CHUNK_METRES,
+      maxZ: patch.z + WORLD_CHUNK_METRES,
+    })) {
+      const group = groups.get(candidate.model) ?? [];
+      group.push(candidate);
+      groups.set(candidate.model, group);
+    }
+    for (const [model, candidates] of groups) {
+      const asset = kaykitScatter[model];
+      const mesh = new Mesh(
+        `landscape-scatter:${worldChunkKey(patch.coordinate)}:${model}`,
+        this.scene,
+      );
+      mesh.parent = patch.ground;
+      mesh.isPickable = false;
+      mesh.metadata = { environmentScatter: true };
+      mesh.material = this.scatterMaterials[asset.kind];
+      const data = new VertexData();
+      data.positions = asset.positions.map((value) => value * 100);
+      data.indices = [...asset.indices];
+      data.normals = [...asset.normals];
+      data.applyToMesh(mesh);
+      const matrices = new Float32Array(candidates.length * 16);
+      mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+      patch.scatter.push({ mesh, candidates, matrices });
+    }
+  }
+
+  private updateScatter(patch: Patch, health: HealthChunks, blocked: ReadonlySet<number>): void {
+    for (const batch of patch.scatter) {
+      let count = 0;
+      for (const candidate of batch.candidates) {
+        const asset = kaykitScatter[candidate.model];
+        const height = terrainHeight(this.definition, candidate.x, candidate.z);
+        const recovery = this.healthAt(health, candidate.x, candidate.z);
+        const growth =
+          asset.kind === 'rock'
+            ? 1
+            : Math.min(1, (recovery - candidate.rank - Math.max(0, height - 10) * 0.02) / 0.2);
+        if (growth <= 0.02 || !scatterFits(candidate, this.definition, blocked)) continue;
+        const width = (candidate.width / Math.max(asset.width, asset.depth)) * growth;
+        const scaleY = (candidate.height / asset.height) * growth;
+        const c = Math.cos(candidate.yaw) * width,
+          s = Math.sin(candidate.yaw) * width;
+        batch.matrices.set(
+          [
+            c,
+            0,
+            -s,
+            0,
+            0,
+            scaleY,
+            0,
+            0,
+            s,
+            0,
+            c,
+            0,
+            (candidate.x - patch.x) * 100,
+            height * 100,
+            (candidate.z - patch.z) * 100,
+            1,
+          ],
+          count++ * 16,
+        );
+      }
+      batch.mesh.thinInstanceCount = count;
+      batch.mesh.setEnabled(count > 0);
+      if (count) {
+        batch.mesh.thinInstanceBufferUpdated('matrix');
+        batch.mesh.thinInstanceRefreshBoundingInfo();
+      }
+    }
+  }
+
+  public update(position: WorldPosition, health: HealthChunks, blocked: ReadonlySet<number>): void {
+    const { origin, columns, rows, metresPerCell } = this.definition.grid;
+    const centre = chunkAt(position.x, position.z, origin);
+    const wanted = new Map<string, { coordinate: ChunkCoordinate; distance: number }>();
+    for (let dz = -2; dz <= 2; dz++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const coordinate = { column: centre.column + dx, row: centre.row + dz };
+        if (
+          coordinate.column < 0 ||
+          coordinate.row < 0 ||
+          coordinate.column * WORLD_CHUNK_METRES >= columns * metresPerCell ||
+          coordinate.row * WORLD_CHUNK_METRES >= rows * metresPerCell
+        )
+          continue;
+        wanted.set(worldChunkKey(coordinate), {
+          coordinate,
+          distance: Math.max(Math.abs(dx), Math.abs(dz)),
+        });
+      }
+    for (const [key, patch] of this.patches)
+      if (!wanted.has(key)) {
+        patch.water?.dispose();
+        patch.ground.dispose();
+        this.patches.delete(key);
+      }
+    let created = 0;
+    for (const [key, { coordinate, distance }] of [...wanted].sort(
+      ([, a], [, b]) => a.distance - b.distance,
+    )) {
+      if (!this.patches.has(key) && created < 2) {
+        const patch = this.create(coordinate);
+        if (patch) this.patches.set(key, patch);
+        created++;
+      }
+      const patch = this.patches.get(key);
+      if (!patch) continue;
+      const neighbors = [];
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++)
+          neighbors.push(
+            health[worldChunkKey({ column: coordinate.column + dx, row: coordinate.row + dz })],
+          );
+      const changed =
+        !patch.health || neighbors.some((neighbor, index) => neighbor !== patch.health![index]);
+      if (changed) {
+        patch.health = neighbors;
+        for (let i = 0; i < patch.positions.length; i += 3)
+          patch.colours[(i / 3) * 4] = this.blendedHealth(
+            health,
+            patch.x + patch.positions[i],
+            patch.z + patch.positions[i + 2],
+          );
+        patch.ground.updateVerticesData(VertexBuffer.ColorKind, patch.colours);
+        if (patch.water) {
+          for (const [sampleIndex, { x, z, id }] of patch.waterSamples.entries()) {
+            const value = this.healthAt(health, x, z, id);
+            for (let corner = 0; corner < 4; corner++)
+              patch.waterColours[sampleIndex * 16 + corner * 4] = value;
+          }
+          patch.water.updateVerticesData(VertexBuffer.ColorKind, patch.waterColours);
+        }
+      }
+      if (distance <= 1) {
+        const first = !patch.scatter.length;
+        if (first) this.addScatter(patch);
+        if (first || changed || patch.blocked !== blocked)
+          this.updateScatter(patch, health, blocked);
+        for (const batch of patch.scatter) batch.mesh.setEnabled(batch.mesh.thinInstanceCount > 0);
+        patch.blocked = blocked;
+      } else for (const batch of patch.scatter) batch.mesh.setEnabled(false);
+    }
+  }
+
+  public dispose(): void {
+    for (const patch of this.patches.values()) {
+      patch.water?.dispose();
+      patch.ground.dispose();
+    }
+    this.patches.clear();
+    this.material.dispose();
+    this.waterMaterial.dispose();
+    for (const material of Object.values(this.scatterMaterials)) material.dispose();
+  }
+}

@@ -17,6 +17,7 @@ import { chooseFabricationRecipe } from './machine-interaction.ts';
 import type { ContentDefinition } from '../../src/contracts/simulation.ts';
 
 interface TransportRoutePorts {
+  site(column: number, row: number): BuildingView['cell'];
   content: ContentDefinition;
   approach(from: BuildingView, to?: BuildingView): Promise<void>;
   approachCell(column: number, row: number): Promise<void>;
@@ -44,9 +45,12 @@ export async function checkTransportRoute(
   p: TransportRoutePorts,
 ): Promise<{ sorter: string; plateTarget: string; plateEdge: string; segments: number }> {
   const { page, read, until, open, close, craft } = p;
+
   const amount = (v: FactoryRouteProbe, item: string) =>
     v.opening.bag.slots.reduce((n, s) => n + (s?.item === item ? s.quantity : 0), 0);
+
   const buildings = async () => (await read()).buildings ?? [];
+
   const approach = async (a: BuildingView['cell'], b = a) => {
     const placed = await buildings();
     const from = placed.find(
@@ -58,10 +62,12 @@ export async function checkTransportRoute(
     assert(from && to, 'Approach targets must be placed buildings');
     await p.approach(from, to);
   };
+
   const select = async (b: BuildingView) => {
     await p.inspect(b);
     await until((v) => !!v.details?.some((d) => d.id === b.id), 'transport inspection');
   };
+
   const ensure = async (item: string, needed: number): Promise<void> => {
     while (amount(await read(), item) < needed) {
       const recipe = p.recipes.find((r) => r.outputs.some((s) => s.item === item));
@@ -79,11 +85,13 @@ export async function checkTransportRoute(
       await craft(recipe.id, count);
     }
   };
+
   const checkpoint = async (name: string) => {
     await open();
     const save = await saveThroughUi(page);
     await fs.writeFile(path.join(p.output, name), JSON.stringify(save, null, 2));
   };
+
   await checkpoint('earned-factory-checkpoint.json');
   const required = [
     ['conveyor', OPENING_CONVEYOR_COUNT],
@@ -117,6 +125,7 @@ export async function checkTransportRoute(
     console.log(JSON.stringify({ transportAssembled: item, count }));
   }
   await checkpoint('earned-transport-stock.json');
+
   const place = async (
     kind: PlaceableKind,
     column: number,
@@ -124,8 +133,12 @@ export async function checkTransportRoute(
     rotation: QuarterTurn = 0,
   ) => {
     await p.place(kind, column, row, rotation);
-    return (await buildings()).find((b) => b.cell.column === column && b.cell.row === row)!;
+    const target = p.site(column, row);
+    return (await buildings()).find(
+      (b) => b.cell.column === target.column && b.cell.row === target.row,
+    )!;
   };
+
   const sorter = await place('sorter', 6, 18),
     basic = await place('basic-fabricator', 4, 18),
     medium = await place('medium-fabricator', 7, 17);
@@ -156,6 +169,7 @@ export async function checkTransportRoute(
   await approach(wind.cell);
   await p.wire('wind-turbine', basic.id);
   await p.wire('wind-turbine', medium.id);
+
   const awaitLink = async (
     a: BuildingView,
     b: BuildingView,
@@ -170,6 +184,7 @@ export async function checkTransportRoute(
       'automatic material edge published',
     );
   };
+
   await approach(sorter.cell);
   await select(sorter);
   await page.getByLabel('Left output filter', { exact: true }).selectOption('plate');

@@ -135,7 +135,10 @@ export class TransportSystem {
         command.filters.some((item) => item !== null)
       )
         return result('invalid-request');
-      if (target.building!.buildingId === 'sorter' && command.turn !== 'straight')
+      if (
+        (target.building!.buildingId === 'sorter' || target.building!.rise !== undefined) &&
+        command.turn !== 'straight'
+      )
         return result('invalid-request');
       // A filter edit can add an exit while other lanes are occupied, but held items keep their route.
       if (
@@ -186,7 +189,11 @@ export class TransportSystem {
     const stalledSorters = new Set<string>();
 
     const travel = (entity: SimulationEntity) =>
-      transportTravelTicks(entity.transport!.turn, this.context.resources.stepSeconds);
+      transportTravelTicks(
+        entity.transport!.turn,
+        this.context.resources.stepSeconds,
+        entity.building?.rise,
+      );
 
     // Progress advances only on already-owned units. New arrivals cannot be offered this phase.
     for (const e of entities)

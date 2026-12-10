@@ -331,12 +331,13 @@ export class SimulationRuntime {
       }
       for (let step = 0; step < (r.steps ?? 1); step++) {
         const commands = this.commands;
-        this.commands = [];
         const result = this.world.step(
           this.input,
           commands.map((c) => c.command),
         );
         this.stateRevision++;
+        if (result.deferred) continue;
+        this.commands = [];
         for (let i = 0; i < commands.length; i++) {
           const c = commands[i];
           this.ledger.applied++;

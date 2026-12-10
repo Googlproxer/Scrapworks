@@ -1,12 +1,12 @@
 {
-  "name": "scrap-deposit-east",
+  "name": "Western Wreck Field",
   "id": "scrap-deposit-east",
   "uniqueId": 900000021,
   "type": "TransformNode",
   "position": [
-    1900,
+    -13900,
     0,
-    -300
+    -2500
   ],
   "rotation": [
     0,

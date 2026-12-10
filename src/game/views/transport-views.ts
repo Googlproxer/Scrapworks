@@ -78,7 +78,7 @@ export class TransportViews {
         const start = endpoint(b, u.entry ?? 'back'),
           centre = new Vector3(
             b.position.x * 100,
-            b.buildingId === 'sorter' ? 150 : 35,
+            b.position.y * 100 + (b.buildingId === 'sorter' ? 150 : 35),
             b.position.z * 100,
           ),
           port =
@@ -86,7 +86,7 @@ export class TransportViews {
               ? lanePort(u.lane)
               : materialPorts('conveyor', segment.turn).output[0],
           end = endpoint(b, port);
-        const progress = u.progress / transportTravelTicks(segment.turn);
+        const progress = u.progress / transportTravelTicks(segment.turn, view.stepSeconds, b.rise);
         if (b.buildingId === 'sorter') {
           start.y = centre.y;
           end.y = centre.y;

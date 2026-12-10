@@ -1,0 +1,33 @@
+{
+  "name": "Waterworks Landing",
+  "id": "valley-shore-pad",
+  "uniqueId": 900001015,
+  "type": "TransformNode",
+  "position": [
+    1800,
+    600,
+    300
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "valley-shore-pad",
+      "kind": "TerrainPad",
+      "radiusCm": [
+        1100,
+        1200
+      ]
+    }
+  }
+}

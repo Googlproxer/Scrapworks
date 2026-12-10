@@ -73,7 +73,9 @@ export class WorldScene {
           }),
         );
       this.entities = own(new EntityViews(this.owner, definition, this.frame));
-      this.camera = own(new CameraController(this.owner, player, this.frame));
+      this.camera = own(
+        new CameraController(this.owner, player, this.frame, !!definition.landscape),
+      );
       this.playerController = own(new PlayerController(player, this.frame, this.camera));
       this.player = own(new PlayerView(player, character, this.frame));
       this.selection = own(new SelectionController(this.owner, definition, this.frame));

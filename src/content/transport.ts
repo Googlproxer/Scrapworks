@@ -123,8 +123,8 @@ export function facingPorts(
   );
 }
 
-export function transportTravelTicks(turn: ConveyorTurn, stepSeconds = 0.05): number {
-  const metres = turn === 'straight' ? 1 : Math.SQRT1_2;
+export function transportTravelTicks(turn: ConveyorTurn, stepSeconds = 0.05, rise = 0): number {
+  const metres = turn === 'straight' ? Math.hypot(1, rise) : Math.SQRT1_2;
   return Math.ceil(metres / (TRANSPORT_SETTINGS.speedMetresPerSecond * stepSeconds));
 }
 

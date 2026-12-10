@@ -2,13 +2,18 @@
   <section aria-labelledby="environment-title">
     <h4 id="environment-title">Restoration, weather and water</h4>
     <p class="stable-status" data-restoration-summary>
-      Health {{ seconds(env.average) }}% · {{ env.restored }}/{{ env.health.length }} cells fully
-      restored.
-      {{
-        env.completed
-          ? 'Restoration checkpoint complete — keep playing.'
-          : 'Restore every land and water cell to 100%.'
-      }}
+      Health {{ seconds(env.average) }}% ·
+      @if (env.landscapeHealth; as landscape) {
+        {{ seconds(landscape.restoredArea) }} of
+        {{ seconds(landscape.landArea + landscape.waterArea) }} m² fully restored.
+      } @else {
+        {{ env.restored }}/{{ env.health.length }} cells fully restored.
+        {{
+          env.completed
+            ? 'Restoration checkpoint complete — keep playing.'
+            : 'Restore every land and water cell to 100%.'
+        }}
+      }
     </p>
     <progress aria-label="Average environmental health" max="100" [value]="env.average"></progress>
     <p class="stable-status" data-weather>
@@ -26,54 +31,66 @@
       {{ seconds(env.forecastRenewable) }} W.
     </p>
     <p class="stable-status">
-      Restoration influence {{ seconds(env.restorationRate) }} health points/s · Local emissions
-      {{ seconds(env.pollutionRate) }} health points/s.
+      @if (env.landscapeHealth) {
+        Restoration work {{ seconds(env.restorationRate * 0.04) }} m²/s · Local emissions
+        {{ seconds(env.pollutionRate * 0.04) }} m²/s at equivalent full health.
+      } @else {
+        Restoration influence {{ seconds(env.restorationRate) }} health points/s · Local emissions
+        {{ seconds(env.pollutionRate) }} health points/s.
+      }
     </p>
     <ul>
       @for (source of sourceRows(); track source.id) {
         <li>
-          {{ source.id }} · {{ source.cells.length }} lake cells · {{ seconds(source.volume) }} L in
-          lake · {{ seconds(source.extracted - source.consumed - source.returned) }} L in
-          infrastructure · {{ seconds(source.consumed) }} L consumed · quality
-          {{ seconds(source.quality) }}%.
+          {{ source.id }} ·
+          @if (source.area !== undefined) {
+            {{ seconds(source.area) }} m² ·
+          } @else {
+            {{ source.cells.length }} lake cells ·
+          }
+          {{ seconds(source.volume) }} L in lake ·
+          {{ seconds(source.extracted - source.consumed - source.returned) }} L in infrastructure ·
+          {{ seconds(source.consumed) }} L consumed · quality {{ seconds(source.quality) }}%.
         </li>
       } @empty {
         <li>No water source on this map.</li>
       }
     </ul>
-    <details (toggle)="toggleHealth($event)">
-      <summary>Inspect land and water cell health</summary>
-      @if (healthOpen()) {
-        <div class="health-table" tabindex="0" role="region" aria-label="Scrollable map health">
-          <table>
-            <caption>
-              Cell health by map row and column. W indicates water.
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Row</th>
-                @for (column of healthColumns(); track column) {
-                  <th scope="col">{{ column }}</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of healthRows(); track $index; let index = $index) {
+    @if (!env.landscapeHealth) {
+      <details (toggle)="toggleHealth($event)">
+        <summary>Inspect land and water cell health</summary>
+        @if (healthOpen()) {
+          <div class="health-table" tabindex="0" role="region" aria-label="Scrollable map health">
+            <table>
+              <caption>
+                Cell health by map row and column. W indicates water.
+              </caption>
+              <thead>
                 <tr>
-                  <th scope="row">{{ index + 1 }}</th>
-                  @for (cell of row; track $index) {
-                    <td>{{ seconds(cell.health) }}%{{ cell.water ? ' W' : '' }}</td>
+                  <th scope="col">Row</th>
+                  @for (column of healthColumns(); track column) {
+                    <th scope="col">{{ column }}</th>
                   }
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    </details>
+              </thead>
+              <tbody>
+                @for (row of healthRows(); track $index; let index = $index) {
+                  <tr>
+                    <th scope="row">{{ index + 1 }}</th>
+                    @for (cell of row; track $index) {
+                      <td>{{ seconds(cell.health) }}%{{ cell.water ? ' W' : '' }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </details>
+    }
     <p>
-      Health persists without support. Local pollution can reduce it; positive influence counters
-      pollution and spreads outward as cells fill. Water in dismantled infrastructure returns to its
+      Health persists without support. Local pollution can reduce it. Restoration spreads outward
+      from operating equipment within its range. Water in dismantled infrastructure returns to its
       original sources.
     </p>
   </section>

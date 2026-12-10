@@ -1,0 +1,33 @@
+{
+  "name": "Far Lake Escarpment",
+  "id": "east-escarpment",
+  "uniqueId": 900001005,
+  "type": "TransformNode",
+  "position": [
+    11600,
+    2300,
+    4000
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "east-escarpment",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        4500,
+        8600
+      ]
+    }
+  }
+}

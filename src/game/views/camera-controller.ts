@@ -16,6 +16,7 @@ export class CameraController extends PresentationBehavior {
     node: TransformNode,
     private readonly player: TransformNode,
     private readonly frame: WorldFrame,
+    landscape = false,
   ) {
     super(node, node.getScene(), frame.scriptOptions, 'CameraController');
     const scene = node.getScene();
@@ -25,12 +26,11 @@ export class CameraController extends PresentationBehavior {
         `Game requires an authored ArcRotateCamera; received ${camera?.getClassName() ?? 'no active camera'}.`,
       );
     this.camera = camera;
-    // The authored 40 m world fits comfortably within 100 m at every allowed zoom.
-    camera.maxZ = 10000;
+    camera.maxZ = landscape ? 12500 : 10000;
     camera.lowerBetaLimit = Math.PI / 9;
     camera.upperBetaLimit = (Math.PI * 5) / 12;
     camera.lowerRadiusLimit = 600;
-    camera.upperRadiusLimit = 2400;
+    camera.upperRadiusLimit = landscape ? 4800 : 2400;
     camera.allowUpsideDown = false;
     camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
     camera.movement.input.inputMap = [
@@ -70,7 +70,10 @@ export class CameraController extends PresentationBehavior {
       ((actionHeld(frame, 'zoomOut') ? 1 : 0) - (actionHeld(frame, 'zoomIn') ? 1 : 0)) *
       seconds *
       700;
-    this.camera.radius = Math.max(600, Math.min(2400, this.camera.radius));
+    this.camera.radius = Math.max(
+      600,
+      Math.min(this.camera.upperRadiusLimit ?? 2400, this.camera.radius),
+    );
     this.camera.beta = Math.max(Math.PI / 9, Math.min((Math.PI * 5) / 12, this.camera.beta));
   }
 

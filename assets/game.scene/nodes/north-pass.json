@@ -1,0 +1,33 @@
+{
+  "name": "Northern Approach",
+  "id": "north-pass",
+  "uniqueId": 900001004,
+  "type": "TransformNode",
+  "position": [
+    7700,
+    500,
+    7500
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "north-pass",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        4400,
+        5500
+      ]
+    }
+  }
+}

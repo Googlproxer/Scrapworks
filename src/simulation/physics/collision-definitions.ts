@@ -3,6 +3,7 @@ import { cellCenter } from '@core/world-grid';
 import { entityCollider } from '@core/world-collision';
 import type { NamedCollider } from './world-physics';
 import { buildingColliders } from '@content/machinery-spatial';
+import { waterTiles } from '@core/world-terrain';
 
 /** Plain authored geometry and live occupancy; no native engine handles. */
 export function staticColliders(
@@ -26,17 +27,37 @@ export function staticColliders(
         id: `${building.id}:part:${part}`,
       })),
     );
-  for (let row = 0; row < definition.grid.rows; row++)
-    for (let column = 0; column < definition.grid.columns; column++)
-      if (definition.terrain[row * definition.grid.columns + column] === 'water')
+  if (definition.landscape) {
+    const { metresPerCell } = definition.grid;
+    for (const source of definition.landscape.water)
+      for (const run of source.runs) {
+        const center = cellCenter(definition.grid, run);
         colliders.push({
-          id: `water:${column}:${row}`,
+          id: `water:${source.id}:${run.column},${run.row}`,
           source: 'terrain',
           shape: 'box',
-          center: cellCenter(definition.grid, { row, column }),
-          width: definition.grid.metresPerCell,
-          depth: definition.grid.metresPerCell,
-          height: 1,
+          center: {
+            x: center.x + ((run.length - 1) * metresPerCell) / 2,
+            y: source.elevation - 1,
+            z: center.z,
+          },
+          width: run.length * metresPerCell,
+          depth: metresPerCell,
+          height: 4,
         });
+      }
+    return colliders;
+  }
+  for (const tile of waterTiles(definition)) {
+    colliders.push({
+      id: `water:${tile.column}:${tile.row}`,
+      source: 'terrain',
+      shape: 'box',
+      center: cellCenter(definition.grid, tile),
+      width: definition.grid.metresPerCell,
+      depth: definition.grid.metresPerCell,
+      height: 1,
+    });
+  }
   return colliders;
 }

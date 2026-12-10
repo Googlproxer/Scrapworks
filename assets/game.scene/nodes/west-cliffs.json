@@ -1,0 +1,33 @@
+{
+  "name": "Wreck Field Backdrop",
+  "id": "west-cliffs",
+  "uniqueId": 900001008,
+  "type": "TransformNode",
+  "position": [
+    -19400,
+    2400,
+    -4200
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "isEnabled": true,
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "west-cliffs",
+      "kind": "TerrainRelief",
+      "radiusCm": [
+        3700,
+        7200
+      ]
+    }
+  }
+}

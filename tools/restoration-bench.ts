@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import type { SaveSnapshot } from '../src/contracts/save';
 import type { SimulationSnapshot } from '../src/contracts/simulation';
+import type { WorldDefinition } from '../src/contracts/world';
+import type { EnvironmentalWork } from '../src/contracts/environment';
 
 // Manual only. Profiles a detached earned save; never mutates its file or enters CI.
 if (process.env['CI'] || process.env['GITHUB_ACTIONS'])
@@ -15,14 +17,13 @@ const input = path.resolve(
   process.argv[2] ?? 'tmp/transport-browser/earned-restoration-final.json',
 );
 const output = path.resolve(root, process.argv[3] ?? 'tmp/restoration-bench/result.json');
-const payload = JSON.parse(await fs.readFile(input, 'utf8')) as
-  SaveSnapshot | { world: SimulationSnapshot };
 const modules = await createServer({
   configFile: false,
   resolve: { tsconfigPaths: true },
   server: { middlewareMode: true, hmr: false },
   logLevel: 'error',
 });
+
 const summary = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   return {
@@ -31,7 +32,88 @@ const summary = (values: number[]) => {
     maxMs: sorted.at(-1),
   };
 };
+
+async function profileScales(): Promise<void> {
+  const { LandscapeHealth } = (await modules.ssrLoadModule(
+    '/src/simulation/landscape-health.ts',
+  )) as typeof import('../src/simulation/landscape-health');
+  const measurements = [];
+  let previous: { visits: number; state: unknown } | undefined;
+  for (const metres of [40, 256, 512, 1024, 2048]) {
+    const definition: WorldDefinition = {
+      id: 'restoration-scale',
+      version: 2,
+      grid: { origin: { x: -20, z: -20 }, metresPerCell: 2, columns: metres / 2, rows: metres / 2 },
+      landscape: { defaultElevation: 2, elevationSpacing: 2, elevation: [], water: [] },
+      terrain: [],
+      spawn: { x: 0, y: 2, z: 0 },
+      deposits: [],
+      blockers: [],
+    };
+    const health = new LandscapeHealth(definition, {}, []);
+    const work: EnvironmentalWork[] = [
+      {
+        id: 'greenhouse-a',
+        kind: 'greenhouse',
+        position: { x: -4, y: 2, z: -1 },
+        positive: 160,
+        negative: 0,
+      },
+      {
+        id: 'greenhouse-b',
+        kind: 'greenhouse',
+        position: { x: 4, y: 2, z: 2 },
+        positive: 160,
+        negative: 0,
+      },
+      {
+        id: 'coal',
+        kind: 'coal-generator',
+        position: { x: -1, y: 2, z: 0 },
+        positive: 0,
+        negative: 24,
+      },
+    ];
+    let visits = 0;
+    const timings = [];
+    for (let second = 0; second < 700; second++) {
+      const begin = performance.now();
+      const epoch = health.plan(work, {});
+      while (!epoch.next().done) visits++;
+      if (second >= 100) timings.push(performance.now() - begin);
+    }
+    const state = health.publication(true, false).chunks;
+    if (previous) assert.deepEqual({ visits, state }, previous);
+    previous = { visits, state };
+    measurements.push({
+      metres,
+      visits,
+      milliseconds: summary(timings),
+      chunks: Object.keys(state).length,
+      samples: Object.values(state).reduce(
+        (count, chunk) => count + Object.keys(chunk ?? {}).length,
+        0,
+      ),
+      sparseHealthBytes: Buffer.byteLength(JSON.stringify(state)),
+    });
+  }
+  const result = { cpu: os.cpus()[0]?.model, epochsPerSize: 700, measurements };
+  const file = path.join(root, 'tmp/restoration-bench/scales.json');
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, JSON.stringify(result, null, 2) + '\n');
+  console.log(JSON.stringify(result, null, 2));
+}
+
 try {
+  if (process.argv.includes('--scales')) await profileScales();
+  else await profileSavedWorld();
+} finally {
+  await modules.close();
+}
+
+async function profileSavedWorld(): Promise<void> {
+  const payload = JSON.parse(await fs.readFile(input, 'utf8')) as
+    SaveSnapshot | { world: SimulationSnapshot };
   const { Simulation } = (await modules.ssrLoadModule(
     '/src/simulation/ecs-runtime.ts',
   )) as typeof import('../src/simulation/ecs-runtime');
@@ -43,6 +125,10 @@ try {
   if (frontierFixture) {
     assert(world.resources.environment);
     world.resources.environment.health.fill(0);
+    if (world.resources.environment.landscapeHealth) {
+      world.resources.environment.landscapeHealth = {};
+      delete world.resources.environment.epoch;
+    }
     world.resources.environment.completed = false;
     world.resources.environment.completedTick = null;
   }
@@ -87,7 +173,10 @@ try {
       input: path.relative(root, input),
       node: process.version,
       cpu: os.cpus()[0]?.model,
-      cells: world.definition.terrain.length,
+      area:
+        world.definition.grid.columns *
+        world.definition.grid.rows *
+        world.definition.grid.metresPerCell ** 2,
       machines: world.entities.filter((e) => e.machine).length,
       pipeConnections: world.resources.environment!.connections.length,
       samples: 2500,
@@ -107,6 +196,4 @@ try {
   } finally {
     sim.dispose();
   }
-} finally {
-  await modules.close();
 }

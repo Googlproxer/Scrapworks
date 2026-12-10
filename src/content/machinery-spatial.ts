@@ -214,7 +214,7 @@ export function buildingPort(building: BuildingView, id: MaterialPort, height = 
       building.position,
       {
         x: local.column + facing.column / 2,
-        y: height,
+        y: height + (building.rise ?? 0) * (local.row + facing.row / 2),
         z: local.row + facing.row / 2,
       },
       building.rotation,

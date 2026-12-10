@@ -55,7 +55,7 @@ test('requires the compiled world even when an older exporter omitted its manife
 
 test('rejects stale, invalid or unregistered compiled worlds', () =>
   fixture(async ({ root, file, world }) => {
-    await fs.writeFile(file, JSON.stringify({ ...world, version: 2 }));
+    await fs.writeFile(file, JSON.stringify({ ...world, version: 99 }));
     await assert.rejects(verifyWorldExport(root), /unsupported version/);
     const stale = structuredClone(world);
     stale.deposits[0].quantity++;

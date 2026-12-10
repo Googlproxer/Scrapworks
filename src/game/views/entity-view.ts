@@ -12,6 +12,7 @@ import { isMachineKind } from '@content/factory';
 import { isTransportKind } from '@content/transport';
 import type { BuildingView } from '@contracts/world';
 import { buildingColliders } from '@content/machinery-spatial';
+import { inclineSegment } from './port-marker';
 
 /** A scene resource owner, identified by a detached simulation entity ID. */
 export class EntityView {
@@ -129,6 +130,7 @@ export class EntityView {
     this.mesh.setEnabled(item.quantity === undefined || item.quantity > 0);
     this.mesh.rotation.y = (item.rotation * Math.PI) / 2;
     if (this.building) {
+      inclineSegment(this.mesh, (item as BuildingView).rise);
       this.mesh.position.set(item.position.x * 100, item.position.y * 100, item.position.z * 100);
       return;
     }

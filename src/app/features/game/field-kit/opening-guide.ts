@@ -236,7 +236,9 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
     };
   if (unlocked('greenhouse') || placed('greenhouse'))
     return {
-      title: 'Restore every land and water cell',
+      title: world.factory?.environment?.landscapeHealth
+        ? 'Restore land around your factory'
+        : 'Restore every land and water cell',
       instruction: 'Supply powered greenhouses with clean water.',
       action: { kind: 'factory' },
     };
@@ -498,7 +500,7 @@ export const FIELD_MANUAL = [
   },
   {
     title: 'Water, weather and peaceful restoration',
-    text: 'Solar varies with daylight; rain lowers solar and raises wind. A Dunkelflaute reduces both. Batteries store surplus and shortages slow or pause work safely. Coal starts/stops slowly, needs fuel and water, and causes local emissions; untreated water increases them. Clean water, greenhouses and mitigation can recover polluted land and water. Restore every cell to 100% once, then keep playing. No shortage or pollution ends the game or permanently locks research.',
+    text: 'Solar varies with daylight. Rain reduces solar output and increases wind output. A Dunkelflaute reduces both. Batteries store surplus, and shortages slow or pause work. Coal starts and stops slowly, needs fuel and water, and causes local emissions. Untreated water increases emissions. Supply greenhouses with clean water to restore nearby land. Return treated water to improve lake quality.',
   },
   {
     title: 'Pause, save, recover and transfer',

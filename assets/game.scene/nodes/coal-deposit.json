@@ -1,12 +1,12 @@
 {
-  "name": "Coal Deposit",
+  "name": "Southeast Coal Basin",
   "id": "coal-deposit",
   "uniqueId": 900000020,
   "type": "TransformNode",
   "position": [
-    1900,
+    14500,
     0,
-    1700
+    -10100
   ],
   "rotation": [
     0,
