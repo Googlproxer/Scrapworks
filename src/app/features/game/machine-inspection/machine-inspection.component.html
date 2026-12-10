@@ -1,4 +1,4 @@
-<header>
+<header [attr.inert]="warningOpen() ? '' : null">
   <h2 class="sw-title" id="machine-inspection-title" tabindex="-1">
     @if (selected(); as entity) {
       <app-item-sprite [item]="entity.building!.buildingId" [size]="36" />
@@ -7,7 +7,7 @@
   </h2>
   <button type="button" (click)="close()" aria-label="Close machine inspection">Close</button>
 </header>
-<div class="inspection-content">
+<div class="inspection-content" [attr.inert]="warningOpen() ? '' : null">
   @if (selected(); as entity) {
     @if (entity.machine; as machine) {
       <div class="machine-summary">
@@ -15,43 +15,25 @@
           machineStatus[machine.status]
         }}</span>
         <div class="power-controls">
-          <span class="power-readout">
-            <span class="power-label">Power</span>
-            {{ seconds(machine.allocated) }}/{{ seconds(machine.requested) }} W
-          </span>
+          @if (showsPowerDemand()) {
+            <span class="power-readout">
+              <span class="power-label">Power</span>
+              {{ seconds(machine.allocated) }}/{{ seconds(machine.requested) }} W
+            </span>
+          }
           <button type="button" (click)="configure(!machine.enabled, machine.recipe)">
             {{ machine.enabled ? 'Disable machine' : 'Enable machine' }}
           </button>
         </div>
       </div>
-      @if (machine.input.slots.length || machine.output.slots.length) {
-        <section class="local-buffers" aria-labelledby="machine-buffers-title">
-          <h3 id="machine-buffers-title">Local buffers</h3>
-          <div
-            class="buffer-grid"
-            [class.single-buffer]="!machine.input.slots.length || !machine.output.slots.length"
-          >
-            @if (machine.input.slots.length) {
-              <section aria-labelledby="machine-input-title">
-                <h4 id="machine-input-title">Input · {{ machine.input.slots.length }} slots</h4>
-                <app-inventory-slots [slots]="machine.input.slots" label="Machine input slots" />
-              </section>
-            }
-            @if (machine.output.slots.length) {
-              <section aria-labelledby="machine-output-title">
-                <h4 id="machine-output-title">Output · {{ machine.output.slots.length }} slots</h4>
-                <app-inventory-slots [slots]="machine.output.slots" label="Machine output slots" />
-                <button
-                  type="button"
-                  [disabled]="!hasOutput()"
-                  (click)="send({ type: 'factory-collect-output', target: entity.id })"
-                >
-                  Collect all output
-                </button>
-              </section>
-            }
-          </div>
-        </section>
+      @if (hasBuffers()) {
+        <app-machine-buffer-transfer
+          [target]="entity.id"
+          [machine]="machine"
+          [acceptedItems]="acceptedMaterials().input"
+          (collectOutput)="send({ type: 'factory-collect-output', target: entity.id })"
+          (requestStatus)="lastRequest.set($event)"
+        />
       }
       @if (workExamples().length) {
         <div class="machine-work">
@@ -156,113 +138,123 @@
         </p>
       }
 
-      <label for="factory-item">Material</label
-      ><span class="sw-select"
-        ><select id="factory-item" [formField]="fields.item">
-          @for (entry of loadMaterials(); track entry.item) {
-            <option [value]="entry.item">
-              {{ name(entry.item) }} · {{ entry.quantity }} available
-            </option>
-          } @empty {
-            <option value="">No input materials</option>
-          }
-        </select></span
-      >
-      <label for="transfer-max-target">Apply Max to</label>
-      <span class="sw-select">
-        <select
-          id="transfer-max-target"
-          #maxTarget
-          [value]="maxFor()"
-          (change)="maxFor.set(maxTarget.value)"
-        >
-          <option value="load">Load {{ name(model().item) || 'input' }}</option>
-          @for (bufferName of ['input', 'output']; track bufferName) {
-            @for (
-              item of bufferName === 'input' ? bufferItems().input : bufferItems().output;
-              track 'material:' + item
-            ) {
-              <option [value]="bufferName + ':' + item">
-                Collect {{ name(item) }} from {{ bufferName }}
+      @if (hasBuffers() && transferTargets().length) {
+        @if (canLoadMaterials()) {
+          <label for="factory-item">Material</label>
+          <span class="sw-select">
+            <select id="factory-item" [formField]="fields.item">
+              @for (entry of loadMaterials(); track entry.item) {
+                <option [value]="entry.item">
+                  {{ name(entry.item) }} · {{ entry.quantity }} available
+                </option>
+              }
+            </select>
+          </span>
+        }
+        <label for="transfer-max-target">Apply Max to</label>
+        <span class="sw-select">
+          <select id="transfer-max-target" #maxTarget (change)="maxFor.set(maxTarget.value)">
+            @for (option of transferTargets(); track option.value) {
+              <option [value]="option.value" [selected]="option.value === maxFor()">
+                {{ option.label }}
               </option>
             }
+          </select>
+        </span>
+        <app-quantity-control
+          fieldId="factory-count"
+          label="Transfer quantity"
+          [limit]="requestLimit"
+          [maximum]="selectedMaximum()"
+          maxLabel="Maximum transferable for this selection"
+          [(value)]="count"
+          (validChange)="quantityValid.set($event)"
+        />
+        <p class="transfer-limit">
+          @if (selectedMaximum(); as maximum) {
+            {{ maximum }} transferable for this selection.
+          } @else {
+            No transferable stock or destination space for this selection.
           }
-        </select>
-      </span>
-      <app-quantity-control
-        fieldId="factory-count"
-        label="Transfer quantity"
-        [limit]="requestLimit"
-        [maximum]="selectedMaximum()"
-        maxLabel="Maximum transferable for this selection"
-        [(value)]="count"
-        (validChange)="quantityValid.set($event)"
-      />
-      <p class="transfer-limit">
-        @if (selectedMaximum(); as maximum) {
-          {{ maximum }} transferable for this selection.
-        } @else {
-          No transferable stock or destination space for this selection.
-        }
-      </p>
-      <div class="transfer-controls">
-        <div>
-          <button type="button" [disabled]="!canLoadInput()" (click)="transfer('input', 'load')">
-            Load input from bag
-          </button>
-          @for (bufferName of ['input', 'output']; track bufferName) {
-            @for (
-              item of bufferName === 'input' ? bufferItems().input : bufferItems().output;
-              track 'material:' + item
-            ) {
+        </p>
+        <div class="transfer-controls">
+          <div>
+            @if (canLoadMaterials()) {
               <button
                 type="button"
-                [disabled]="
-                  !hasValidTransferQuantity() ||
-                  transferMaximum(bufferName === 'input' ? 'input' : 'output', 'unload', item) <
-                    count()
-                "
-                (click)="transfer(bufferName === 'input' ? 'input' : 'output', 'unload', item)"
+                [disabled]="!canLoadInput()"
+                (click)="transfer('input', 'load')"
               >
-                Collect {{ name(item) }} from {{ bufferName }}
+                Load input from bag
               </button>
             }
-          }
-        </div>
-        <div class="layout-reservation" aria-hidden="true">
-          <button type="button" disabled>Load input from bag</button>
-          @for (bufferName of ['input', 'output']; track bufferName) {
-            @for (
-              item of bufferName === 'input'
-                ? bufferLayoutItems().input
-                : bufferLayoutItems().output;
-              track 'material:' + item
-            ) {
-              <button type="button" disabled>Collect {{ name(item) }} from {{ bufferName }}</button>
+            @for (bufferName of ['input', 'output']; track bufferName) {
+              @for (
+                item of bufferName === 'input' ? bufferItems().input : bufferItems().output;
+                track 'material:' + item
+              ) {
+                <button
+                  type="button"
+                  [disabled]="
+                    !hasValidTransferQuantity() ||
+                    transferMaximum(bufferName === 'input' ? 'input' : 'output', 'unload', item) <
+                      count()
+                  "
+                  (click)="transfer(bufferName === 'input' ? 'input' : 'output', 'unload', item)"
+                >
+                  Collect {{ name(item) }} from {{ bufferName }}
+                </button>
+              }
             }
-          }
+          </div>
+          <div class="layout-reservation" aria-hidden="true">
+            @if (canLoadMaterials()) {
+              <button type="button" disabled>Load input from bag</button>
+            }
+            @for (bufferName of ['input', 'output']; track bufferName) {
+              @for (
+                item of bufferName === 'input'
+                  ? bufferLayoutItems().input
+                  : bufferLayoutItems().output;
+                track 'material:' + item
+              ) {
+                <button type="button" disabled>
+                  Collect {{ name(item) }} from {{ bufferName }}
+                </button>
+              }
+            }
+          </div>
         </div>
-      </div>
-      <h3 id="factory-wiring">Wired power</h3>
-      <app-help-hint
-        label="Wired power help"
-        text="Assign a power connection from the bag. In build mode, select two machine power terminals. Select the first terminal again to cancel."
-      />
-      @for (c of world()?.factory?.connections ?? []; track c.id) {
-        @if (c.from === entity.id || c.to === entity.id) {
-          <p>
-            {{ c.from }} ↔ {{ c.to }}
-            <button type="button" (click)="send({ type: 'factory-disconnect', connection: c.id })">
-              Disconnect {{ c.id }}
-            </button>
-          </p>
+      }
+      @if (showsWiring()) {
+        <h3 id="factory-wiring">Wired power</h3>
+        <app-help-hint
+          label="Wired power help"
+          text="Assign a power connection from the bag. In build mode, select two machine power terminals. Select the first terminal again to cancel."
+        />
+        @for (c of world()?.factory?.connections ?? []; track c.id) {
+          @if (c.from === entity.id || c.to === entity.id) {
+            <p>
+              {{ c.from }} ↔ {{ c.to }}
+              <button
+                type="button"
+                (click)="send({ type: 'factory-disconnect', connection: c.id })"
+              >
+                Disconnect {{ c.id }}
+              </button>
+            </p>
+          }
         }
       }
       <h3>Full recovery</h3>
-      <p>
-        Recovers embodied scrap and intact contents. All returns must fit your bag; otherwise the
-        machine, work and wires stay in place.
-      </p>
+      @if (hasBuffers()) {
+        <p>
+          Recovers embodied scrap and intact contents. All returns must fit your bag; otherwise the
+          machine, work and wires stay in place.
+        </p>
+      } @else {
+        <p>Recovers embodied scrap if it fits in your bag.</p>
+      }
       <button type="button" (click)="send({ type: 'factory-dismantle', target: entity.id })">
         Dismantle machine
       </button>
@@ -272,4 +264,9 @@
     <p>Loading machine details…</p>
   }
 </div>
-<p class="request-status" role="status">{{ lastRequest() }}</p>
+<p class="request-status" role="status" [attr.inert]="warningOpen() ? '' : null">
+  {{ lastRequest() }}
+</p>
+@if (warningOpen()) {
+  <app-handcraft-exit-warning />
+}

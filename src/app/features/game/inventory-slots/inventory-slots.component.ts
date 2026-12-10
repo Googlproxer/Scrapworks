@@ -1,4 +1,4 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
 import { ITEM_NAMES } from '@content/opening';
 import type { ItemStack } from '@contracts/simulation';
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
@@ -14,8 +14,19 @@ export class InventorySlotsComponent {
   public readonly slots = input.required<readonly (Readonly<ItemStack> | null)[]>();
   public readonly label = input.required<string>();
   public readonly interactive = input(false);
+  public readonly transferSource = input(false);
+  public readonly acceptedTransferItems = input<readonly string[] | null>(null);
+  public readonly selectedTransferSlot = input<number | null>(null);
+  public readonly transferSelect = output<number>();
+  public readonly transferStart = output<{ event: DragEvent; index: number }>();
+  public readonly transferEnd = output<void>();
   public readonly editor = inject(InventoryAssignments, { optional: true });
   public readonly described = signal<Readonly<ItemStack> | null>(null);
+
+  public canSelectTransfer(item: string): boolean {
+    const allowed = this.acceptedTransferItems();
+    return this.transferSource() && (allowed === null || allowed.includes(item));
+  }
 
   public selected(item: string): boolean {
     const source = this.editor?.selection();

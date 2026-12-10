@@ -1,6 +1,7 @@
 import type { OpeningCommand, OpeningRejection, OpeningView, GroundItemView } from './opening';
 import type { PhysicsBodyDefinition, PhysicsBodyView } from './physics';
 import type { FactoryCommand, FactorySummary, PlaceableKind } from './factory';
+import type { ConveyorTurn } from './transport';
 
 /** Plain gameplay metres. X points east, Z north, Y up; model-forward is +Z. */
 export interface WorldPosition {
@@ -67,6 +68,7 @@ export interface BuildingView extends WorldEntityDefinition {
   readonly buildingId: 'test-building' | PlaceableKind;
   /** Fixed occupied construction anchor. The position includes its foundation elevation. */
   readonly cell: GridCell;
+  readonly pipeTurn?: ConveyorTurn;
 }
 
 export type PlacementRejection =

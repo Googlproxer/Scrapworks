@@ -1,4 +1,9 @@
-<ol class="bag" [class.interactive]="interactive()" [attr.aria-label]="label()">
+<ol
+  class="bag"
+  [class.interactive]="interactive()"
+  [class.transfer-source]="transferSource()"
+  [attr.aria-label]="label()"
+>
   @for (slot of slots(); track $index) {
     <li
       class="sw-inset"
@@ -6,7 +11,22 @@
       [title]="slot ? name(slot.item) + ' (' + slot.quantity + ')' : 'Empty slot'"
     >
       <span class="slot-number" aria-hidden="true">{{ $index + 1 }}</span>
-      @if (slot && interactive() && editor; as assignments) {
+      @if (slot && canSelectTransfer(slot.item)) {
+        <button
+          type="button"
+          class="transfer-stack"
+          draggable="true"
+          [attr.aria-label]="name(slot.item) + ', ' + slot.quantity + ' in slot ' + ($index + 1)"
+          [attr.aria-pressed]="selectedTransferSlot() === $index"
+          (click)="transferSelect.emit($index)"
+          (dragstart)="transferStart.emit({ event: $event, index: $index })"
+          (dragend)="transferEnd.emit()"
+        >
+          <app-item-sprite [item]="slot.item" [size]="36" />
+          <span class="sw-visually-hidden">{{ name(slot.item) }}</span>
+          <strong aria-hidden="true">{{ slot.quantity }}</strong>
+        </button>
+      } @else if (slot && interactive() && editor; as assignments) {
         <button
           type="button"
           [attr.data-bag-item]="slot.item"

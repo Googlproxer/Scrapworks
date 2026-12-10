@@ -30,6 +30,7 @@ import { assertSameAuthoredMap } from '@core/authored-map';
 import { centredDeposit } from '@core/world-grid';
 import { World } from 'miniplex';
 import { assertSnapshot, ownContent } from './capture';
+import { migrateLegacyPipes } from './fluid-topology';
 import { emptyInventory } from './domain/inventory';
 import { newOpening, OpeningSystem } from './opening';
 import type { OpeningContext, SimulationEntity } from './opening-context';
@@ -139,7 +140,10 @@ export class Simulation {
           extractionTotals: {},
         };
     if (options.snapshot) {
-      for (const record of options.snapshot.entities) this.insert(structuredClone(record));
+      const entities = structuredClone(options.snapshot.entities);
+      if (!this.resources.environment?.automaticConnections)
+        migrateLegacyPipes({ entities, resources: this.resources });
+      for (const record of entities) this.insert(record);
     } else {
       this.insert({
         id: playerId,

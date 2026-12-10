@@ -26,6 +26,8 @@ export interface TransportData {
   filters: TransportFilters;
   units: TransitUnit[];
   status: 'idle' | 'moving' | 'blocked' | 'disconnected' | 'incompatible';
+  /** Last sorter lane assigned through an Any filter, if one has been used. */
+  lastAnyLane?: number;
 }
 
 export interface MaterialConnection {

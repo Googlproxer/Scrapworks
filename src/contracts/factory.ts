@@ -114,6 +114,8 @@ export type FactoryCommand =
       direction: 'load' | 'unload';
       item: string;
       quantity: number;
+      /** Exact slot in the bag when loading, or in the selected buffer when unloading. */
+      sourceSlot?: number;
     }
   | (PowerConnectionRequest & { type: 'factory-connect' })
   | (PowerConnectionRequest & { type: 'factory-connect-active' })

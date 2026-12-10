@@ -17,7 +17,13 @@ import type {
 import { POWER_TERMINAL_ID } from '@contracts/factory';
 import type { ItemStack, WorldResources } from '@contracts/simulation';
 import type { CommandResult, WorldDefinition } from '@contracts/world';
-import { emptyInventory, planTransaction, quantity, transact } from './domain/inventory';
+import {
+  emptyInventory,
+  planSlotWithdrawal,
+  planTransaction,
+  quantity,
+  transact,
+} from './domain/inventory';
 import { researchReady, type ResearchSource } from './domain/research';
 import type { OpeningContext, SimulationEntity } from './opening-context';
 import { validateIndexedPlacement } from './factory-placement';
@@ -26,7 +32,7 @@ import { machineMaterials } from '@content/machine-materials';
 import { validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
 import { conveyorPlacement, emptyTransport, isTransportKind } from '@content/transport';
-import { isUtilityKind } from '@content/environment';
+import { isUtilityKind, pipePlacement } from '@content/environment';
 import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
@@ -117,6 +123,7 @@ export class FactorySystem {
       this.deliveredBySource.set(machine, amounts);
     });
     this.environment = new EnvironmentSystem(context);
+    this.environment.refreshTopology();
     this.energy = new EnergySystem(context, this.environment);
     this.openingMachines(this.list());
   }
@@ -191,12 +198,7 @@ export class FactorySystem {
     this.collisionChanged = false;
     const { player, resources, definition } = this.context;
     if (player.opening!.handcraft) return result('busy');
-    if (
-      command.type === 'fluid-connect' ||
-      command.type === 'fluid-disconnect' ||
-      command.type === 'fluid-overflow'
-    )
-      return this.environment.command(command);
+    if (command.type === 'fluid-overflow') return this.environment.command(command);
     if (command.type === 'transport-configure' || command.type === 'transport-collect')
       return this.transport.command(command);
     if (command.type === 'factory-place-active') {
@@ -243,13 +245,17 @@ export class FactorySystem {
               return transport && { rotation: neighbour.rotation, turn: transport.turn };
             })
           : undefined;
-      const building = makeBuilding(
+      let building = makeBuilding(
         definition,
         id,
         command.equipment,
         command.cell,
         belt?.rotation ?? command.rotation,
       );
+      if (command.equipment === 'pipe') {
+        const shape = pipePlacement(building, (cell) => this.construction.buildingAt(cell));
+        building = { ...building, rotation: shape.rotation, pipeTurn: shape.turn };
+      }
       this.context.add({
         id,
         kind: 'building',
@@ -265,6 +271,7 @@ export class FactorySystem {
           : { machine: newMachine(command.equipment, id, placement.deposit ?? null) }),
       });
       this.construction.add(building);
+      if (isUtilityKind(command.equipment)) this.environment.refreshTopology();
       this.collisionChanged = true;
     } else if (command.type === 'factory-connect' || command.type === 'factory-connect-active') {
       if (command.type === 'factory-connect-active') {
@@ -381,27 +388,27 @@ export class FactorySystem {
       } else if (command.type === 'factory-transfer') {
         if (!Object.hasOwn(this.catalogue.content.items, command.item))
           return result('invalid-request');
-        const buffer = machine[command.buffer],
-          bundle = [{ item: command.item, quantity: command.quantity }];
-        if (command.direction === 'load') {
-          if (
-            command.buffer !== 'input' ||
-            !machineMaterials(kind, machine.recipe, this.catalogue).input.includes(command.item)
-          )
-            return result('invalid-request');
-          const bag = planTransaction(this.bag, bundle, [], this.catalogue.content);
-          const dest = planTransaction(buffer, [], bundle, this.catalogue.content);
-          if (!bag) return result('missing-input');
-          if (!dest) return result('capacity');
-          this.bag.slots = bag;
-          buffer.slots = dest;
-        } else {
-          const source = planTransaction(buffer, bundle, [], this.catalogue.content),
-            bag = planTransaction(this.bag, [], bundle, this.catalogue.content);
-          if (!source) return result('missing-input');
-          if (!bag) return result('capacity');
-          buffer.slots = source;
-          this.bag.slots = bag;
+        const loading = command.direction === 'load';
+        if (
+          loading &&
+          (command.buffer !== 'input' ||
+            !machineMaterials(kind, machine.recipe, this.catalogue).input.includes(command.item))
+        )
+          return result('invalid-request');
+        const buffer = machine[command.buffer];
+        const source = loading ? this.bag : buffer;
+        const destination = loading ? buffer : this.bag;
+        const stack = { item: command.item, quantity: command.quantity };
+        const sourceSlots =
+          command.sourceSlot === undefined
+            ? planTransaction(source, [stack], [], this.catalogue.content)
+            : planSlotWithdrawal(source, command.sourceSlot, stack);
+        if (!sourceSlots) return result('missing-input');
+        const destinationSlots = planTransaction(destination, [], [stack], this.catalogue.content);
+        if (!destinationSlots) return result('capacity');
+        source.slots = sourceSlots;
+        destination.slots = destinationSlots;
+        if (!loading) {
           if (kind === 'recycler' && command.buffer === 'input' && command.item === 'scrap')
             this.forgetWithdrawnScrap(machine, command.quantity);
           if (kind === 'extractor' && command.buffer === 'output' && command.item === 'scrap')

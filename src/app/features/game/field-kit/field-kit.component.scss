@@ -177,29 +177,6 @@ header .actions {
 .manual-panel p {
   max-inline-size: 75ch;
 }
-.warning-backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  z-index: 10;
-  background: rgb(9 29 44 / 72%);
-  padding: 8px;
-}
-.warning-backdrop section {
-  display: flex;
-  flex-direction: column;
-  inline-size: min(500px, calc(100vw - 16px));
-  padding-block-start: var(--sw-shell-content-top);
-  padding-inline: var(--sw-shell-content-inline);
-  max-block-size: calc(100dvh - 16px);
-}
-.warning-content {
-  min-block-size: 0;
-}
-.warning-content > .sw-dialog-actions {
-  padding-inline: 0;
-}
 @container (width < 40rem) {
   header .sw-title {
     margin: 2px 0 4px;

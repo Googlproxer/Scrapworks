@@ -1,7 +1,7 @@
 import type { WorldCommand } from './world';
 import { isPlaceable } from '@content/factory';
 import { isToolbarSlot } from './toolbar';
-import { isMaterialPort, isConveyorTurn } from '@content/transport';
+import { isConveyorTurn } from '@content/transport';
 import { POWER_TERMINAL_ID } from './factory';
 
 /** Validate untrusted worker input before touching a simulation. */
@@ -14,15 +14,6 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
   const batch = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0 && Number(v) <= 100;
 
   switch (command['type']) {
-    case 'fluid-connect':
-      return (
-        id(command['from']) &&
-        id(command['to']) &&
-        isMaterialPort(command['output']) &&
-        isMaterialPort(command['input'])
-      );
-    case 'fluid-disconnect':
-      return id(command['connection']);
     case 'fluid-overflow':
       return (
         id(command['target']) &&
@@ -81,7 +72,9 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
         ['input', 'output'].includes(String(command['buffer'])) &&
         ['load', 'unload'].includes(String(command['direction'])) &&
         Number.isSafeInteger(command['quantity']) &&
-        Number(command['quantity']) > 0
+        Number(command['quantity']) > 0 &&
+        (command['sourceSlot'] === undefined ||
+          (Number.isSafeInteger(command['sourceSlot']) && Number(command['sourceSlot']) >= 0))
       );
     case 'factory-connect':
     case 'factory-connect-active':

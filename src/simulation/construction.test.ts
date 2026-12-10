@@ -11,9 +11,10 @@ import {
 } from '../content/machinery-spatial';
 import { OPENING_TECHNOLOGIES } from '../content/opening';
 import { facingPorts } from '../content/transport';
+import { pipePlacement } from '../content/environment';
 import { cellKey, constructionGrid, depositCell, worldToCell } from '../core/world-grid';
 import type { PlaceableKind } from '@contracts/factory';
-import type { GridCell, WorldDefinition } from '@contracts/world';
+import type { GridCell, QuarterTurn, WorldDefinition } from '@contracts/world';
 import { worldFixture } from '../../tests/support/world-fixture';
 import {
   authoredReservation,
@@ -25,6 +26,7 @@ import { checkConstructionSite, validateIndexedPlacement } from './factory-place
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
 import { rebuildPhysics } from '../../tools/testing/rebuild-physics';
+import { automaticFluidRoutes } from './fluid-topology';
 
 const still = { x: 0, z: 0, sprint: false };
 
@@ -262,11 +264,26 @@ test('the same prototype factory fits loose and compact layouts with material an
   const layout = (labColumn: number, labRow: number, pumpColumn: number) => {
     const index = new ConstructionIndex(world);
 
-    const place = (equipment: PlaceableKind, column: number, row: number) => {
+    const place = (
+      equipment: PlaceableKind,
+      column: number,
+      row: number,
+      rotation: QuarterTurn = 0,
+    ) => {
       const cell = { column, row };
-      const building = makeBuilding(world, `${equipment}-${column}-${row}`, equipment, cell, 0);
+      let building = makeBuilding(
+        world,
+        `${equipment}-${column}-${row}`,
+        equipment,
+        cell,
+        rotation,
+      );
       const site = checkConstructionSite(index, building, () => true);
       assert(site.valid, `${equipment} at ${column}, ${row}: ${site.reason}`);
+      if (equipment === 'pipe') {
+        const shape = pipePlacement(building, (neighbour) => index.buildingAt(neighbour));
+        building = { ...building, rotation: shape.rotation, pipeTurn: shape.turn };
+      }
       index.add(building);
       return building;
     };
@@ -279,7 +296,7 @@ test('the same prototype factory fits loose and compact layouts with material an
     const beltA = place('conveyor', 8, 14);
     const beltB = place('conveyor', 8, 15);
     const pump = place('water-pump', pumpColumn, 14);
-    const pipeA = place('pipe', pumpColumn, 13);
+    const pipeA = place('pipe', pumpColumn, 13, 3);
     const pipeB = place('pipe', pumpColumn - 1, 13);
     const junction = place('pipe-junction', pumpColumn - 1, 14);
 
@@ -288,9 +305,19 @@ test('the same prototype factory fits loose and compact layouts with material an
     assert(facingPorts(recycler, 'front', beltA, 'back'));
     assert(facingPorts(beltA, 'front', beltB, 'back'));
     assert(facingPorts(beltB, 'front', fabricator, 'back'));
-    assert(facingPorts(pump, 'back', pipeA, 'front', 0.25));
-    assert(facingPorts(pipeA, 'left', pipeB, 'right', 0.25));
-    assert(facingPorts(pipeB, 'front', junction, 'back', 0.25));
+    const routes = automaticFluidRoutes([pump, pipeA, pipeB, junction]);
+    for (const [a, b] of [
+      [pump, pipeA],
+      [pipeA, pipeB],
+      [pipeB, junction],
+    ])
+      assert(
+        routes.some(
+          (edge) =>
+            (edge.from === a.id && edge.to === b.id) ||
+            (edge.bidirectional && edge.to === a.id && edge.from === b.id),
+        ),
+      );
 
     const onBlocker = makeBuilding(world, 'blocked', 'conveyor', { column: 12, row: 8 }, 0);
     const inWater = makeBuilding(world, 'flooded', 'pipe', { column: 10, row: 16 }, 0);

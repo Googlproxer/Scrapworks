@@ -119,6 +119,30 @@ it('moves the outgoing port arrow to the configured side of a bent conveyor', ()
   }
 });
 
+it('shows only the two open ends of a pipe elbow', () => {
+  const { scene, dispose } = fixture();
+  try {
+    const root = machineGeometry(
+      scene,
+      'pipe',
+      'elbow',
+      new StandardMaterial('pipe', scene),
+      false,
+      'right',
+    );
+    expect(
+      root
+        .getChildMeshes()
+        .filter((mesh) => mesh.name.startsWith('elbow:water-both-'))
+        .map((mesh) => mesh.name)
+        .sort(),
+    ).toEqual(['elbow:water-both-back', 'elbow:water-both-right']);
+    expect(scene.getMeshByName('elbow:water-pipe')?.getTotalVertices()).toBeGreaterThan(100);
+  } finally {
+    dispose();
+  }
+});
+
 it('projects a side-loaded item from its actual entry edge', () => {
   const { scene, views, view, dispose } = fixture();
   try {

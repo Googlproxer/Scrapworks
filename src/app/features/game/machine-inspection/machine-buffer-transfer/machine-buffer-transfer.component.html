@@ -1,0 +1,72 @@
+<div class="move-controls">
+  <p>
+    @if (move(); as current) {
+      @if (current.quantity) {
+        {{ current.quantity }} {{ name(active()!.item) }} can move.
+      } @else {
+        This stack cannot move right now.
+      }
+    } @else {
+      Drag a stack or select it to move it.
+    }
+  </p>
+  <button type="button" [attr.aria-disabled]="!move()?.quantity" (click)="moveSelected()">
+    @if (move(); as current) {
+      {{ current.destination === 'input' ? 'Move to input' : 'Move to bag' }}
+    } @else {
+      Move stack
+    }
+  </button>
+</div>
+<div class="transfer-workspace">
+  <section
+    class="transfer-area bag-area"
+    aria-labelledby="machine-bag-title"
+    [class.drop-ready]="move()?.destination === 'bag' && !!move()?.quantity"
+    (dragover)="dragOver($event, 'bag')"
+    (drop)="drop($event, 'bag')"
+  >
+    <h3 id="machine-bag-title">Player bag</h3>
+    <app-inventory-slots
+      [slots]="bag()"
+      label="Player bag slots"
+      [transferSource]="true"
+      [acceptedTransferItems]="acceptedItems()"
+      [selectedTransferSlot]="selectedSlot('bag')"
+      (transferSelect)="select('bag', $event)"
+      (transferStart)="startDrag($event, 'bag')"
+      (transferEnd)="endDrag()"
+    />
+  </section>
+  <div class="buffer-grid">
+    @for (buffer of buffers(); track buffer) {
+      <section
+        class="transfer-area"
+        [attr.aria-labelledby]="'machine-' + buffer + '-title'"
+        [class.drop-ready]="
+          buffer === 'input' && move()?.destination === 'input' && !!move()?.quantity
+        "
+        (dragover)="buffer === 'input' ? dragOver($event, 'input') : undefined"
+        (drop)="buffer === 'input' ? drop($event, 'input') : undefined"
+      >
+        <h3 [id]="'machine-' + buffer + '-title'">
+          {{ buffer === 'input' ? 'Input' : 'Output' }} · {{ machine()[buffer].slots.length }} slots
+        </h3>
+        <app-inventory-slots
+          [slots]="machine()[buffer].slots"
+          [label]="'Machine ' + buffer + ' slots'"
+          [transferSource]="true"
+          [selectedTransferSlot]="selectedSlot(buffer)"
+          (transferSelect)="select(buffer, $event)"
+          (transferStart)="startDrag($event, buffer)"
+          (transferEnd)="endDrag()"
+        />
+        @if (buffer === 'output') {
+          <button type="button" [disabled]="!hasOutput()" (click)="collectOutput.emit()">
+            Collect all output
+          </button>
+        }
+      </section>
+    }
+  </div>
+</div>

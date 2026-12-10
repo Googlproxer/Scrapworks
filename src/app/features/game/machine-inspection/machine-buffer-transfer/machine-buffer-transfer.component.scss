@@ -1,0 +1,110 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+  container: machine-buffer-workspace / inline-size;
+}
+
+.move-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 3lh;
+  margin-block-start: 8px;
+  margin-block-end: 8px;
+}
+
+.move-controls p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.move-controls button {
+  flex: 0 0 auto;
+  min-inline-size: 9em;
+}
+
+button[aria-disabled='true'] {
+  cursor: default;
+  color: var(--sw-muted);
+}
+
+.transfer-workspace,
+.buffer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-content: start;
+}
+
+.transfer-area {
+  min-inline-size: 0;
+  padding: 6px;
+  outline: 1px solid var(--sw-line);
+  outline-offset: -1px;
+}
+
+.transfer-area.drop-ready {
+  outline: 2px dashed var(--sw-highlight);
+  outline-offset: -2px;
+}
+
+.transfer-area h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.transfer-area app-inventory-slots {
+  max-inline-size: 19rem;
+}
+
+.bag-area app-inventory-slots {
+  max-inline-size: 29rem;
+  --sw-transfer-columns: 6;
+}
+
+@media (max-height: 800px) {
+  .bag-area app-inventory-slots {
+    --sw-transfer-slot-size: 56px;
+  }
+}
+
+@container machine-buffer-workspace (width >= 52rem) {
+  .transfer-workspace {
+    grid-template-columns: minmax(18rem, 2fr) minmax(0, 3fr);
+    gap: 16px;
+  }
+
+  .buffer-grid:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 760px) {
+  @container machine-buffer-workspace (width >= 52rem) {
+    .bag-area app-inventory-slots {
+      --sw-transfer-slot-size: 48px;
+    }
+  }
+}
+
+@container machine-buffer-workspace (width < 24rem) {
+  .move-controls {
+    min-block-size: 4lh;
+  }
+
+  .bag-area app-inventory-slots {
+    --sw-transfer-columns: 4;
+    --sw-transfer-slot-size: 54px;
+  }
+}
+
+@container machine-buffer-workspace (width < 52rem) {
+  .move-controls {
+    position: sticky;
+    inset-block-start: -8px;
+    z-index: 2;
+    padding-block: 4px;
+    background: var(--sw-navy);
+  }
+}

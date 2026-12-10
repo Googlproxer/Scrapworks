@@ -1,8 +1,10 @@
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { BuildingView } from '@contracts/world';
+import type { ConveyorTurn } from '@contracts/transport';
 import { materialPorts } from '@content/transport';
 import { isPipe, fluidPorts } from '@content/environment';
 import {
@@ -22,6 +24,7 @@ export function machineGeometry(
   id: string,
   material: Material,
   selectable = true,
+  pipeTurn: ConveyorTurn = 'straight',
 ): Mesh {
   const root = new Mesh(`entity:${id}`, scene);
   const spatial = MACHINERY_SPATIAL[kind];
@@ -78,7 +81,25 @@ export function machineGeometry(
   switch (kind) {
     case 'pipe':
     case 'pipe-junction':
-      cylinder('water-pipe', 22, 100, 0, 15, 0).rotation.x = Math.PI / 2;
+      if (kind === 'pipe' && pipeTurn !== 'straight') {
+        const side = pipeTurn === 'left' ? -1 : 1;
+        const path = Array.from({ length: 13 }, (_, segment) => {
+          const angle = (segment * Math.PI) / 24;
+          return new Vector3(side * 50 * (1 - Math.cos(angle)), 15, -50 + 50 * Math.sin(angle));
+        });
+        const elbow = MeshBuilder.CreateTube(
+          `${id}:water-pipe`,
+          {
+            path,
+            radius: 11,
+            tessellation: 12,
+            cap: Mesh.CAP_ALL,
+          },
+          scene,
+        );
+        elbow.parent = root;
+        elbow.material = material;
+      } else cylinder('water-pipe', 22, 100, 0, 15, 0).rotation.x = Math.PI / 2;
       if (kind === 'pipe-junction')
         cylinder('split-pipe', 22, 100, 0, 15, 0).rotation.z = Math.PI / 2;
       break;
@@ -181,7 +202,7 @@ export function machineGeometry(
     cylinder('shoreline-attachment', 25, 45, x, 18, z - 20).rotation.x = Math.PI / 2;
   }
   const ports = materialPorts(kind);
-  const fluids = fluidPorts(kind);
+  const fluids = fluidPorts(kind, pipeTurn);
   const waterSides = new Set([...fluids.input, ...fluids.output]);
   const materialSides = new Set([...ports.input, ...ports.output]);
   const markerHeight =

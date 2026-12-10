@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import axe from 'axe-core';
 import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
 import { Simulation } from '@simulation/simulation';
@@ -69,33 +70,34 @@ describe('Environmental inspection', () => {
       providers: [{ provide: GameRuntimeService, useValue: runtime }],
     });
   });
-  it('keeps a pipe draft through publications, validates adjacent ports and routes edits through work-exit protection', async () => {
+  it('lists automatic water links and protects junction overflow edits', async () => {
+    const view = editableView(world()!);
+    view.factory!.environment!.connections = [
+      {
+        id: 'water-link',
+        from: 'junction',
+        output: 'right',
+        to: 'tank',
+        input: 'left',
+        bidirectional: true,
+      },
+    ];
+    world.set(view);
     const fixture = TestBed.createComponent(UtilityInspectionComponent);
     await fixture.whenStable();
-    const component = fixture.componentInstance;
-    component.link.update((d) => ({ ...d, target: 'tank', output: 'right', input: 'left' }));
-    await fixture.whenStable();
-    expect(component.validLink()).toBe(true);
-    inspection.update((d) => ({ ...d!, tick: 1, entity: structuredClone(d!.entity) }));
-    await fixture.whenStable();
-    expect(component.link().target).toBe('tank');
-    component.connect();
+    const panel = fixture.nativeElement as HTMLElement;
+    expect(panel.querySelector('[aria-label="Water connections"]')?.textContent).toMatch(
+      /Pipe junction right\s*↔\s*Water tank left/i,
+    );
+    expect(panel.textContent).not.toContain('Connect water');
+    expect(panel.textContent).not.toContain('Disconnect water');
+    fixture.componentInstance.overflow('west');
     expect(runtime.requestWorkExit).toHaveBeenCalledOnce();
     expect(runtime.command).toHaveBeenCalledWith({
-      type: 'fluid-connect',
-      from: 'junction',
-      output: 'right',
-      to: 'tank',
-      input: 'left',
-    });
-    component.overflow('west');
-    expect(runtime.command).toHaveBeenLastCalledWith({
       type: 'fluid-overflow',
       target: 'junction',
       direction: 'west',
     });
-    component.link.update((d) => ({ ...d, input: 'front' }));
-    await fixture.whenStable();
-    expect(component.validLink()).toBe(false);
+    expect((await axe.run(panel)).violations).toEqual([]);
   });
 });
