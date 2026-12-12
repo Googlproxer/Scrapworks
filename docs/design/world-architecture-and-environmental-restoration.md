@@ -1,8 +1,10 @@
 # World architecture and environmental restoration
 
-**Status:** Reclamation Basin implements the world, terrain and machine-restoration portions of this design. Natural recovery, regional objectives and long-range logistics are follow-up work. Tuning values are provisional.
+**Phase 6 implemented · 12 December 2026**
 
-**Recorded:** 2026-12-06
+Reclamation Basin supports persistent industrial and natural restoration. Regional objectives and long-range logistics remain future work. The [restoration catalogue](restoration-catalogue.md) records the active balance.
+
+Originally recorded 6 December 2026.
 
 **Related:** [Terrain elevation and terrain-aware industry](terrain-elevation.md) · [Long-range rail logistics and civil engineering](future-rail-logistics.md) · [Restoration catalogue](restoration-catalogue.md) · [Player progression](player-progression.md) · [Milestone 8](../plans/milestone-08-restoration-and-energy-choices.md)
 
@@ -16,7 +18,8 @@ Scrapworks is a browser-first 3D factory-restoration game with an Angular UI, Ba
 - East Lake's bank defines the visible waterline. The player can wade to a depth of 45 cm. Pumps and returns can be installed on dry or shallow ground with suitable foundations. Their attachments can reach 1.5 m ahead of the front port with up to 0.4 m of sideways reach.
 - The 1 m construction grid, 2 m elevation lattice and 4 m environmental sampling share world coordinates. A 64 m chunk owns the elevation quads and environmental addresses within its boundaries. Terrain height is piecewise linear across the southwest-to-northeast diagonal. The worker and renderer use the same triangle geometry. Babylon progressively loads the basin's ground and water, nearest patches first. Instanced scatter follows the player in normal play and the camera in Free Cam. Worker collision residency follows the player and physical actors. Factory production stays independent of presentation and collision residency.
 - Greenhouses reach 12 m and scrubbers reach 8 m by horizontal sample-centre distance. Coal retains a 6 m Manhattan pollution range. Clean water returns contribute to the receiving lake. Work uses applicable area and preserves separate land and lake health at the same shoreline sample. Worker credits process saved environmental epochs in 2,048-visit slices. If a second epoch is due while one is in flight, the worker drains the current epoch before accepting another gameplay tick.
-- New gameplay saves use landscape snapshot version 5. The authored fingerprint covers terrain, shoreline, deposits and spawn. Chunk health and unfinished work survive saves. The save catalogue keeps previous-world revisions available for backup and deletion.
+- Land at 80% or higher supports its four immediate neighbours up to 60%. A restored site keeps supporting growth after dismantling. Field Kit → Factory → Local ecology shows the habitat underfoot, its health, the current recovery rate and what is limiting growth.
+- New gameplay saves use landscape snapshot version 5. The authored fingerprint covers terrain, shoreline, deposits and spawn. Existing Basin saves resume on the same map. The save catalogue keeps previous-world revisions available for backup and deletion.
 
 ### Expanding the world later
 
@@ -34,13 +37,13 @@ The next world must be large enough to justify geographically distributed factor
 
 ## 2. World scale and handcrafted geography
 
-Initial candidate: a 512 × 512 m playable handcrafted world. Use a 256 × 256 m intermediate development fixture; design interfaces to support several kilometres and eventually procedural maps. These are hypotheses, not final map specifications.
+Reclamation Basin spans 512 × 512 m. The 256 m fixture supports intermediate profiling. Larger synthetic fixtures stress the same local systems across several kilometres.
 
 | Square world | Area relative to 40 × 40 m | Intended role |
 | --- | ---: | --- |
 | 40 m | 1× | Existing regression fixture |
 | 256 m | 40.96× | Intermediate development and profiling |
-| 512 m | 163.84× | Candidate first main world |
+| 512 m | 163.84× | Reclamation Basin |
 | 1,024 m | 655.36× | Larger world/rail experiments |
 | 2,048 m | 2,621.44× | Future scale stress test |
 
@@ -69,11 +72,9 @@ Use area-normalised restoration budgets (e.g. m² × fractional health), not wor
 
 ## 4. Environmental restoration model
 
-### Existing behaviour to preserve and deliberate change
+### From the flat regression world to the Basin
 
-M8 uses persistent 0–100% health for land and water, actual accumulated positive work and local negative pollution, fair sharing at saturation, an expanding Manhattan-ring frontier without a fixed maximum positive radius, and environmental updates every 20 ticks in the 20 Hz worker. Removing a contributor does not itself undo health. The current 100%-of-all-cells objective latches once and permits continued play.
-
-The unbounded machine frontier becomes increasingly expensive to search on a larger world and allows one machine, given enough time, to restore the entire finite map. Replace it with bounded machine influence plus a separately balanced natural recovery process. This is a deliberate future change to the existing catalogue, not an assertion that the current mechanics already work this way.
+The 40 m flat M8 fixture retains the original expanding Manhattan rings and all-cell completion latch. Reclamation Basin retains persistent 0–100% land and water health, accumulated positive work and emissions, fair sharing at saturation and the 20-tick industrial cadence. Bounded machine reach and a separate passive ceiling keep distant districts dependent on local investment.
 
 ### A. Bounded machine influence
 
@@ -97,26 +98,24 @@ Index source coverage and unsaturated candidates within bounded ranges; do not r
 
 ### B. Natural ecological propagation
 
-Healthy land can slowly improve neighbouring damaged land, making greenhouses seeds of ecological recovery rather than the sole source of restoration for every square metre. Start with a simple local neighbour rule, require a sufficiently healthy source, use a much slower rate than direct machine work, and apply ecological suitability and pollution constraints. Propagation crosses chunk boundaries by explicit neighbour activation.
+Every 200 simulation ticks (10 seconds), the worker samples donors and water quality from the beginning of the environmental update. One dry edge connects two cardinally adjacent 4 m samples, including at a chunk boundary. A corner or a water gap cannot carry growth. One or more neighbours at **80% or above** supply exactly one increment to land below **60%**. Passive growth therefore stops after one band. Industrial work can still reach 100%.
 
-Natural recovery alone should not automatically reach full health across the entire planet. Candidate safeguards: a passive health ceiling below 100%, a donor eligibility threshold above that ceiling (prevents self-sustaining propagation chains), or a finite ecological reach from actively restored areas. Prototype and choose the rule explicitly: a ceiling alone does not prevent indefinite spread if passively restored cells can become donors. A practical starting hypothesis is a passive ceiling plus a higher donor threshold so industry establishes additional seeds for further expansion. Passive recovery never lowers an already healthier sample. Removing a machine does not itself erase restored health.
-
-Natural recovery is an independent, bounded-rate process, not free duplicated machine work. Maintain the need for regional restoration infrastructure. Natural recovery parameters, neighbourhood topology, donor thresholds, pollution interaction and coverage limits are balance decisions; preserve the original machine-only model until the bounded replacement has been validated.
+Direct signed work takes priority. The passive increment only fills remaining room below 60%. Any coal emissions landing on that sample in the ten-second window suppress that increment, even when the positive work cancels the damage. Suppression expires at the end of the window. Natural growth draws no industrial work, power or water. Construction masks plants while soil health keeps evolving.
 
 ### C. Terrain-dependent ecological potential
 
-Use inexpensive authored or precomputed environmental properties: terrain class, slope/elevation, proximity to water, ecological potential and relevant construction coverage. No fluid simulation, soil chemistry or wind dispersal required.
+[Shared terrain queries](../../src/core/land-ecology.ts) derive habitat from the existing map. Dry terrain edges touching authored water take precedence. Elsewhere the sample centre uses the painted terrain's elevation and gradient, with a rock threshold of 0.35. Partial map edges and mixed samples count only their actual land area toward land recovery.
 
-| Terrain | Candidate ecological response |
-| --- | --- |
-| Lowland valley | High suitability; faster natural recovery and broad grassland |
-| Lake/shoreline | Water quality supports surrounding vegetation; water processing remains meaningful |
-| Rocky highland | Slower natural recovery, sparse vegetation and exposed rock even at full health |
-| Contaminated wasteland | Poor passive recovery until supported by dedicated restoration infrastructure |
+| Habitat | Health points per ten seconds | From zero to 60% | Appearance |
+| --- | ---: | --- | --- |
+| Lowland valley | 1 | 10 min | Warm grassland and shrubs |
+| Shoreline | 0.5 + water quality / 100 | 6 min 40 s to 20 min | Richer bank vegetation |
+| Rocky highland | 0.5 | 20 min | Sparse cover and exposed stone |
+| Water | 0 | Requires treatment and returns | Independent source quality |
 
-Health is ecological condition relative to terrain potential, not vegetation coverage. A healthy rocky ridge remains rocky. Do not inadvertently make the completion objective unreachable by lowering a terrain type's maximum attainable health; use recovery rates, visuals and passive limits instead unless an explicit objective rule says otherwise. Keep these modifiers out of the initial elevation-only implementation.
+A bank shared by several sources uses the mean of their qualities weighted by metres of adjacent dry edge. Water never receives a land increment. A clean lake speeds up growth only when a nearby land donor exists.
 
-Preserve connected water-source IDs, water quality, source-attributed volume/consumption/return accounting, rain-led refill, treatment and shoreline connections. Water volume must use authored capacity or physical water area, not the count of newly resampled health cells. Handle mixed land/water samples using separate applicable masks/state or equivalent sub-area representation so smoothing cannot create fictitious water or transfer land health into water health. Shoreline coupling is a later explicit rule, not automatic hydrology.
+Connected water sources keep independent volume, quality, consumption, rain refill, treatment and returns. Mixed samples store separate land and water health. The shoreline multiplier reads water quality without changing water volume or quality.
 
 ## 5. Scalable simulation and storage
 
@@ -140,17 +139,17 @@ Index machines and their bounded influence footprints spatially. Process active 
 | --- | --- |
 | Movement, production, local logistics | Existing deterministic worker cadence |
 | Direct environmental work | Existing 1-second cadence |
-| Natural ecological recovery | 5–15 seconds |
+| Natural ecological recovery | 10 seconds (200 ticks) |
 | Stable chunks | Event-driven wake-up |
 | Vegetation/health texture refresh | Dirty state or meaningful visual change |
 
-Add a deterministic work-unit budget and fair scheduling to avoid spikes and starvation; do not base authoritative outcomes on real elapsed CPU milliseconds, render visibility or player proximity. Preserve phase-start signed influences and remaining work in a resumable update epoch (or equivalent deterministic contract). Define how contributor changes interleave with deferred epochs; avoid double counting or repeatedly charging resources. Queues must preserve work and fairness across ticks and saves, but backlog growth must be monitored and bounded by a documented overload strategy rather than silently dropping work. Profile update latency as well as computation time.
+A simulation step allows 2,048 visits to the current environmental epoch. The worker plans signed work and recovery against unchanged health and publishes the result atomically. Further contributions accumulate while that epoch finishes. Only under-cap neighbours of current donors need a recovery visit. Crossing a threshold updates local membership. Once the last target stabilises and suppression clears, machine-free updates sleep.
 
 Remote factories, transport, water and environmental work continue while the game simulation is running, including when outside the rendered area. This is not a commitment to progress while the game is closed; preserve the existing no-offline-advance save semantics. World-size scalability and large-factory/logistics scalability are distinct performance problems; audit the latter separately.
 
 ### World and save contracts
 
-Keep authored WorldDefinition, simulation-owned WorldState and renderer GameState distinct. Use stable world/chunk/entity/source identifiers and versioned world definitions. Persist health encoding, active-frontier state or sufficient deterministic reconstruction inputs, pending epoch budgets, fairness cursors, environmental cadence, weather/PRNG, source quality and water accounting, region checkpoint latches and terrain identity. Rebuild spatial indexes and visual buffers on load. Preserve deterministic same-world continuation and explicit incompatible-map rejection; do not promise old-map save migration or silently reinterpret health at another resolution. Retain existing backups.
+The version 5 environment adds optional `nextRecovery`, `suppressedLand` and an unfinished epoch's `recovery` flag. Rebuild the ordered active set from saved land health, including uniform chunk perimeters. Replay an unfinished plan to its saved visit cursor before advancing it. Older Basin saves start at the next recovery interval and finish pending industrial epochs under their original rules. Presentation buffers and route clearances stay out of gameplay saves. The authored map fingerprint and incompatible-map rejection remain unchanged.
 
 ## 6. Terrain elevation integration
 
@@ -158,19 +157,24 @@ Follow [terrain elevation](terrain-elevation.md): authoritative continuous heigh
 
 Expose shared world-space queries for ground height, slope, terrain class, water/shoreline membership, ecological potential and relevant occupancy. Author or precompute static ecological metadata. Future grading invalidates only affected terrain, environment samples, neighbouring boundaries and relevant infrastructure; do not silently move machines, change source volumes or erase restored health. Exact editing effects require a later design review.
 
-Use height and terrain type initially for landscape composition, grounding and future ecological suitability. Do not accidentally introduce slope-dependent pollution, wind generation balance, pumping head, flooding, river flow or terrain editing. Future rail geometry may use continuous alignments and absolute elevations; reserve interfaces without implementing rail graphs or volumetric terrain.
+Height and terrain shape affect grounding, habitat, colour and vegetation. Pumping head, wind balance, slope-dependent pollution, flooding, river flow, grading and rail geometry remain outside this phase.
 
 ## 7. Rendering and visible recovery
 
-Extend existing layered terrain and deterministic scatter rather than regenerating all terrain meshes when health changes. Interpolate environmental samples for smooth ground colour transitions with consistent chunk-border sampling and appropriate land/water masking. Publish dirty chunks/rectangles instead of full-world health snapshots on every update. Use deterministic vegetation candidate placement, stable seeds, health-driven growth/density and terrain-specific palettes. Avoid visual flicker and full scatter regeneration. Mask machine footprints and other excluded areas; rendering must not change authoritative health.
+The ground shader and stable scatter share the same habitat query. Only changed health, nearby occupancy and detail residency require vegetation changes. Candidate roots follow the terrain. As health falls, the same plants shrink and retreat.
 
-Illustrative visual bands:
-- 0–20% barren: dry soil, exposed rocks, desaturated colour.
-- 20–40% recovering: early grass patches, soil colour change.
-- 40–70% established: groundcover and shrubs.
-- 70–100% flourishing: mature vegetation appropriate to terrain class (not universal grass or forest).
+| Health | Visible growth |
+| --- | --- |
+| 0–20% | Exposed soil and the first pioneer grass |
+| 20–40% | Patches of grass and softer ground colours |
+| 40–60% | Established grassland and low shrubs |
+| 60–80% | Fuller cover and maturing shrubs |
+| 80–90% | Flourishing land that can seed its neighbours |
+| 90–100% | Occasional trees growing toward 2–3 m |
 
-Use chunked rendering, mesh/texture LOD, instanced scatter and simplified/omitted distant small vegetation. Keep memory, GPU uploads, draw calls and streaming latency measurable. A player looking down from a ridge should see the contrast between restored and unrestored districts across the landscape.
+Mature open valley has about one tree candidate per 200 m² after density selection. Shoreline density is lower and rocky highlands exclude trees. The [Editor route guide](../../tools/world/README.md) describes the four permanent clearances. Individual trees between the player and camera fade to 25% visibility. Free Cam restores them. Neither walking nor placement uses vegetation for collision.
+
+Distant terrain retains health colour. The nine nearby detail patches share a tree batch, with thin instances for smaller vegetation. Occupancy edits invalidate only nearby patches, including cross-border crowns.
 
 ## 8. Regional progression and objectives
 
@@ -191,15 +195,15 @@ Phase numbers retain the original discussion's sequence. Each phase should be se
 | 3. Terrain elevation | Implemented | Worker grounding, terrain-aware construction, level water and inclined transport on the shared surface. |
 | 4. Environmental refactor | Implemented | Area-based health, bounded work, sparse chunks and resumable scheduling. |
 | 5. Handcrafted world expansion | Reclamation Basin | 512 m playable world with distributed resources and distance-based presentation residency. The 256 m scale fixture remains available for environmental profiling. |
-| 6. Ecological recovery | Proposed | Add slow bounded passive recovery and explicit ecological properties; validate industry remains necessary. |
+| 6. Ecological recovery | Implemented | Habitat-dependent growth across one edge, persistent soil, tree clearance and local Field Kit feedback. |
 | 7. Regional objectives | Proposed | Regional health summaries, milestones, overlays and optional full finite-world recovery. |
 | 8. Long-range logistics | Deferred | Freight stations, trains and separate terrain-engineering design; bridges/tunnels later. |
 
-World architecture can prepare independent interfaces before elevation; do not introduce speculative systems. Keep initial terrain changes free of ecology balance adjustments. Prototype bounded restoration and measure costs before investing in the full handcrafted map. Use separate balance review for rates, ranges, cell spacing, natural recovery and objective thresholds.
+Future changes to ranges, sample spacing, natural recovery or objectives need separate balance review.
 
 ## 10. Validation and performance
 
-Extend the existing local-only tools/restoration-bench.ts with equivalent active layouts on progressively larger otherwise untouched maps (40, 256, 512, 1,024, 2,048 and optionally 4,096 m). Compare environmental processing separately from load, rendering, serialization and factory simulation. Measure mean and tail worker-update durations, active chunks/samples, contributor candidates, dirty publications, backlog age/size, memory and save size. Define device-specific budgets after measurement; the key scaling criterion is negligible recurring environmental cost from additional untouched land. Stress growing active frontiers and many overlapping sources separately. Do not claim performance targets have been achieved until measured.
+The scale fixture isolates environmental work. Factory steps include production and physics. Browser timings include drawing the whole scene. Keep these measurements separate when comparing changes. Additional untouched land should leave active sample outcomes and visit counts unchanged.
 
 Required regression cases:
 - Same active layout on different world sizes produces equivalent local health, work consumption and emissions where boundaries do not intervene.
@@ -216,12 +220,41 @@ Required regression cases:
 - Smooth health textures, vegetation stability, terrain seams, memory and renderer streaming on representative browser hardware.
 - Earned opening, expansion and restoration remain accessible without coal and without a fail state.
 
-Keep full gameplay routes, restoration benchmarks and expensive real-renderer diagnostics local/manual as required by AGENTS.md. Use focused unit/component and bounded integration fixtures for CI. Run `node tools/restoration-bench.ts --scales` to compare the same work on five world sizes. The first Ryzen 9 7900X3D run processed exactly 87,977 visits across 700 epochs at every size from 40 to 2,048 m and produced the same 39 nonzero samples. Per-epoch p95 ranged from 0.05 to 0.12 ms in that isolated Node diagnostic. Browser frame time and large factory throughput require separate measurements.
+### Phase 6 local measurements · 12 December 2026
+
+Run the following from the repository root. Keep these diagnostics local and manual. CI uses focused tests and the bounded worker smoke fixture.
+
+```powershell
+node tools/restoration-bench.ts --scales
+yarn build:prod:stats
+node tools/scenes/check-export.ts --build
+node tests/acceptance/ecology-factory.ts
+node tests/acceptance/ecology-browser.ts --factory
+node tests/acceptance/ecology-browser.ts
+```
+
+**Scale.** On the Ryzen 9 7900X3D, the same layout on 40, 256, 512, 1,024 and 2,048 m squares produced identical sparse health and exactly 91,179 visits per world. The test ran 700 industrial epochs and 65 further ten-second intervals with no equipment. It peaked at 22 recovery targets. The machine-free phase used 258 visits, then a sleeping interval used zero. The 61 nonzero samples occupied 554 bytes of JSON health data. The 95th percentile across warmed industrial epochs was 0.054–0.068 ms. Epochs including a natural update measured 0.064–0.097 ms at the 95th percentile. See `tmp/restoration-bench/scales.json`.
+
+**Renewable installation.** The local fixture prepared technology and equipment at East Lake. Two wind turbines, a battery, pump, treatment and greenhouse simulated all water, energy and restoration. After 9,001 ticks the greenhouse had consumed 51.17 L and fully restored 440 m². A sample 12.75 m from the greenhouse reached 30% despite being outside its 12 m reach. Dismantling and reloading left the same sample growing. After 1,400 more ticks it reached 38% and both full simulation captures matched. The serialized save was 5,083,424 bytes. Simulation steps measured 0.172 ms at the 95th percentile with a 58.54 ms maximum. This fixture exercises an operating site with prepared research and equipment. It does not measure time to earn the installation.
+
+**Production views.** The browser diagnostic loads prepared version 5 Basin snapshots without recovery fields through Continue. It holds water quality constant and compares local land at 0%, 30%, 60% and 100% in the valley, at the bank and on the ridge. The separate factory views load simulated saves before and after dismantling. Inspect the PNGs and JSON reports in `tmp/ecology`. The game map SHA-256 remained `948856aadd5dcfe3a5253c46c135e12ce6ef9110816d09deb24bf7f52b40d59a`.
+
+The 1280 × 800 headless Chromium run used ANGLE with SwiftShader software rendering. Each cell reports mean milliseconds per frame and draw calls per frame over 12 frames after warm-up. These are whole-scene measurements. Camera angles differ between habitats and remain fixed within each row.
+
+| View | Barren 0% | Recovering 30% | Natural limit 60% | Restored 100% |
+| --- | ---: | ---: | ---: | ---: |
+| Valley | 112.2 ms / 87 | 130.4 ms / 101 | 153.3 ms / 115 | 177.2 ms / 117 |
+| East Lake | 118.5 ms / 82 | 130.8 ms / 110 | 147.8 ms / 126 | 161.2 ms / 134 |
+| Ridge | 132.5 ms / 87 | 146.6 ms / 107 | 167.4 ms / 125 | 187.0 ms / 129 |
+
+The mature valley added 30 draw calls relative to barren ground, with 35 resident trees sharing a batch. Counts in the report cover all nearby patches, including lower ground around the ridge. Software rendering was slow even on bare ground. Interactive frame rates on a hardware GPU remain unverified. The focused Babylon fixture checks the four corridors, individual fading and restoration on camera rotation, Free Cam travel, local construction clearance and dismantling.
 
 ## 11. Deferred decisions and non-goals
 
-Deferred: full procedural generation, dynamic rivers/flooding/hydrology, wind-driven pollution, biome migration, individual plant simulation, detailed soil chemistry, advanced terrain modification, rail construction and scheduling, bridges, tunnels and stacked infrastructure. A handcrafted level may use authored ecological data without creating a procedural ecosystem.
+Deferred work includes full procedural generation, dynamic rivers and flooding, wind-driven pollution, biome migration, individual plant simulation, soil chemistry, terrain modification, rail construction and scheduling, bridges, tunnels and stacked infrastructure.
 
-Open decisions: final map dimensions and travel times; world authoring/export and chunk streaming format; environmental grid and chunk size; stage-specific machine influence and work rates; passive rule/thresholds and maximum reach; biome properties; construction coverage treatment; region boundaries and completion criteria; worker/render budgets and save migration policy for changed worlds. All numeric examples in this record are provisional except existing implemented facts and calculated comparisons.
+Open decisions include region boundaries, completion criteria, future machine upgrades, travel times, device budgets and the policy for future map replacements. The implemented Basin rules above form the current playtest baseline.
 
-**Design principle:** The player builds factories to restore ecosystems, rather than requiring factories to directly restore every metre of terrain. Industrial activity establishes viable local recovery; nature fills suitable gaps; regional logistics connects distributed production, water treatment and restoration facilities. The world should become visibly alive without requiring perpetual computation across untouched or stable land.
+**Design principle**
+
+Industry establishes healthy land. Nature fills the neighbouring gaps. Expanding into a distant district still takes local restoration work.

@@ -73,6 +73,9 @@ export interface EnvironmentResources {
   returnedWork?: Record<string, number>;
   detachedWork?: EnvironmentalWork[];
   epoch?: EnvironmentalEpoch;
+  /** Land addresses hit by emissions since the last natural recovery interval. */
+  suppressedLand?: Record<string, true>;
+  nextRecovery?: number;
   sources: WaterSource[];
   weather: WeatherState;
   connections: FluidConnection[];
@@ -91,6 +94,7 @@ export interface EnvironmentalWork {
 }
 
 export interface EnvironmentalEpoch {
+  readonly recovery?: true;
   readonly work: EnvironmentalWork[];
   readonly returns: Record<string, number>;
   visits: number;
@@ -107,7 +111,20 @@ export interface LandscapeHealthUpdate {
   readonly restoredArea: number;
 }
 
+export type LandHabitat = 'valley' | 'shoreline' | 'highland';
+
+export type LocalEcology =
+  | { readonly habitat: 'water'; readonly source: string; readonly quality: number }
+  | { readonly habitat: 'shoreline'; readonly status: 'unmeasured' }
+  | {
+      readonly habitat: LandHabitat;
+      readonly health: number;
+      readonly status: 'waiting' | 'recovering' | 'polluted' | 'ceiling' | 'industrial' | 'seeding';
+      readonly pointsPerMinute: number;
+    };
+
 export interface EnvironmentSummary {
+  readonly localEcology?: LocalEcology;
   readonly columns: number;
   readonly health: readonly number[];
   readonly landscapeHealth?: LandscapeHealthUpdate;

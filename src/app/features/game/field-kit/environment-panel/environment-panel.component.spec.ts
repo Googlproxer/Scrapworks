@@ -87,7 +87,51 @@ describe('Environmental inspection', () => {
     world.set(view);
     await fixture.whenStable();
     expect(root.textContent).toContain('Restoration checkpoint complete');
+    expect(root.querySelector('.ecology')).toBeNull();
     expect(root.textContent).toContain('quality 100.0%');
     expect((await axe.run(root)).violations).toEqual([]);
+  });
+
+  it('keeps local habitat feedback anchored across recovery states and wading', async () => {
+    const fixture = TestBed.createComponent(EnvironmentPanelComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.inlineSize = '310px';
+    const view = editableView(world()!);
+    const env = view.factory!.environment!;
+    env.landscapeHealth = { full: true, chunks: {}, landArea: 48, waterArea: 16, restoredArea: 0 };
+    let weatherTop: number | undefined;
+    for (const [status, text] of [
+      ['recovering', '6.0 percentage points'],
+      ['polluted', 'emissions paused'],
+      ['waiting', 'Restore neighbouring'],
+      ['ceiling', 'Natural limit'],
+      ['industrial', 'equipment to reach'],
+      ['seeding', 'can seed'],
+      ['water', 'East Lake · 72.0%'],
+      ['unmeasured', 'Land health is unavailable'],
+    ] as const) {
+      env.localEcology =
+        status === 'water'
+          ? { habitat: 'water', source: 'east-lake', quality: 72 }
+          : status === 'unmeasured'
+            ? { habitat: 'shoreline', status }
+            : { habitat: 'valley', health: 34, status, pointsPerMinute: 6 };
+      world.set(structuredClone(view));
+      await fixture.whenStable();
+      const section = root.querySelector('.ecology')!;
+      expect(section.textContent).toContain(text);
+      expect(section.textContent).toContain('80%');
+      expect(section.textContent).toContain('60%');
+      const y = root.querySelector('[data-weather]')!.getBoundingClientRect().top;
+      weatherTop ??= y;
+      expect(y).toBe(weatherTop);
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+      if (status === 'unmeasured') {
+        expect(section.querySelector('strong')?.textContent).toBe('Shoreline');
+        expect(section.textContent).not.toContain('Wading');
+      }
+      if (status === 'water' || status === 'recovering' || status === 'unmeasured')
+        expect((await axe.run(root)).violations).toEqual([]);
+    }
   });
 });

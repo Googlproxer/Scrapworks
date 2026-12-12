@@ -26,6 +26,8 @@ import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/me
 import { featheredCell } from '../../../../art/shaders/protagonist-builtins/feathered-cell';
 import { createTerrainScatter, scatterFits, type ScatterCandidate } from './terrain-layout';
 import { terrainMaterial } from './terrain-material';
+import { landSample, terrainProfile } from '@core/land-ecology';
+import { LandscapeTrees, treeSites, type TreeSite } from './landscape-trees';
 
 type HealthChunks = LandscapeHealthUpdate['chunks'];
 
@@ -33,6 +35,7 @@ interface ScatterBatch {
   readonly mesh: Mesh;
   readonly candidates: readonly ScatterCandidate[];
   readonly matrices: Float32Array;
+  readonly tints: Float32Array;
 }
 
 interface Patch {
@@ -46,11 +49,14 @@ interface Patch {
   readonly x: number;
   readonly z: number;
   readonly positions: Float32Array;
+  treeSites?: TreeSite[];
+  scatterHealth?: HealthChunks[string];
   health?: readonly HealthChunks[string][];
-  blocked?: ReadonlySet<number>;
+  clearanceChanged?: boolean;
 }
 
 export class LandscapeTerrain {
+  public readonly trees: LandscapeTrees;
   private readonly scene;
   private readonly material;
   private readonly waterMaterial;
@@ -67,6 +73,7 @@ export class LandscapeTerrain {
     private readonly definition: WorldDefinition,
   ) {
     this.scene = owner.getScene();
+    this.trees = new LandscapeTrees(owner, definition);
     this.material = terrainMaterial(this.scene, definition);
     this.waterMaterial = featheredCell(
       'landscape-water',
@@ -143,16 +150,10 @@ export class LandscapeTerrain {
     for (let i = 0; i < positions.length; i += 3) {
       const px = x + positions[i],
         pz = z + positions[i + 2];
-      const dx =
-        (terrainHeight(this.definition, px + 1, pz) - terrainHeight(this.definition, px - 1, pz)) /
-        2;
-      const dz =
-        (terrainHeight(this.definition, px, pz + 1) - terrainHeight(this.definition, px, pz - 1)) /
-        2;
-      const length = Math.hypot(dx, dz, 1);
+      const { dx, dz, length, rock } = terrainProfile(this.definition, px, pz);
       normals.set([-dx / length, 1 / length, -dz / length], i);
-      const rock = Math.min(1, Math.max(0, (positions[i + 1] - 9) / 16 + (length - 1) * 2));
-      colours.set([0, rock, 1, 1], (i / 3) * 4);
+      const land = landSample(this.definition, environmentCell(this.definition, px, pz));
+      colours.set([0, rock, Number(land?.habitat === 'shoreline'), 1], (i / 3) * 4);
     }
     const data = new VertexData();
     data.positions = positions.map((value) => value * 100);
@@ -255,6 +256,7 @@ export class LandscapeTerrain {
   }
 
   private addScatter(patch: Patch): void {
+    patch.treeSites = treeSites(this.definition, patch.x, patch.z, this.trees.corridors);
     const groups = new Map<number, ScatterCandidate[]>();
     for (const candidate of createTerrainScatter(this.definition, {
       minX: patch.x,
@@ -274,7 +276,7 @@ export class LandscapeTerrain {
       );
       mesh.parent = patch.ground;
       mesh.isPickable = false;
-      mesh.metadata = { environmentScatter: true };
+      mesh.metadata = { environmentScatter: true, kind: asset.kind };
       mesh.material = this.scatterMaterials[asset.kind];
       const data = new VertexData();
       data.positions = asset.positions.map((value) => value * 100);
@@ -283,22 +285,51 @@ export class LandscapeTerrain {
       data.applyToMesh(mesh);
       const matrices = new Float32Array(candidates.length * 16);
       mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
-      patch.scatter.push({ mesh, candidates, matrices });
+      const tints = new Float32Array(candidates.length * 4);
+      mesh.thinInstanceSetBuffer('color', tints, 4, false);
+      patch.scatter.push({ mesh, candidates, matrices, tints });
     }
   }
 
   private updateScatter(patch: Patch, health: HealthChunks, blocked: ReadonlySet<number>): void {
+    this.trees.update(
+      worldChunkKey(patch.coordinate),
+      patch.treeSites!,
+      (x, z) => this.healthAt(health, x, z),
+      blocked,
+    );
     for (const batch of patch.scatter) {
       let count = 0;
       for (const candidate of batch.candidates) {
         const asset = kaykitScatter[candidate.model];
-        const height = terrainHeight(this.definition, candidate.x, candidate.z);
         const recovery = this.healthAt(health, candidate.x, candidate.z);
+        if (asset.kind !== 'rock' && recovery <= candidate.rank) continue;
+        const habitat = landSample(
+          this.definition,
+          environmentCell(this.definition, candidate.x, candidate.z),
+        )?.habitat;
+        const rocky = habitat === 'highland',
+          bank = habitat === 'shoreline';
+        // Keep a few early pioneers on stone. Higher-ranked plants never take root here.
+        const threshold = candidate.rank * (rocky ? 1.55 : 1);
         const growth =
           asset.kind === 'rock'
             ? 1
-            : Math.min(1, (recovery - candidate.rank - Math.max(0, height - 10) * 0.02) / 0.2);
+            : Math.min(1, (recovery - threshold) / 0.18) * (rocky ? 0.65 : bank ? 1.22 : 1);
         if (growth <= 0.02 || !scatterFits(candidate, this.definition, blocked)) continue;
+        const height = terrainHeight(this.definition, candidate.x, candidate.z);
+        const tint = 0.88 + candidate.tint * 0.24;
+        batch.tints.set(
+          asset.kind === 'rock'
+            ? [tint, tint, tint, 1]
+            : [
+                tint * (bank ? 0.8 : 1.15 - recovery * 0.15),
+                tint * (bank ? 1.12 : 1),
+                tint * (bank ? 1.25 : 0.92),
+                1,
+              ],
+          count * 4,
+        );
         const width = (candidate.width / Math.max(asset.width, asset.depth)) * growth;
         const scaleY = (candidate.height / asset.height) * growth;
         const c = Math.cos(candidate.yaw) * width,
@@ -329,9 +360,34 @@ export class LandscapeTerrain {
       batch.mesh.setEnabled(count > 0);
       if (count) {
         batch.mesh.thinInstanceBufferUpdated('matrix');
+        batch.mesh.thinInstanceBufferUpdated('color');
         batch.mesh.thinInstanceRefreshBoundingInfo();
       }
     }
+  }
+
+  private markClearanceChanges(blocked: ReadonlySet<number>): void {
+    const before = this.blocked;
+    if (!before || before === blocked) return;
+    const { origin, columns, metresPerCell } = this.definition.grid;
+    // Include roots across a patch boundary. A full crown plus equipment margin is at most 2.35 m.
+    const margin = 3;
+
+    const mark = (index: number) => {
+      const x = origin.x + (index % columns) * metresPerCell;
+      const z = origin.z + Math.floor(index / columns) * metresPerCell;
+      for (const patch of this.detail)
+        if (
+          x + metresPerCell >= patch.x - margin &&
+          x <= patch.x + WORLD_CHUNK_METRES + margin &&
+          z + metresPerCell >= patch.z - margin &&
+          z <= patch.z + WORLD_CHUNK_METRES + margin
+        )
+          patch.clearanceChanged = true;
+    };
+
+    for (const index of before) if (!blocked.has(index)) mark(index);
+    for (const index of blocked) if (!before.has(index)) mark(index);
   }
 
   public update(position: WorldPosition, health: HealthChunks, blocked: ReadonlySet<number>): void {
@@ -355,6 +411,8 @@ export class LandscapeTerrain {
       for (const patch of this.detail) {
         if (distance(patch.coordinate) <= 1) continue;
         for (const batch of patch.scatter) batch.mesh.dispose();
+        this.trees.remove(worldChunkKey(patch.coordinate));
+        patch.treeSites = undefined;
         patch.scatter.length = 0;
         this.detail.delete(patch);
       }
@@ -371,6 +429,7 @@ export class LandscapeTerrain {
     const recolour = this.health !== health;
     if (!moved && !recolour && this.blocked === blocked && !created.length) return;
     this.health = health;
+    this.markClearanceChanges(blocked);
     this.blocked = blocked;
     for (const patch of recolour ? this.patches.values() : created)
       this.updateColours(patch, health);
@@ -386,9 +445,14 @@ export class LandscapeTerrain {
         if (!this.detail.has(patch)) {
           this.detail.add(patch);
           this.addScatter(patch);
-        } else if (!recolour && patch.blocked === blocked) continue;
+        } else if (
+          patch.scatterHealth === health[worldChunkKey(patch.coordinate)] &&
+          !patch.clearanceChanged
+        )
+          continue;
         this.updateScatter(patch, health, blocked);
-        patch.blocked = blocked;
+        patch.scatterHealth = health[worldChunkKey(patch.coordinate)];
+        patch.clearanceChanged = false;
       }
   }
 
@@ -423,6 +487,7 @@ export class LandscapeTerrain {
   }
 
   public dispose(): void {
+    this.trees.dispose();
     for (const patch of this.patches.values()) {
       patch.water?.dispose();
       patch.ground.dispose();

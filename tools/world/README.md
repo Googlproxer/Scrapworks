@@ -1,5 +1,17 @@
 # Authored world compilation
 
+## Reclamation Basin and ecology
+
+The active Game scene compiles to a version 2 world. The [Basin roadmap](../../docs/design/world-architecture-and-environmental-restoration.md) describes its separate 1 m construction grid, 2 m terrain and 4 m environmental samples. Keep the existing elevation and authored water runs authoritative. [Land suitability](../../src/core/land-ecology.ts) gives dry edges touching water shoreline priority, uses a centre rock factor of at least 0.35 for remaining highlands and treats other dry ground as valley. Each dry edge can link two neighbouring samples or contribute length to a bank. Check both sides of a chunk boundary when moving a shore.
+
+Edit `metadata.treeCorridorsCm` on the [Game world settings node](../../assets/game.scene/nodes/world-settings.json) in the Babylon Editor. Keep this property beside `metadata.scrapworks` and keep the node ID equal to the world ID. Each entry is a polyline with at least two finite world-space `[x, z]` points in centimetres. This presentation metadata travels with the scene and stays outside the compiled gameplay fingerprint.
+
+The four polylines start in the valley and reach East Lake's inlet, the western wreck field via the salvage reserve, the ridge deposit via the west side of the bluffs and the northern approach, and the coal basin via the southern approach. Preserve the northern detour to avoid the steep direct climb. Tree crowns leave at least 2 m on each side of the centreline. Corridors reserve no construction cells. Check routes from the walking camera and Free Cam after export.
+
+Use `node tools/scenes/check-export.ts --build` after the production build. Compare `public/scene/worlds/game.json` before and after a presentation edit. Habitat and clearance changes require no new gameplay fields in the authored world.
+
+## Legacy version 1 physics fixture
+
 `compile.ts` reads saved Editor JSON and publishes a version 1 plain `WorldDefinition` through the staged scene exporter. It does not instantiate Babylon or execute attached scripts. A malformed definition stops export before publication; scenes, generated script registry and `worlds/game.json` retain their last working generation together.
 
 The active Game scene contains world/spawn/resource markers and six physics test markers. Edit their transforms and `metadata.scrapworks` fields in the Editor's saved source:
@@ -18,13 +30,13 @@ Movement collision is separate from placement occupancy. `Deposit` and `Blocker`
 
 The current blocker uses a 150 cm box; the capsule standing in for scrap uses a 25 cm radius, 170 cm tall cylinder. Rapier 0.21.0 resolves movement with a 0.35 m radius, 1.7 m tall player capsule and its maintained character controller. The 2 mm contact margin is separate from the radius. An infinite ground plane avoids box-floor shape-cast noise; static walls enforce map limits and water remains blocked. Placement still reserves whole cells. Depleted deposits release their native collider. The former custom overlap/sweep solver has been removed; `world-collision.ts` now only converts authored primitive descriptions.
 
-## Play the Rapier test
+### Play the Rapier test
 
 Run `yarn dev`, open **Play Game!**, and walk into the brown crate ahead of the player. Crates and the cylinder have different masses, the raised box falls onto a stack, and the blue kinematic block moves back and forth. WASD/left stick and sprint retain their normal controls. Enable **Debug drawings → Show debug drawings → collision** to see bounds following the full 3D poses. Menu pause and Inspector pause suspend gameplay and physics together. Main Menu retains the current world; renderer Retry retains a healthy worker. Reload or worker-failure Retry starts from the authored layout.
 
 The six `physics-*.json` markers under `assets/game.scene/nodes/` are the test layout, not a second scene or alternate simulation. Body collision dimensions use the same centimetre convention as static markers. Kinematic markers may declare `travel: {axis: "x", distance: 400, periodTicks: 160}`; distance is centimetres and the round trip takes 160 gameplay ticks (8 seconds). The arithmetic triangle wave is driven by the existing tick, including after capture/rebuild. Initial shapes and their full travel must fit inside the world. Runtime mesh geometry is presentation only.
 
-## Physics ownership and continuation
+### Physics ownership and continuation
 
 `Simulation` owns one `WorldPhysics` instance in its existing dedicated worker. Rapier's compat package embeds the WASM payload and is pinned exactly; it adds no CDN fetch, secondary worker, cross-origin-isolation requirement, ticker, or Babylon dependency to simulation. Module initialization is asynchronous, so the worker installs its native message listener before dynamically loading the runtime. Initialization failures reach the normal native worker error/Retry boundary. After readiness, requests and fixed steps remain synchronous and ordered.
 

@@ -54,6 +54,8 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
     'returnedWork',
     'detachedWork',
     'epoch',
+    'nextRecovery',
+    'suppressedLand',
   ]);
   check(
     state.automaticConnections === undefined || state.automaticConnections === true,
@@ -109,9 +111,39 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
         );
       }
     }
+    if (state.nextRecovery !== undefined || state.suppressedLand !== undefined) {
+      check(
+        integer(state.nextRecovery!, save.resources.tick + settings.recoveryTicks) &&
+          state.nextRecovery! >= state.nextUpdate &&
+          (state.nextRecovery! - state.nextUpdate) % settings.cadenceTicks === 0 &&
+          !!state.suppressedLand &&
+          typeof state.suppressedLand === 'object' &&
+          !Array.isArray(state.suppressedLand),
+        'Invalid natural recovery window',
+      );
+      for (const [key, hit] of Object.entries(state.suppressedLand)) {
+        const [chunk, slot] = key.split(':');
+        check(hit === true && /^\d+,\d+:\d+$/.test(key), 'Invalid suppressed land address');
+        const { cell } = environmentCellFromAddress(chunk, slot);
+        const address = environmentAddress(cell);
+        check(
+          address.chunk === chunk &&
+            address.slot === slot &&
+            environmentAreas(save.definition, cell).has(undefined),
+          'Invalid suppressed land sample',
+        );
+      }
+    }
     const epoch = state.epoch;
     if (epoch) {
-      record(epoch, ['work', 'returns', 'visits']);
+      record(epoch, ['work', 'returns', 'visits', 'recovery']);
+      check(
+        epoch.recovery === undefined ||
+          (epoch.recovery === true &&
+            state.nextRecovery ===
+              state.nextUpdate - settings.cadenceTicks + settings.recoveryTicks),
+        'Invalid recovery epoch',
+      );
       check(
         integer(epoch.visits, 10_000_000) &&
           Array.isArray(epoch.work) &&
@@ -140,6 +172,8 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
   } else
     check(
       state.landscapeHealth === undefined &&
+        state.nextRecovery === undefined &&
+        state.suppressedLand === undefined &&
         state.returnedWork === undefined &&
         state.detachedWork === undefined &&
         state.epoch === undefined,

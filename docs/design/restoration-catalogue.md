@@ -1,8 +1,29 @@
-# Milestone 8 restoration catalogue
+# Restoration catalogue
+
+## Reclamation Basin · Phase 6
+
+The [environment settings](../../src/content/environment.ts) and [landscape health system](../../src/simulation/landscape-health.ts) govern the live Basin. The earlier M8 tables below document the flat regression world. In particular, its unlimited expansion and per-cell health accounting apply only to that fixture.
+
+Every simulation second the worker spends actual industrial work on the nearest unsaturated land within 12 m of a greenhouse or 8 m of an air scrubber. These ranges use horizontal sample-centre distance. Coal distributes damage over land and water within 6 m by Manhattan distance. Signed work shares demand at saturation. Area-weighted health includes untouched land, partial samples and independent water slots. Only fully restored area counts toward the 100% area readout.
+
+| Local condition | Result |
+| --- | --- |
+| Land below 60%, no donor | Waits for a healthy neighbour or direct work |
+| Land below 60%, one or more donors | One habitat increment per 200 ticks, capped at 60% |
+| Coal emissions during that window | Skip that increment even if industrial work offsets all damage |
+| 60% to below 80% | Further gains need direct restoration |
+| 80% to 100% | Supports each neighbour across a shared dry edge |
+| Water | Keeps its own source quality and volume accounting |
+
+A 4 m sample can receive growth from at most four directions. Diagonals and water gaps are excluded. Valleys gain 6 percentage points per minute, highlands 3, and shorelines 3–9. Each ten-second shoreline increment equals 0.5 plus the adjacent water quality percentage divided by 100. Shared edge length weights multiple sources. Use starting health and quality to determine eligibility and rates, then apply industrial work before filling any room left below 60%. Passive additions never consume power, water or machine work.
+
+Removing equipment leaves its soil intact. Building on that soil hides plants without interrupting natural recovery. Field Kit → Factory → Local ecology reports the local habitat, health, condition and active rate, or the source and quality while wading. On dry banks over water-only samples, it shows the shoreline habitat and marks the land health reading as unavailable. The [architecture roadmap](world-architecture-and-environmental-restoration.md) covers version 5 continuation, appearance, benchmarks and reproduction steps.
+
+## Original M8 reference
 
 Designed 9 November 2026 under the full M8 authorization. All numbers are provisional playtest balance. The [agreed plan](../plans/milestone-08-restoration-and-energy-choices.md) owns product rules; `src/content/environment.ts` owns reviewed runtime values. Existing research, solid recovery, shared labs and item transport retain their rules.
 
-## Content and bootstrap
+### Content and bootstrap
 
 Energy storage costs four Basic kits/50 field seconds after electrical engineering and labs. Water treatment costs six kits/60 seconds after labs and recycling. Greenhouse restoration costs eight kits/80 seconds after water and storage. Optional coal costs four kits/50 seconds after electrical engineering and labs. Mitigation costs six kits/60 seconds after coal and water. All costs also require the same produced-kit eligibility; lab/field sources retain the shared queue and local payment. Green completion requires 18 kits, independently of coal/mitigation. Every construction recipe uses obtainable plate/wire/mechanical/electrical parts; safe handcraft and personal MiniFab assembly remain available. Basic/Medium factory eligibility follows actual input arity. No Advanced factory or personal liquid/power upgrade is introduced.
 
@@ -25,11 +46,11 @@ The local green acceptance layout adds one battery, two turbines, pump/treatment
 
 Three greenhouses request 540 W and 0.6 L/s; the pump and fully dirty treatment bring the water/restoration chain to 760 W. Three turbines plus the earned solar panel and a 120 kJ battery cover ordinary variability; a 75-second event at the full 760 W load needs at most 57 kJ before counting event generation. Work slows safely if storage is insufficient. Three supplied greenhouses produce 120 health points/s against 40,000 total map points, a nominal 333.3 seconds before positive-return benefits, startup and shortages. Their nominal consumed water is 200 L, well within the eight-cell lake's 8,000 L capacity. A full 12 kW coal generator consumes 2.4 L/s, within the 4 L/s treatment and 6 L/s pumping limits.
 
-## Local health
+### Local health
 
 Health starts at zero on every cell and accumulates within 0–100%. Apply environment work once per 20 simulation ticks. Accumulate actual supplied greenhouse/scrubber work and actual coal emissions between updates and save those budgets. Use Manhattan distance rings, extending across the full map as nearer cells saturate; there is no fixed greenhouse-radius limit. At each ring, contributors equally share each cell's unmet health, bounded by their remaining budgets, and unused shares are redistributed. Negative coal influence is local within three cells, shared across that footprint; subtract net signed influence before clamping so positive influence can fully offset it. Do not duplicate capped contributions as frontier overflow. Removal alone does not lower health. Reaching 100% across all 400 cells latches the checkpoint and its simulation tick; subsequent pollution does not revoke completion.
 
-## Water conservation and quality
+### Water conservation and quality
 
 Cardinally connected lake cells form a stable source identified by their lowest cell index. Each supplies 1,000 L initial capacity. Source withdrawal is uniform over all cells, and pumped quality is their mean health. Outside rain, each lake cell refills 0.01 L/s; during rain it refills 1 L/s. Refill has the receiving source's current quality and does not itself restore health. Outstanding water reserves source capacity: natural refill can replace consumed water, but cannot occupy the space needed to return pipes/tanks' extracted-but-unconsumed water. Thus `volume + outstanding <= capacity`, and source accounting always satisfies `outstanding = extracted - consumed - returned = attributed network litres`.
 
@@ -41,13 +62,13 @@ Facing adjacent water ports connect automatically. An ordinary pipe has two bidi
 
 Older 1 m saves use their existing links to orient each ordinary pipe. Pipes with links on three or four sides become junctions. Stored water and its source attribution carry over. Newly facing ports connect on load and can open additional routes.
 
-## Weather and energy
+### Weather and energy
 
 Keep the four-minute daylight cycle and ordinary 250–500 W wind. Seeded weather schedules the next event 180–300 active seconds away, for 45–75 seconds, with rain selected about two thirds of the time. Announce events 30 seconds ahead. Rain multiplies solar by 0.4 and wind by 1.5; Dunkelflaute multiplies solar by 0.2 and wind by 0.05, overriding the normal floor. Save the schedule, durations, PRNG and current event; no wall-clock/offline advancement. Forecast only reveals weather within its announcement window, using known curves otherwise.
 
 Coal ramps up over 12 s and down over 8 s, with a 10 s minimum stable hold. Forecast the next 60 s using known weather and current runnable demand. Stop only if forecast renewables can cover grid demand and required battery charging; restart when that forecast is insufficient. Coal is base load, can charge batteries and takes dispatch precedence during transitions; curtail renewables rather than bypassing the ramp. Batteries discharge into remaining deficits and retain proportional runnable consumer sharing. Charge from real surplus at at most 1.2 kW, crediting 95%; never charge and discharge a battery in the same step. Reconcile against actual productive work, including partial final operations and shared lab work. Coal fuel and water are spent only for actual generated joules, with partial fuel saved. Base emissions are 0.0006 local health points/J, doubled at quality zero; mitigation research multiplies emissions by 0.6 and unlocks the powered scrubber.
 
-## Map, saves and verification
+### Map, saves and verification
 
 Author a 20 by 20 map at 2 m/cell, a connected 4 by 2 lake, one 250,000-coal deposit and additional 250,000-scrap deposits. Keep original authored assets and usable opening traversal. Compiler terrain markers, not a second runtime layout, own the lake. Bind saves to a canonical fingerprint of authored definition data, distinct from mutable health/depletion; reject a changed map before candidate worker/scene creation, report invalidity and offer deliberate deletion/New Game. Old saves need no upgrade. Preserve exact same-map weather, water attribution/quality, environment cadence/budgets, coal ramps/fuel, batteries, research and objective continuation.
 

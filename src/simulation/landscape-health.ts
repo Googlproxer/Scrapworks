@@ -5,6 +5,8 @@ import type {
   WaterSource,
 } from '@contracts/environment';
 import type { GridCell, WorldDefinition, WorldPosition } from '@contracts/world';
+import { ENVIRONMENT_SETTINGS as settings } from '@content/environment';
+import { NaturalRecovery, sampleKey } from './natural-recovery';
 import {
   ENVIRONMENT_SAMPLE_METRES as spacing,
   ENVIRONMENT_CHUNK_SAMPLES,
@@ -43,6 +45,7 @@ function range(kind: string): number {
 
 /** Simulation-owned storage. All iteration is over actual water or changed/affected samples. */
 export class LandscapeHealth {
+  public readonly recovery: NaturalRecovery;
   private readonly sourceSamples = new Map<string, Sample[]>();
   private readonly sourceTotals = new Map<string, number>();
   private readonly sourceAreas = new Map<string, number>();
@@ -58,6 +61,7 @@ export class LandscapeHealth {
     private readonly definition: WorldDefinition,
     private readonly chunks: LandscapeHealthChunks,
     sources: readonly WaterSource[],
+    suppressed: Record<string, true> = {},
   ) {
     const { columns, rows, metresPerCell } = definition.grid;
     this.totalArea = columns * rows * metresPerCell ** 2;
@@ -90,9 +94,16 @@ export class LandscapeHealth {
         const area = environmentAreas(definition, cell).get(source)!;
         this.account({ chunk, slot, area, source }, 0, health);
       }
+    this.recovery = new NaturalRecovery(
+      definition,
+      chunks,
+      suppressed,
+      (address) => this.health(address),
+      (id) => this.quality(id),
+    );
   }
 
-  private health(sample: Sample): number {
+  private health(sample: Pick<Sample, 'chunk' | 'slot' | 'source'>): number {
     const chunk = this.chunks[sample.chunk];
     return chunk?.[sample.slot] ?? (!sample.source ? (chunk?.[UNIFORM_LAND_SLOT] ?? 0) : 0);
   }
@@ -139,6 +150,7 @@ export class LandscapeHealth {
       delete chunk[sample.slot];
       if (!Object.keys(chunk).length) delete this.chunks[sample.chunk];
     }
+    if (!sample.source) this.recovery.changed(sample, before, after);
   }
 
   private candidates(position: WorldPosition, radius: number, polluting: boolean): Candidate[] {
@@ -221,11 +233,14 @@ export class LandscapeHealth {
   public *plan(
     influences: readonly EnvironmentalWork[],
     returns: Readonly<Record<string, number>>,
+    recovery = false,
+    trackEmissions = true,
   ): Generator<void, void> {
+    const emissions: string[] = [];
     const changes = new Map<string, { sample: Sample; negative: number; added: number }>();
 
     const sampleState = (sample: Sample) => {
-      const key = `${sample.chunk}:${sample.slot}`;
+      const key = sampleKey(sample);
       const existing = changes.get(key);
       if (existing) return existing;
       const state = { sample, negative: 0, added: 0 };
@@ -241,6 +256,7 @@ export class LandscapeHealth {
       for (const sample of affected) {
         yield;
         sampleState(sample).negative += (influence.negative * sample.area) / area;
+        if (!sample.source && !recovery && trackEmissions) emissions.push(sampleKey(sample));
       }
     }
     for (const [id, work] of Object.entries(returns)) {
@@ -316,6 +332,17 @@ export class LandscapeHealth {
       }
       if (!applied) break;
     }
+    // No health has changed yet. Resolve direct offers first, using only the remaining
+    // space below the passive ceiling. Emissions count even when fully counteracted.
+    if (recovery) {
+      for (const land of this.recovery.targets) {
+        yield;
+        const state = sampleState(land);
+        if (state.negative > 0) continue;
+        const room = (settings.passiveCeiling - this.health(land)) * land.area - state.added;
+        if (room > 0) state.added += Math.min(room, this.recovery.increment(land) * land.area);
+      }
+    }
     const updates: { sample: Sample; value: number }[] = [];
     for (const { sample, negative, added } of changes.values()) {
       yield;
@@ -327,6 +354,7 @@ export class LandscapeHealth {
     }
     // Phase-start health remains readable until the entire set of signed effects is ready.
     for (const { sample, value } of updates) this.set(sample, value);
+    this.recovery.commit(emissions, recovery);
   }
 
   public publication(full: boolean, consume: boolean): LandscapeHealthUpdate {

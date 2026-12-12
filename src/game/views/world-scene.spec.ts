@@ -19,6 +19,12 @@ import { cellCenter, constructionGrid } from '@core/world-grid';
 import { machineAtCell, validatePowerConnection } from '@simulation/power-connection';
 import type { GridCell } from '@contracts/world';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { FreeCam } from '../debug/free-cam';
+import { LandscapeTrees, treeCorridors, treeSites } from '../rendering/terrain/landscape-trees';
+import { environmentAddress, environmentCell } from '@core/environment-grid';
+import { editableView } from '../../testing/editable-view';
+import { makeBuilding } from '@simulation/construction';
 
 describe('WorldScene with the exported character and authored scene', () => {
   let fixture: AuthoredWorldFixture;
@@ -152,6 +158,82 @@ describe('WorldScene with the exported character and authored scene', () => {
     expect(scene.meshes.some((mesh) => mesh.name.startsWith('environment-water:'))).toBe(true);
     expect(scene.meshes.some((mesh) => mesh.name.startsWith('landscape-scatter:7,7:'))).toBe(false);
   });
+
+  it('keeps Basin routes clear and updates mature trees during walking, construction and Free Cam', async () => {
+    const routes = treeCorridors(
+      scene.getTransformNodeById(definition.id)!.metadata.treeCorridorsCm,
+    );
+    expect(routes.length).toBe(4);
+    const site = treeSites(definition, -64, 0, routes).find(
+      (t) => t.x > -22 && t.z < 15 && t.z > 3,
+    )!;
+    expect(site).toBeDefined();
+    const { chunk, slot } = environmentAddress(environmentCell(definition, site.x, site.z));
+    const prepared = editableView(session.view);
+    prepared.factory!.environment!.landscapeHealth!.chunks = { [chunk]: { [slot]: 100 } };
+    prepared.player.position = { x: site.x - 1.7, y: site.y, z: site.z };
+    prepared.player.moving = true;
+    prepared.tick++;
+    vi.spyOn(bridge, 'frame').mockReturnValue(prepared);
+    const updates = vi.spyOn(LandscapeTrees.prototype, 'update');
+    camera.alpha = 0;
+    camera.beta = 1.27;
+    camera.radius = 900;
+
+    const advance = () => {
+      for (let i = 0; i < 8; i++) render(frame({}), 0.1);
+    };
+
+    advance();
+    await scene.whenReadyAsync();
+    const tree = updates.mock.calls
+      .flatMap((call) => call[1])
+      .find((t) => t.x === site.x && t.z === site.z)!;
+    const mesh = scene.getMeshByName('landscape-trees') as Mesh;
+    expect(mesh.isEnabled()).toBe(true);
+    expect(tree.opacity).toBeCloseTo(0.25);
+    const count = mesh.thinInstanceCount;
+    const free = new FreeCam(camera, canvas);
+    try {
+      scene.activeCamera = free.camera;
+      render(frame({}), 0.05, false, true);
+      expect(tree.opacity).toBe(1);
+      free.camera.position.x += 18000;
+      render(frame({}), 0.05, false, true);
+      expect(mesh.isEnabled()).toBe(false);
+    } finally {
+      scene.activeCamera = camera;
+      free.dispose();
+    }
+    camera.alpha = Math.PI;
+    prepared.tick++;
+    prepared.player.position.x -= 0.25;
+    advance();
+    expect(mesh.thinInstanceCount).toBe(count);
+    expect(
+      updates.mock.calls
+        .flatMap((call) => call[1])
+        .reverse()
+        .find((t) => t.x === site.x && t.z === site.z)?.opacity,
+    ).toBe(1);
+    const grid = constructionGrid(definition.grid);
+    const cell = {
+      column: Math.floor(site.x - grid.origin.x),
+      row: Math.floor(site.z - grid.origin.z),
+    };
+    prepared.buildings = [makeBuilding(definition, 'pipe-test', 'pipe', cell, 0)];
+    updates.mockClear();
+    render(frame({}), 0.05);
+    expect(mesh.thinInstanceCount).toBeLessThan(count);
+    expect(updates.mock.calls.length).toBeLessThan(9);
+    updates.mockClear();
+    prepared.buildings = [...prepared.buildings];
+    render(frame({}), 0.05);
+    expect(updates).not.toHaveBeenCalled();
+    prepared.buildings = [];
+    render(frame({}), 0.05);
+    expect(mesh.thinInstanceCount).toBe(count);
+  }, 30000);
 
   it('settles into animated idle with UI input ownership and freezes clips only for a pausing UI', () => {
     const moving = frame({ move: { kind: 'vector2', value: { x: 1, y: 0 } } });

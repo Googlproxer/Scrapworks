@@ -71,7 +71,12 @@ vec3 swGroundColour(vec2 p, float health) {
   material.Fragment_Before_Lights(
     definition.landscape
       ? `float rock = smoothstep(0.02,0.8,vColor.g);
-baseColor.rgb = mix(swGroundColour(vPositionW.xz * 0.01, clamp(vColor.r, 0.0, 1.0) * (1.0 - rock * 0.65)), vec3(0.43,0.42,0.39), rock * 0.75);`
+float health = clamp(vColor.r, 0.0, 1.0);
+float bank = smoothstep(0.0, 1.0, vColor.b);
+vec3 ground = swGroundColour(vPositionW.xz * 0.01, health * (1.0 - rock * 0.65));
+ground += smoothstep(0.1, 1.0, health) * mix(vec3(-0.05,0.08,-0.015), vec3(-0.16,0.11,0.055), bank);
+vec3 stone = mix(vec3(0.43,0.42,0.39), vec3(0.36,0.44,0.35), health * 0.7);
+baseColor.rgb = mix(ground, stone, rock * 0.75);`
       : 'baseColor.rgb = swGroundColour(vPositionW.xz * 0.01, clamp(vColor.r, 0.0, 1.0));',
   );
   return material;
