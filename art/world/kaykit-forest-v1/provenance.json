@@ -1,12 +1,13 @@
 {
   "date": "2026-11-13",
+  "treeAdded": "2026-12-12",
   "author": "Kay Lousberg",
   "pack": "KayKit Forest Nature Pack 1.0 FREE",
   "source": "https://kaylousberg.itch.io/kaykit-forest",
   "licence": "CC0; exact supplied notice in source/License.txt",
   "archive": "art/KayKit_Forest_Nature_Pack_1.0_FREE.zip",
   "archiveSha256": "2ee83e63bb7695f2d884ec27ddf6fce020789a452e7d5c5b0bbdfc4f6ea1fc8c",
-  "preparation": "Selected original positions/normals/topology retained. Centre X/Z, set bottom to Y=0 and mirror Z for Babylon LH, retaining index order for its front-face convention. Runtime uses shared flat colours instead of the source atlas. Scene metre-to-centimetre conversion happens at binding.",
+  "preparation": "Mirror Z for Babylon LH, retaining topology and index order. Centre small props on the bottom, retain tree origin and buried roots. Flat colours replace the atlas, with tree UV bands 0, 1 and 3 mapped to two leaf colours and bark. Scene metre-to-centimetre conversion happens at binding.",
   "meshes": [
     {
       "id": "Rock_2_A_Color1",
@@ -71,6 +72,14 @@
       "triangles": 44,
       "gltfSha256": "56b56b9187350ad1222a4bd61112ed3c2a839a49ad876ca6e01ef17b426f3d02",
       "binarySha256": "e6716cb3d232d0f24f719ef9edf61fb1218e570f3767228c4dc155eaf7e2f56f"
+    },
+    {
+      "id": "Tree_2_A_Color1",
+      "kind": "tree",
+      "vertices": 193,
+      "triangles": 336,
+      "gltfSha256": "793570b93cd350b935bc88c766317675890f102d157965d2aca3d8daef5ee49b",
+      "binarySha256": "fd413ad809ff30939faf1190194654892066aba94f67ec6f96ce257fa5b34e35"
     }
   ]
 }

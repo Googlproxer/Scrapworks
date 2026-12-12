@@ -46,6 +46,13 @@ export function pipePlacement(
 /** Provisional M8 balance: metres, seconds, litres, watts, joules and health percentage points. */
 export const ENVIRONMENT_SETTINGS = Object.freeze({
   cadenceTicks: 20,
+  recoveryTicks: 200,
+  seedHealth: 80,
+  passiveCeiling: 60,
+  valleyRecovery: 1,
+  rockyRecovery: 0.5,
+  shorelineRecoveryMin: 0.5,
+  shorelineRecoveryMax: 1.5,
   sourceLitresPerCell: 1000,
   refillPerCell: 0.01,
   rainRefillPerCell: 1,

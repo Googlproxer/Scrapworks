@@ -16,6 +16,52 @@
       }
     </p>
     <progress aria-label="Average environmental health" max="100" [value]="env.average"></progress>
+    @if (ecology(); as local) {
+      <section class="ecology" aria-labelledby="ecology-title">
+        <h5 id="ecology-title">Local ecology</h5>
+        <div class="local-reading">
+          @if (local.habitat === 'water') {
+            <strong>
+              Wading · {{ local.source.replaceAll('-', ' ') | titlecase }} ·
+              {{ seconds(local.quality) }}% water quality
+            </strong>
+            <p>Return treated water to improve this lake and help its banks recover.</p>
+          } @else if (local.status === 'unmeasured') {
+            <strong>Shoreline</strong>
+            <p>Land health is unavailable at this part of the bank.</p>
+          } @else {
+            <strong>{{ habitats[local.habitat] }} · {{ seconds(local.health) }}% health</strong>
+            <p>
+              @switch (local.status) {
+                @case ('recovering') {
+                  Nearby healthy land supports natural recovery at
+                  {{ seconds(local.pointsPerMinute) }} percentage points per minute.
+                }
+                @case ('waiting') {
+                  Restore neighbouring land to start natural recovery here.
+                }
+                @case ('polluted') {
+                  Local coal emissions paused natural recovery this interval.
+                }
+                @case ('ceiling') {
+                  Natural limit reached. Use restoration equipment to go further.
+                }
+                @case ('industrial') {
+                  Use restoration equipment to reach the seeding threshold.
+                }
+                @case ('seeding') {
+                  This land can seed recovery on neighbouring ground.
+                }
+              }
+            </p>
+          }
+        </div>
+        <p>
+          Land at {{ seedHealth }}% health or higher helps adjacent land recover up to
+          {{ ceiling }}%. Cleaner water speeds recovery on the banks.
+        </p>
+      </section>
+    }
     <p class="stable-status" data-weather>
       {{ forecast() }}. Rain refills lakes, increases wind and lowers solar.
     </p>
@@ -32,7 +78,7 @@
     </p>
     <p class="stable-status">
       @if (env.landscapeHealth) {
-        Restoration work {{ seconds(env.restorationRate * 0.04) }} m²/s · Local emissions
+        Machine restoration work {{ seconds(env.restorationRate * 0.04) }} m²/s · Local emissions
         {{ seconds(env.pollutionRate * 0.04) }} m²/s at equivalent full health.
       } @else {
         Restoration influence {{ seconds(env.restorationRate) }} health points/s · Local emissions
@@ -42,7 +88,7 @@
     <ul>
       @for (source of sourceRows(); track source.id) {
         <li>
-          {{ source.id }} ·
+          {{ source.id.replaceAll('-', ' ') | titlecase }} ·
           @if (source.area !== undefined) {
             {{ seconds(source.area) }} m² ·
           } @else {

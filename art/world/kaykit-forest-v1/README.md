@@ -2,11 +2,11 @@
 
 Integrated 13 November 2026 from the user-supplied [KayKit Forest Nature Pack 1.0 FREE archive](../../KayKit_Forest_Nature_Pack_1.0_FREE.zip). Created by Kay Lousberg; the exact supplied [CC0 notice](source/License.txt) is retained. [Creator page](https://kaylousberg.itch.io/kaykit-forest).
 
-This is the first production land/scatter pass against the [layered-terrain concept](../../concepts/terrain-water-scatter-2026-11-12/images/01-layered-terrain.png). Water geometry/levels remain deferred at the user's request. Other world-object models remain in their ongoing art pass. The approved protagonist I material and full mesh are unchanged.
+The original land and scatter pass follows the [layered-terrain concept](../../concepts/terrain-water-scatter-2026-11-12/images/01-layered-terrain.png). The Basin adds independent water surfaces and habitat-specific vegetation. The approved protagonist I material and full mesh are unchanged.
 
 ## Source and derivative
 
-[provenance.json](provenance.json) pins the original archive and each selected glTF/binary SHA-256, exact source IDs and measured triangle counts. The complete supplied archive remains canonical. Only eight selected model sources plus their original shared texture/notice are extracted into [source/](source/); no other pack content is shipped.
+[provenance.json](provenance.json) pins the original archive and each selected glTF/binary SHA-256, exact source IDs and measured triangle counts. The complete supplied archive remains canonical. The [source folder](source/) retains eight original scatter models, one Phase 6 tree, the shared texture and the CC0 notice.
 
 | Source | Triangles per source mesh | Runtime arrangement |
 | --- | --- | --- |
@@ -14,8 +14,17 @@ This is the first production land/scatter pass against the [layered-terrain conc
 | Rock 1 A/B/C | 48 each | Three larger small-stone shapes, independently scaled. |
 | Grass 1/2 SingleSided Mesh | 14 each | Four folded opaque blades per tuft: 56 triangles. Two-sided lighting, no alpha image cards. |
 | Bush 2 A / Bush 4 A | 44 each | Three reused foliage forms per shrub: 132 triangles. |
+| Tree_2_A_Color1 | 336 | One 193-vertex tree with separate bark and foliage colours. |
 
-The [preparation tool](../../../tools/art/prepare-kaykit-scatter.ts) retains the source positions/normals/topology, centres X/Z, moves the lowest vertex to Y=0 and reflects Z for Babylon's left-handed coordinates. It retains the source index order, matching Babylon's left-handed front-face convention. Native-normal alignment is covered by a focused test. The runtime makes the one metres-to-centimetres conversion when binding geometry.
+## Reclamation Basin · 12 December 2026
+
+The [tree derivative](runtime/tree.ts) preserves the supplied [glTF](source/Tree_2_A_Color1.gltf) geometry with the source origin and buried roots intact. It reflects Z for Babylon’s left-handed coordinates. The preparation tool records colour groups from the original atlas UVs. Vertical eighth-bands 0 and 1 supply foliage and band 3 supplies bark. Regenerate both geometry files and the provenance record together from the unchanged archive.
+
+[Basin trees](../../../src/game/rendering/terrain/landscape-trees.ts) use one shared thin-instance batch in nearby detail patches. Above 90% land health, each candidate grows toward its deterministic 2–3 m height. Candidate selection keeps 50% of jittered 10 m squares in valleys, 22% on banks and none on rocky highlands, before clearance tests. Water, occupied areas and [authored travel corridors](../../../tools/world/README.md) exclude crowns. Individual sightline obstructions fade by screen-space dithering to 25% coverage. Free Cam restores visibility. Trees have no collision or picking role.
+
+## Geometry preparation and original scatter
+
+For smaller props, the [preparation tool](../../../tools/art/prepare-kaykit-scatter.ts) retains the source positions/normals/topology, centres X/Z, moves the lowest vertex to Y=0 and reflects Z for Babylon's left-handed coordinates. It retains the source index order, matching Babylon's left-handed front-face convention. Native-normal alignment is covered by a focused test. The runtime makes the one metres-to-centimetres conversion when binding geometry.
 
 The [compact geometry derivative](runtime/meshes.ts) is bundled with the lazy renderer, avoiding additional model/texture fetches during a scene transition. It uses three shared matte painted materials instead of the pack's gradient atlas. UVs and the atlas remain in the original source for future editing. No Meshy or image-generation call was used for these models or the procedural terrain.
 

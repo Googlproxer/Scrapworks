@@ -8,6 +8,7 @@ import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { WorldDefinition, WorldView } from '@contracts/world';
 import type { WorldFrame } from './world-frame';
 import { circleOverlapsCell, sceneToMetres } from '@core/world-grid';
+import { buildingCells, clearanceCells } from '@content/machinery-spatial';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import { LayeredTerrain } from '../rendering/terrain/layered-terrain';
 import { LandscapeTerrain } from '../rendering/terrain/landscape-terrain';
@@ -53,8 +54,19 @@ export class EnvironmentViews extends PresentationBehavior {
     const occupied = terrainBlockedCells(definition, [
       ...definition.blockers,
       ...(view?.deposits ?? definition.deposits),
-      ...(view?.buildings ?? []),
+      ...(definition.landscape ? [] : (view?.buildings ?? [])),
     ]);
+    if (definition.landscape) {
+      // Map real 1 m occupied cells and port clearances onto the authored terrain lattice.
+      for (const building of view?.buildings ?? []) {
+        for (const cell of [...buildingCells(building), ...clearanceCells(building)]) {
+          const col = Math.floor(cell.column / grid.metresPerCell);
+          const row = Math.floor(cell.row / grid.metresPerCell);
+          if (col >= 0 && col < grid.columns && row >= 0 && row < grid.rows)
+            occupied.add(row * grid.columns + col);
+        }
+      }
+    }
     for (const body of view?.bodies ?? definition.bodies ?? []) {
       const shape = body.collision;
       const radius =
@@ -152,6 +164,17 @@ export class EnvironmentViews extends PresentationBehavior {
       new Color3(0.52, 0.45, 0.34),
       new Color3(0.62, 0.74, 0.77),
       health,
+    );
+  }
+
+  protected override onLateUpdate(): void {
+    if (!this.landscape || !this.frame.view) return;
+    this.landscape.trees.frame(
+      this.scene.activeCamera === this.playerCamera
+        ? sceneToMetres(this.playerCamera.position)
+        : undefined,
+      this.frame.view.player.position,
+      this.frame.seconds,
     );
   }
 

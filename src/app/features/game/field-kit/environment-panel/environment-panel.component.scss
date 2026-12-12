@@ -20,6 +20,27 @@ td {
   min-block-size: 3lh;
   font-variant-numeric: tabular-nums;
 }
+.ecology {
+  margin-block: 0.75rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 0.2rem solid currentColor;
+  overflow-wrap: anywhere;
+  h5,
+  p {
+    margin: 0;
+    font-size: inherit;
+  }
+  h5 {
+    margin-block-end: 0.25rem;
+  }
+}
+.local-reading {
+  font-variant-numeric: tabular-nums;
+  min-block-size: 6lh;
+  @media (min-width: 48rem) {
+    min-block-size: 4lh;
+  }
+}
 [data-fluid-buffer] {
   min-block-size: 8lh;
 }

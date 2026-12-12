@@ -39,7 +39,15 @@ type FlowRoute = FluidConnection & { limit?: number; equalized?: true };
 export function newEnvironment(definition: WorldDefinition): EnvironmentResources {
   return {
     health: definition.terrain.map(() => 0),
-    ...(definition.landscape ? { landscapeHealth: {}, returnedWork: {}, detachedWork: [] } : {}),
+    ...(definition.landscape
+      ? {
+          landscapeHealth: {},
+          returnedWork: {},
+          detachedWork: [],
+          nextRecovery: settings.recoveryTicks,
+          suppressedLand: {},
+        }
+      : {}),
     sources: lakeSources(definition),
     weather: newWeather(),
     connections: [],
@@ -68,14 +76,27 @@ export class EnvironmentSystem {
   public constructor(private readonly context: FactoryContext) {
     context.resources.environment ??= newEnvironment(context.definition);
     if (this.state.landscapeHealth) {
+      // Earlier Basin saves have only a one-second clock. Join at its next ten-second boundary.
+      this.state.nextRecovery ??=
+        Math.ceil(this.state.nextUpdate / settings.recoveryTicks) * settings.recoveryTicks;
       this.landscape = new LandscapeHealth(
         context.definition,
         this.state.landscapeHealth,
         this.state.sources,
+        (this.state.suppressedLand ??= {}),
       );
       const previous = this.state.epoch;
       if (previous) {
-        this.epoch = this.landscape.plan(previous.work, previous.returns);
+        const epochTick = this.state.nextUpdate - settings.cadenceTicks;
+        const windowStart = this.state.nextRecovery - settings.recoveryTicks;
+        // A legacy epoch at the boundary still applies its industrial work.
+        // Its emissions belong to the window that ended at that boundary.
+        this.epoch = this.landscape.plan(
+          previous.work,
+          previous.returns,
+          previous.recovery,
+          epochTick > windowStart,
+        );
         for (let i = 0; i < previous.visits; i++)
           if (this.epoch.next().done) throw new Error('Invalid environmental epoch position');
       }
@@ -678,9 +699,15 @@ export class EnvironmentSystem {
           ...entities.map((e) => this.influence(e)),
         ].filter((entry) => entry.positive > 0 || entry.negative > 0);
         const returns = this.state.returnedWork!;
-        if (work.length || Object.keys(returns).length) {
-          this.state.epoch = { work, returns, visits: 0 };
-          this.epoch = this.landscape.plan(work, returns);
+        const recovery = tick >= this.state.nextRecovery!;
+        if (recovery) this.state.nextRecovery = tick + settings.recoveryTicks;
+        if (
+          work.length ||
+          Object.keys(returns).length ||
+          (recovery && this.landscape.recovery.active)
+        ) {
+          this.state.epoch = { work, returns, visits: 0, ...(recovery ? { recovery: true } : {}) };
+          this.epoch = this.landscape.plan(work, returns, recovery);
         }
         this.state.detachedWork = [];
         this.state.returnedWork = {};
@@ -730,7 +757,12 @@ export class EnvironmentSystem {
     return {
       columns: this.context.definition.grid.columns,
       health: [...this.state.health],
-      ...(this.landscape ? { landscapeHealth: this.landscape.publication(full, consume) } : {}),
+      ...(this.landscape
+        ? {
+            landscapeHealth: this.landscape.publication(full, consume),
+            localEcology: this.landscape.recovery.local(this.context.player.transform!.position),
+          }
+        : {}),
       sources: this.landscape
         ? this.state.sources.map((source) => ({
             ...source,

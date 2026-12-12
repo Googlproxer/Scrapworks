@@ -75,13 +75,35 @@ async function profileScales(): Promise<void> {
       },
     ];
     let visits = 0;
-    const timings = [];
+    const timings = [],
+      naturalTimings = [];
+    let peakTargets = 0,
+      peakVisits = 0;
     for (let second = 0; second < 700; second++) {
+      const recovery = (second + 1) % 10 === 0;
+      const before = visits;
       const begin = performance.now();
-      const epoch = health.plan(work, {});
+      const epoch = health.plan(work, {}, recovery);
       while (!epoch.next().done) visits++;
-      if (second >= 100) timings.push(performance.now() - begin);
+      const elapsed = performance.now() - begin;
+      if (second >= 100) timings.push(elapsed);
+      if (recovery) {
+        peakTargets = Math.max(peakTargets, health.recovery.targets.length);
+        naturalTimings.push(elapsed);
+      }
+      peakVisits = Math.max(peakVisits, visits - before);
     }
+    // Remove every machine and allow all remaining edges to reach their cap.
+    const frontierBefore = health.recovery.targets.length;
+    let recoveryOnlyVisits = 0;
+    for (let i = 0; i < 65; i++) {
+      const epoch = health.plan([], {}, true);
+      while (!epoch.next().done) recoveryOnlyVisits++;
+    }
+    assert(peakTargets > 0 && frontierBefore > 0 && recoveryOnlyVisits > 0);
+    assert.equal(health.recovery.active, false);
+    assert.equal(health.plan([], {}, true).next().done, true);
+    visits += recoveryOnlyVisits;
     const state = health.publication(true, false).chunks;
     if (previous) assert.deepEqual({ visits, state }, previous);
     previous = { visits, state };
@@ -89,6 +111,11 @@ async function profileScales(): Promise<void> {
       metres,
       visits,
       milliseconds: summary(timings),
+      naturalMilliseconds: summary(naturalTimings),
+      peakTargets,
+      peakVisits,
+      recoveryOnlyVisits,
+      sleepingVisits: 0,
       chunks: Object.keys(state).length,
       samples: Object.values(state).reduce(
         (count, chunk) => count + Object.keys(chunk ?? {}).length,
@@ -97,7 +124,12 @@ async function profileScales(): Promise<void> {
       sparseHealthBytes: Buffer.byteLength(JSON.stringify(state)),
     });
   }
-  const result = { cpu: os.cpus()[0]?.model, epochsPerSize: 700, measurements };
+  const result = {
+    cpu: os.cpus()[0]?.model,
+    industrialEpochs: 700,
+    recoveryOnlyIntervals: 65,
+    measurements,
+  };
   const file = path.join(root, 'tmp/restoration-bench/scales.json');
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, JSON.stringify(result, null, 2) + '\n');

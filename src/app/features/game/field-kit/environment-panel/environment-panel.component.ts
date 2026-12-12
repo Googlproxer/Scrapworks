@@ -1,15 +1,25 @@
+import { TitleCasePipe } from '@angular/common';
 import { Component, computed, signal } from '@angular/core';
 import { ENVIRONMENT_SETTINGS } from '@content/environment';
 import { OpeningPanel } from '../opening-panel';
 
 @Component({
   selector: 'app-environment-panel',
+  imports: [TitleCasePipe],
   templateUrl: './environment-panel.component.html',
   styleUrl: './environment-panel.component.scss',
 })
 export class EnvironmentPanelComponent extends OpeningPanel {
   public readonly world = this.runtime.world;
   public readonly environment = computed(() => this.world()?.factory?.environment);
+  public readonly ecology = computed(() => this.environment()?.localEcology);
+  public readonly habitats = {
+    valley: 'Lowland valley',
+    highland: 'Rocky highland',
+    shoreline: 'Shoreline',
+  };
+  public readonly seedHealth = ENVIRONMENT_SETTINGS.seedHealth;
+  public readonly ceiling = ENVIRONMENT_SETTINGS.passiveCeiling;
   public readonly healthOpen = signal(false);
   public readonly sourceRows = computed(() => {
     const env = this.environment();

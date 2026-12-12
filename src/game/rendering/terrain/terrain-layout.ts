@@ -1,6 +1,6 @@
 import type { WorldDefinition, WorldEntityDefinition, GridDefinition } from '@contracts/world';
 import { circleOverlapsCell, footprintCells, worldToCell } from '@core/world-grid';
-import { terrainTile } from '@core/world-terrain';
+import { terrainTile, terrainWaterAt } from '@core/world-terrain';
 import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes';
 
 export interface ScatterCandidate {
@@ -60,7 +60,7 @@ export function terrainBlockedCells(
 
 /** Includes neighbouring cells touched by a prop's silhouette, not just its root. */
 export function scatterFits(
-  candidate: ScatterCandidate,
+  candidate: Pick<ScatterCandidate, 'x' | 'z' | 'radius'>,
   definition: WorldDefinition,
   blocked: ReadonlySet<number>,
 ): boolean {
@@ -110,7 +110,7 @@ export function createTerrainScatter(
     ['grass', 0.58, 241],
     ['shrub', 1.85, 977],
   ] as const) {
-    const spacing = bounds ? baseSpacing * 2.7 : baseSpacing;
+    const spacing = bounds ? baseSpacing * (kind === 'rock' ? 2.7 : 1.9) : baseSpacing;
     const models = kaykitScatter
       .map((model, index) => ({ model, index }))
       .filter(({ model }) => model.kind === kind);
@@ -133,7 +133,7 @@ export function createTerrainScatter(
         if (bounds && (x < bounds.minX || x >= bounds.maxX || z < bounds.minZ || z >= bounds.maxZ))
           continue;
         const cell = worldToCell(grid, { x, y: 0, z });
-        if (!cell) continue;
+        if (!cell || terrainWaterAt(definition, x, z)) continue;
         const patch = terrainNoise(
           (x + 3.71) / (kind === 'rock' ? 7.7 : 4.7),
           (z - 2.13) / 5.9,
