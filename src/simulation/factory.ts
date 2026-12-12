@@ -27,12 +27,12 @@ import {
 import { researchReady, type ResearchSource } from './domain/research';
 import type { OpeningContext, SimulationEntity } from './opening-context';
 import { validateIndexedPlacement } from './factory-placement';
-import { buildingDistance, ConstructionIndex, makeBuilding } from './construction';
-import { machineMaterials } from '@content/machine-materials';
+import { buildingDistance, ConstructionIndex } from './construction';
+import { acceptsMachineMaterial } from '@content/machine-materials';
 import { validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
-import { conveyorPlacement, emptyTransport, isTransportKind } from '@content/transport';
-import { isUtilityKind, pipePlacement } from '@content/environment';
+import { emptyTransport, isTransportKind } from '@content/transport';
+import { isUtilityKind } from '@content/environment';
 import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
@@ -238,28 +238,7 @@ export class FactorySystem {
       )
         return result('missing-input');
       const id = this.context.allocateId('building');
-      const belt =
-        command.equipment === 'conveyor' && !placement.building
-          ? conveyorPlacement(command.cell, command.rotation, (cell) => {
-              const neighbour = this.construction.buildingAt(cell);
-              if (neighbour?.buildingId !== 'conveyor') return undefined;
-              const transport = this.context.get(neighbour.id)?.transport;
-              return transport && { rotation: neighbour.rotation, turn: transport.turn };
-            })
-          : undefined;
-      let building = placement.building
-        ? { ...placement.building, id }
-        : makeBuilding(
-            definition,
-            id,
-            command.equipment,
-            command.cell,
-            belt?.rotation ?? command.rotation,
-          );
-      if (command.equipment === 'pipe' && !placement.building) {
-        const shape = pipePlacement(building, (cell) => this.construction.buildingAt(cell));
-        building = { ...building, rotation: shape.rotation, pipeTurn: shape.turn };
-      }
+      const building = { ...placement.building!, id };
       this.context.add({
         id,
         kind: 'building',
@@ -271,7 +250,7 @@ export class FactorySystem {
         },
         building,
         ...(isTransportKind(command.equipment)
-          ? { transport: { ...emptyTransport(), turn: placement.turn ?? belt?.turn ?? 'straight' } }
+          ? { transport: { ...emptyTransport(), turn: placement.turn! } }
           : { machine: newMachine(command.equipment, id, placement.deposit ?? null) }),
       });
       this.construction.add(building);
@@ -396,7 +375,7 @@ export class FactorySystem {
         if (
           loading &&
           (command.buffer !== 'input' ||
-            !machineMaterials(kind, machine.recipe, this.catalogue).input.includes(command.item))
+            !acceptsMachineMaterial(kind, machine.recipe, this.catalogue, command.item))
         )
           return result('invalid-request');
         const buffer = machine[command.buffer];

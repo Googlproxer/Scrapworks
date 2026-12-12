@@ -32,6 +32,7 @@ export class MachineBufferTransferComponent extends OpeningPanel {
   public readonly target = input.required<string>();
   public readonly machine = input.required<NonNullable<Inspection['entity']['machine']>>();
   public readonly acceptedItems = input.required<readonly string[]>();
+  public readonly inputLabel = input('Input');
   public readonly requestStatus = output<string>();
   public readonly collectOutput = output<void>();
 
@@ -148,6 +149,13 @@ export class MachineBufferTransferComponent extends OpeningPanel {
 
   public moveSelected(): void {
     const source = this.selected();
+    if (!source) return;
+    this.selected.set(null);
+    this.submit(source);
+  }
+
+  public quickTransfer(inventory: Inventory, index: number): void {
+    const source = this.readSource(inventory, index);
     if (!source) return;
     this.selected.set(null);
     this.submit(source);

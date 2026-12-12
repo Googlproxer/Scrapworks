@@ -18,6 +18,7 @@ export class InventorySlotsComponent {
   public readonly acceptedTransferItems = input<readonly string[] | null>(null);
   public readonly selectedTransferSlot = input<number | null>(null);
   public readonly transferSelect = output<number>();
+  public readonly transferQuick = output<number>();
   public readonly transferStart = output<{ event: DragEvent; index: number }>();
   public readonly transferEnd = output<void>();
   public readonly editor = inject(InventoryAssignments, { optional: true });
@@ -28,6 +29,11 @@ export class InventorySlotsComponent {
     return this.transferSource() && (allowed === null || allowed.includes(item));
   }
 
+  public clickTransfer(event: MouseEvent, index: number): void {
+    if (event.shiftKey) this.transferQuick.emit(index);
+    else this.transferSelect.emit(index);
+  }
+
   public selected(item: string): boolean {
     const source = this.editor?.selection();
     return source?.kind === 'bag' && source.item === item;
@@ -35,7 +41,9 @@ export class InventorySlotsComponent {
 
   public purpose(item: string): string {
     if (item === 'prybar') return 'Equippable tool';
-    return this.editor?.isAssignable(item) ? 'Assign to the placeable toolbar' : 'Bag material';
+    return this.editor?.isAssignable(item)
+      ? 'Shift-click to assign to the first empty toolbar slot'
+      : 'Bag material';
   }
 
   public name(item: string): string {

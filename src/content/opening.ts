@@ -239,7 +239,8 @@ const assemblyBalance: Readonly<Record<string, readonly ItemStack[]>> = {
   'basic-fabricator': [stack('plate', 2), stack('mechanical-part', 1)],
 };
 const revisedBlueprints = EQUIPMENT_BLUEPRINTS.map((blueprint) => {
-  if (blueprint.id === 'conveyor') return { ...blueprint, technology: 'basic-logistics' };
+  if (blueprint.id === 'conveyor' || blueprint.id === 'item-storage')
+    return { ...blueprint, technology: 'basic-logistics' };
   const inputs = assemblyBalance[blueprint.id];
   return inputs ? { ...blueprint, inputs } : blueprint;
 });
@@ -254,7 +255,8 @@ const revisedRecipes = OPENING_RECIPES.map((recipe) => {
   const blueprint = revisedBlueprints.find((entry) => `assemble-${entry.id}` === recipe.id);
   if (blueprint && assemblyBalance[blueprint.id])
     return { ...recipe, inputs: blueprint.inputs, personalSeconds: 6 };
-  if (blueprint?.id === 'conveyor') return { ...recipe, technology: blueprint.technology };
+  if (blueprint && blueprint.technology !== recipe.technology)
+    return { ...recipe, technology: blueprint.technology };
   const seconds = personalBalance[recipe.id];
   return seconds === undefined ? recipe : { ...recipe, personalSeconds: seconds };
 });

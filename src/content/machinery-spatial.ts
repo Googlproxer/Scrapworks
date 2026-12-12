@@ -21,6 +21,7 @@ const layouts = {
   'water-pump': ['XX', 'XX'],
   'water-treatment': ['XXXX', 'XXXX', '.XXX'],
   'water-tank': ['XX', 'XX'],
+  'item-storage': ['XX', 'XX'],
   'water-return': ['XX', 'XX'],
   conveyor: ['X'],
   sorter: ['X'],
@@ -241,6 +242,7 @@ export function hasPowerTerminal(kind: BuildingKind): boolean {
     kind !== 'test-building' &&
     kind !== 'conveyor' &&
     kind !== 'sorter' &&
+    kind !== 'item-storage' &&
     kind !== 'pipe' &&
     kind !== 'pipe-junction'
   );

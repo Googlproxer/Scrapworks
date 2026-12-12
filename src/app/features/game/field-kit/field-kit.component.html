@@ -47,7 +47,7 @@
             <p>{{ remaining }} units remaining</p>
           }
           <progress
-            [value]="activity.progress"
+            [value]="activity.progress ?? 0"
             max="1"
             aria-label="Current MiniFab operation"
           ></progress>
@@ -237,6 +237,7 @@
             </div>
             @if (miniFabAvailable() && !manualCrafting()) {
               <app-minifab-panel
+                [operationProgress]="miniActivity()?.progress ?? null"
                 [showDetails]="craftDetails()"
                 (navigate)="navigate($event)"
                 (browseSelection)="showRecipeDetails()"

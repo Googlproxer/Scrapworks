@@ -115,7 +115,7 @@ const sheetMarkup = [
   '<path d="M32 24 H620 L642 46 V94 H32Z" fill="#F1E1BD"/>',
   '<path d="M620 24 L654 30 V80 L642 94 V46Z" fill="#F08A65"/>',
   '<text x="50" y="68" font-family="Arial,sans-serif" font-size="31" font-weight="800" fill="#142C40">SCRAPWORKS / UI SPRITES</text>',
-  '<text x="32" y="120" font-family="Arial,sans-serif" font-size="17" fill="#F1E1BD">31 transparent sprites · first art pass · resources, tools, machines and utilities</text>',
+  `<text x="32" y="120" font-family="Arial,sans-serif" font-size="17" fill="#F1E1BD">${assets.length} transparent sprites · resources, tools, machines and utilities</text>`,
 ];
 
 for (const [index, asset] of assets.entries()) {
@@ -330,7 +330,7 @@ await fs.writeFile(
     '.swatch-0{background:#142c40}.swatch-1{background:#f1e1bd}.swatch-2{background:#45634b}figcaption{font-size:14px;margin-top:5px}footer{margin-top:32px}',
     '@media(max-width:480px){main{padding:16px}header{padding-left:16px}.grid{gap:16px}}',
     '</style></head><body><main><header><h1>Scrapworks / UI sprites</h1>',
-    '<p>31 transparent sprites. Resources, components, the prybar, all current placeables, the MiniFab, and two water indicators. First art pass for review.</p>',
+    `<p>${assets.length} transparent sprites. Resources, components, the prybar, all current placeables, the MiniFab, and two water indicators.</p>`,
     '<p><a href="contact-sheet.png">Full contact sheet</a> · <a href="atlas.png">Transparent atlas</a> · <a href="README.md">Asset guide</a></p>',
     '<p>Each card shows 128 px, then 32 px on navy, 48 px on cream, and 64 px on green. Select the large illustration to open its untouched original.</p></header>',
     '<section class="grid" aria-label="Sprite catalogue">' + cards + '</section>',

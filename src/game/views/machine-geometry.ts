@@ -7,7 +7,9 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { BuildingView, QuarterTurn, WorldDefinition } from '@contracts/world';
 import type { ConveyorTurn } from '@contracts/transport';
 import { materialPorts } from '@content/transport';
-import { isPipe, fluidPorts } from '@content/environment';
+import { isPipe, fluidPorts, junctionPort } from '@content/environment';
+import type { CardinalDirection } from '@contracts/environment';
+import type { MaterialPort } from '@contracts/transport';
 import {
   buildingPort,
   hasPowerTerminal,
@@ -17,9 +19,36 @@ import {
 } from '@content/machinery-spatial';
 import { metresToScene, rotateOffset } from '@core/world-grid';
 import { landscapeShoreline } from '@simulation/construction';
-import { CONVEYOR_PORT_MARKER_HEIGHT, createPortMarker } from './port-marker';
+import {
+  CONVEYOR_PORT_MARKER_HEIGHT,
+  createNorthMarker,
+  createPortMarker,
+  positionPortMarker,
+} from './port-marker';
 
 const shoreAttachments = new WeakMap<AbstractMesh, { arm: Mesh; tip: Mesh; mount: Vector3 }>();
+const junctionMarkers = new WeakMap<
+  AbstractMesh,
+  { north: Mesh; arrow: Mesh; ports: ReadonlyMap<MaterialPort, Mesh>; layout: BuildingView }
+>();
+
+export function syncJunctionDirections(
+  root: AbstractMesh,
+  rotation: QuarterTurn,
+  overflow?: CardinalDirection,
+): void {
+  const parts = junctionMarkers.get(root);
+  if (!parts) return;
+  const { north, arrow, ports, layout } = parts;
+  const facing = { rotation };
+  const northPort = buildingPort(layout, junctionPort(facing, 'north'))!;
+  north.position.set(47 * northPort.direction.column, 31, 47 * northPort.direction.row);
+  north.rotation.y = -(rotation * Math.PI) / 2;
+  const active = overflow && junctionPort(facing, overflow);
+  for (const [port, marker] of ports) marker.setEnabled(port !== active);
+  arrow.setEnabled(!!active);
+  if (active) positionPortMarker(arrow, buildingPort(layout, active, 0.28)!, 'output');
+}
 
 export function fitShorelineAttachment(
   root: AbstractMesh,
@@ -154,6 +183,11 @@ export function machineGeometry(
     case 'water-tank':
       cylinder('reservoir', 95, 120, 52, 70, 52);
       break;
+    case 'item-storage':
+      box('storage-bin', 162, 87, 156, 50, 63, 50);
+      box('lid', 173, 12, 165, 50, 112, 50);
+      for (const x of [-24, 124]) box(`reinforcement-${x}`, 12, 97, 162, x, 64, 50);
+      break;
     case 'battery':
       box('battery-bank', 95, 90, 70, 0, 60, 0);
       box('positive-terminal', 20, 15, 20, 25, 115, 0);
@@ -266,13 +300,14 @@ export function machineGeometry(
         'material',
         waterSides.has(port) ? -23 : 0,
       );
+  const waterMarkers = new Map<MaterialPort, Mesh>();
   for (const port of waterSides) {
     const flow = fluids.input.includes(port)
       ? fluids.output.includes(port)
         ? 'both'
         : 'input'
       : 'output';
-    createPortMarker(
+    const marker = createPortMarker(
       `${id}:water-${flow}-${port}`,
       root,
       buildingPort(layout, port, markerHeight)!,
@@ -280,6 +315,22 @@ export function machineGeometry(
       'water',
       materialSides.has(port) ? 23 : 0,
     );
+    if (kind === 'pipe-junction') waterMarkers.set(port, marker);
+  }
+  if (kind === 'pipe-junction') {
+    junctionMarkers.set(root, {
+      layout,
+      north: createNorthMarker(root, `${id}:north-marker`),
+      arrow: createPortMarker(
+        `${id}:overflow-arrow`,
+        root,
+        buildingPort(layout, 'front', markerHeight)!,
+        'output',
+        'overflow',
+      ),
+      ports: waterMarkers,
+    });
+    syncJunctionDirections(root, 0);
   }
   for (const part of [root, ...root.getChildMeshes()]) {
     if (selectable) part.metadata = { worldEntity: id };

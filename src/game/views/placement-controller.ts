@@ -21,8 +21,12 @@ import type { WorldFrame } from './world-frame';
 import { isMachineKind } from '@content/factory';
 import { pipePlacement } from '@content/environment';
 import { conveyorPlacement, isTransportKind } from '@content/transport';
-import type { ConveyorTurn } from '@contracts/transport';
-import { fitShorelineAttachment, machineGeometry } from './machine-geometry';
+import type { ConveyorTurn, TransportSummary } from '@contracts/transport';
+import {
+  fitShorelineAttachment,
+  machineGeometry,
+  syncJunctionDirections,
+} from './machine-geometry';
 import type { GridCell } from '@contracts/world';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
@@ -40,6 +44,7 @@ export class PlacementController extends PresentationBehavior {
   private deposits?: WorldView['deposits'];
   private buildings?: WorldView['buildings'];
   private connections?: NonNullable<WorldView['factory']>['connections'];
+  private segments?: TransportSummary['segments'];
   private anchor?: { id: string; cell: GridCell };
   private wire?: LinesMesh;
   private gridLines?: LinesMesh;
@@ -155,12 +160,14 @@ export class PlacementController extends PresentationBehavior {
       key !== this.key ||
       this.deposits !== view.deposits ||
       this.buildings !== view.buildings ||
+      (geometryKey === 'conveyor' && this.segments !== view.factory?.transport?.segments) ||
       (connecting && this.connections !== view.factory?.connections)
     ) {
       this.key = key;
       this.deposits = view.deposits;
       this.buildings = view.buildings;
       this.connections = view.factory?.connections;
+      this.segments = view.factory?.transport?.segments;
       this.feedback = cancelling
         ? { valid: true, reason: null, cells: [cell!] }
         : cell
@@ -265,17 +272,19 @@ export class PlacementController extends PresentationBehavior {
     }
     const pipe =
       this.geometryKey === 'pipe'
-        ? pipePlacement(
-            {
-              id: 'placement-preview',
-              buildingId: 'pipe',
-              cell,
-              rotation,
-              position: centre,
-              footprint: { width: 1, depth: 1 },
-            },
-            (neighbour) => this.selection.buildingAt(neighbour),
-          )
+        ? pose?.turn
+          ? { turn: pose.turn, rotation: pose.rotation }
+          : pipePlacement(
+              {
+                id: 'placement-preview',
+                buildingId: 'pipe',
+                cell,
+                rotation,
+                position: centre,
+                footprint: { width: 1, depth: 1 },
+              },
+              (neighbour) => this.selection.buildingAt(neighbour),
+            )
         : undefined;
     if (pipe && pipe.turn !== this.previewPipeTurn) {
       this.preview.dispose();
@@ -295,14 +304,16 @@ export class PlacementController extends PresentationBehavior {
     inclineSegment(this.preview, pose?.rise);
     const belt =
       this.geometryKey === 'conveyor'
-        ? conveyorPlacement(cell, rotation, (neighbour) => {
-            const building = this.selection.buildingAt(neighbour);
-            if (building?.buildingId !== 'conveyor') return undefined;
-            const segment = this.frame.view?.factory?.transport?.segments.find(
-              (segment) => segment.id === building.id,
-            );
-            return segment && { rotation: building.rotation, turn: segment.turn };
-          })
+        ? pose?.turn
+          ? { turn: pose.turn, rotation: pose.rotation }
+          : conveyorPlacement(
+              cell,
+              rotation,
+              (neighbour) => this.selection.buildingAt(neighbour),
+              (id) =>
+                this.frame.view?.factory?.transport?.segments.find((segment) => segment.id === id)
+                  ?.turn ?? 'straight',
+            )
         : undefined;
     if (belt) {
       const outlet = this.scene.getMeshByName('placement-preview:output-port-front');
@@ -310,6 +321,7 @@ export class PlacementController extends PresentationBehavior {
     }
     const orientation = pose?.rotation ?? belt?.rotation ?? pipe?.rotation ?? rotation;
     this.preview.rotation.y = (orientation * Math.PI) / 2;
+    if (this.geometryKey === 'pipe-junction') syncJunctionDirections(this.preview, orientation);
     if (this.geometryKey === 'water-pump' || this.geometryKey === 'water-return') {
       const suggested = makeBuilding(
         this.definition,

@@ -42,6 +42,10 @@ export const MACHINE_ADVICE = {
     'With power and clean water, this greenhouse restores nearby land and water; its influence spreads as cells fill.',
   pipes:
     'Connect facing water ports to move or store water. Check buffer space and junction overflow direction; these connections need no power.',
+  storage:
+    'Add or collect items from the bag. Facing belts and machines can load the side and rear ports or take stored items from the front. Pause transfers to hold the stock.',
+  storagePaused:
+    'Automatic transfers are paused. You can still move items between storage and your bag.',
   waterReturn:
     'Connect clean piped water to this lake-facing return to improve lake health. No power connection is needed.',
   scrubber:
@@ -68,6 +72,8 @@ export function machineAdvice(
   const machine = entity?.machine;
   if (!machine) return '';
   const kind = entity.building?.buildingId;
+  if (kind === 'item-storage')
+    return machine.enabled ? MACHINE_ADVICE.storage : MACHINE_ADVICE.storagePaused;
   if (!machine.enabled || machine.status === 'disabled') return MACHINE_ADVICE.disabled;
   if (machine.status === 'no-power') return MACHINE_ADVICE.noPower;
   if (machine.status === 'depleted') return MACHINE_ADVICE.depleted;

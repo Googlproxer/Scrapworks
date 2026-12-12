@@ -6,6 +6,7 @@ import {
   OPENING_CONTENT,
   OPENING_RECIPES,
   OPENING_TECHNOLOGIES,
+  REVISED_OPENING,
   validateOpeningCatalogue,
 } from '../content/opening';
 import { buildingCells } from '../content/machinery-spatial';
@@ -27,6 +28,7 @@ import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
 import { assertSnapshot } from './capture';
 import { decodeSave } from '../persistence/save-codec';
+import { validateFactoryPlacement } from './factory-placement';
 
 function fixture() {
   const definition = { ...worldFixture(), blockers: [], deposits: [] };
@@ -275,6 +277,155 @@ test('placement keeps the selected exit and adds a corner only to the new belt',
         [corner.id, 'right', next.id, 'back'],
       ],
     );
+  } finally {
+    sim.dispose();
+  }
+});
+
+test('the placement preview and command snap to a machine port on its actual edge cell', () => {
+  const f = fixture();
+  const source = f.add('recycler', 5, 2);
+  const cell = { column: 6, row: 4 };
+  const view = {
+    buildings: [source.building!],
+    deposits: [],
+    player: f.player.transform!,
+  };
+  const preview = validateFactoryPlacement(f.definition, view, 'conveyor', cell, 1);
+  assert.deepEqual([preview.pose?.rotation, preview.pose?.turn], [0, 'right']);
+  assert.equal(
+    validateFactoryPlacement(f.definition, view, 'conveyor', { ...cell, column: 5 }, 1).pose
+      ?.rotation,
+    1,
+  );
+  assert(transact(f.player.inventory!, [], [{ item: 'conveyor', quantity: 1 }], OPENING_CONTENT));
+  assert(
+    f.factory.command({ type: 'factory-place', equipment: 'conveyor', cell, rotation: 1 }).accepted,
+  );
+  const belt = f.entities.find((e) => e.transport)!;
+  assert.equal(belt.transport!.turn, 'right');
+  f.expectLink(source, belt);
+  f.stock(source, 'plate', 1);
+  f.tick();
+  assert.deepEqual(belt.transport!.units, [{ item: 'plate', progress: 0, lane: 0 }]);
+});
+
+test('item storage can receive and emit in the same phase without forwarding new arrivals', () => {
+  const f = fixture();
+  const source = f.add('conveyor', 5, 3);
+  const storage = f.add('item-storage', 5, 4);
+  const exit = f.add('conveyor', 5, 6);
+  f.expectLink(source, storage);
+  f.expectLink(storage, exit);
+  source.transport!.units = [{ item: 'wire', progress: 5, lane: 0 }];
+  f.player.inventory!.slots[0] = { item: 'plate', quantity: 1 };
+  assert(
+    f.factory.command({
+      type: 'factory-transfer',
+      target: storage.id,
+      buffer: 'input',
+      direction: 'load',
+      item: 'plate',
+      quantity: 1,
+      sourceSlot: 0,
+    }).accepted,
+  );
+  f.tick();
+  assert.deepEqual(exit.transport!.units, [{ item: 'plate', progress: 0, lane: 0 }]);
+  assert.equal(quantity(storage.machine!.input, 'wire'), 1);
+  assert.equal(quantity(storage.machine!.input, 'plate'), 0);
+  assert.equal(source.transport!.units.length, 0);
+
+  assert(
+    f.factory.command({
+      type: 'factory-configure',
+      target: storage.id,
+      enabled: false,
+      recipe: null,
+    }).accepted,
+  );
+  source.transport!.units = [{ item: 'scrap', progress: 5, lane: 0 }];
+  f.tick(10);
+  assert.equal(exit.transport!.units.length, 1);
+  assert.equal(source.transport!.units.length, 1);
+  assert.equal(source.transport!.status, 'blocked');
+  assert(f.factory.command({ type: 'factory-dismantle', target: storage.id }).accepted);
+  assert.equal(quantity(f.player.inventory!, 'wire'), 1);
+  assert.equal(
+    quantity(f.player.inventory!, 'scrap'),
+    OPENING_CONTENT.items['item-storage'].solidValue,
+  );
+});
+
+test('basic logistics storage can be placed and reopened with intact stock in the active catalogue', () => {
+  const { definition } = fixture();
+  const catalogue = REVISED_OPENING;
+  const initial = new Simulation(definition, { contentVersion: catalogue.content.version });
+  const snapshot = initial.capture();
+  initial.dispose();
+  for (const tech of catalogue.technologies) {
+    snapshot.resources.research[tech.id] = {
+      unlocked: tech.id !== 'sorting-logistics',
+      work: tech.id === 'sorting-logistics' ? 0 : tech.seconds,
+      consumed:
+        tech.id === 'sorting-logistics'
+          ? {}
+          : Object.fromEntries(tech.costs.map((s) => [s.item, s.quantity])),
+    };
+  }
+  const bag = snapshot.entities.find((entity) => entity.inventory)!.inventory!;
+  bag.slots[0] = { item: 'item-storage', quantity: 1 };
+  bag.slots[1] = { item: 'wire', quantity: 7 };
+  const sim = new Simulation(definition, { snapshot });
+  try {
+    const move = { x: 0, z: 0, sprint: false };
+    assert(
+      sim.step(move, [
+        {
+          type: 'factory-place',
+          equipment: 'item-storage',
+          cell: { column: 12, row: 10 },
+          rotation: 0,
+        },
+      ]).commandResults[0].accepted,
+    );
+    const target = sim.view.buildings.find((b) => b.buildingId === 'item-storage')!.id;
+    assert(
+      sim.step(move, [
+        {
+          type: 'factory-transfer',
+          target,
+          buffer: 'input',
+          direction: 'load',
+          item: 'wire',
+          quantity: 7,
+        },
+      ]).commandResults[0].accepted,
+    );
+    const durable = decodeSave(
+      saveFixture(sim.capture(), 'storage-test', 'token', '2026-12-12T00:00:00.000Z'),
+    );
+    const restored = new Simulation(definition, { snapshot: preparePlayerSave(durable.world) });
+    try {
+      const machine = restored.capture().entities.find((e) => e.id === target)!.machine!;
+      assert.equal(machine.input.slots.length, 8);
+      assert.equal(quantity(machine.input, 'wire'), 7);
+      assert(
+        restored.step(move, [
+          {
+            type: 'factory-transfer',
+            target,
+            buffer: 'input',
+            direction: 'unload',
+            item: 'wire',
+            quantity: 7,
+          },
+        ]).commandResults[0].accepted,
+      );
+      assert.equal(restored.view.inventory['wire'], 7);
+    } finally {
+      restored.dispose();
+    }
   } finally {
     sim.dispose();
   }

@@ -1,5 +1,9 @@
 @use '../panel';
 
+.minifab-progress p {
+  margin-block: 4px 8px;
+  font-size: 0.85rem;
+}
 .recipe-detail {
   container-type: inline-size;
 }

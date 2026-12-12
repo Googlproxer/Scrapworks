@@ -7,12 +7,14 @@
         This stack cannot move right now.
       }
     } @else {
-      Drag a stack or select it to move it.
+      Drag, Shift-click, or select a stack to move it.
     }
   </p>
   <button type="button" [attr.aria-disabled]="!move()?.quantity" (click)="moveSelected()">
     @if (move(); as current) {
-      {{ current.destination === 'input' ? 'Move to input' : 'Move to bag' }}
+      {{
+        current.destination === 'input' ? 'Move to ' + inputLabel().toLowerCase() : 'Move to bag'
+      }}
     } @else {
       Move stack
     }
@@ -34,6 +36,7 @@
       [acceptedTransferItems]="acceptedItems()"
       [selectedTransferSlot]="selectedSlot('bag')"
       (transferSelect)="select('bag', $event)"
+      (transferQuick)="quickTransfer('bag', $event)"
       (transferStart)="startDrag($event, 'bag')"
       (transferEnd)="endDrag()"
     />
@@ -50,14 +53,20 @@
         (drop)="buffer === 'input' ? drop($event, 'input') : undefined"
       >
         <h3 [id]="'machine-' + buffer + '-title'">
-          {{ buffer === 'input' ? 'Input' : 'Output' }} · {{ machine()[buffer].slots.length }} slots
+          {{ buffer === 'input' ? inputLabel() : 'Output' }} ·
+          {{ machine()[buffer].slots.length }} slots
         </h3>
         <app-inventory-slots
           [slots]="machine()[buffer].slots"
-          [label]="'Machine ' + buffer + ' slots'"
+          [label]="
+            buffer === 'input' && inputLabel() === 'Storage'
+              ? 'Storage slots'
+              : 'Machine ' + buffer + ' slots'
+          "
           [transferSource]="true"
           [selectedTransferSlot]="selectedSlot(buffer)"
           (transferSelect)="select(buffer, $event)"
+          (transferQuick)="quickTransfer(buffer, $event)"
           (transferStart)="startDrag($event, buffer)"
           (transferEnd)="endDrag()"
         />

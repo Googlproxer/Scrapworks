@@ -137,7 +137,7 @@ export class FieldKitComponent {
         ? `Waiting for ${missing.quantity} ${ITEM_NAMES[missing.item] ?? missing.item}`
         : minifabStatus(mini),
       remaining: mini.request?.left,
-      progress: job && mini.job ? 1 - mini.job.remaining / personalWorkSeconds(job) : 0,
+      progress: job && mini.job ? 1 - mini.job.remaining / personalWorkSeconds(job) : null,
     };
   });
   public readonly guideCollapsed = signal(false);

@@ -132,6 +132,7 @@ export interface PlacementResult {
     readonly position: WorldPosition;
     readonly rotation: QuarterTurn;
     readonly rise?: number;
+    readonly turn?: ConveyorTurn;
   };
 }
 

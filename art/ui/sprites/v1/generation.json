@@ -3,7 +3,7 @@
   "date": "2026-11-11",
   "tool": "built-in image_gen",
   "use": "UI inventory, crafting, toolbar and inspection illustrations only",
-  "status": "First sprite pass, awaiting user review; no runtime integration",
+  "status": "Integrated into the game UI",
   "styleReferences": [
     "../../../branding/title-logo-v1.png",
     "../../concepts/2026-11-10/redesigns/01-field-kit.png",
@@ -14,7 +14,7 @@
     "../../../../src/content/first-factory.ts",
     "../../../../src/content/environment.ts"
   ],
-  "scope": "All 28 current item/placeable IDs, the non-inventory MiniFab, and two water-quality indicators. The prybar is the only currently implemented equipable tool. No speculative future items or 3D/world assets.",
+  "scope": "All 29 current item and placeable IDs, the MiniFab, and two water-quality indicators.",
   "assets": [
     {
       "id": "scrap",
@@ -535,6 +535,17 @@
         "sources/scrap.png"
       ],
       "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a1c566-d2c9-7251-ba87-9c97ddd52455\\exec-71e7c74d-873d-40bf-a225-3e25c1e0632a.png"
+    },
+    {
+      "id": "item-storage",
+      "name": "Item storage",
+      "group": "logistics",
+      "date": "2026-12-12",
+      "source": "sources/item-storage.png",
+      "exports": ["png/64/item-storage.png", "png/128/item-storage.png", "png/256/item-storage.png"],
+      "prompt": "Generate a single transparent inventory sprite for Scrapworks, a stylized scrapyard factory game. Subject: a closed, squat industrial item storage bin, made of reclaimed steel. Three-quarter isometric view showing top and two sides. Chunky outlined silhouette, ochre-brown sides and a cream painted lid, with blue-gray steel corner framing and two muted coral reinforcing straps. Broad painted light and shadow planes lit from the top left, dark navy outline, slightly weathered flat-shaded game illustration. The bin should read clearly as storage at 32 pixels. Center it on a square transparent canvas with clear space around every edge. No text, symbols, lettering, background, scenic ground, scenery, or separate cast shadow.",
+      "references": [],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a269ff-00c3-7fd2-ad7d-27156e0b583a\\exec-e83e523d-cba6-4226-a071-acd951fb78ed.png"
     }
   ],
   "preparation": {
@@ -545,6 +556,6 @@
     "atlasMetadata": "atlas.json",
     "preview": "contact-sheet.png",
     "gallery": "index.html",
-    "generationCalls": 31
+    "generationCalls": 32
   }
 }

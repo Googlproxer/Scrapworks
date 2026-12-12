@@ -156,6 +156,31 @@ describe('Factory controls', () => {
     expect(runtime.command).not.toHaveBeenCalled();
   });
 
+  it('shows a single accessible item storage inventory and lets the player pause transfers', async () => {
+    const machine = newMachine('item-storage', 'advice-machine', null);
+    machine.input.slots[0] = { item: 'wire', quantity: 3 };
+    inspectMachine('item-storage', machine);
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('app-inventory-slots')).toHaveLength(2);
+    expect(root.querySelector('[aria-label="Storage slots"]')).not.toBeNull();
+    expect(root.querySelector('#factory-wiring')).toBeNull();
+    expect(root.textContent).toContain('Collect Recovered wire from storage');
+    expect(root.querySelector('img[src$="/item-storage.png"]')).not.toBeNull();
+    const pause = [...root.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Pause transfers',
+    )!;
+    pause.click();
+    expect(runtime.command).toHaveBeenCalledWith({
+      type: 'factory-configure',
+      target: 'advice-machine',
+      enabled: false,
+      recipe: null,
+    });
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+
   it.each(['greenhouse', 'water-treatment'] as const)(
     'directs a starved %s to piped water instead of bag ingredients',
     async (kind) => {
@@ -362,6 +387,38 @@ describe('Factory controls', () => {
     }
   });
 
+  it('Shift-click moves the clicked stack between the bag and buffers up to available space', async () => {
+    const view = editableView(world()!);
+    view.opening!.bag.slots[2] = { item: 'scrap', quantity: 25 };
+    world.set(view);
+    const machine = newMachine('recycler', 'advice-machine', null);
+    machine.input.slots[0] = { item: 'scrap', quantity: 95 };
+    machine.input.slots[1] = { item: 'scrap', quantity: 100 };
+    machine.output.slots[1] = { item: 'plate', quantity: 6 };
+    inspectMachine('recycler', machine);
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const shiftClick = (inventory: string, index: number) =>
+      root
+        .querySelector(
+          `[aria-labelledby="machine-${inventory}-title"] li:nth-child(${index + 1}) button`,
+        )!
+        .dispatchEvent(new MouseEvent('click', { shiftKey: true }));
+
+    shiftClick('bag', 2);
+    shiftClick('input', 0);
+    shiftClick('output', 1);
+    expect(runtime.command.mock.calls).toEqual(
+      [
+        { buffer: 'input', direction: 'load', item: 'scrap', quantity: 5, sourceSlot: 2 },
+        { buffer: 'input', direction: 'unload', item: 'scrap', quantity: 95, sourceSlot: 0 },
+        { buffer: 'output', direction: 'unload', item: 'plate', quantity: 6, sourceSlot: 1 },
+      ].map((move) => [{ type: 'factory-transfer', target: 'advice-machine', ...move }]),
+    );
+  });
+
   it('clears cancelled drags and ignores invalid destinations and a full bag', async () => {
     const view = editableView(world()!);
     view.opening!.bag.slots.fill({ item: 'scrap', quantity: 100 });
@@ -394,7 +451,10 @@ describe('Factory controls', () => {
     dispatch(outputStack, 'dragstart');
     expect(dispatch(bag, 'dragover')).toBe(true);
     dispatch(bag, 'drop');
+    outputStack.dispatchEvent(new MouseEvent('click', { shiftKey: true }));
+    await fixture.whenStable();
     expect(runtime.command).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('The stack or destination has no room for this transfer.');
   });
 
   it('rechecks a source after the in-dialog handcraft confirmation', async () => {

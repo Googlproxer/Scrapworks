@@ -45,7 +45,7 @@ Run from the repository root:
 node tools/art/prepare-ui-kit.ts
 ```
 
-The [preparer](../../tools/art/prepare-ui-kit.ts) copies 26 SVG pieces into [public/assets/ui/kit/v1/](../../public/assets/ui/kit/v1/) and 31 transparent 128 px PNGs into [public/assets/ui/items/](../../public/assets/ui/items/). The total is 671,840 bytes. [runtime.json](../../art/ui/kit/v1/runtime.json) records every source, target, size and SHA-256 checksum. Unchanged copies are retained. The normal build/development entry points run this preparation automatically.
+The [preparer](../../tools/art/prepare-ui-kit.ts) copies 26 SVG pieces into [public/assets/ui/kit/v1/](../../public/assets/ui/kit/v1/) and 32 transparent 128 px PNGs into [public/assets/ui/items/](../../public/assets/ui/items/). [runtime.json](../../art/ui/kit/v1/runtime.json) records every source, target, size and SHA-256 checksum. Unchanged copies are retained. The normal build and development entry points run this preparation automatically.
 
 Large generated originals, concept screens, atlas and other reference exports stay under `art/`. The game loads individual sprite derivatives through [ItemSprite](../../src/app/shared/item-sprite/item-sprite.ts), using `NgOptimizedImage` with fixed intrinsic dimensions and proportional CSS sizing. [RecipePreview](../../src/app/features/game/recipe-preview/recipe-preview.ts) reads the real recipe data and does not issue gameplay commands or modify content definitions.
 

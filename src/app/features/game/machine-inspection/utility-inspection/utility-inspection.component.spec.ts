@@ -98,6 +98,20 @@ describe('Environmental inspection', () => {
       target: 'junction',
       direction: 'west',
     });
+    const detail = inspection()!;
+    inspection.set({
+      ...detail,
+      entity: {
+        ...detail.entity,
+        machine: {
+          ...detail.entity.machine!,
+          utility: { ...detail.entity.machine!.utility!, overflow: 'west' },
+        },
+      },
+    });
+    await fixture.whenStable();
+    expect(panel.textContent).toContain('Overflow faces west.');
+    expect(panel.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe('west');
     expect((await axe.run(panel)).violations).toEqual([]);
   });
 });

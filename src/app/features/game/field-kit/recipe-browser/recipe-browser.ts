@@ -17,7 +17,7 @@ type Category = (typeof categories)[number];
 
 function categoryFor(recipe: OpeningRecipe): Category {
   const item = recipe.outputs[0]?.item;
-  if (item && isTransportKind(item)) return 'Transport';
+  if (item === 'item-storage' || isTransportKind(item)) return 'Transport';
   if (
     item &&
     ['power-connection', 'solar-panel', 'wind-turbine', 'battery', 'coal-generator'].includes(item)

@@ -74,6 +74,11 @@ section {
   grid-area: 1 / 1;
   min-width: 0;
 }
+.storage-transfers {
+  block-size: 6rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
 .layout-reservation {
   visibility: hidden;
   pointer-events: none;

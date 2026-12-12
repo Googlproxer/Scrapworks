@@ -7,8 +7,12 @@
   "cellSize": 256,
   "columns": 8,
   "normalizedOccupancy": 0.84,
-  "catalogueCount": 28,
-  "supplementalIds": ["mini-fabricator", "water-clean", "water-untreated"],
+  "catalogueCount": 29,
+  "supplementalIds": [
+    "mini-fabricator",
+    "water-clean",
+    "water-untreated"
+  ],
   "preparation": "Ignore generator alpha=1 padding noise when finding bounds; crop padding, proportionally resize into 84% of each square and center with real alpha. Pixel colors and in-bound alpha are retained. Generated sources are unchanged.",
   "sprites": [
     {
@@ -905,6 +909,35 @@
       },
       "frame": {
         "x": 1536,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "item-storage",
+      "name": "Item storage",
+      "group": "logistics",
+      "source": "sources/item-storage.png",
+      "sourceSha256": "0e2c33eae9baae03b3468639f22088b4e6200508ed75680c6383cc6aa806c6c7",
+      "sourceSize": {
+        "width": 1254,
+        "height": 1254
+      },
+      "sourceBounds": {
+        "left": 155,
+        "top": 244,
+        "width": 941,
+        "height": 823
+      },
+      "transparentFraction": 0.6116,
+      "png": {
+        "64": "png/64/item-storage.png",
+        "128": "png/128/item-storage.png",
+        "256": "png/256/item-storage.png"
+      },
+      "frame": {
+        "x": 1792,
         "y": 768,
         "w": 256,
         "h": 256

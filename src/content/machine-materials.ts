@@ -1,5 +1,5 @@
 import type { MachineKind } from '@contracts/factory';
-import { LEGACY_OPENING } from './opening';
+import { LEGACY_OPENING, type OpeningCatalogue } from './opening';
 import { RECYCLER_OUTCOMES } from './factory';
 import { canFabricate } from './first-factory';
 
@@ -14,6 +14,7 @@ export function machineMaterials(
 } {
   const unique = (items: readonly string[]) => [...new Set(items)].sort();
 
+  if (kind === 'item-storage') return { input: Object.keys(catalogue.content.items), output: [] };
   if (kind === 'recycler')
     return {
       input: ['scrap'],
@@ -35,4 +36,15 @@ export function machineMaterials(
         output: unique(recipe.outputs.map((s) => s.item)),
       }
     : { input: [], output: [] };
+}
+
+export function acceptsMachineMaterial(
+  kind: MachineKind,
+  recipe: string | null,
+  catalogue: OpeningCatalogue,
+  item: string,
+): boolean {
+  return kind === 'item-storage'
+    ? Object.hasOwn(catalogue.content.items, item)
+    : machineMaterials(kind, recipe, catalogue).input.includes(item);
 }

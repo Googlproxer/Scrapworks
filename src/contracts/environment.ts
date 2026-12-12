@@ -133,6 +133,7 @@ export interface EnvironmentSummary {
     readonly area?: number;
   })[];
   readonly connections: readonly Readonly<FluidConnection>[];
+  readonly junctionOverflows?: Readonly<Partial<Record<string, CardinalDirection>>>;
   readonly weather: Readonly<WeatherState>;
   readonly average: number;
   readonly restored: number;

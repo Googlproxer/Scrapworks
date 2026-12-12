@@ -1,11 +1,35 @@
-import type { UtilityKind } from '../contracts/environment';
+import type { CardinalDirection, UtilityKind } from '../contracts/environment';
 import type { EquipmentBlueprint } from './first-factory';
 import type { OpeningTechnology } from './opening';
-import type { ConveyorTurn, MaterialPort } from '../contracts/transport';
+import type { ConveyorTurn, MaterialPort, PortFacing } from '../contracts/transport';
 import type { BuildingView, GridCell } from '../contracts/world';
-import { conveyorExit, facingPorts, MATERIAL_PORTS, snapPlacementTurn } from './transport';
+import {
+  conveyorExit,
+  facingPorts,
+  MATERIAL_PORTS,
+  portDirection,
+  snapPlacementTurn,
+} from './transport';
 
 export const FLUID_PORT_HEIGHT = 0.25;
+
+/** Short built-in couplers can bridge the foundation step between fixed water ports. */
+export const WATER_COUPLER_RISE = 0.5;
+
+export function fluidPortCardinal(
+  building: Pick<BuildingView, 'rotation'>,
+  port: MaterialPort,
+): CardinalDirection {
+  const { column, row } = portDirection(building, port);
+  return column === 1 ? 'east' : column === -1 ? 'west' : row === 1 ? 'north' : 'south';
+}
+
+export function junctionPort(
+  building: Pick<BuildingView, 'rotation'>,
+  direction: CardinalDirection,
+): PortFacing {
+  return MATERIAL_PORTS.find((port) => fluidPortCardinal(building, port) === direction)!;
+}
 
 export function fluidPorts(
   kind: string,

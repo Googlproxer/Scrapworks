@@ -40,7 +40,7 @@ export async function prepareUiKit(
       {
         tool: 'tools/art/prepare-ui-kit.ts',
         preparation:
-          'Exact copies of the 26 kit SVGs and 31 square 128px transparent UI sprite derivatives. Original source artwork remains under art/.',
+          'Exact copies of the kit SVGs and square 128px transparent UI sprite derivatives. Original source artwork remains under art/.',
         exports,
       },
       null,

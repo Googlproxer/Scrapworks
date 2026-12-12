@@ -8,8 +8,12 @@ import type {
 import type { BuildingView, CommandResult, WorldDefinition, WorldPosition } from '@contracts/world';
 import type { SimulationEntity } from './opening-context';
 import type { FactoryContext } from './factory';
-import { ENVIRONMENT_SETTINGS as settings, UTILITIES, isUtilityKind } from '@content/environment';
-import { portDirection } from '@content/transport';
+import {
+  ENVIRONMENT_SETTINGS as settings,
+  fluidPortCardinal,
+  UTILITIES,
+  isUtilityKind,
+} from '@content/environment';
 import type { MaterialPort } from '@contracts/transport';
 import {
   authoredCellAt,
@@ -193,11 +197,7 @@ export class EnvironmentSystem {
   private overflow(entity: SimulationEntity, port: MaterialPort): boolean {
     const direction = entity.machine!.utility!.overflow;
     if (!direction) return false;
-    const d = portDirection(entity.building!, port);
-    return (
-      direction ===
-      (d.column === 1 ? 'east' : d.column === -1 ? 'west' : d.row === 1 ? 'north' : 'south')
-    );
+    return direction === fluidPortCardinal(entity.building!, port);
   }
 
   private reachableSpace(
@@ -753,7 +753,8 @@ export class EnvironmentSystem {
   }
 
   public summary(full = true, consume = false): EnvironmentSummary {
-    const batteries = this.list().filter((e) => e.building!.buildingId === 'battery');
+    const utilities = this.list();
+    const batteries = utilities.filter((e) => e.building!.buildingId === 'battery');
     return {
       columns: this.context.definition.grid.columns,
       health: [...this.state.health],
@@ -772,6 +773,12 @@ export class EnvironmentSystem {
           }))
         : structuredClone(this.state.sources),
       connections: this.state.connections.map((e) => ({ ...e })),
+      junctionOverflows: Object.fromEntries(
+        utilities.flatMap((e) => {
+          const direction = e.machine!.utility!.overflow;
+          return direction ? [[e.id, direction] as const] : [];
+        }),
+      ),
       weather: { ...this.state.weather },
       average:
         this.landscape?.average ??

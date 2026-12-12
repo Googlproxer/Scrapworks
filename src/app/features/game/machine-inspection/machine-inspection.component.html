@@ -12,7 +12,11 @@
     @if (entity.machine; as machine) {
       <div class="machine-summary">
         <span class="machine-state" [attr.data-status]="machine.status">{{
-          machineStatus[machine.status]
+          isStorage()
+            ? machine.enabled
+              ? 'Transfers enabled'
+              : 'Transfers paused'
+            : machineStatus[machine.status]
         }}</span>
         <div class="power-controls">
           @if (showsPowerDemand()) {
@@ -22,7 +26,11 @@
             </span>
           }
           <button type="button" (click)="configure(!machine.enabled, machine.recipe)">
-            {{ machine.enabled ? 'Disable machine' : 'Enable machine' }}
+            @if (isStorage()) {
+              {{ machine.enabled ? 'Pause transfers' : 'Resume transfers' }}
+            } @else {
+              {{ machine.enabled ? 'Disable machine' : 'Enable machine' }}
+            }
           </button>
         </div>
       </div>
@@ -31,6 +39,7 @@
           [target]="entity.id"
           [machine]="machine"
           [acceptedItems]="acceptedMaterials().input"
+          [inputLabel]="isStorage() ? 'Storage' : 'Input'"
           (collectOutput)="send({ type: 'factory-collect-output', target: entity.id })"
           (requestStatus)="lastRequest.set($event)"
         />
@@ -147,6 +156,8 @@
                 <option [value]="entry.item">
                   {{ name(entry.item) }} · {{ entry.quantity }} available
                 </option>
+              } @empty {
+                <option value="">Bag is empty</option>
               }
             </select>
           </span>
@@ -177,7 +188,7 @@
             No transferable stock or destination space for this selection.
           }
         </p>
-        <div class="transfer-controls">
+        <div class="transfer-controls" [class.storage-transfers]="isStorage()">
           <div>
             @if (canLoadMaterials()) {
               <button
@@ -185,7 +196,7 @@
                 [disabled]="!canLoadInput()"
                 (click)="transfer('input', 'load')"
               >
-                Load input from bag
+                {{ loadLabel() }}
               </button>
             }
             @for (bufferName of ['input', 'output']; track bufferName) {
@@ -202,14 +213,14 @@
                   "
                   (click)="transfer(bufferName === 'input' ? 'input' : 'output', 'unload', item)"
                 >
-                  Collect {{ name(item) }} from {{ bufferName }}
+                  Collect {{ name(item) }} from {{ bufferLabel(bufferName) }}
                 </button>
               }
             }
           </div>
           <div class="layout-reservation" aria-hidden="true">
             @if (canLoadMaterials()) {
-              <button type="button" disabled>Load input from bag</button>
+              <button type="button" disabled>{{ loadLabel() }}</button>
             }
             @for (bufferName of ['input', 'output']; track bufferName) {
               @for (
@@ -219,7 +230,7 @@
                 track 'material:' + item
               ) {
                 <button type="button" disabled>
-                  Collect {{ name(item) }} from {{ bufferName }}
+                  Collect {{ name(item) }} from {{ bufferLabel(bufferName) }}
                 </button>
               }
             }
@@ -256,7 +267,7 @@
         <p>Recovers embodied scrap if it fits in your bag.</p>
       }
       <button type="button" (click)="send({ type: 'factory-dismantle', target: entity.id })">
-        Dismantle machine
+        {{ isStorage() ? 'Dismantle storage' : 'Dismantle machine' }}
       </button>
     }
     <app-transport-panel />
