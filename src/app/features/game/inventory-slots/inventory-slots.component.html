@@ -18,7 +18,7 @@
           draggable="true"
           [attr.aria-label]="name(slot.item) + ', ' + slot.quantity + ' in slot ' + ($index + 1)"
           [attr.aria-pressed]="selectedTransferSlot() === $index"
-          (click)="transferSelect.emit($index)"
+          (click)="clickTransfer($event, $index)"
           (dragstart)="transferStart.emit({ event: $event, index: $index })"
           (dragend)="transferEnd.emit()"
         >
@@ -34,7 +34,7 @@
           [attr.aria-description]="purpose(slot.item)"
           [attr.aria-pressed]="assignments.isAssignable(slot.item) ? selected(slot.item) : null"
           [draggable]="assignments.isAssignable(slot.item)"
-          (click)="assignments.chooseItem(slot.item); described.set(slot)"
+          (click)="assignments.chooseItem(slot.item, $event.shiftKey); described.set(slot)"
           (focus)="described.set(slot)"
           (mouseenter)="described.set(slot)"
           (dragstart)="assignments.start($event, { kind: 'bag', item: slot.item })"

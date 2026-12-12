@@ -57,7 +57,9 @@ export class MachineInspectionComponent extends OpeningPanel {
   public constructor() {
     super();
     effect(() => {
-      const inputs = this.acceptedMaterials().input;
+      const inputs = this.isStorage()
+        ? this.loadMaterials().map((entry) => entry.item)
+        : this.acceptedMaterials().input;
       untracked(() => {
         if (!inputs.includes(this.model().item))
           this.model.update((m) => ({ ...m, item: inputs[0] ?? '' }));
@@ -101,6 +103,7 @@ export class MachineInspectionComponent extends OpeningPanel {
     return !!kind && hasPowerTerminal(kind);
   });
   public readonly loadMaterials = computed(() => {
+    if (this.isStorage()) return this.bagMaterials();
     const stock = new Map(this.bagMaterials().map((entry) => [entry.item, entry.quantity]));
     return this.acceptedMaterials().input.map((item) => ({ item, quantity: stock.get(item) ?? 0 }));
   });
@@ -115,7 +118,9 @@ export class MachineInspectionComponent extends OpeningPanel {
     );
   });
   public readonly canLoadMaterials = computed(
-    () => !!this.selected()?.machine?.input.slots.length && this.loadMaterials().length > 0,
+    () =>
+      !!this.selected()?.machine?.input.slots.length &&
+      (this.isStorage() || this.loadMaterials().length > 0),
   );
   public readonly selectedMaximum = computed(() => {
     const target = this.maxFor();
@@ -125,6 +130,15 @@ export class MachineInspectionComponent extends OpeningPanel {
     return this.transferMaximum(buffer === 'input' ? 'input' : 'output', 'unload', item ?? '');
   });
   private readonly machineKind = computed(() => this.selected()?.building?.buildingId);
+  public readonly isStorage = computed(() => this.machineKind() === 'item-storage');
+  public readonly loadLabel = computed(() =>
+    this.isStorage() ? 'Store from bag' : 'Load input from bag',
+  );
+
+  public bufferLabel(buffer: string): string {
+    return this.isStorage() && buffer === 'input' ? 'storage' : buffer;
+  }
+
   public readonly selectedRecipe = computed(() =>
     this.recipes.find((r) => r.id === this.selected()?.machine?.recipe),
   );
@@ -246,7 +260,7 @@ export class MachineInspectionComponent extends OpeningPanel {
 
     return {
       input: unique([
-        ...this.acceptedMaterials().input,
+        ...(this.isStorage() ? [] : this.acceptedMaterials().input),
         ...this.buffer(machine?.input.slots ?? []).map((s) => s.item),
       ]),
       output: unique([
@@ -258,14 +272,19 @@ export class MachineInspectionComponent extends OpeningPanel {
   public readonly transferTargets = computed(() => {
     const machine = this.selected()?.machine;
     const targets = this.canLoadMaterials()
-      ? [{ value: 'load', label: `Load ${this.name(this.model().item)}` }]
+      ? [
+          {
+            value: 'load',
+            label: this.model().item ? `Load ${this.name(this.model().item)}` : this.loadLabel(),
+          },
+        ]
       : [];
     for (const buffer of ['input', 'output'] as const) {
       if (!machine?.[buffer].slots.length) continue;
       for (const item of this.bufferItems()[buffer]) {
         targets.push({
           value: `${buffer}:${item}`,
-          label: `Collect ${this.name(item)} from ${buffer}`,
+          label: `Collect ${this.name(item)} from ${this.bufferLabel(buffer)}`,
         });
       }
     }

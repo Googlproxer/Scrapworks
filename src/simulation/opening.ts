@@ -163,6 +163,8 @@ export class OpeningSystem {
         if (!isToolbarSlot(command.slot)) return this.result('invalid-request');
         if (command.type === 'toolbar-select') toolbar.active = command.slot;
         else {
+          if (command.requireEmpty && toolbar.slots[command.slot] !== null)
+            return this.result('capacity');
           if (
             command.item !== null &&
             (!isPlaceable(command.item) || quantity(this.bag, command.item) < 1)

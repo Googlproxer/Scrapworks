@@ -7,7 +7,7 @@ import { defaultProfile } from '@contracts/input';
 import type { WorldView } from '@contracts/world';
 import type { OpeningCommand } from '@contracts/opening';
 import { Simulation } from '@simulation/simulation';
-import { REVISED_OPENING } from '@content/opening';
+import { personalWorkSeconds, REVISED_OPENING } from '@content/opening';
 import { GameRuntimeService } from '../game-runtime.service';
 import { editableView } from '../../../../testing/editable-view';
 import { FieldKitComponent } from './field-kit.component';
@@ -270,6 +270,42 @@ describe('Field kit opening UI', () => {
     expect(world()).toEqual(view);
   });
 
+  it('Shift-click assigns a placeable to the first empty toolbar slot and reports a full toolbar', async () => {
+    const view = editableView(world()!);
+    view.opening!.bag.slots[0] = { item: 'recycler', quantity: 2 };
+    view.inventory['recycler'] = 2;
+    view.opening!.state.toolbar!.slots[0] = 'solar-panel';
+    view.opening!.state.toolbar!.slots[1] = 'wind-turbine';
+    world.set(view);
+    const fixture = TestBed.createComponent(FieldKitComponent);
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const stack = root.querySelector<HTMLButtonElement>('[data-bag-item="recycler"]')!;
+
+    const shiftClick = () => stack.dispatchEvent(new MouseEvent('click', { shiftKey: true }));
+
+    shiftClick();
+    expect(runtime.command).toHaveBeenCalledExactlyOnceWith({
+      type: 'toolbar-assign',
+      slot: 2,
+      item: 'recycler',
+      requireEmpty: true,
+    });
+    expect(world()?.inventory['recycler']).toBe(2);
+
+    const full = editableView(world()!);
+    full.opening!.state.toolbar!.slots.fill('solar-panel');
+    world.set(full);
+    await fixture.whenStable();
+    shiftClick();
+    await fixture.whenStable();
+    expect(runtime.command).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('.assignment-actions [role="status"]')?.textContent).toContain(
+      'The toolbar is full.',
+    );
+  });
+
   it('prefills the recipe and keeps the primary actions reachable across viewport changes', async () => {
     const view = editableView(world()!);
     view.opening!.ledgers['material-recovery'] = { consumed: {}, work: 12, unlocked: true };
@@ -391,6 +427,91 @@ describe('Field kit opening UI', () => {
     expect(root.querySelector('app-minifab-panel')).toBeNull();
     expect(runtime.command).not.toHaveBeenCalled();
     expect(world()).toEqual(dismantled);
+  });
+
+  it('shows live MiniFab progress directly below the recipe duration on the Inventory tab', async () => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await browserPage.viewport(1280, 720);
+      const idle = editableView(world()!);
+      idle.opening!.state.minifab.owned = true;
+      world.set(idle);
+      const fixture = TestBed.createComponent(FieldKitComponent);
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const kit = root.querySelector<HTMLElement>('#field-kit')!;
+      const panel = kit.querySelector<HTMLElement>('app-minifab-panel')!;
+      const recipeDetails = panel.querySelector<HTMLElement>('.recipe-detail')!;
+      const operation = 'progress[aria-label="MiniFab operation progress"]';
+      expect(kit.querySelector(operation)).toBeNull();
+      panel.querySelector<HTMLButtonElement>('[data-recipe="mechanical-part"]')!.click();
+      await fixture.whenStable();
+
+      const working = editableView(world()!);
+      const mini = working.opening!.state.minifab;
+      const plate = REVISED_OPENING.recipes.find((recipe) => recipe.id === 'metal-plate')!;
+      const duration = personalWorkSeconds(plate);
+      mini.request = { recipe: 'mechanical-part', left: 7 };
+      mini.job = { id: 'plate-run', recipe: plate.id, remaining: duration };
+      mini.status = 'making';
+      world.set(working);
+      await fixture.whenStable();
+
+      const preview = recipeDetails.querySelector('app-recipe-preview')!;
+      const baseline = preview.querySelector('.duration')!;
+      const materialPlan = recipeDetails.querySelector('app-material-plan')!;
+      const progress = recipeDetails.querySelector<HTMLProgressElement>(operation)!;
+      expect(baseline.textContent).toContain('2 s per unit at baseline');
+      expect(preview.nextElementSibling).toBe(progress.parentElement);
+      expect(progress.parentElement?.nextElementSibling).toBe(materialPlan);
+      expect(kit.querySelector(`header ${operation}`)).toBeNull();
+      expect(progress.checkVisibility()).toBe(true);
+      const bounds = progress.getBoundingClientRect();
+      expect(bounds.width).toBeGreaterThan(0);
+      expect(bounds.top).toBeGreaterThanOrEqual(baseline.getBoundingClientRect().bottom);
+      expect(bounds.bottom).toBeLessThanOrEqual(materialPlan.getBoundingClientRect().top);
+      expect(progress.value).toBe(0);
+      expect(panel.querySelector('#minifab-operation-status')?.textContent).toContain(
+        'Making Metal plate precursor',
+      );
+      expect(panel.querySelector('#minifab-operation-status')?.textContent).toContain(
+        '7 left in batch',
+      );
+
+      const advancing = editableView(world()!);
+      advancing.opening!.state.minifab.job!.remaining = duration / 2;
+      world.set(advancing);
+      await fixture.whenStable();
+      expect(progress.value).toBe(0.5);
+
+      await browserPage.viewport(390, 844);
+      const workAreas = [...kit.querySelectorAll<HTMLButtonElement>('.work-areas button')];
+      workAreas.find((button) => button.textContent?.trim() === 'Recipes')!.click();
+      await fixture.whenStable();
+      expect(recipeDetails.checkVisibility()).toBe(false);
+      expect(progress.checkVisibility()).toBe(false);
+      workAreas.find((button) => button.textContent?.trim() === 'Recipe details')!.click();
+      await fixture.whenStable();
+      expect(recipeDetails.checkVisibility()).toBe(true);
+      expect(recipeDetails.querySelector('.recipe-body > details[open]')).toBeNull();
+      expect(progress.checkVisibility()).toBe(true);
+      expect((await axe.run(root)).violations).toEqual([]);
+
+      kit.querySelector<HTMLButtonElement>('#research-tab')!.click();
+      await fixture.whenStable();
+      expect(progress.checkVisibility()).toBe(false);
+
+      const waiting = editableView(world()!);
+      waiting.opening!.state.minifab.job = null;
+      waiting.opening!.state.minifab.status = 'output-full';
+      world.set(waiting);
+      kit.querySelector<HTMLButtonElement>('#inventory-tab')!.click();
+      await fixture.whenStable();
+      expect(panel.querySelector(operation)).toBeNull();
+      expect(panel.querySelector('#minifab-operation-status')).toBeNull();
+    } finally {
+      await browserPage.viewport(...original);
+    }
   });
 
   it('restores a MiniFab request, retains compact choices and leaves existing handcraft recoverable', async () => {

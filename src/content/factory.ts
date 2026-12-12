@@ -45,6 +45,7 @@ export const MACHINES: Readonly<
   'medium-fabricator': { watts: 100, inputSlots: 4, outputSlots: 4 },
   extractor: { watts: 120, inputSlots: 0, outputSlots: 4 },
   laboratory: { watts: 100, inputSlots: 4, outputSlots: 0 },
+  'item-storage': { watts: 0, inputSlots: 8, outputSlots: 0 },
 });
 
 export const isMachineKind = (id: unknown): id is MachineKind =>

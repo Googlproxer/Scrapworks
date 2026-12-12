@@ -40,6 +40,7 @@ export class PlaceableToolbarComponent {
     laboratory: 'Lab',
     conveyor: 'Belt',
     sorter: 'Sorter',
+    'item-storage': 'Storage',
     'water-pump': 'Pump',
     pipe: 'Pipe',
     'pipe-junction': 'Junction',

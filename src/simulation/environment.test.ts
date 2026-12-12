@@ -535,6 +535,32 @@ test('clean water bypasses treatment without power; dirty water waits for actual
   assert.equal(f.environment.work(treatment, 1), 160);
   assert.equal(waterVolume(treatment.machine!.utility!.clean), 8);
 });
+
+test('facing water buildings couple across a short foundation step and transfer water directly', () => {
+  const f = fixture();
+  const pump = f.add('water-pump', 2, 1);
+  const tank = f.add('water-tank', 4, 1);
+  const original = tank.building!;
+  tank.building = { ...original, position: { ...original.position, y: 0.3 } };
+  f.environment.refreshTopology();
+  assert.deepEqual(
+    f.resources.environment!.connections.map(({ from, output, to, input }) => [
+      from,
+      output,
+      to,
+      input,
+    ]),
+    [[pump.id, 'right', tank.id, 'left']],
+  );
+  f.fill(pump, 10, 70);
+  f.environment.begin(1);
+  assert.equal(waterVolume(tank.machine!.utility!.water), 8);
+  assert.equal(waterQuality(tank.machine!.utility!.water), 70);
+
+  tank.building = { ...original, position: { ...original.position, y: 0.6 } };
+  f.environment.refreshTopology();
+  assert.equal(f.resources.environment!.connections.length, 0);
+});
 test.each([
   { bypass: 0.1, charge: 4, quality: 0, treated: 0.1, spent: 4 },
   { bypass: 0.15, charge: 4, quality: 0, treated: 0.05, spent: 2 },

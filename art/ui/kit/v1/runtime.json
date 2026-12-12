@@ -1,6 +1,6 @@
 {
   "tool": "tools/art/prepare-ui-kit.ts",
-  "preparation": "Exact copies of the 26 kit SVGs and 31 square 128px transparent UI sprite derivatives. Original source artwork remains under art/.",
+  "preparation": "Exact copies of the kit SVGs and square 128px transparent UI sprite derivatives. Original source artwork remains under art/.",
   "exports": [
     {
       "source": "art/ui/kit/v1/sources/corner-bottom-left.svg",
@@ -211,6 +211,12 @@
       "target": "public/assets/ui/items/greenhouse.png",
       "sha256": "0324c2bc48a8d0f71982c092e045dfab00d5b35c41e9ded15d4a697988db0b7f",
       "bytes": 26958
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/item-storage.png",
+      "target": "public/assets/ui/items/item-storage.png",
+      "sha256": "f2709cf1823a300f1931c2a4d1c55c298bf01f524150e98a8356456649bc66e8",
+      "bytes": 24927
     },
     {
       "source": "art/ui/sprites/v1/png/128/laboratory.png",

@@ -11,6 +11,9 @@ import type { WorldFrame } from './world-frame';
 import { PhysicsBodyViews } from './physics-body-views';
 import { powerTerminal, powerWirePoints } from './power-wire';
 import { TransportViews } from './transport-views';
+import { syncJunctionDirections } from './machine-geometry';
+import { buildingPort } from '@content/machinery-spatial';
+import { FLUID_PORT_HEIGHT } from '@content/environment';
 
 export class EntityViews extends PresentationBehavior {
   private readonly entities = new Map<string, EntityView>();
@@ -23,6 +26,8 @@ export class EntityViews extends PresentationBehavior {
   private readonly transport: TransportViews;
   private wireKey = '';
   private readonly wires = new Map<string, Mesh>();
+  private readonly waterCouplers = new Map<string, Mesh>();
+  private waterCouplerMaterial?: StandardMaterial;
 
   public constructor(
     node: TransformNode,
@@ -72,6 +77,7 @@ export class EntityViews extends PresentationBehavior {
     this.physics.present(this.frame.presentationActive ? this.frame.seconds : 0, view.stepSeconds);
     if (reset || !view.changes || view.changes.full) {
       this.sync(view);
+      this.syncWater(view);
       return;
     }
     for (const id of view.changes.removedIds) {
@@ -94,6 +100,7 @@ export class EntityViews extends PresentationBehavior {
           );
         }
       }
+    this.syncWater(view);
   }
 
   public sync(view: Pick<WorldView, 'deposits' | 'buildings'>): void {
@@ -127,6 +134,9 @@ export class EntityViews extends PresentationBehavior {
   protected override onDestroy(): void {
     for (const wire of this.wires.values()) wire.dispose();
     this.wires.clear();
+    for (const coupler of this.waterCouplers.values()) coupler.dispose();
+    this.waterCouplers.clear();
+    this.waterCouplerMaterial?.dispose();
     this.physics.dispose();
     this.transport.dispose();
     for (const entity of this.entities.values()) entity.dispose();
@@ -134,6 +144,53 @@ export class EntityViews extends PresentationBehavior {
     for (const mesh of this.ground.values()) mesh.dispose();
     this.ground.clear();
     this.groundMaterial?.dispose();
+  }
+
+  private syncWater(view: WorldView): void {
+    const environment = view.factory?.environment;
+    for (const building of view.buildings) {
+      if (building.buildingId !== 'pipe-junction') continue;
+      const mesh = this.entities.get(building.id)?.mesh;
+      if (mesh)
+        syncJunctionDirections(
+          mesh,
+          building.rotation,
+          environment?.junctionOverflows?.[building.id],
+        );
+    }
+    const ids = new Set<string>();
+    const buildings = new Map(view.buildings.map((building) => [building.id, building]));
+    for (const edge of environment?.connections ?? []) {
+      const from = buildings.get(edge.from);
+      const to = buildings.get(edge.to);
+      if (!from || !to || from.buildingId === 'pipe' || to.buildingId === 'pipe') continue;
+      const a = buildingPort(from, edge.output, FLUID_PORT_HEIGHT)?.position;
+      const b = buildingPort(to, edge.input, FLUID_PORT_HEIGHT)?.position;
+      if (!a || !b || Math.abs(a.y - b.y) < 1e-9) continue;
+      ids.add(edge.id);
+      let mesh = this.waterCouplers.get(edge.id);
+      if (!mesh) {
+        if (!this.waterCouplerMaterial) {
+          this.waterCouplerMaterial = new StandardMaterial('water-couplers', this.scene);
+          this.waterCouplerMaterial.diffuseColor = Color3.FromHexString('#729fa9');
+        }
+        mesh = MeshBuilder.CreateCylinder(
+          `water-coupler:${edge.id}`,
+          { diameter: 18, height: 100, tessellation: 12 },
+          this.scene,
+        );
+        mesh.material = this.waterCouplerMaterial;
+        mesh.isPickable = false;
+        this.waterCouplers.set(edge.id, mesh);
+      }
+      mesh.scaling.y = Math.abs(a.y - b.y) + 0.12;
+      mesh.position.set(a.x * 100, (a.y + b.y) * 50, a.z * 100);
+    }
+    for (const [id, mesh] of this.waterCouplers)
+      if (!ids.has(id)) {
+        mesh.dispose();
+        this.waterCouplers.delete(id);
+      }
   }
 
   private syncGround(view: WorldView): void {

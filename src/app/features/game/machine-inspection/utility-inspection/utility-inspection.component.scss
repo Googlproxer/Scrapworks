@@ -52,6 +52,17 @@ select {
 button {
   padding: 8px 12px;
 }
+fieldset p {
+  flex-basis: 100%;
+  margin-block: 0.25rem;
+}
+fieldset button[aria-pressed='true'] {
+  outline: 2px solid var(--sw-highlight);
+  outline-offset: -4px;
+}
+.overflow-state {
+  font-weight: 700;
+}
 .coal-transition {
   min-block-size: 1.5em;
 }

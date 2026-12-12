@@ -1,6 +1,6 @@
 # Scrapworks UI sprites — first pass
 
-Generated 11 November 2026 with the built-in image_gen tool, using the title logo and Field Kit concept as style references. The mixed-scrap illustration anchors the rest of the set. This pass awaits user review.
+The first pass was generated 11 November 2026 with the built-in image_gen tool, using the title logo and Field Kit concept as style references. Item storage was added on 12 December 2026. The mixed-scrap illustration anchors the rest of the set.
 
 Open the [gallery](index.html) for each sprite at 128 px and comparisons at 32, 48 and 64 px on navy, cream and green. The [contact sheet](contact-sheet.png) shows the complete set.
 
@@ -8,17 +8,17 @@ Open the [gallery](index.html) for each sprite at 128 px and comparisons at 32, 
 
 | Location                                                       | Purpose                                                                                                |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [sources/](sources/)                                           | All 31 untouched generated PNG originals, with their original alpha and embedded metadata.             |
+| [sources/](sources/)                                           | All 32 untouched generated PNG originals, with their original alpha and embedded metadata.             |
 | [png/64/](png/64/), [png/128/](png/128/), [png/256/](png/256/) | Individual square transparent PNGs, named by stable content ID.                                        |
-| [atlas.png](atlas.png)                                         | Transparent 2048 × 1024 atlas, eight columns of 256 px cells. The unused last cell stays transparent.  |
+| [atlas.png](atlas.png)                                         | Transparent 2048 × 1024 atlas, eight columns of 256 px cells.                                            |
 | [atlas.json](atlas.json)                                       | Per-ID frame coordinates, export paths, source bounds, dimensions and SHA-256 checksums.               |
-| [generation.json](generation.json)                             | Exact prompts, reference paths and original generation locations for all 31 built-in generation calls. |
+| [generation.json](generation.json)                             | Exact prompts, reference paths and original generation locations for the built-in generation calls.    |
 | [index.html](index.html)                                       | Standalone local gallery; works directly from a file URL.                                              |
 | [contact-sheet.png](contact-sheet.png)                         | Labelled overview for review; labels and card backgrounds are separate from the transparent sprites.   |
 
 ## Coverage and bindings
 
-All 28 current inventory items and placeables are covered. Their filenames use the IDs from [opening content](../../../../src/content/opening.ts), [factory blueprints](../../../../src/content/first-factory.ts) and [environment blueprints](../../../../src/content/environment.ts).
+All 29 current inventory items and placeables are covered. Their filenames use the IDs from [opening content](../../../../src/content/opening.ts), [factory blueprints](../../../../src/content/first-factory.ts) and [environment blueprints](../../../../src/content/environment.ts).
 
 | Group                      | Sprite IDs                                                                             |
 | -------------------------- | -------------------------------------------------------------------------------------- |
@@ -27,11 +27,11 @@ All 28 current inventory items and placeables are covered. Their filenames use t
 | Tools                      | `prybar` — the currently implemented equipable tool                                    |
 | Fabrication and research   | `basic-fabricator`, `medium-fabricator`, `recycler`, `extractor`, `laboratory`         |
 | Power                      | `solar-panel`, `wind-turbine`, `power-connection`, `battery`, `coal-generator`         |
-| Transport                  | `conveyor`, `sorter`                                                                   |
+| Transport                  | `conveyor`, `sorter`, `item-storage`                                                   |
 | Water systems              | `water-pump`, `pipe`, `pipe-junction`, `water-treatment`, `water-tank`, `water-return` |
 | Restoration                | `greenhouse`, `air-scrubber`                                                           |
 
-Three supplemental sprites bring the total to 31:
+Three supplemental sprites bring the total to 32:
 
 - `mini-fabricator` illustrates the built MiniFab and its `base-minifab` recipe. It is not a new inventory item ID.
 - `water-clean` and `water-untreated` illustrate water-quality states. Water remains a fluid in the simulation.
@@ -58,6 +58,6 @@ node tools/art/prepare-ui-sprites.ts
 
 The [TypeScript preparation tool](../../../../tools/art/prepare-ui-sprites.ts) checks coverage directly against the static catalogue declarations. It reads the generated sources, finds visible bounds while ignoring the generator's nearly transparent alpha=1 padding noise, crops only the surrounding padding, proportionally resizes to at most 84% of each square, and centers the result. It retains the in-bound colors and alpha, and does not repaint the art or modify the originals.
 
-The same command regenerates all PNG sizes, the atlas and metadata, the contact sheet, and the gallery. It verifies source alpha, clear visible margins and decoded export dimensions. All 31 sources and 93 size exports passed these checks; the complete contact sheet was visually reviewed. Detailed diagnostics remain local when needed. The [runtime UI integration](../../../../docs/art/ui-runtime.md) now uses the 128 px exports in the game. Its preparation command copies that runtime subset and leaves these sources unchanged. No CI playthrough was added.
+The same command regenerates all PNG sizes, the atlas and metadata, the contact sheet, and the gallery. It verifies source alpha, clear visible margins and decoded export dimensions. The [runtime UI integration](../../../../docs/art/ui-runtime.md) uses the 128 px exports in the game. Its preparation command copies that runtime subset and leaves these sources unchanged.
 
 To generate another visual pass, retain these originals and create a sibling version directory. The exact prompt set is in [generation.json](generation.json); generation itself is separate from the deterministic derivative command.

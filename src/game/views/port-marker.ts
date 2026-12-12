@@ -58,15 +58,13 @@ export function positionPortMarker(
   marker.rotation.y = Math.atan2(column, row) + (flow === 'input' ? Math.PI : 0);
 }
 
-/** A filled direction arrow on a dark plate, readable on both the body and the placement ghost. */
-export function createPortMarker(
+function markerGeometry(
   name: string,
   root: Mesh,
-  endpoint: PortEndpoint,
-  flow: PortFlow,
-  network: 'material' | 'water',
-  lateral = 0,
-): void {
+  draw: (
+    face: (points: readonly (readonly [number, number])[], y: number, color: Color3) => void,
+  ) => void,
+): Mesh {
   const scene = root.getScene();
   const marker = new Mesh(name, scene);
   marker.parent = root;
@@ -96,48 +94,7 @@ export function createPortMarker(
     for (let i = 1; i < points.length - 1; i++) indices.push(start, start + i, start + i + 1);
   };
 
-  const glyph = network === 'water' ? waterPort : flow === 'input' ? materialIn : materialOut;
-  const tail = flow === 'both' ? -4 : -16;
-  face(
-    [
-      [-21, -22],
-      [-21, 22],
-      [21, 22],
-      [21, -22],
-    ],
-    0,
-    plate,
-  );
-  face(
-    [
-      [-5, tail],
-      [-5, 5],
-      [5, 5],
-      [5, tail],
-    ],
-    1,
-    glyph,
-  );
-  face(
-    [
-      [-15, 4],
-      [0, 18],
-      [15, 4],
-    ],
-    1,
-    glyph,
-  );
-  if (flow === 'both')
-    face(
-      [
-        [-15, -4],
-        [15, -4],
-        [0, -18],
-      ],
-      1,
-      glyph,
-    );
-
+  draw(face);
   const data = new VertexData();
   const normals: number[] = [];
   VertexData.ComputeNormals(positions, indices, normals);
@@ -146,5 +103,107 @@ export function createPortMarker(
   data.normals = normals;
   data.colors = colors;
   data.applyToMesh(marker);
+  return marker;
+}
+
+export function createNorthMarker(root: Mesh, name: string): Mesh {
+  return markerGeometry(name, root, (face) => {
+    face(
+      [
+        [-12, -11],
+        [-12, 11],
+        [12, 11],
+        [12, -11],
+      ],
+      0,
+      plate,
+    );
+    const ink = Color3.White();
+    face(
+      [
+        [-7, -7],
+        [-7, 7],
+        [-4, 7],
+        [-4, -7],
+      ],
+      1,
+      ink,
+    );
+    face(
+      [
+        [4, -7],
+        [4, 7],
+        [7, 7],
+        [7, -7],
+      ],
+      1,
+      ink,
+    );
+    face(
+      [
+        [-6, 7],
+        [-3, 7],
+        [7, -7],
+        [4, -7],
+      ],
+      1,
+      ink,
+    );
+  });
+}
+
+/** A filled direction arrow on a dark plate, readable on both the body and the placement ghost. */
+export function createPortMarker(
+  name: string,
+  root: Mesh,
+  endpoint: PortEndpoint,
+  flow: PortFlow,
+  network: 'material' | 'water' | 'overflow',
+  lateral = 0,
+): Mesh {
+  const glyph = network === 'water' ? waterPort : flow === 'input' ? materialIn : materialOut;
+  const tail = flow === 'both' ? -4 : -16;
+  const marker = markerGeometry(name, root, (face) => {
+    face(
+      [
+        [-21, -22],
+        [-21, 22],
+        [21, 22],
+        [21, -22],
+      ],
+      0,
+      plate,
+    );
+    face(
+      [
+        [-5, tail],
+        [-5, 5],
+        [5, 5],
+        [5, tail],
+      ],
+      1,
+      glyph,
+    );
+    face(
+      [
+        [-15, 4],
+        [0, 18],
+        [15, 4],
+      ],
+      1,
+      glyph,
+    );
+    if (flow === 'both')
+      face(
+        [
+          [-15, -4],
+          [15, -4],
+          [0, -18],
+        ],
+        1,
+        glyph,
+      );
+  });
   positionPortMarker(marker, endpoint, flow, lateral);
+  return marker;
 }

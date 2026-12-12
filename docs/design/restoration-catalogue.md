@@ -4,6 +4,8 @@
 
 The [environment settings](../../src/content/environment.ts) and [landscape health system](../../src/simulation/landscape-health.ts) govern the live Basin. The earlier M8 tables below document the flat regression world. In particular, its unlimited expansion and per-cell health accounting apply only to that fixture.
 
+Adjacent water buildings connect automatically wherever compatible ports face each other across a shared tile edge. Built-in couplers bridge foundation height differences up to 0.5 m. Ordinary pipe ends meet at the height of the facing port. The N marker on a junction identifies world north (+Z), and the amber arrow points out through its configured overflow port.
+
 Every simulation second the worker spends actual industrial work on the nearest unsaturated land within 12 m of a greenhouse or 8 m of an air scrubber. These ranges use horizontal sample-centre distance. Coal distributes damage over land and water within 6 m by Manhattan distance. Signed work shares demand at saturation. Area-weighted health includes untouched land, partial samples and independent water slots. Only fully restored area counts toward the 100% area readout.
 
 | Local condition | Result |

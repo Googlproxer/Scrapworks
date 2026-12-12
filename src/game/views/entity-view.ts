@@ -45,6 +45,7 @@ export class EntityView {
         'pipe-junction': '#729fa9',
         'water-treatment': '#77a9b4',
         'water-tank': '#688c9d',
+        'item-storage': '#9b7048',
         'water-return': '#77a9b4',
         greenhouse: '#72965b',
         battery: '#a59554',

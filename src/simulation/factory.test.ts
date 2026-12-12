@@ -129,6 +129,39 @@ test('toolbar swap atomically moves depleted and stocked references without chan
   assert.deepEqual(restored.view.opening!.state.toolbar, sim.view.opening!.state.toolbar);
 });
 
+test('empty-only toolbar assignments cannot overwrite a slot assigned in the same step', () => {
+  const initial = realFactory();
+  const snapshot = initial.capture();
+  const player = snapshot.entities.find((entity) => entity.kind === 'player')!;
+  assert(
+    transact(
+      player.inventory!,
+      [],
+      [
+        { item: 'recycler', quantity: 2 },
+        { item: 'solar-panel', quantity: 1 },
+      ],
+      OPENING_CONTENT,
+    ),
+  );
+  const sim = own(new Simulation(snapshot.definition, { snapshot }));
+  const quick = { type: 'toolbar-assign', slot: 0, item: 'recycler', requireEmpty: true } as const;
+  const result = sim.step(still, [
+    { type: 'toolbar-assign', slot: 0, item: 'solar-panel' },
+    quick,
+    { ...quick, slot: 1 },
+  ]);
+  assert.deepEqual(
+    result.commandResults.map((command) => command.reason),
+    [null, 'capacity', null],
+  );
+  assert.deepEqual(sim.view.opening!.state.toolbar!.slots.slice(0, 2), ['solar-panel', 'recycler']);
+  assert.equal(sim.view.inventory['recycler'], 2);
+  assert(validWorldCommand(quick));
+  assert(!validWorldCommand({ ...quick, requireEmpty: false }));
+  assert(!validWorldCommand({ ...quick, item: null }));
+});
+
 test('connector toolbar assignments and sequenced two-endpoint commands survive native saves', () => {
   const snapshot = realFactory().capture();
   snapshot.resources.factory!.connections = [];
@@ -403,7 +436,7 @@ test('opening line evidence follows delivered extractor scrap through recycler w
 
 test('equipment catalogue bootstraps paid assemblies and every random outcome conserves value', () => {
   validateOpeningCatalogue();
-  assert.equal(OPENING_RECIPES.filter((r) => r.id.startsWith('assemble-')).length, 20);
+  assert.equal(OPENING_RECIPES.filter((r) => r.id.startsWith('assemble-')).length, 21);
   const researchValue = OPENING_TECHNOLOGIES.slice(0, 14).reduce(
     (n, t) =>
       n + t.costs.reduce((n, c) => n + OPENING_CONTENT.items[c.item].solidValue * c.quantity, 0),

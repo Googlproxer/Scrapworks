@@ -29,6 +29,7 @@ import { WindingHandleComponent } from '../../winding-handle/winding-handle.comp
 })
 export class MiniFabPanelComponent extends OpeningPanel {
   public readonly minifabStatus = minifabStatus;
+  public readonly operationProgress = input<number | null>(null);
   public readonly showDetails = input(false);
   public readonly browseSelection = output();
   public readonly miniRecipes = computed(() => this.recipes.filter((recipe) => recipe.minifab));
@@ -56,11 +57,6 @@ export class MiniFabPanelComponent extends OpeningPanel {
           job.remaining /
             personalWorkSeconds(this.recipes.find((recipe) => recipe.id === job.recipe)!)
       : 0;
-  });
-  public readonly operationProgress = computed(() => {
-    const job = this.opening()?.state.minifab.job;
-    const recipe = this.recipes.find((entry) => entry.id === job?.recipe);
-    return job && recipe ? 1 - job.remaining / personalWorkSeconds(recipe) : 0;
   });
   public readonly cancelHandcraft = () =>
     this.runtime.command({ type: 'handcraft-ui', visible: false });

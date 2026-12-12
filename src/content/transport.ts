@@ -46,6 +46,7 @@ export function materialPorts(
 ): { input: readonly MaterialPort[]; output: readonly MaterialPort[] } {
   if (kind === 'conveyor') return { input: ['back'], output: [conveyorExit(turn)] };
   if (kind === 'sorter') return { input: ['back'], output: SORTER_OUTPUTS };
+  if (kind === 'item-storage') return { input: ['back', 'left', 'right'], output: ['front'] };
   if (kind === 'extractor') return { input: [], output: ['front'] };
   if (kind === 'laboratory' || kind === 'coal-generator')
     return { input: MATERIAL_PORTS, output: [] };
@@ -62,15 +63,21 @@ export const conveyorExit = (turn: ConveyorTurn): PortFacing =>
 export function conveyorPlacement(
   cell: GridCell,
   exit: QuarterTurn,
-  beltAt: (
-    cell: GridCell,
-  ) => { readonly rotation: QuarterTurn; readonly turn: ConveyorTurn } | undefined,
+  buildingAt: (cell: GridCell) => BuildingView | undefined,
+  turnOf: (id: string) => ConveyorTurn,
 ): { rotation: QuarterTurn; turn: ConveyorTurn } {
   return snapPlacementTurn(cell, exit, (neighbour, direction) => {
-    const feeder = beltAt(neighbour);
+    const feeder = buildingAt(neighbour);
     if (!feeder) return false;
-    const feedDirection = portDirection(feeder, conveyorExit(feeder.turn));
-    return direction.column === feedDirection.column && direction.row === feedDirection.row;
+    return materialPorts(feeder.buildingId, turnOf(feeder.id)).output.some((output) => {
+      const port = buildingPort(feeder, output);
+      return (
+        port?.direction.column === direction.column &&
+        port.direction.row === direction.row &&
+        port.cell.column === neighbour.column &&
+        port.cell.row === neighbour.row
+      );
+    });
   });
 }
 

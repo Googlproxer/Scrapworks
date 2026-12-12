@@ -36,7 +36,10 @@
       <p class="stable-status" data-hydraulic-status>{{ hydraulicStatus() }}</p>
     }
     @if (ports().input.length || ports().output.length) {
-      <p>Facing blue water ports connect automatically. Double arrows show two-way flow.</p>
+      <p>
+        Facing blue water ports connect automatically, including between adjacent buildings. Double
+        arrows show two-way flow.
+      </p>
       <ul aria-label="Water connections">
         @for (edge of connections(); track edge.id) {
           <li>
@@ -59,9 +62,13 @@
     }
     @if (entity.building!.buildingId === 'pipe-junction') {
       <fieldset>
-        <legend>Overflow direction (world cardinal)</legend>
+        <legend>Overflow direction</legend>
         <p>
-          Current: {{ utility.overflow ?? 'No overflow' }}. Ordinary routes fill before overflow.
+          The N marker on the junction faces world north. The amber arrow shows the overflow outlet,
+          which opens when ordinary routes are full.
+        </p>
+        <p class="overflow-state">
+          Overflow {{ utility.overflow ? 'faces ' + utility.overflow : 'is off' }}.
         </p>
         <button
           type="button"

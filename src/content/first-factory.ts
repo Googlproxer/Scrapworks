@@ -107,6 +107,12 @@ export const EQUIPMENT_BLUEPRINTS: readonly EquipmentBlueprint[] = [
     inputs: [stack('plate', 1), stack('mechanical-part', 1)],
   },
   {
+    id: 'item-storage',
+    name: 'Item storage',
+    technology: 'sorting-logistics',
+    inputs: [stack('plate', 4), stack('mechanical-part', 1)],
+  },
+  {
     id: 'sorter',
     name: 'Sorter',
     technology: 'sorting-logistics',

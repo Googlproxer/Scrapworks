@@ -7,7 +7,7 @@ import { Simulation } from '@simulation/simulation';
 import { editableView } from '../../testing/editable-view';
 import { emptyTransport } from '@content/transport';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { machineGeometry } from './machine-geometry';
+import { machineGeometry, syncJunctionDirections } from './machine-geometry';
 
 function fixture() {
   const engine = new NullEngine(),
@@ -138,6 +138,34 @@ it('shows only the two open ends of a pipe elbow', () => {
         .sort(),
     ).toEqual(['elbow:water-both-back', 'elbow:water-both-right']);
     expect(scene.getMeshByName('elbow:water-pipe')?.getTotalVertices()).toBeGreaterThan(100);
+  } finally {
+    dispose();
+  }
+});
+
+it('keeps the junction north marker and overflow arrow in world directions after rotation', () => {
+  const { scene, dispose } = fixture();
+  try {
+    const root = machineGeometry(
+      scene,
+      'pipe-junction',
+      'junction',
+      new StandardMaterial('pipe', scene),
+    );
+    root.rotation.y = Math.PI / 2;
+    syncJunctionDirections(root, 1, 'south');
+    root.computeWorldMatrix(true);
+    const north = scene.getMeshByName('junction:north-marker')!;
+    const arrow = scene.getMeshByName('junction:overflow-arrow')!;
+    north.computeWorldMatrix(true);
+    arrow.computeWorldMatrix(true);
+    expect(north.getAbsolutePosition().z).toBeCloseTo(47);
+    expect(arrow.getAbsolutePosition().z).toBeCloseTo(-26);
+    expect(arrow.isEnabled()).toBe(true);
+    expect(scene.getMeshByName('junction:water-both-right')!.isEnabled()).toBe(false);
+    syncJunctionDirections(root, 1);
+    expect(arrow.isEnabled()).toBe(false);
+    expect(scene.getMeshByName('junction:water-both-right')!.isEnabled()).toBe(true);
   } finally {
     dispose();
   }

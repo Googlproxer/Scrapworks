@@ -120,7 +120,7 @@ interface CraftOperationView {
 }
 
 export type OpeningCommand =
-  | { type: 'toolbar-assign'; slot: number; item: EquipmentId | null }
+  | { type: 'toolbar-assign'; slot: number; item: EquipmentId | null; requireEmpty?: true }
   | { type: 'toolbar-select'; slot: number }
   | { type: 'toolbar-swap'; from: number; to: number }
   | { type: 'salvage'; target: string | null }

@@ -18,6 +18,7 @@ export type EquipmentId =
   | 'medium-fabricator'
   | 'extractor'
   | 'laboratory'
+  | 'item-storage'
   | TransportKind;
 
 export type PlaceableKind = Exclude<EquipmentId, 'power-connection'>;

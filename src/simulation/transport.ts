@@ -1,6 +1,6 @@
 import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
 import { isMachineKind } from '@content/factory';
-import { machineMaterials } from '@content/machine-materials';
+import { acceptsMachineMaterial } from '@content/machine-materials';
 import {
   lanePort,
   materialPorts,
@@ -34,6 +34,14 @@ const result = (reason: CommandResult['reason'] = null): CommandResult => ({
 });
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+function outboundBag(entity: SimulationEntity): InventoryData | undefined {
+  return entity.building!.buildingId === 'item-storage'
+    ? entity.machine!.enabled
+      ? entity.machine!.input
+      : undefined
+    : entity.machine?.output;
+}
 
 /** Same worker/clock/stock authority as production. No renderer, storage, RxJS or wall clock. */
 export class TransportSystem {
@@ -173,7 +181,7 @@ export class TransportSystem {
     return (
       !!target.machine &&
       isMachineKind(kind) &&
-      machineMaterials(kind, target.machine.recipe, this.catalogue).input.includes(item)
+      acceptsMachineMaterial(kind, target.machine.recipe, this.catalogue, item)
     );
   }
 
@@ -185,6 +193,7 @@ export class TransportSystem {
     const incoming = new Map<string, TransitUnit[]>();
     const sourceBags = new Map<string, InventoryData>();
     const destBags = new Map<string, InventoryData>();
+    const storageArrivals = new Map<string, ItemStack[]>();
     const served = new Set<string>();
     const stalledSorters = new Set<string>();
 
@@ -231,6 +240,7 @@ export class TransportSystem {
       const ordered = [...edges.slice(last + 1), ...edges.slice(0, last + 1)];
       const target = byId.get(id)!;
       const targetKind = target.building!.buildingId;
+      if (targetKind === 'item-storage' && !target.machine!.enabled) continue;
 
       const isMerge = (edge: MaterialConnection) =>
         targetKind === 'conveyor' &&
@@ -244,6 +254,7 @@ export class TransportSystem {
       for (const edge of ordered) {
         if (edge.cooldown) continue;
         const source = byId.get(edge.from)!;
+        const stock = sourceBags.get(source.id) ?? outboundBag(source);
         const candidates = source.transport
           ? source.transport.units
               .filter(
@@ -253,7 +264,7 @@ export class TransportSystem {
                   (source.building!.buildingId === 'conveyor' || lanePort(u.lane) === edge.output),
               )
               .map((u) => ({ item: u.item, unit: u }))
-          : [...new Set(source.machine!.output.slots.flatMap((s) => (s ? [s.item] : [])))]
+          : [...new Set(stock?.slots.flatMap((s) => (s ? [s.item] : [])) ?? [])]
               .sort(compare)
               .map((item) => ({ item, unit: undefined }));
         const lastItem = candidates.findIndex((c) => c.item === edge.lastItem);
@@ -271,9 +282,8 @@ export class TransportSystem {
           }
           const bundle: ItemStack[] = [{ item: offer.item, quantity: 1 }];
           let deduction: (ItemStack | null)[] | null = null;
-          if (source.machine) {
-            const bag = sourceBags.get(source.id) ?? structuredClone(source.machine.output);
-            deduction = planTransaction(bag, bundle, [], this.catalogue.content);
+          if (stock) {
+            deduction = planTransaction(stock, bundle, [], this.catalogue.content);
             if (!deduction) continue;
           }
           const arrivals = incoming.get(id) ?? [];
@@ -291,7 +301,7 @@ export class TransportSystem {
                       (feeder.building!.buildingId === 'conveyor' ||
                         lanePort(u.lane) === through.output),
                   )
-                : (sourceBags.get(feeder.id) ?? feeder.machine!.output).slots.some(Boolean);
+                : (sourceBags.get(feeder.id) ?? outboundBag(feeder))?.slots.some(Boolean);
               if (hasThroughStock) reserved = 1;
             }
             const held = [...target.transport.units, ...arrivals];
@@ -302,11 +312,11 @@ export class TransportSystem {
               ) ?? -1;
             if (lane < 0) continue;
           } else {
-            const bag = destBags.get(id) ?? structuredClone(target.machine!.input);
+            const bag = destBags.get(id) ?? target.machine!.input;
             addition = planTransaction(bag, [], bundle, this.catalogue.content);
             if (!addition) continue;
           }
-          if (source.machine) sourceBags.set(source.id, { slots: deduction! });
+          if (deduction) sourceBags.set(source.id, { slots: deduction });
           if (offer.unit) taken.add(offer.unit);
           const scrapOrigin =
             offer.item === 'scrap'
@@ -327,6 +337,11 @@ export class TransportSystem {
               target.transport.lastAnyLane = lane;
           } else {
             destBags.set(id, { slots: addition! });
+            if (targetKind === 'item-storage') {
+              const received = storageArrivals.get(id) ?? [];
+              received.push(...bundle);
+              storageArrivals.set(id, received);
+            }
             if (scrapOrigin && targetKind === 'recycler')
               this.onExtractorDelivery?.(target, scrapOrigin);
           }
@@ -340,8 +355,22 @@ export class TransportSystem {
     }
     // All proposals read phase-start containers; commit deductions and additions together.
     for (const e of entities) {
-      if (sourceBags.has(e.id)) e.machine!.output = sourceBags.get(e.id)!;
-      if (destBags.has(e.id)) e.machine!.input = destBags.get(e.id)!;
+      const spent = sourceBags.get(e.id),
+        received = destBags.get(e.id);
+      if (e.building!.buildingId === 'item-storage') {
+        // Reserve against phase-start stock and space, then commit both sides to one inventory.
+        if (spent && received)
+          e.machine!.input.slots = planTransaction(
+            spent,
+            [],
+            storageArrivals.get(e.id)!,
+            this.catalogue.content,
+          )!;
+        else if (spent || received) e.machine!.input = (spent ?? received)!;
+      } else {
+        if (spent) e.machine!.output = spent;
+        if (received) e.machine!.input = received;
+      }
       if (e.transport) {
         e.transport.units = [
           ...e.transport.units.filter((u) => !taken.has(u)),

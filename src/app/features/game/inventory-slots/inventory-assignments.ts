@@ -7,13 +7,14 @@ import { GameRuntimeService } from '../game-runtime.service';
 
 type Source = { kind: 'bag'; item: string } | { kind: 'toolbar'; slot: number };
 type Target = { kind: 'toolbar'; slot: number } | { kind: 'tool' } | { kind: 'clear' };
+type Pending = Extract<CommandSubmission, { status: 'queued' }> & { requireEmpty: boolean };
 
 @Injectable()
 export class InventoryAssignments {
   private readonly runtime = inject(GameRuntimeService);
   private readonly selected = signal<Source | null>(null);
   private readonly dragged = signal<Source | null>(null);
-  private readonly pending = signal<Extract<CommandSubmission, { status: 'queued' }> | null>(null);
+  private readonly pending = signal<Pending | null>(null);
   public readonly selection = this.selected.asReadonly();
   public readonly dragging = this.dragged.asReadonly();
   public readonly notice = signal('');
@@ -40,7 +41,11 @@ export class InventoryAssignments {
         if (result === 'cancelled') this.notice.set('Assignment cancelled.');
         else if (result.accepted) this.notice.set('Assignment updated.');
         else if (result.reason === 'capacity')
-          this.notice.set('Make room in the bag for the equipped tool.');
+          this.notice.set(
+            pending.requireEmpty
+              ? 'That toolbar slot is now occupied. Shift-click to try again.'
+              : 'Make room in the bag for the equipped tool.',
+          );
         else if (result.reason === 'busy')
           this.notice.set('Finish handcrafting before changing tools.');
         else
@@ -48,8 +53,18 @@ export class InventoryAssignments {
       });
   }
 
-  public chooseItem(item: string): void {
+  public chooseItem(item: string, quick = false): void {
     if (!this.isAssignable(item)) return;
+    if (quick && isPlaceable(item)) {
+      if (this.pending()) return;
+      const slot = this.runtime.toolbar()?.slots.indexOf(null) ?? -1;
+      if (slot < 0) {
+        this.notice.set('The toolbar is full. Clear a slot to assign this item.');
+        return;
+      }
+      this.submit({ type: 'toolbar-assign', slot, item, requireEmpty: true });
+      return;
+    }
     this.selected.set({ kind: 'bag', item });
     this.notice.set(
       item === 'prybar' ? 'Select the tool slot to equip.' : 'Select a toolbar slot to assign.',
@@ -150,7 +165,10 @@ export class InventoryAssignments {
     const result = this.runtime.command(command);
     this.cancel();
     if (result?.status === 'queued') {
-      this.pending.set(result);
+      this.pending.set({
+        ...result,
+        requireEmpty: command.type === 'toolbar-assign' && command.requireEmpty === true,
+      });
       this.notice.set('Updating assignment…');
     } else this.notice.set('Assignments are unavailable while the game is suspended.');
   }

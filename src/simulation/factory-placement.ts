@@ -141,22 +141,16 @@ export function validateIndexedPlacement(
     return { valid: false, reason: 'invalid-cell', cells: [] };
   let building = makeBuilding(index.definition, 'preview', equipment, cell, rotation);
   let turn: ConveyorTurn = 'straight';
-  if (index.definition.landscape) {
-    if (equipment === 'pipe') {
-      const shape = pipePlacement(building, (target) => index.buildingAt(target));
-      building = { ...building, rotation: shape.rotation, pipeTurn: shape.turn };
-    } else if (equipment === 'conveyor') {
-      const shape = conveyorPlacement(cell, rotation, (target) => {
-        const neighbor = index.buildingAt(target);
-        if (neighbor?.buildingId === 'conveyor')
-          return { rotation: neighbor.rotation, turn: turnOf(neighbor.id) };
-        return undefined;
-      });
-      building = { ...building, rotation: shape.rotation };
-      turn = shape.turn;
-    }
-    building = fitStraightTransport(index, building, turn, turnOf);
+  if (equipment === 'pipe') {
+    const shape = pipePlacement(building, (target) => index.buildingAt(target));
+    building = { ...building, rotation: shape.rotation, pipeTurn: shape.turn };
+    turn = shape.turn;
+  } else if (equipment === 'conveyor') {
+    const shape = conveyorPlacement(cell, rotation, (target) => index.buildingAt(target), turnOf);
+    building = { ...building, rotation: shape.rotation };
+    turn = shape.turn;
   }
+  building = fitStraightTransport(index, building, turn, turnOf);
   const site = checkConstructionSite(index, building, hasDeposit);
   if (!site.valid) return site;
   if (buildingDistance(index.definition, player.position, building) > reach + 1e-9)
@@ -175,14 +169,17 @@ export function validateIndexedPlacement(
         ),
       };
   }
-  return index.definition.landscape
-    ? {
-        ...site,
-        building,
-        turn,
-        pose: { position: building.position, rotation: building.rotation, rise: building.rise },
-      }
-    : site;
+  return {
+    ...site,
+    building,
+    turn,
+    pose: {
+      position: building.position,
+      rotation: building.rotation,
+      rise: building.rise,
+      turn: equipment === 'conveyor' || equipment === 'pipe' ? turn : undefined,
+    },
+  };
 }
 
 export function validateFactoryPlacement(

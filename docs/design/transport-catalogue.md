@@ -15,7 +15,7 @@ The [local factory route](../../tests/acceptance/transport-route.ts) exercises t
 
 Each conveyor and sorter occupies one 1 m construction cell and rotates in quarter turns. Conveyors are walkable. A sorter’s 0.92 × 0.92 × 1.5 m collider fits within its reservation. Toolbar placement consumes one owned item. Set a conveyor’s straight, left or right path in its inspector. The new exit takes effect automatically, and any held items stay on the belt.
 
-During belt placement, the rotation control sets the exit. A neighbouring belt that feeds into the placement tile can set the intake and form a corner. A feed directly behind the selected exit takes priority. When both perpendicular feeds are present, the right-turn approach wins the tie. Only the new belt is oriented by this rule.
+During belt placement, the rotation control sets the exit. A facing output on a neighbouring belt, sorter or machine can set the intake and form a corner. A feed directly behind the selected exit takes priority. When both perpendicular feeds are present, the right-turn approach wins the tie. Only the new belt is oriented by this rule.
 
 Ports use stable local IDs and rotate with the machine. Front faces +Z at rotation zero. The recycler has two separately addressed back inputs. Machine outputs automatically feed facing inputs across a shared tile edge at matching heights. A conveyor on the tile faced by a machine output accepts that feed from any side. Belts join through opposing exits and back intakes. A belt feeds a machine only when the belt’s configured exit points into that machine’s input. Side-by-side belts can carry items past machine inputs. Direct machine transfer works before conveyor and sorter research.
 
@@ -34,6 +34,8 @@ Turquoise arrows point in and mark material inputs. Amber arrows point out and m
 | Solar / wind              | None                                                                             | None                                                   |
 
 Side inputs let two fabrication ingredients and extractor/returned-scrap supply merge through distinct real ports. Direct links use the same arbitration and rate rules as belts. Machine recipe/item compatibility is checked again during movement. A changed recipe can make an existing route wait; delivered stock is retained for manual recovery.
+
+Item storage unlocks with Basic logistics in the Basin. Assemble one bin from four metal plates and one mechanical part. The 2 × 2 m bin holds eight stacks in one inventory. Load and collect items from the bag, feed the left, right or back ports, or take items from the front. The bin needs no power. Pause automatic transfers to hold stock while keeping manual access available.
 
 ## Bounded movement and sorting
 

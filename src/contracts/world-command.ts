@@ -38,13 +38,14 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
         command['from'] !== command['to']
       );
     case 'toolbar-assign':
-    case 'toolbar-select':
       return (
         isToolbarSlot(command['slot']) &&
-        (command['type'] === 'toolbar-select' ||
-          command['item'] === null ||
-          isPlaceable(command['item']))
+        (command['item'] === null || isPlaceable(command['item'])) &&
+        (command['requireEmpty'] === undefined ||
+          (command['requireEmpty'] === true && command['item'] !== null))
       );
+    case 'toolbar-select':
+      return isToolbarSlot(command['slot']);
     case 'factory-place-active':
     case 'factory-place': {
       const cell = command['cell'] as { column?: unknown; row?: unknown } | null;
