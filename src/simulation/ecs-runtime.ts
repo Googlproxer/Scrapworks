@@ -50,6 +50,7 @@ export { FIXED_STEP_SECONDS, PLAYER_RADIUS, SPRINT_SPEED, WALK_SPEED } from './w
 
 export interface SimulationOptions {
   developerFixture?: boolean;
+  testingCheckpointsEnabled?: boolean;
   snapshot?: SimulationSnapshot;
   contentVersion?: string;
 }
@@ -93,6 +94,7 @@ export class Simulation {
   private disposed = false;
   private stepping = false;
   private readonly developerFixture: boolean;
+  private readonly testingCheckpointsEnabled: boolean;
   private endpoints: PlayerEndpoint[] = [];
 
   constructor(definition: WorldDefinition, options: SimulationOptions = {}) {
@@ -121,6 +123,7 @@ export class Simulation {
 
     freeze(this.definition);
     this.developerFixture = options.developerFixture ?? false;
+    this.testingCheckpointsEnabled = options.testingCheckpointsEnabled ?? false;
     let playerId = 'player';
     const authored = new Set(
       [...definition.deposits, ...definition.blockers, ...(definition.bodies ?? [])].map(
@@ -394,6 +397,14 @@ export class Simulation {
       if (!this.factory.advanceEnvironment()) return { deferred: true, commandResults, events: [] };
       let constructionChanged = false;
       for (const command of commands) {
+        if (command.type === 'apply-testing-checkpoint') {
+          commandResults.push(
+            this.testingCheckpointsEnabled
+              ? this.opening.applyTestingCheckpoint(command.checkpoint)
+              : { accepted: false, reason: 'unavailable' },
+          );
+          continue;
+        }
         if (isFactoryCommand(command)) {
           commandResults.push(this.factory.command(command));
           constructionChanged ||= this.factory.collisionChanged;

@@ -97,7 +97,11 @@ try {
             warmup,
             (data) => data.kind === 'simulation-ready' && data.version === 1,
           );
-          const initial = await request({ operation: 'initialize', definition });
+          const initial = await request({
+            operation: 'initialize',
+            definition,
+            developerFixture: true,
+          });
           check(initial.packet?.rows instanceof ArrayBuffer, 'Missing transferred rows');
           check(initial.packet.rows.byteLength > 0, 'Empty transferred rows');
           const moved = await request({
@@ -105,6 +109,12 @@ try {
             steps: 2,
             input: { x: 0, z: 1, sprint: false },
             inputSequence: 1,
+            commands: [
+              {
+                sequence: 1,
+                command: { type: 'apply-testing-checkpoint', checkpoint: 'restoration' },
+              },
+            ],
           });
           const beforePause = await request({ operation: 'capture' });
           await request({ operation: 'activity', active: false }, 1, 1);
@@ -117,6 +127,7 @@ try {
           return {
             initialTick: initial.packet.tick,
             completed: moved.completedTicks,
+            checkpointResult: moved.acknowledgements[0]?.result,
             beforePause: beforePause.capture?.world,
             pausedTicks: paused.completedTicks,
             captured: captured.capture,
@@ -143,6 +154,9 @@ try {
   assert.equal(result.beforePause?.resources.tick, result.initialTick + 2);
   const player = result.beforePause?.entities.find((entity) => entity.kind === 'player');
   assert(player?.transform && player.transform.position.z > worldFixture().spawn.z);
+  assert.deepEqual(result.checkpointResult, { accepted: false, reason: 'unavailable' });
+  assert.deepEqual(result.beforePause?.resources.research, {});
+  assert(player.inventory?.slots.every((slot) => slot === null));
   assert.deepEqual(result.pausedTicks, []);
   assert.equal(result.captured.world.resources.tick, result.initialTick + 2);
   assert.deepEqual(
@@ -152,7 +166,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    'Built worker bootstrap, transferred rows, two fixture ticks, pause, capture/restore and disposal passed.',
+    'Built worker bootstrap, transferred rows, production checkpoint rejection, pause, capture/restore and disposal passed.',
   );
 } finally {
   clearTimeout(watchdog);

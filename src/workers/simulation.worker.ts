@@ -6,9 +6,16 @@ import {
   SIMULATION_READY,
 } from '../contracts/worker-bootstrap';
 
+// The worker bundler inherits build constants and bypasses environment file replacements.
+declare const SCRAPWORKS_TESTING_CHECKPOINTS: boolean;
+const testingCheckpointsEnabled =
+  typeof SCRAPWORKS_TESTING_CHECKPOINTS !== 'undefined' && SCRAPWORKS_TESTING_CHECKPOINTS;
+
 // Install the message boundary before loading the asynchronous WASM dependency.
 // Module evaluation must not leave early initialize messages without a listener.
-const ready = import('../session/runtime').then(({ SimulationRuntime }) => new SimulationRuntime());
+const ready = import('../session/runtime').then(
+  ({ SimulationRuntime }) => new SimulationRuntime(testingCheckpointsEnabled),
+);
 let failed = false;
 
 function fatal(error: unknown): void {

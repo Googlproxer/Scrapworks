@@ -27,6 +27,7 @@ export class OpeningFeedback {
   public handle({ event }: SessionEvent): void {
     switch (event.kind) {
       case 'command-result': {
+        if (event.commandType === 'apply-testing-checkpoint') break;
         const result = event.acknowledgement.result;
         if (result !== 'cancelled' && !result.accepted)
           this.notifications.open({

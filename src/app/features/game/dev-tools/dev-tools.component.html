@@ -1,0 +1,39 @@
+<h2 class="sw-title" id="dev-tools-title">Dev Tools</h2>
+<section class="checkpoint-panel sw-scroll-region" aria-labelledby="testing-checkpoints-title">
+  <h3 id="testing-checkpoints-title">Testing checkpoints</h3>
+  <div class="checkpoint-choice">
+    <label for="testing-checkpoint">Checkpoint</label>
+    <span class="sw-select">
+      <select
+        #checkpointSelect
+        id="testing-checkpoint"
+        [value]="selected()"
+        [disabled]="!!pending()"
+        aria-describedby="checkpoint-description"
+        (change)="select(checkpointSelect.value)"
+      >
+        @for (choice of choices; track choice) {
+          <option [value]="choice">{{ labels[choice] }}</option>
+        }
+      </select>
+    </span>
+  </div>
+  <p id="checkpoint-description" class="checkpoint-description">{{ description() }}</p>
+  <p id="checkpoint-warning">
+    Applying a checkpoint replaces the entire contents of your bag with crafting materials. The
+    change can be saved or autosaved with this run.
+  </p>
+  <p class="checkpoint-status" role="status" aria-atomic="true">{{ status() }}</p>
+</section>
+<footer class="sw-dialog-actions">
+  <button type="button" class="button" (click)="close()">Close</button>
+  <button
+    type="button"
+    class="button sw-primary"
+    aria-describedby="checkpoint-warning"
+    [attr.aria-disabled]="pending() ? 'true' : null"
+    (click)="apply()"
+  >
+    Apply checkpoint
+  </button>
+</footer>

@@ -13,12 +13,14 @@ import type { InventoryData, ItemStack } from '@contracts/simulation';
 import type { CommandResult, WorldPosition } from '@contracts/world';
 import { available, planTransaction, transact, quantity } from './domain/inventory';
 import { emptyToolbar, isToolbarSlot } from '@contracts/toolbar';
+import type { TestingCheckpointId } from '@contracts/testing-checkpoint';
 import { isPlaceable } from '@content/factory';
 import { handcraftBagOutput } from './domain/work';
 import { advanceResearch, type ResearchSource } from './domain/research';
 import { researchRemovalGroup, validResearchQueue } from '@core/research-prerequisites';
 import { sameData } from '@core/data-equality';
 import type { OpeningContext, SimulationEntity } from './opening-context';
+import { planTestingCheckpoint } from './testing-checkpoint';
 
 const copy = (items: readonly ItemStack[]): ItemStack[] => items.map((item) => ({ ...item }));
 
@@ -138,6 +140,42 @@ export class OpeningSystem {
     this.cancelHandcraft();
     this.state.handcraftVisible = false;
     this.context.mark(this.player, true);
+  }
+
+  public applyTestingCheckpoint(checkpoint: TestingCheckpointId): CommandResult {
+    const plan = planTestingCheckpoint(checkpoint, this.catalogue, this.bag);
+    if (!plan) return this.result('capacity');
+
+    const handcraft = this.state.handcraft;
+    if (handcraft) {
+      const bag = { slots: plan.slots };
+      const content = this.catalogue.content;
+      const output = handcraftBagOutput(
+        this.recipeById(handcraft.recipe)!,
+        this.player.equipment!.tool,
+      );
+      if (
+        !planTransaction(bag, [], handcraft.inputs, content) ||
+        !planTransaction(bag, [], output, content)
+      )
+        return this.result('capacity');
+    }
+
+    const research = this.context.resources.research;
+    for (const technology of plan.technologies) {
+      if (research[technology.id]?.unlocked) continue;
+      research[technology.id] = {
+        consumed: Object.fromEntries(
+          technology.costs.map(({ item, quantity }) => [item, quantity]),
+        ),
+        work: technology.seconds,
+        unlocked: true,
+      };
+    }
+    this.state.researchQueue = this.state.researchQueue.filter((id) => !research[id]?.unlocked);
+    this.bag.slots = plan.slots;
+    this.context.mark(this.player, true);
+    return this.result();
   }
 
   public command(command: OpeningCommand): CommandResult {

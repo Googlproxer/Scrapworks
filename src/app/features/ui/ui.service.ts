@@ -12,8 +12,10 @@ import {
 import { OpeningFeedback } from './opening-feedback';
 import { UiDialogRegistry } from './ui-dialog-registry';
 import { MachineInspectionComponent } from '../game/machine-inspection/machine-inspection.component';
+import { DevToolsComponent } from '../game/dev-tools/dev-tools.component';
+import { environment } from '@environments/environment';
 
-export type DialogKey = 'controls' | 'graphics' | 'game-menu' | 'machine-inspection';
+export type DialogKey = 'controls' | 'graphics' | 'game-menu' | 'machine-inspection' | 'dev-tools';
 export type DialogSimulationPolicy = 'paused' | 'live';
 
 @Service({ autoProvided: false })
@@ -95,6 +97,16 @@ export class UiService {
     policy: DialogSimulationPolicy = 'paused',
   ): void {
     this.gameRuntimeService.requestWorkExit(() => this.openDialog(key, component, config, policy));
+  }
+
+  public openDevTools(): void {
+    if (!environment.dev) return;
+    this.openDialog(
+      'dev-tools',
+      DevToolsComponent,
+      { ariaLabelledBy: 'dev-tools-title', autoFocus: '#testing-checkpoint' },
+      'live',
+    );
   }
 
   private openDialog<C, D = unknown>(

@@ -1,5 +1,6 @@
 import type { RuntimeEvent } from '@contracts/session-event';
 import type {
+  CommandAcknowledgement,
   CommandLedger,
   RuntimeReply,
   RuntimeRequest,
@@ -119,6 +120,8 @@ export class SimulationRuntime {
   private eventSerial = 0;
   private stateRevision = 0;
 
+  public constructor(private readonly testingCheckpointsEnabled = false) {}
+
   private accept(commands: readonly SequencedCommand[]): void {
     for (const command of commands) {
       if (command.sequence <= this.ledger.accepted) continue;
@@ -200,6 +203,21 @@ export class SimulationRuntime {
     const event = (tick: number, value: RuntimeEvent['event']) =>
       reply.events.push({ id: ++this.eventSerial, tick, event: value });
 
+    const acknowledge = (
+      command: SequencedCommand,
+      result: CommandAcknowledgement['result'],
+      tick: number,
+    ) => {
+      const acknowledgement = { sequence: command.sequence, tick, result };
+      reply.acknowledgements.push(acknowledgement);
+      event(
+        tick,
+        command.command.type === 'apply-testing-checkpoint'
+          ? { kind: 'command-result', acknowledgement, commandType: command.command.type }
+          : { kind: 'command-result', acknowledgement },
+      );
+    };
+
     try {
       if (r.operation === 'initialize') {
         check(r.generation > this.generation && r.definition, 'Stale/missing initialization');
@@ -232,6 +250,7 @@ export class SimulationRuntime {
               : r.capture.world
             : undefined,
           developerFixture: r.developerFixture,
+          testingCheckpointsEnabled: this.testingCheckpointsEnabled,
         });
         this.world?.dispose();
         this.world = next;
@@ -275,13 +294,7 @@ export class SimulationRuntime {
         this.active = r.active;
         this.accept(r.commands ?? []);
         for (const command of this.commands) {
-          const acknowledgement = {
-            sequence: command.sequence,
-            tick: this.world.tick,
-            result: 'cancelled' as const,
-          };
-          reply.acknowledgements.push(acknowledgement);
-          event(this.world.tick, { kind: 'command-result', acknowledgement });
+          acknowledge(command, 'cancelled', this.world.tick);
           this.ledger.cancelled++;
         }
         this.commands = [];
@@ -342,13 +355,7 @@ export class SimulationRuntime {
           const c = commands[i];
           this.ledger.applied++;
           this.ledger.lastApplied = c.sequence;
-          const acknowledgement = {
-            sequence: c.sequence,
-            tick: this.world.tick,
-            result: result.commandResults[i],
-          };
-          reply.acknowledgements.push(acknowledgement);
-          event(this.world.tick, { kind: 'command-result', acknowledgement });
+          acknowledge(c, result.commandResults[i], this.world.tick);
         }
         for (const value of result.events) event(this.world.tick, value);
         this.appliedInput = this.inputSequence;

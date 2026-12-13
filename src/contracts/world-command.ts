@@ -3,6 +3,7 @@ import { isPlaceable } from '@content/factory';
 import { isToolbarSlot } from './toolbar';
 import { isConveyorTurn } from '@content/transport';
 import { POWER_TERMINAL_ID } from './factory';
+import { isTestingCheckpointId } from './testing-checkpoint';
 
 /** Validate untrusted worker input before touching a simulation. */
 export function validWorldCommand(value: unknown): value is WorldCommand {
@@ -14,6 +15,8 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
   const batch = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0 && Number(v) <= 100;
 
   switch (command['type']) {
+    case 'apply-testing-checkpoint':
+      return isTestingCheckpointId(command['checkpoint']);
     case 'fluid-overflow':
       return (
         id(command['target']) &&

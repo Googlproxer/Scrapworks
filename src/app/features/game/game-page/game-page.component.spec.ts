@@ -11,7 +11,7 @@ import { GameRuntimeService } from '../game-runtime.service';
 import { GamePageComponent } from './game-page.component';
 import { AFTER_PAINT } from '../../../shared/loading/after-paint';
 import { waitForSignal } from '../../../../testing/wait-for-state';
-import { page as browserPage } from 'vitest/browser';
+import { page as browserPage, userEvent } from 'vitest/browser';
 
 describe('GamePageComponent integration', () => {
   let fixture: ComponentFixture<GamePageComponent>;
@@ -138,6 +138,34 @@ describe('GamePageComponent integration', () => {
     await fixture.whenStable();
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(client.toggleFreeCam).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a separate Dev Tools dialog in gameplay and returns keyboard focus on Escape', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    const trigger = () =>
+      [...root.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'Dev Tools',
+      );
+
+    expect(trigger()).toBeUndefined();
+    states.next({ phase: 'ready', sceneKey: 'Game', errorMessage: null });
+    await fixture.whenStable();
+    const button = trigger()!;
+    button.focus();
+    button.click();
+    await fixture.whenStable();
+    const dialogs = TestBed.inject(Dialog);
+    const overlay = dialogs.openDialogs[0].overlayRef.overlayElement;
+    const select = overlay.querySelector('select')!;
+    expect(document.activeElement).toBe(select);
+    expect(root.querySelector('app-field-kit app-dev-tools')).toBeNull();
+    expect(overlay.textContent).toContain('replaces the entire contents of your bag');
+    expect((await axe.run(overlay)).violations).toEqual([]);
+    await userEvent.keyboard('{Escape}');
+    await fixture.whenStable();
+    expect(dialogs.openDialogs).toHaveLength(0);
+    expect(document.activeElement).toBe(button);
   });
 
   it('keeps Inspector close accessible while hiding the game HUD and restores its trigger focus', async () => {

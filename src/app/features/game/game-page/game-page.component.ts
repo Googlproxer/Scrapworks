@@ -102,4 +102,8 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
       ariaLabel: 'Graphics',
     });
   }
+
+  public openDevTools(): void {
+    if (this.gameRuntimeService.isReady() && !this.saves.busy()) this.uiService.openDevTools();
+  }
 }

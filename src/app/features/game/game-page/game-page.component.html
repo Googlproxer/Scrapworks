@@ -104,6 +104,14 @@
           >
             Free Cam
           </button>
+          <button
+            class="button"
+            type="button"
+            [disabled]="!gameRuntimeService.isReady() || saves.busy()"
+            (click)="openDevTools()"
+          >
+            Dev Tools
+          </button>
         }
       }
       @if (developer) {

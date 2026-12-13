@@ -28,7 +28,12 @@ export interface RuntimeEvent {
   readonly id: number;
   readonly tick: number;
   readonly event:
-    OpeningEvent | { kind: 'command-result'; acknowledgement: CommandAcknowledgement };
+    | OpeningEvent
+    | {
+        kind: 'command-result';
+        acknowledgement: CommandAcknowledgement;
+        commandType?: 'apply-testing-checkpoint';
+      };
 }
 
 export interface SessionEvent extends RuntimeEvent {

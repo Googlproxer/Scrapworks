@@ -1,4 +1,5 @@
 import type { OpeningCommand, OpeningRejection, OpeningView, GroundItemView } from './opening';
+import type { TestingCheckpointId } from './testing-checkpoint';
 import type { PhysicsBodyDefinition, PhysicsBodyView } from './physics';
 import type { FactoryCommand, FactorySummary, PlaceableKind } from './factory';
 import type { ConveyorTurn } from './transport';
@@ -139,6 +140,7 @@ export interface PlacementResult {
 export type WorldCommand =
   | OpeningCommand
   | FactoryCommand
+  | { readonly type: 'apply-testing-checkpoint'; readonly checkpoint: TestingCheckpointId }
   | {
       readonly type: 'place';
       readonly buildingId: 'test-building';

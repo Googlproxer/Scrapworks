@@ -24,6 +24,7 @@
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "webWorkerTsConfig": "tsconfig.worker.json",
+            "define": { "SCRAPWORKS_TESTING_CHECKPOINTS": "false" },
             "inlineStyleLanguage": "scss",
             "assets": [
               {
@@ -45,6 +46,7 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,
+              "define": { "SCRAPWORKS_TESTING_CHECKPOINTS": "true" },
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
