@@ -70,7 +70,9 @@ export function shorelineCell(definition: WorldDefinition, building: BuildingVie
   return position ? authoredCellAt(definition, position) : null;
 }
 
-const shorelineOffsets = Array.from({ length: 13 }, (_, i) => i / 8)
+export const SHORELINE_REACH_METRES = 1.5;
+
+const shorelineOffsets = Array.from({ length: SHORELINE_REACH_METRES * 8 + 1 }, (_, i) => i / 8)
   .flatMap((forward) =>
     [0, -0.2, 0.2, -0.4, 0.4].map((lateral) => ({ forward: Math.max(0.025, forward), lateral })),
   )

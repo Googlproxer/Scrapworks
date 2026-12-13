@@ -12,7 +12,7 @@ Use `node tools/scenes/check-export.ts --build` after the production build. Comp
 
 ## Legacy version 1 physics fixture
 
-`compile.ts` reads saved Editor JSON and publishes a version 1 plain `WorldDefinition` through the staged scene exporter. It does not instantiate Babylon or execute attached scripts. A malformed definition stops export before publication; scenes, generated script registry and `worlds/game.json` retain their last working generation together.
+`compile.ts` reads saved Editor JSON and publishes a versioned `WorldDefinition` through the staged scene exporter. It does not instantiate Babylon or execute attached scripts. A malformed definition stops export before publication and the previous scenes, generated script registry and `worlds/game.json` stay available together.
 
 The active Game scene contains world/spawn/resource markers and six physics test markers. Edit their transforms and `metadata.scrapworks` fields in the Editor's saved source:
 
@@ -61,5 +61,53 @@ Place deposit markers on existing dry ground with a grade of 10° or less across
 Character presentation turns by the shortest angle at 900 degrees per second, taking 0.1 s for a quarter turn and 0.2 s for a reversal. This rate applies while moving and after releasing a movement tap; animation blending and pause behavior remain independent.
 
 Run `yarn test:world` for marker compilation, transform validation and world-export verification. `yarn test:export` also verifies that invalid authored marker data retains the previously published scene and world files. `yarn test:tools` runs both groups with the other tooling tests. Production movement, pause, placement, ECS and session assertions are owned by the [game test suites](../../tests/README.md) and run through `yarn test:game`. Gameplay saves and manual/factory progression are separate milestones.
+
+## Import a LibreTerrain landscape
+
+Use the offline importer to install a terrain source and its gameplay layout in a saved Game scene. Run it against the checkout where you want to preview or author that map. The standard scene export publishes the selected scene's single `worlds/game.json`.
+
+1. In LibreTerrain, mark the **final terrain height** and each lake's **mask** for **PNG 16** export. Build to one untiled folder and keep `build.json` beside the images. Use one vertex per 2 m and include the far edge. A 256 m square uses **129 × 129 samples** and becomes **128 × 128 gameplay tiles**.
+2. Save an import profile beside the LibreTerrain project. Read `node` and `port` from the selected entries in `build.json`. Set a stable `id` and the authored surface `levelM` for each lake. Use `"lakes": []` for dry terrain. The fixed `heightOffsetM` applies to both ground and water, preserving slopes and depths across rebakes. Gameplay elevations must fit within 0–80 m. Paths in `manifest` and `sceneMarkers` are relative to the profile.
+
+   ```json
+   {
+     "version": 1,
+     "manifest": "fernwater-2m/build.json",
+     "height": { "node": "n_0023", "port": "height" },
+     "heightOffsetM": 4,
+     "lakes": [{ "id": "fernwater-lake", "node": "n_0023", "port": "sea", "levelM": 4.8 }],
+     "sceneMarkers": "fernwater-scrapworks/nodes"
+   }
+   ```
+
+3. From your Scrapworks checkout, run the importer against the Game scene. Add `--dry-run` to validate the terrain and layout before applying them.
+
+   ```powershell
+   node tools/world/import-terrain.ts --profile "L:/Angular/terrain lab/libreterrain/Fernwater Basin import.json" --scene assets/game.scene
+   ```
+
+   `yarn world:import-terrain` accepts the same arguments. The importer writes the terrain, updates `WorldSettings` to the imported dimensions and 2 m spacing, and installs the profile's gameplay markers when switching maps. It removes the prior map's gameplay and terrain markers from the selected scene and preserves presentation assets. When the world ID matches the selected scene, rebaking keeps the scene's saved gameplay placements and tree corridors.
+
+   Interactive terminals show green status labels, yellow warnings and red errors. Set `NO_COLOR=1` for plain-text output.
+
+4. Start `yarn dev`, or let an existing dev session pick up the saved scene files. Start a new game on the selected map. When choosing the replacement for release, commit the terrain source and matching Game scene markers together. The changed map fingerprint requires a new save when switching maps.
+
+### Prepare a layout for a new map
+
+`sceneMarkers` points to a folder of saved Editor node JSON files. Supply one `WorldSettings` and one dry `PlayerSpawn`, plus any deposits, blockers, or physics bodies for the map. The layout supplies the initial world ID and origin. `WorldSettings.position` is the minimum X/Z corner in Editor centimetres, so `[-12800, 0, -12800]` centres a 256 m map. LibreTerrain's horizontal Y maps to gameplay Z. Marker Y values are ground-relative offsets in Editor centimetres. Place deposits at 2 m tile centres, with a dry footprint plus a 1 m margin and a maximum grade of 10°. Use `metadata.treeCorridorsCm` on WorldSettings for walking clearances. The importer uses `terrain/landscape.json` unless the marker supplies a `terrainSource` in the scene's `terrain/` directory.
+
+### Convert or restore files separately
+
+Use `--out <terrain-source.json>` for terrain-only conversion. A scene import that changes files prints the backup location under `tmp/terrain-import-*`. Its `previous/` folder contains the original bytes of replaced or removed files, and `changes.json` lists the newly created files. Restore the archived files to the reported scene and remove the listed new files to undo that import. The importer validates the proposed scene first and rolls back its writes if the saved scene fails compilation.
+
+### Check water infrastructure
+
+Both scene imports, including `--dry-run`, and terrain-only exports with lakes test the 1 m construction grid using the game's pump and return placement rules. Each usable source needs a pump intake and a return outlet at separate, non-overlapping sites. The check respects foundation grade, water depth, shoreline reach, and the saved scene's deposits and blockers when a scene is selected.
+
+If none of the water sources can host both machines, the import fails before changing files. If at least one can, the import succeeds and names any inaccessible sources in warnings. A Game scene needs at least one water source. A dry terrain-only export can still be prepared for a later bake.
+
+Sources covering at least **2,300 m²** also receive a capacity check. The recommended minimum is one pump or return footprint per **460 m²** of gameplay water, rounded up. That gives a target of 20 sites for Fernwater Lake at 9,140 m². The check looks for footprints that can be used simultaneously and counts a footprint once across its valid rotations. A shortfall is an authoring warning. The existing minimum of one usable pump and return pair still controls whether import succeeds.
+
+The converter preserves 16-bit elevations, emits shared vertices in 64 m chunks, and uses the final heightfield triangles to identify submerged tiles under each named water body. Terrain slopes and heightfield cliffs travel with the bake. Scrapworks supplies its own materials and restoration-driven vegetation.
 
 Node game and tooling suites use Vitest's real Node environment and [shared runner defaults](../testing/vitest-node.ts). Vite reads source aliases from the repository's TypeScript configuration. The [alias-resolution regression](../testing/typescript-resolution.test.ts) verifies aliased and relative imports share module identity and native packages still resolve. Run `yarn test:tools` and `yarn test:game` after changing import paths; Angular browser compilation remains independently managed by the Angular CLI.

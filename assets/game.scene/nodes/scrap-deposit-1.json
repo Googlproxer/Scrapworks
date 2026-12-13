@@ -1,12 +1,12 @@
 {
-  "name": "Valley Salvage Reserve",
-  "id": "valley-reserve",
-  "uniqueId": 900001099,
+  "name": "Fernwater meadow scrap fixture",
+  "id": "fernwater-meadow-scrap",
+  "uniqueId": 910001002,
   "type": "TransformNode",
   "position": [
-    -1900,
+    -3900,
     0,
-    -300
+    -8300
   ],
   "rotation": [
     0,
@@ -22,18 +22,13 @@
   "metadata": {
     "scrapworks": {
       "version": 1,
+      "id": "fernwater-meadow-scrap",
       "kind": "Deposit",
-      "id": "valley-reserve",
       "resource": "scrap",
-      "quantity": 250000,
+      "quantity": 10000,
       "footprint": {
-        "width": 1,
-        "depth": 1
-      },
-      "collision": {
-        "shape": "cylinder",
-        "radius": 25,
-        "height": 170
+        "width": 2,
+        "depth": 2
       }
     }
   }

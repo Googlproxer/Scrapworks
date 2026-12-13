@@ -6787,16 +6787,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"babylonjs-editor-cli@npm:5.5.4-alpha.4":
-  version: 5.5.4-alpha.4
-  resolution: "babylonjs-editor-cli@npm:5.5.4-alpha.4"
+"babylonjs-editor-cli@npm:5.5.3":
+  version: 5.5.3
+  resolution: "babylonjs-editor-cli@npm:5.5.3"
   dependencies:
     "@aws-sdk/client-s3": "npm:3.975.0"
     chalk: "npm:5.6.2"
     cli-spinners: "npm:3.4.0"
     commander: "npm:14.0.2"
     dotenv: "npm:17.2.3"
-    draco3dgltf: "npm:1.5.9"
     fs-extra: "npm:11.2.0"
     glob: "npm:11.1.0"
     md5: "npm:2.3.0"
@@ -6806,14 +6805,14 @@ __metadata:
     typescript: "npm:7.0.2"
   bin:
     babylonjs-editor-cli: bin/babylonjs-editor-cli.js
-  checksum: 10c0/ca7aa7fb45bfe7441515b66284be42a7661af5059f045fc77d2e4c1c06a5096005619d6f138f21e1f0a94614d428dbdc395fbdb493d71d007040cc1fad0e0063
+  checksum: 10c0/b0f548382924462ccaa9d22d41a3d2895f2e6e21b7dcc8ea1f4dcb5a83664666b75f126e6d14e9e69d9e90b9659fc3f851f1d858840352ff439d446cecb746aa
   languageName: node
   linkType: hard
 
-"babylonjs-editor-tools@npm:5.5.4-alpha.4":
-  version: 5.5.4-alpha.4
-  resolution: "babylonjs-editor-tools@npm:5.5.4-alpha.4"
-  checksum: 10c0/a45e4caa3672bbff442e662bf922f9a1d723678da10475f593f800937a7ea452f7b711157800a871af123ae5b368c7a9ad29d7b74135896899a197185c2cd41c
+"babylonjs-editor-tools@npm:5.5.3":
+  version: 5.5.3
+  resolution: "babylonjs-editor-tools@npm:5.5.3"
+  checksum: 10c0/e1dc658811c1b8287ea066c6364c820e621ed7da67222ec4273e391156422331fc685b16887a19a430e9fe5a858e63356d6164567264d4c3a9bc0b475d69afe1
   languageName: node
   linkType: hard
 
@@ -7181,13 +7180,6 @@ __metadata:
   version: 17.2.3
   resolution: "dotenv@npm:17.2.3"
   checksum: 10c0/c884403209f713214a1b64d4d1defa4934c2aa5b0002f5a670ae298a51e3c3ad3ba79dfee2f8df49f01ae74290fcd9acdb1ab1d09c7bfb42b539036108bb2ba0
-  languageName: node
-  linkType: hard
-
-"draco3dgltf@npm:1.5.9":
-  version: 1.5.9
-  resolution: "draco3dgltf@npm:1.5.9"
-  checksum: 10c0/d277c9407d53e2aee239dd2ab161db502a854e98239806099d0a3f1229e6cdda76ccc39f265f28b206ed79148568477d996ee0e4face5176c622dcf13f8a74eb
   languageName: node
   linkType: hard
 
@@ -9558,8 +9550,8 @@ __metadata:
     "@vitest/istanbul-lib-report": "npm:^2.1.1"
     angular-eslint: "npm:^22.8.0"
     axe-core: "npm:^4.14.1"
-    babylonjs-editor-cli: "npm:5.5.4-alpha.4"
-    babylonjs-editor-tools: "npm:5.5.4-alpha.4"
+    babylonjs-editor-cli: "npm:5.5.3"
+    babylonjs-editor-tools: "npm:5.5.3"
     babylonjs-gltf2interface: "npm:^9.39.0"
     bitecs: "npm:^0.4.0"
     dexie: "npm:^4.4.7"

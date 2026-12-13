@@ -4,10 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { assertWorldDefinition } from '../../src/contracts/world.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import { hasCode } from '../shared.ts';
-import { terrainHeight } from '../../src/core/world-terrain.ts';
+import { terrainHeight, terrainWaterAt } from '../../src/core/world-terrain.ts';
 import { cellCenter, constructionGrid, depositCell } from '../../src/core/world-grid.ts';
 import { compileLandscape, type LakeOutline, type TerrainBrush } from './compile-landscape.ts';
 import { assertDepositSite } from './deposit-site.ts';
+import { assertTerrainSource, landscapeFromSource, type TerrainSource } from './terrain-source.ts';
 
 export interface MarkerData {
   version: number;
@@ -20,6 +21,7 @@ export interface MarkerData {
   terrainCells?: { column: number; row: number; terrainId: string }[];
   defaultElevationCm?: number;
   elevationSpacingCm?: number;
+  terrainSource?: string;
   radiusCm?: readonly [number, number];
   outlineCm?: readonly (readonly [number, number])[];
   basinDepthCm?: number;
@@ -66,7 +68,10 @@ const finiteVector = (value: unknown, fallback: number[], label: string): number
 };
 
 /** Reads only saved JSON. Attached presentation scripts are never imported or executed. */
-export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
+export function compileMarkers(
+  nodes: readonly MarkerNode[],
+  importedTerrain?: TerrainSource,
+): WorldDefinition {
   const byId = new Map<string | number, MarkerNode>();
   for (const node of nodes) {
     if (node.id != null) byId.set(node.id, node);
@@ -208,8 +213,22 @@ export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
       });
     }
   }
-  const landscape =
-    metadata.defaultElevationCm === undefined
+  if ((metadata.terrainSource !== undefined) !== (importedTerrain !== undefined))
+    throw new Error('WorldSettings terrainSource must name the supplied terrain file');
+  if (importedTerrain && (brushes.length || lakes.length))
+    throw new Error(
+      'Imported terrain already defines heights and water. Remove TerrainRelief, TerrainPad and WaterOutline markers.',
+    );
+  if (
+    importedTerrain &&
+    metadata.elevationSpacingCm !== undefined &&
+    metadata.elevationSpacingCm !== 200
+  )
+    throw new Error('WorldSettings elevationSpacingCm must be 200 for imported terrain');
+
+  const landscape = importedTerrain
+    ? landscapeFromSource(importedTerrain, grid)
+    : metadata.defaultElevationCm === undefined
       ? undefined
       : compileLandscape(
           grid,
@@ -310,7 +329,10 @@ export function compileMarkers(nodes: readonly MarkerNode[]): WorldDefinition {
     }
     for (const item of [...definition.blockers, ...(definition.bodies ?? [])])
       item.position.y += terrainHeight(definition, item.position.x, item.position.z);
-    definition.spawn.y += terrainHeight(definition, definition.spawn.x, definition.spawn.z);
+    const { x, z } = definition.spawn;
+    if (importedTerrain && terrainWaterAt(definition, x, z))
+      throw new Error('PlayerSpawn must be on dry ground when using imported terrain');
+    definition.spawn.y += terrainHeight(definition, x, z);
     assertWorldDefinition(definition);
   }
   return definition;
@@ -320,10 +342,11 @@ export async function compileWorld(sceneDirectory: string | URL): Promise<WorldD
   if (sceneDirectory instanceof URL) sceneDirectory = fileURLToPath(sceneDirectory);
   const nodes: MarkerNode[] = [];
   for (const folder of ['nodes', 'meshes']) {
-    for (const name of await fs.readdir(path.join(sceneDirectory, folder)).catch((error) => {
+    const names = await fs.readdir(path.join(sceneDirectory, folder)).catch((error) => {
       if (hasCode(error, 'ENOENT')) return [];
       throw error;
-    })) {
+    });
+    for (const name of names.sort()) {
       if (!name.endsWith('.json')) continue;
       const value: MarkerNode & { meshes?: MarkerNode[]; transformNodes?: MarkerNode[] } =
         JSON.parse(await fs.readFile(path.join(sceneDirectory, folder, name), 'utf8'));
@@ -331,5 +354,28 @@ export async function compileWorld(sceneDirectory: string | URL): Promise<WorldD
       else nodes.push(...(value.meshes ?? []), ...(value.transformNodes ?? []));
     }
   }
-  return compileMarkers(nodes);
+  const worldSettings = nodes.find((node) => node.metadata?.scrapworks?.kind === 'WorldSettings');
+  const reference = worldSettings?.metadata?.scrapworks?.terrainSource;
+  if (reference === undefined) return compileMarkers(nodes);
+  if (
+    typeof reference !== 'string' ||
+    !reference.endsWith('.json') ||
+    path.isAbsolute(reference) ||
+    /[:\\]/.test(reference) ||
+    reference.split('/').includes('..')
+  )
+    throw new Error('WorldSettings terrainSource must be a relative JSON path within the scene');
+  const directory = await fs.realpath(sceneDirectory);
+  const file = await fs.realpath(path.resolve(directory, reference));
+  const relative = path.relative(directory, file);
+  if (
+    !relative ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  )
+    throw new Error('WorldSettings terrainSource points outside the scene');
+  const source: unknown = JSON.parse(await fs.readFile(file, 'utf8'));
+  assertTerrainSource(source);
+  return compileMarkers(nodes, source);
 }

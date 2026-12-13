@@ -1,12 +1,12 @@
 {
-  "name": "Reclamation Valley Arrival",
-  "id": "player-spawn",
-  "uniqueId": 900000002,
+  "name": "Fernwater meadow spawn",
+  "id": "fernwater-spawn",
+  "uniqueId": 910001001,
   "type": "TransformNode",
   "position": [
-    100,
+    -2700,
     0,
-    100
+    -9500
   ],
   "rotation": [
     0,
@@ -22,8 +22,8 @@
   "metadata": {
     "scrapworks": {
       "version": 1,
-      "kind": "PlayerSpawn",
-      "id": "player-spawn"
+      "id": "fernwater-spawn",
+      "kind": "PlayerSpawn"
     }
   }
 }
