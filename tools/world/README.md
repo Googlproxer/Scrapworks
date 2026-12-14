@@ -111,3 +111,11 @@ Sources covering at least **2,300 m²** also receive a capacity check. The recom
 The converter preserves 16-bit elevations, emits shared vertices in 64 m chunks, and uses the final heightfield triangles to identify submerged tiles under each named water body. Terrain slopes and heightfield cliffs travel with the bake. Scrapworks supplies its own materials and restoration-driven vegetation.
 
 Node game and tooling suites use Vitest's real Node environment and [shared runner defaults](../testing/vitest-node.ts). Vite reads source aliases from the repository's TypeScript configuration. The [alias-resolution regression](../testing/typescript-resolution.test.ts) verifies aliased and relative imports share module identity and native packages still resolve. Run `yarn test:tools` and `yarn test:game` after changing import paths; Angular browser compilation remains independently managed by the Angular CLI.
+
+### Apply a Terrain Lab authoring layout
+
+Pass `--layout <terrain-lab-layout.json>` with `--scene` to apply the spawn, scrap and coal placements exported by the standalone Terrain Lab editor. The file uses local metres from the minimum X/Z corner and must match the imported terrain dimensions. Use `--dry-run` to validate the final terrain, water and layout together. This layout replaces the spawn and deposits even when rebaking the same map. A terrain-only rebake without `--layout` uses the saved placement.
+
+When the profile supplies `sceneMarkers`, use the same map ID in Terrain Lab. The profile still supplies world settings and any other authored markers when switching maps. For a new map with a layout and no marker directory, the importer creates centred world settings.
+
+If the layout contains `waterBodies`, it supplies the complete water list in place of the profile's masks. Each entry has an ID, a basin pin in local metres at a 2 m tile centre, and its own `levelM`. The importer applies `heightOffsetM` and fills each basin on the final heightfield through submerged shared edges. Dry pins and overlapping bodies report the affected IDs. The usual pump and return checks then use the resulting water bodies. A layout without `waterBodies` uses the profile's masks.

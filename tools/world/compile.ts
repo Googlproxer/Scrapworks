@@ -67,11 +67,7 @@ const finiteVector = (value: unknown, fallback: number[], label: string): number
   return vector;
 };
 
-/** Reads only saved JSON. Attached presentation scripts are never imported or executed. */
-export function compileMarkers(
-  nodes: readonly MarkerNode[],
-  importedTerrain?: TerrainSource,
-): WorldDefinition {
+export function markerTransforms(nodes: readonly MarkerNode[]) {
   const byId = new Map<string | number, MarkerNode>();
   for (const node of nodes) {
     if (node.id != null) byId.set(node.id, node);
@@ -123,6 +119,15 @@ export function compileMarkers(
       quarter: inherited.quarter + Math.round(quarter),
     };
   };
+  return transform;
+}
+
+/** Reads only saved JSON. Attached presentation scripts are never imported or executed. */
+export function compileMarkers(
+  nodes: readonly MarkerNode[],
+  importedTerrain?: TerrainSource,
+): WorldDefinition {
+  const transform = markerTransforms(nodes);
 
   const markers = nodes.filter((node): node is FixtureMarker => !!node.metadata?.scrapworks);
   const settings = markers.filter((node) => node.metadata.scrapworks.kind === 'WorldSettings');

@@ -5,6 +5,11 @@ import path from 'node:path';
 import sharp from 'sharp';
 import type { AuthoredWater, WorldDefinition } from '../../src/contracts/world.ts';
 import { terrainHeight } from '../../src/core/world-terrain.ts';
+import {
+  loadAuthoringLayout,
+  type AuthoredBasin,
+  type AuthoringLayout,
+} from './authoring-layout.ts';
 import { assertTerrainSource, chunkElevation, type TerrainSource } from './terrain-source.ts';
 
 const spacing = 2;
@@ -166,65 +171,130 @@ async function readExport(
   );
 }
 
+function lakeElevation(lake: Pick<LakeInput, 'id' | 'levelM'>, offset: number) {
+  const elevation = lake.levelM + offset;
+  if (elevation < 0 || elevation > 80)
+    throw new Error(`Lake ${lake.id} elevation must be in 0–80 m`);
+  return elevation;
+}
+
+function waterRuns(wet: Uint8Array, columns: number, rows: number, included: number) {
+  const runs: { column: number; row: number; length: number }[] = [];
+  for (let row = 0; row < rows; row++) {
+    let start: number | undefined;
+    for (let col = 0; col <= columns; col++) {
+      if (col < columns && wet[row * columns + col] === included) start ??= col;
+      else if (start !== undefined) {
+        runs.push({ column: start, row, length: col - start });
+        start = undefined;
+      }
+    }
+  }
+  return runs;
+}
+
+/** Mark wet tiles reachable from the pin using the same 2 m grid as the authoring preview. */
+function floodTiles(
+  wet: Uint8Array,
+  columns: number,
+  seed: number,
+  canCross?: (edgeA: number, edgeB: number) => boolean,
+) {
+  const stride = columns + 1,
+    queue = [seed];
+  wet[seed] = 2;
+  function visit(cell: number, edgeA: number, edgeB: number) {
+    if (wet[cell] !== 1 || (canCross && !canCross(edgeA, edgeB))) return;
+    wet[cell] = 2;
+    queue.push(cell);
+  }
+  for (let i = 0; i < queue.length; i++) {
+    const cell = queue[i],
+      row = Math.floor(cell / columns),
+      col = cell % columns;
+    const a = cell + row;
+    if (col > 0) visit(cell - 1, a, a + stride);
+    if (col + 1 < columns) visit(cell + 1, a + 1, a + stride + 1);
+    visit(cell - columns, a, a + 1);
+    visit(cell + columns, a + stride, a + stride + 1);
+  }
+  return queue;
+}
+
 function lakeTiles(
   world: WorldDefinition,
   mask: Uint16Array,
   lake: LakeInput,
   offset: number,
 ): AuthoredWater {
-  const { columns, rows } = world.grid;
-  const stride = columns + 1;
-  const elevation = lake.levelM + offset;
-  if (elevation < 0 || elevation > 80)
-    throw new Error(`Lake ${lake.id} elevation must be in 0–80 m`);
+  const { columns, rows } = world.grid,
+    stride = columns + 1;
+  const elevation = lakeElevation(lake, offset);
   const wet = new Uint8Array(columns * rows);
-  const runs: { column: number; row: number; length: number }[] = [];
   let count = 0;
   for (let row = 0; row < rows; row++) {
-    let start: number | undefined;
-    for (let column = 0; column <= columns; column++) {
+    for (let column = 0; column < columns; column++) {
       const at = row * stride + column;
       if (
-        column < columns &&
         Math.max(mask[at], mask[at + 1], mask[at + stride], mask[at + stride + 1]) >=
           wetMaskValue &&
         terrainHeight(world, (column + 0.5) * spacing, (row + 0.5) * spacing) < elevation
       ) {
         wet[row * columns + column] = 1;
         count++;
-        start ??= column;
-      } else if (start !== undefined) {
-        runs.push({ column: start, row, length: column - start });
-        start = undefined;
       }
     }
   }
   if (!count) throw new Error(`Lake ${lake.id} has no submerged tiles at its specified level`);
-
-  const first = wet.indexOf(1);
-  const queue = [first];
-  wet[first] = 2;
-  for (let i = 0; i < queue.length; i++) {
-    const index = queue[i];
-    const column = index % columns;
-    const adjacent = [index - columns, index + columns];
-    if (column > 0) adjacent.push(index - 1);
-    if (column < columns - 1) adjacent.push(index + 1);
-    for (const neighbour of adjacent) {
-      if (wet[neighbour] === 1) {
-        wet[neighbour] = 2;
-        queue.push(neighbour);
-      }
-    }
-  }
-  if (queue.length !== count)
+  if (floodTiles(wet, columns, wet.indexOf(1)).length !== count)
     throw new Error(`Lake ${lake.id} is disconnected. Use one mask per body and check its height.`);
-  return { id: lake.id, elevation, terrainShore: true, runs };
+  return { id: lake.id, elevation, terrainShore: true, runs: waterRuns(wet, columns, rows, 2) };
 }
 
-export async function loadLibreTerrainImport(profileFile: string): Promise<{
+function authoringWater(
+  lakes: readonly AuthoredBasin[],
+  samples: readonly number[],
+  columns: number,
+  rows: number,
+  offset: number,
+): AuthoredWater[] {
+  const stride = columns + 1;
+  const owners = new Map<number, string>();
+  return lakes.map((lake) => {
+    const elevation = lakeElevation(lake, offset);
+    const seed = Math.floor(lake.z / spacing) * columns + Math.floor(lake.x / spacing);
+    const wet = Uint8Array.from({ length: columns * rows }, (_, cell) => {
+      const a = cell + Math.floor(cell / columns);
+      return Number((samples[a] + samples[a + stride + 1]) / 2 < elevation);
+    });
+    if (wet[seed] !== 1)
+      throw new Error(
+        `Lake ${lake.id} pin is dry on the baked terrain. Move it into the basin or raise its level.`,
+      );
+    for (const tile of floodTiles(
+      wet,
+      columns,
+      seed,
+      (a, b) => Math.min(samples[a], samples[b]) < elevation,
+    )) {
+      const other = owners.get(tile);
+      if (other)
+        throw new Error(
+          `Lakes ${other} and ${lake.id} overlap on the baked terrain. Lower a water level.`,
+        );
+      owners.set(tile, lake.id);
+    }
+    return { id: lake.id, elevation, terrainShore: true, runs: waterRuns(wet, columns, rows, 2) };
+  });
+}
+
+export async function loadLibreTerrainImport(
+  profileFile: string,
+  layoutFile?: string,
+): Promise<{
   source: TerrainSource;
   markerDirectory?: string;
+  authoredLayout?: AuthoringLayout;
 }> {
   const profileBytes = await fs.readFile(profileFile);
   const profile: unknown = JSON.parse(profileBytes.toString('utf8'));
@@ -262,10 +332,24 @@ export async function loadLibreTerrainImport(profileFile: string): Promise<{
     deposits: [],
     blockers: [],
   };
-  const water = [];
-  for (const lake of profile.lakes) {
-    const mask = await readExport(manifest, folder, lake, 'mask', hash);
-    water.push(lakeTiles(dryWorld, mask, lake, profile.heightOffsetM));
+  const authoredLayout = layoutFile
+    ? await loadAuthoringLayout(layoutFile, { columns, rows })
+    : undefined;
+  let water: AuthoredWater[] = [];
+  if (authoredLayout?.waterBodies) {
+    hash.update(JSON.stringify(authoredLayout.waterBodies));
+    water = authoringWater(
+      authoredLayout.waterBodies,
+      samples,
+      columns,
+      rows,
+      profile.heightOffsetM,
+    );
+  } else {
+    for (const lake of profile.lakes) {
+      const mask = await readExport(manifest, folder, lake, 'mask', hash);
+      water.push(lakeTiles(dryWorld, mask, lake, profile.heightOffsetM));
+    }
   }
   const source: TerrainSource = {
     version: 1,
@@ -282,6 +366,7 @@ export async function loadLibreTerrainImport(profileFile: string): Promise<{
   assertTerrainSource(source);
   return {
     source,
+    authoredLayout,
     markerDirectory:
       profile.sceneMarkers === undefined
         ? undefined

@@ -3,7 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { hasCode } from '../shared.ts';
-import { compileMarkers, compileWorld, type MarkerNode } from './compile.ts';
+import {
+  createLayoutMarker,
+  defaultLayoutSettings,
+  layoutMarkers,
+  type AuthoringLayout,
+} from './authoring-layout.ts';
+import { compileMarkers, compileWorld, markerTransforms, type MarkerNode } from './compile.ts';
 import { assertTerrainSource, type TerrainSource } from './terrain-source.ts';
 import { checkWaterInfrastructure } from './water-infrastructure.ts';
 
@@ -17,6 +23,7 @@ const markerKinds = new Set([
   'PhysicsBody',
   ...terrainKinds,
 ]);
+const authoredKinds = new Set(['PlayerSpawn', 'Deposit']);
 const kind = (node: MarkerNode) => node.metadata?.scrapworks?.kind ?? '';
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
@@ -121,39 +128,70 @@ interface Change {
 
 export async function configureImportScene(
   directory: string,
-  markerDirectory: string,
+  markerDirectory: string | undefined,
   source: TerrainSource,
-  { dryRun = false, workDirectory = path.resolve('tmp') } = {},
+  {
+    dryRun = false,
+    workDirectory = path.resolve('tmp'),
+    authoredLayout,
+  }: {
+    dryRun?: boolean;
+    workDirectory?: string;
+    authoredLayout?: AuthoringLayout;
+  } = {},
 ) {
   const scene = await fs.realpath(directory);
   const original = await sceneFiles(scene);
   const layout = new Map(
-    [...(await readJsonFiles(markerDirectory))]
+    [...(markerDirectory ? await readJsonFiles(markerDirectory) : [])]
       .filter(([, content]) => markerKinds.has(kind(JSON.parse(content) as MarkerNode)))
       .map(([name, content]) => [`nodes/${name}`, content]),
   );
   const layoutSettings = parseNodes(layout).filter((node) => kind(node) === 'WorldSettings');
-  const id = layoutSettings[0]?.metadata?.scrapworks?.id;
-  if (layoutSettings.length !== 1 || typeof id !== 'string' || !id.trim())
+  const templateId = layoutSettings[0]?.metadata?.scrapworks?.id;
+  if (
+    markerDirectory &&
+    (layoutSettings.length !== 1 || typeof templateId !== 'string' || !templateId.trim())
+  )
     throw new Error('Scene markers must supply one WorldSettings marker with a world ID');
+  if (authoredLayout && templateId !== undefined && authoredLayout.worldId !== templateId)
+    throw new Error(`The Terrain Lab layout must use the profile map ID (${templateId})`);
+  const id = authoredLayout?.worldId ?? templateId;
+  if (!id) throw new Error('Provide sceneMarkers or a Terrain Lab layout to configure the scene');
 
   const currentNodes = parseNodes(original);
   const currentSettings = currentNodes.filter((node) => kind(node) === 'WorldSettings');
   const rebake =
     currentSettings.length === 1 &&
     currentSettings[0].metadata?.scrapworks?.id === id &&
-    currentNodes.filter((node) => kind(node) === 'PlayerSpawn').length === 1;
+    (authoredLayout !== undefined ||
+      currentNodes.filter((node) => kind(node) === 'PlayerSpawn').length === 1);
   const next = new Map(original);
   dropMarkers(next, (node) =>
     rebake ? terrainKinds.has(kind(node)) : markerKinds.has(kind(node)),
   );
+
+  const claimed = new Set([...currentNodes, ...parseNodes(layout)].map((node) => node.uniqueId));
+  let generatedId = 910002000;
+  const nextId = () => {
+    while (claimed.has(generatedId)) generatedId++;
+    return generatedId++;
+  };
+  const add = (file: string, content: string) => {
+    if ([...next.keys()].some((name) => name.toLowerCase() === file.toLowerCase()))
+      throw new Error(`Scene marker ${file} conflicts with a retained scene file`);
+    next.set(file, content);
+  };
   if (!rebake) {
     for (const [file, content] of layout) {
       if (terrainKinds.has(kind(JSON.parse(content) as MarkerNode))) continue;
-      if ([...next.keys()].some((name) => name.toLowerCase() === file.toLowerCase()))
-        throw new Error(`Scene marker ${file} conflicts with a retained scene file`);
-      next.set(file, content);
+      add(file, content);
     }
+    if (!markerDirectory && authoredLayout)
+      add(
+        'nodes/terrain-lab-world.json',
+        json(defaultLayoutSettings(authoredLayout, source, nextId)),
+      );
   }
 
   const settings = [...next].find(
@@ -181,6 +219,42 @@ export async function configureImportScene(
   });
   node.id = id;
   next.set(settingsFile, json(node));
+
+  if (authoredLayout) {
+    const reusable = new Map<string, { file: string; node: MarkerNode }>();
+    for (const [file, content] of next) {
+      if (!file.startsWith('nodes/')) continue;
+      const existing = JSON.parse(content) as MarkerNode;
+      if (authoredKinds.has(kind(existing)) && existing.metadata?.scrapworks)
+        reusable.set(existing.metadata.scrapworks.id, { file, node: existing });
+    }
+    dropMarkers(next, (existing) => authoredKinds.has(kind(existing)));
+    const origin = markerTransforms(parseNodes(next))(node).position;
+    for (const { marker, position } of layoutMarkers(authoredLayout, origin)) {
+      const existing = reusable.get(marker.id);
+      const retained =
+        existing &&
+        kind(existing.node) === marker.kind &&
+        existing.node.parentId == null &&
+        existing.node.metadata?.parentId == null
+          ? existing
+          : undefined;
+      if (!retained) {
+        add(
+          `nodes/terrain-lab-marker-${marker.id}.json`,
+          json(createLayoutMarker(marker, position, nextId())),
+        );
+        continue;
+      }
+      const updated = retained.node;
+      updated.position = position;
+      updated.rotation = [0, 0, 0];
+      delete updated.rotationQuaternion;
+      updated.scaling = [1, 1, 1];
+      Object.assign(updated.metadata!.scrapworks!, marker);
+      add(retained.file, json(updated));
+    }
+  }
 
   assertTerrainSource(source);
   const nodes = parseNodes(next);

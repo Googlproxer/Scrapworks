@@ -4,9 +4,10 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { test } from 'vitest';
 import { terrainHeight, terrainWaterAt, waterAtTile } from '../../src/core/world-terrain.ts';
+import { loadAuthoringLayout } from './authoring-layout.ts';
 import { compileWorld } from './compile.ts';
 import { configureImportScene } from './configure-import-scene.ts';
-import { convertLibreTerrain } from './libreterrain.ts';
+import { convertLibreTerrain, loadLibreTerrainImport } from './libreterrain.ts';
 import { assertTerrainSource, chunkElevation } from './terrain-source.ts';
 import { fixtureMarkers } from './test-fixture.ts';
 import { projectRoot } from '../scenes/inventory.ts';
@@ -258,4 +259,92 @@ test('configures a new scene layout with a backup, then keeps edited placement o
     assert.equal(rebake.rebake, true);
     assert.equal(rebake.changes, 0);
     assert.equal(rebake.world.spawn.x, 3);
+
+    const layoutFile = path.join(root, 'authored.layout.json');
+    await writeJson(layoutFile, {
+      format: 'terrain-lab-layout',
+      version: 1,
+      worldId: 'new-basin',
+      sizeM: [(width - 1) * 2, (height - 1) * 2],
+      spawn: { id: 'painted-spawn', x: 9, z: 3 },
+      deposits: [{ id: 'painted-scrap', resource: 'scrap', x: 9, z: 7, quantity: 421 }],
+    });
+    const authoredLayout = await loadAuthoringLayout(layoutFile, source);
+    const painted = await configureImportScene(scene, layout, source, {
+      ...options,
+      authoredLayout,
+    });
+    assert.equal(painted.rebake, true);
+    assert.equal(painted.world.spawn.x, painted.world.grid.origin.x + 9);
+    assert.equal(
+      painted.world.deposits.find((deposit) => deposit.id === 'painted-scrap')?.quantity,
+      421,
+    );
+    assert.equal(await fs.readFile(visual, 'utf8'), visualBytes);
+    assert.deepEqual(
+      JSON.parse(await fs.readFile(path.join(scene, 'nodes/world-settings.json'), 'utf8')).metadata
+        .treeCorridorsCm,
+      appliedSettings.metadata.treeCorridorsCm,
+    );
+    assert.equal(
+      (await configureImportScene(scene, layout, source, { ...options, authoredLayout })).changes,
+      0,
+    );
+  }));
+
+test('builds two independently levelled lakes from layout pins on the final heightfield', async () =>
+  withExport(async (root, profile) => {
+    const samples = new Uint16Array(width * height).fill(60_000);
+    for (const [column, sample] of [
+      [2, 20_000],
+      [5, 10_000],
+      [12, 40_000],
+    ]) {
+      for (const row of [2, 3])
+        samples.fill(sample, row * width + column, row * width + column + 2);
+    }
+    await sharp(samples, { raw: { width, height, channels: 1 } })
+      .toColourspace('grey16')
+      .png()
+      .toFile(path.join(root, 'ground.png'));
+    const layoutFile = path.join(root, 'water.layout.json');
+    const layout = {
+      format: 'terrain-lab-layout',
+      version: 1,
+      worldId: 'two-lakes',
+      sizeM: [(width - 1) * 2, (height - 1) * 2],
+      spawn: { id: 'spawn', x: 1, z: 1 },
+      deposits: [],
+      waterBodies: [
+        { id: 'valley-lake', x: 5, z: 5, levelM: 2 },
+        { id: 'hilltop-lake', x: 25, z: 5, levelM: 9 },
+      ],
+    };
+    await writeJson(layoutFile, layout);
+    const { source } = await loadLibreTerrainImport(profile, layoutFile);
+    assert.deepEqual(source.landscape.water, [
+      {
+        id: 'valley-lake',
+        elevation: 6,
+        terrainShore: true,
+        runs: [{ column: 2, row: 2, length: 1 }],
+      },
+      {
+        id: 'hilltop-lake',
+        elevation: 13,
+        terrainShore: true,
+        runs: [{ column: 12, row: 2, length: 1 }],
+      },
+    ]);
+
+    layout.waterBodies[0].levelM = 0;
+    await writeJson(layoutFile, layout);
+    await assert.rejects(loadLibreTerrainImport(profile, layoutFile), /valley-lake pin is dry/);
+    layout.waterBodies[0].levelM = 2;
+    layout.waterBodies[1].x = 5;
+    await writeJson(layoutFile, layout);
+    await assert.rejects(
+      loadLibreTerrainImport(profile, layoutFile),
+      /valley-lake and hilltop-lake overlap/,
+    );
   }));

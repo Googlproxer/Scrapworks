@@ -7,7 +7,7 @@ import { terrainSourceWorld } from './terrain-source.ts';
 import { checkWaterInfrastructure } from './water-infrastructure.ts';
 
 const usage =
-  'Usage: yarn world:import-terrain --profile <import-profile.json> (--scene <scene-directory> [--dry-run] | --out <terrain-source.json>)';
+  'Usage: yarn world:import-terrain --profile <import-profile.json> (--scene <scene-directory> [--layout <terrain-lab-layout.json>] [--dry-run] | --out <terrain-source.json>)';
 const stdout = { stream: process.stdout };
 const stderr = { stream: process.stderr };
 
@@ -27,25 +27,38 @@ try {
       profile: { type: 'string' },
       out: { type: 'string' },
       scene: { type: 'string' },
+      layout: { type: 'string' },
       'dry-run': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
   if (values.help) console.log(usage);
   else {
-    if (!values.profile || !!values.out === !!values.scene || (values['dry-run'] && !values.scene))
+    if (
+      !values.profile ||
+      !!values.out === !!values.scene ||
+      ((values['dry-run'] || values.layout) && !values.scene)
+    )
       throw new Error(usage);
     const profile = path.resolve(values.profile);
-    const { source, markerDirectory } = await loadLibreTerrainImport(profile);
+    const { source, markerDirectory, authoredLayout } = await loadLibreTerrainImport(
+      profile,
+      values.layout,
+    );
     if (values.scene) {
-      if (!markerDirectory)
-        throw new Error('Set sceneMarkers in the import profile to use --scene');
+      if (!markerDirectory && !authoredLayout)
+        throw new Error('Set sceneMarkers in the import profile or supply a Terrain Lab --layout');
       const report = await configureImportScene(values.scene, markerDirectory, source, {
         dryRun: values['dry-run'],
+        authoredLayout,
       });
       printWaterReport(report.water);
       const label = values['dry-run'] ? 'Validated scene import' : 'Configured scene';
-      const action = report.rebake ? 'kept existing placement' : 'applied profile layout';
+      const action = authoredLayout
+        ? 'applied Terrain Lab layout'
+        : report.rebake
+          ? 'kept existing placement'
+          : 'applied profile layout';
       console.log(
         `${styleText('green', label, stdout)} ${report.world.id} in ${path.resolve(values.scene)} (${action})`,
       );
