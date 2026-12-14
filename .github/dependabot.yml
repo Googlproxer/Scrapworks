@@ -12,8 +12,10 @@ updates:
   open-pull-requests-limit: 10
   commit-message:
     prefix: chore(deps)
-  # Angular major upgrades are manual so ng update can run package migrations.
   ignore:
+  # The editor plugin is a private Yarn portal to tools/editor-mcp.
+  - dependency-name: scrapworks-editor-mcp-plugin
+  # Angular major upgrades are manual so ng update can run package migrations.
   - dependency-name: '@angular/*'
     update-types: [ 'version-update:semver-major' ]
   - dependency-name: '@angular-devkit/*'

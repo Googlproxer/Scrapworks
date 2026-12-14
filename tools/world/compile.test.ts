@@ -11,31 +11,30 @@ import {
   waterSurfaceAtTile,
 } from '../../src/core/world-terrain.ts';
 
-test('compiles the 512 m reclamation basin with grounded landmarks and a named lake', async () => {
+test('compiles the 256 m Fernwater Basin with a grounded spawn and deposits', async () => {
   const definition = await compileWorld(new URL('../../assets/game.scene', import.meta.url));
   assert.deepEqual(definition.grid, {
-    origin: { x: -256, z: -256 },
-    columns: 256,
-    rows: 256,
+    origin: { x: -128, z: -128 },
+    columns: 128,
+    rows: 128,
     metresPerCell: 2,
   });
+  assert.equal(definition.id, 'fernwater-basin-v1');
   assert.equal(definition.version, 2);
-  assert.deepEqual(definition.spawn, { x: 1, y: 6, z: 1 });
+  const { x, y, z } = definition.spawn;
+  assert.equal(x, -27);
+  assert.equal(z, -95);
+  assert.equal(y, terrainHeight(definition, x, z));
   assert.deepEqual(definition.terrain, []);
-  assert.deepEqual(
-    definition.landscape?.water.map(({ id, elevation }) => [id, elevation]),
-    [['east-lake', 5.8]],
-  );
-  assert.ok(terrainHeight(definition, 11, 160) > 30);
-  assert.ok(terrainHeight(definition, 48, 8) < 5);
-  assert.equal(definition.deposits.length, 5);
-  assert.equal(definition.deposits.filter((d) => d.kind === 'coal').length, 1);
+  assert.ok(terrainHeight(definition, 85, -8) > 30);
   assert.equal(definition.bodies, undefined);
-  assert.deepEqual(definition.deposits.find(({ id }) => id === 'scrap-deposit-1')?.collision, {
-    shape: 'cylinder',
-    radius: 0.25,
-    height: 1.7,
-  });
+  assert.deepEqual(
+    definition.deposits.map(({ id, kind, position }) => [id, kind, position.x, position.z]),
+    [
+      ['fernwater-meadow-coal', 'coal', 21, -89],
+      ['fernwater-meadow-scrap', 'scrap', -39, -83],
+    ],
+  );
   for (const deposit of definition.deposits) {
     const centre = cellCenter(
       constructionGrid(definition.grid),
@@ -43,13 +42,9 @@ test('compiles the 512 m reclamation basin with grounded landmarks and a named l
     );
     assert.equal(deposit.position.y, terrainHeight(definition, centre.x, centre.z));
   }
-  assert.deepEqual(definition.deposits.find(({ id }) => id === 'scrap-deposit-3')?.position, {
-    x: 115,
-    y: 6,
-    z: 127,
-  });
-  const west = chunkSurface(definition, { column: 4, row: 4 })!;
-  const east = chunkSurface(definition, { column: 5, row: 4 })!;
+  const west = chunkSurface(definition, { column: 1, row: 2 });
+  const east = chunkSurface(definition, { column: 2, row: 2 });
+  assert.ok(west && east, 'expected neighbouring terrain chunks through the basin');
   for (let row = 0; row < 33; row++)
     assert.equal(west.positions[(row * 33 + 32) * 3 + 1], east.positions[row * 33 * 3 + 1]);
   assert.deepEqual(JSON.parse(JSON.stringify(definition)), definition);
@@ -70,6 +65,13 @@ test('a deposit on gentle relief uses its construction centre height without cha
   const [deposit] = occupied.deposits;
   assert.equal(deposit.position.y, terrainHeight(terrain, -2.5, 1.5));
   assert.notEqual(deposit.position.y, terrainHeight(terrain, -3, 1));
+});
+
+test('converts authored deposit collision dimensions to metres', () => {
+  const nodes = fixtureMarkers();
+  nodes[2].metadata.scrapworks.collision = { shape: 'cylinder', radius: 25, height: 170 };
+  const [deposit] = compileMarkers(nodes).deposits;
+  assert.deepEqual(deposit.collision, { shape: 'cylinder', radius: 0.25, height: 1.7 });
 });
 
 test('deposit clearance must stay inside the map and off slopes and water even beyond the footprint', () => {
@@ -103,9 +105,15 @@ test('deposit clearance must stay inside the map and off slopes and water even b
   assert.throws(() => compileMarkers(nodes), /Deposit scrap .*clearance inside the world/);
 });
 
-test('East Lake fills its depression with the outer water mesh hidden under the bank', async () => {
+test('Fernwater Lake fills its depression with the outer water mesh hidden under the bank', async () => {
   const definition = await compileWorld(new URL('../../assets/game.scene', import.meta.url));
-  const [lake] = definition.landscape!.water;
+  const lakes = definition.landscape?.water;
+  assert.ok(lakes);
+  assert.deepEqual(
+    lakes.map(({ id, elevation }) => [id, elevation]),
+    [['fernwater-lake', 8.8]],
+  );
+  const [lake] = lakes;
   const { origin, metresPerCell: size } = definition.grid;
   const ground = (column: number, row: number) =>
     terrainHeight(definition, origin.x + column * size, origin.z + row * size);
@@ -146,11 +154,11 @@ test('East Lake fills its depression with the outer water mesh hidden under the 
     }
   }
   assert.ok(surfaceCrossesGameplayEdge, 'the visible shoreline should cross tile edges diagonally');
-  assert.ok(terrainHeight(definition, 48, 8) < lake.elevation - 4);
-  assert.ok(terrainHeight(definition, 16, 4) < lake.elevation, 'starter inlet is submerged');
+  assert.ok(terrainHeight(definition, -23, 23) < lake.elevation - 4, 'the lake has a deep basin');
+  assert.ok(terrainHeight(definition, 16, 4) < lake.elevation, 'the east side is submerged');
   assert.ok(
     terrainHeight(definition, 42, -20) > lake.elevation,
-    'the south bank rises above the lake',
+    'the southeast bank rises above the lake',
   );
 });
 
