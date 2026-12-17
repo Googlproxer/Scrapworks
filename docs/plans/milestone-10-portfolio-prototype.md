@@ -164,7 +164,7 @@ The user completed the human playtest and marked Milestone 10 complete against t
 - Like many factory games, the larger map has no full win condition. **Regional goals remain a concept in development** and are not defined by this milestone.
 - The [asset and final qualification plan](portfolio-assets-and-final-qualification.md) stays open as a separate follow-up. Final asset performance, other hardware and hosting remain unqualified.
 - The next focus is a UI layout overhaul; the visual style is not changing.
-- The live Fibery tracker must be updated separately to match.
+- Fibery has been discontinued, so the tracker records above are historical and need no further synchronization.
 
 ## Implementation verification — 10 November 2026
 
