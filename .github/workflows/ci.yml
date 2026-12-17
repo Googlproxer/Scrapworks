@@ -152,3 +152,45 @@ jobs:
           path: dist/scrapworks/browser/
           if-no-files-found: error
           retention-days: 7
+
+  # Publishes the production build that `validate` already made, so every master
+  # change becomes a playable test build without a second install or build.
+  playtest:
+    name: Publish playtest build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Download production build
+        uses: actions/download-artifact@v8
+        with:
+          name: scrapworks-production
+          path: site
+
+      # Pages serves the game under /<repository>/, not the domain root: make the
+      # base and the absolute UI-kit stylesheet URLs relative. Pages ignores the
+      # Brotli sidecars, so leave them out of the upload.
+      - name: Prepare build for a project subpath
+        run: |
+          find site -name '*.br' -delete
+          sed -i 's#<base href="/">#<base href="./">#' site/index.html
+          grep -q '<base href="./">' site/index.html
+          grep -rlZ 'url(/assets' site | xargs -0 -r sed -i 's#url(/assets#url(assets#g'
+          ! grep -rq 'url(/assets' site
+
+      - name: Upload Pages content
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+          retention-days: 1
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5
