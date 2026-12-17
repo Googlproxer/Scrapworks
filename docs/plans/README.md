@@ -26,9 +26,9 @@ Manual salvage, recipe jobs, inventory interaction, background Field Research, t
 
 ## Milestones at a glance
 
-The [modular construction grid implementation](grid-resizing-implementation.md) records the 1 m grid, provisional machinery specifications, local verification and performance measurements. See the [Modular Construction Grid milestone](https://scrapworks.fibery.io/Project_Tracking/Milestone/11) for its phase tasks.
+The [modular construction grid implementation](grid-resizing-implementation.md) records the 1 m grid, provisional machinery specifications, local verification and performance measurements.
 
-The [Fibery project tracker](fibery-tracking.md) provides the live task board, milestone hierarchy and current-design work view. Its initial import preserves the implementation credit and outstanding requirements below; it does not resume gameplay implementation.
+This roadmap and the linked milestone plans are the project's task record. Fibery was discontinued in December 2026. The [historical tracker record](fibery-tracking.md) and older Fibery links in milestone plans are kept only as history.
 
 | Milestone                                                                           | Playable result                                                       | Current state                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,8 +1,8 @@
 # Scrapworks balance authoring history
 
-The TypeScript catalogue owns current balance. The Fibery references below preserve the earlier authoring record. Opening progression changes are maintained directly in the [runtime catalogue](../../../src/content/opening.ts) and [opening redesign](../scrapworks-opening-progression-redesign.md).
+The TypeScript catalogue owns current balance. Fibery was discontinued in December 2026; the Fibery references and links below preserve the earlier authoring record and may no longer work. Opening progression changes are maintained directly in the [runtime catalogue](../../../src/content/opening.ts) and [opening redesign](../scrapworks-opening-progression-redesign.md).
 
-Configured 28 October 2026. The initial catalogue is now available in the **Scrapworks** space in [Fibery](https://scrapworks.fibery.io/Scrapworks/38).
+Configured 28 October 2026. The initial catalogue was hosted in the **Scrapworks** space in [Fibery](https://scrapworks.fibery.io/Scrapworks/38).
 
 ## Views
 
@@ -22,9 +22,9 @@ The current catalogue has **136 records in five databases and 33 prerequisite li
 
 The [Fibery project tracker](../../plans/fibery-tracking.md) contains the project's milestones and tasks. Relevant tasks link to catalogue entities through Technologies, Recipes and Items; the inverse Delivery Tasks relation provides a route back to design and implementation work.
 
-## Editing
+## Historical editing workflow
 
-Use Fibery for connected catalogue and graph authoring. Open a whiteboard card to edit its underlying database entity. Change ingredient quantities in Recipe ingredients and research contributions in Research costs. Recipe Input Summary and Technology Payment Summary are formulas over these records, so their displayed text follows edits. Edit Technology.Prerequisites to change research dependencies.
+This section describes how the discontinued Fibery workspace was used. Fibery served connected catalogue and graph authoring. Open a whiteboard card to edit its underlying database entity. Change ingredient quantities in Recipe ingredients and research contributions in Research costs. Recipe Input Summary and Technology Payment Summary are formulas over these records, so their displayed text follows edits. Edit Technology.Prerequisites to change research dependencies.
 
 The research board's dashed connectors are native database relationships. Fibery displays both sides of the self-relation, so use the Prerequisites field to determine direction; the layout progresses from left to right. The crafting board's dashed blue connectors are native output-item relationships. Its solid green material-input arrows are layout annotations derived from the initial Ingredient records: review those arrows when changing a recipe's ingredient set. They are not automatic relation synchronization.
 
@@ -42,7 +42,7 @@ Unscoped future technology costs/durations remain null with Payment Summary **Un
 
 The original import was checked against all source records: nine items, eight recipes, twelve ingredient records, 21 technologies, ten research costs and all 24 prerequisite pairs. Linked quantities, output/unlock relations and unknown future costs were verified. All eight recipes conserve scrap value; source IDs are unique. The whiteboards use real entity cards inserted through Fibery's interface.
 
-Fibery edits do not automatically update Markdown design or game runtime. Reconcile accepted design revisions into the repository with a reviewed export/diff. Do not rerun the initial import as a blind create: use the recorded Source IDs and UUIDs to update existing records. This authoring setup does not implement or authorize gameplay milestone work.
+Historically, Fibery edits did not update Markdown design or game runtime; accepted revisions were reconciled into the repository by reviewed export/diff. Make new balance changes directly in the TypeScript catalogue. Stable Source IDs remain in use. This authoring setup does not implement or authorize gameplay milestone work.
 
 The [M8 implementation](../../plans/milestone-08-restoration-and-energy-choices.md) and [numerical catalogue](../restoration-catalogue.md) supply paid storage, water, greenhouse, optional coal and mitigation. The [revision receipt](milestone-08-revision-2026-11-09.json) records 191 live catalogue records and 42 prerequisite links: 32 items, 29 recipes, 69 ingredients, 25 technologies and 36 research costs. Runtime values, ingredient quantities, related identities and prerequisite links were read back and verified. Existing coal and prior identities, historical receipts and whiteboards are preserved. Values remain Draft playtest balance; Advanced fabrication and personal MiniFab upgrades remain deferred.
 

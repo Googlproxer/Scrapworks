@@ -6,7 +6,7 @@ Updated 28 October 2026. The full 3D migration is complete through its documenta
 
 | Category | Retired content |
 | --- | --- |
-| Rejected design tools | Articy importer/build helpers and generated catalogue; Game Balance Editor validator, guide and native snapshot. Fibery remains the active catalogue and tracker. |
+| Rejected design tools | Articy importer/build helpers and generated catalogue; Game Balance Editor validator, guide and native snapshot. Fibery, later used as catalogue and tracker, was itself discontinued in December 2026. |
 | 2D production | Sprite sheets, Tiled terrain atlases/transitions, terrain verification script and obsolete sprite/tile production brief. |
 | Superseded documentation | 2D history, early 3D walkthroughs/checklists, forwarding pages, 17 October baseline and old asset/cleanup/workflow reports. Current 23 October migration/refinement/workflow evidence remains. |
 | Retired experiments | MPFB/smooth-character build/export/inspection scripts whose source experiments are already retired. |
@@ -19,7 +19,7 @@ The retirement set contains **151 files, 413,629,168 bytes (394.5 MiB)**, includ
 
 Complete Game/MainMenu authoring directories and the Editor project remain intact. Canonical Blender/model/animation sources, modelling and approved finish references, environmental/machinery concepts, logo/cursor sources, exact relevant prompts and available licence/provenance records remain in [art/](../../art/README.md). The four live public assets, all runtime source, dependencies and authoritative diagrams are preserved.
 
-[Fibery authoring](../design/balance/README.md), its entity/board IDs and [project tracking receipt](fibery-tracking.md) remain intact. The opening catalogue and agreed progression are the repository design reference; the retired database snapshot is no longer presented as a maintained second source.
+The historical [Fibery authoring record](../design/balance/README.md), its entity/board IDs and [project tracking receipt](fibery-tracking.md) remain as history; Fibery itself is discontinued. The opening catalogue and agreed progression are the repository design reference; the retired database snapshot is no longer presented as a maintained second source.
 
 ## Recovery
 

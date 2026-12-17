@@ -2,7 +2,7 @@
 
 Created 10 November 2026 after the user split the asset audit out of the [Milestone 10 delivery plan](milestone-10-portfolio-prototype.md). Updated 12 November: **Step A audited; selected world-art work and final qualification pending**. This is a separate work plan, not a new numbered milestone. On 17 December 2026 the user completed the human playtest and marked M10 complete; this plan continues as a post-M10 follow-up and no longer gates the milestone.
 
-The existing Fibery **M10.1** task owns this follow-up and retains Source ID `milestone.10.step.01.open`. Its dependency is **M10.7**, the current-asset local handoff. M10.4 owns the earlier current-asset performance baseline and portable test; it must not wait for this asset work. Until this follow-up supplies final asset-dependent qualification and refreshes the delivered artifact/material, final asset performance remains unqualified.
+This follow-up was the Fibery **M10.1** task (Source ID `milestone.10.step.01.open`); Fibery is now discontinued, so this plan is its record. Its dependency is **M10.7**, the current-asset local handoff. M10.4 owns the earlier current-asset performance baseline and portable test; it must not wait for this asset work. Until this follow-up supplies final asset-dependent qualification and refreshes the delivered artifact/material, final asset performance remains unqualified.
 
 ## Entry conditions and baseline
 
