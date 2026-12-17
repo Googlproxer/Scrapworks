@@ -324,22 +324,34 @@ export class EnvironmentSystem {
 
   /** Contiguous plain pipe segments share level, with source fractions and quality intact. */
   private equalize(): void {
-    const pipes = this.list().filter(
-      (e) => e.building!.buildingId === 'pipe' && e.machine!.enabled,
+    const pipes = new Map(
+      this.list()
+        .filter((e) => e.building!.buildingId === 'pipe' && e.machine!.enabled)
+        .map((e) => [e.id, e]),
     );
+    // Index neighbours once, in connection order, so group order stays deterministic.
+    const neighbours = new Map<string, SimulationEntity[]>();
+    for (const { from, to } of this.state.connections)
+      for (const [id, other] of [
+        [from, to],
+        [to, from],
+      ]) {
+        const next = pipes.get(other);
+        if (!next || !pipes.has(id)) continue;
+        const list = neighbours.get(id);
+        if (list) list.push(next);
+        else neighbours.set(id, [next]);
+      }
     const seen = new Set<string>();
-    for (const start of pipes) {
+    for (const start of pipes.values()) {
       if (seen.has(start.id)) continue;
       const group = [start];
       seen.add(start.id);
       for (const current of group)
-        for (const edge of this.state.connections) {
-          const id = edge.from === current.id ? edge.to : edge.to === current.id ? edge.from : '';
-          const next = pipes.find((e) => e.id === id);
-          if (next && !seen.has(id)) {
-            seen.add(id);
-            group.push(next);
-          }
+        for (const next of neighbours.get(current.id) ?? []) {
+          if (seen.has(next.id)) continue;
+          seen.add(next.id);
+          group.push(next);
         }
       if (group.length < 2) continue;
       const pool: WaterBatch[] = [];
