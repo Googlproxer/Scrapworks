@@ -1,0 +1,8 @@
+@for (selected of [fixture()]; track selected.id) {
+  <app-ui-preview-stage
+    [surface]="surface"
+    [fixture]="selected.id"
+    [tab]="tab()"
+    (tabChange)="updateTab($event)"
+  />
+}

@@ -1,0 +1,31 @@
+<h1 class="visually-hidden">Scrapworks UI preview</h1>
+<div class="preview-controls" [hidden]="runtime.fieldKitOpen() || !!runtime.machineInspectionId()">
+  <nav aria-label="UI preview surfaces">
+    @for (item of surfaces; track item.id) {
+      <a
+        [routerLink]="['/dev/ui', item.id]"
+        [queryParams]="queryFor(item)"
+        [attr.aria-current]="surface().id === item.id ? 'page' : null"
+        >{{ item.label }}</a
+      >
+    }
+  </nav>
+  <nav aria-label="Preview fixtures">
+    @for (preset of surface().fixtures; track preset.id) {
+      <a
+        [routerLink]="['/dev/ui', surface().id]"
+        [queryParams]="{ fixture: preset.id, tab: surface().id === 'field-kit' ? tab() : null }"
+        [attr.aria-current]="fixture() === preset.id ? 'true' : null"
+        >{{ preset.label }}</a
+      >
+    }
+  </nav>
+  @if (surface().id === 'inspection') {
+    <button data-preview-reopen type="button" (click)="runtime.openInspector()">
+      Open inspector
+    </button>
+  }
+</div>
+<app-notification-stack />
+<app-field-kit [(activeTab)]="tab" />
+<app-gameplay-hud />

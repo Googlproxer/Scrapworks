@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  model,
   signal,
   effect,
   untracked,
@@ -34,6 +35,10 @@ import { minifabStatus } from '../../ui/opening-labels';
 import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
 import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolbar.component';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
+
+export const FIELD_KIT_TABS = ['inventory', 'research', 'factory', 'guide'] as const;
+
+export type FieldKitTab = (typeof FIELD_KIT_TABS)[number];
 
 @Component({
   imports: [
@@ -173,6 +178,7 @@ export class FieldKitComponent {
 
   public constructor() {
     let previousMiniFab: boolean | undefined;
+    let previousRestore = this.runtime.restoreRevision?.();
     inject(DestroyRef).onDestroy(() => this.outline?.unsubscribe());
     effect((cleanup) => {
       const cue = this.spatialCue();
@@ -185,9 +191,10 @@ export class FieldKitComponent {
       });
     });
     effect(() => {
-      this.runtime.restoreRevision?.();
+      const restore = this.runtime.restoreRevision?.();
       untracked(() => {
-        this.activeTab.set('inventory');
+        if (restore !== previousRestore) this.activeTab.set('inventory');
+        previousRestore = restore;
         this.manualCrafting.set(false);
         if (this.opening()?.state.handcraft || this.opening()?.state.minifab.request) {
           this.workArea.set('craft');
@@ -226,7 +233,7 @@ export class FieldKitComponent {
     });
   }
 
-  public readonly activeTab = signal<'inventory' | 'research' | 'factory' | 'guide'>('inventory');
+  public readonly activeTab = model<FieldKitTab>('inventory');
 
   public navigate(destination: OpeningDestination): void {
     this.runtime.requestWorkExit(() => {
@@ -315,7 +322,7 @@ export class FieldKitComponent {
     });
   }
 
-  public selectTab(tab: 'inventory' | 'research' | 'factory' | 'guide'): void {
+  public selectTab(tab: FieldKitTab): void {
     if (tab === this.activeTab()) return;
     this.runtime.requestWorkExit(() => {
       if (tab !== 'inventory') this.assignments.cancel();
@@ -328,7 +335,7 @@ export class FieldKitComponent {
   public tabKey(event: KeyboardEvent): void {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const tabs = ['inventory', 'research', 'factory', 'guide'] as const;
+    const tabs = FIELD_KIT_TABS;
     const index = tabs.indexOf(this.activeTab());
     const tab =
       event.key === 'Home'

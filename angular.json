@@ -49,6 +49,10 @@
               "define": { "SCRAPWORKS_TESTING_CHECKPOINTS": "true" },
               "fileReplacements": [
                 {
+                  "replace": "src/app/development.routes.ts",
+                  "with": "src/app/development.routes.development.ts"
+                },
+                {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.development.ts"
                 },

@@ -22,7 +22,7 @@ import { NotificationStackComponent } from '../../ui/notification-stack/notifica
 import { DebugDrawPanelComponent } from '../debug-draw-panel/debug-draw-panel.component';
 import { FieldKitComponent } from '../field-kit/field-kit.component';
 import { GameRuntimeService } from '../game-runtime.service';
-import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolbar.component';
+import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
 
 @Component({
   imports: [
@@ -30,7 +30,7 @@ import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolba
     GameplaySavesComponent,
     DebugDrawPanelComponent,
     FieldKitComponent,
-    PlaceableToolbarComponent,
+    GameplayHudComponent,
     NotificationStackComponent,
     LoadingIndicatorComponent,
     LoadingScreenComponent,

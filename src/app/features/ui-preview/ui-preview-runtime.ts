@@ -1,0 +1,136 @@
+import { computed, Service, signal } from '@angular/core';
+import type { SceneKey } from '@contracts/game-state';
+import { defaultProfile } from '@contracts/input';
+import type { CommandSubmission } from '@contracts/session-event';
+import type { Inspection } from '@contracts/simulation';
+import { isToolbarSlot } from '@contracts/toolbar';
+import { EMPTY } from 'rxjs';
+import type { GameRuntimeService } from '../game/game-runtime.service';
+import { OpeningUiController } from '../game/opening-ui-controller';
+import type { PreviewFixture } from './ui-preview.fixtures';
+
+type PreviewRuntimePort = Pick<
+  GameRuntimeService,
+  | 'activePlaceable'
+  | 'canFocusCrafting'
+  | 'closeMachineInspection'
+  | 'command'
+  | 'currentSceneKey'
+  | 'errorMessage'
+  | 'events$'
+  | 'fieldKitOpen'
+  | 'focusViewport'
+  | 'freeCamActive'
+  | 'inspection'
+  | 'isReady'
+  | 'machineInspectionId'
+  | 'placementFeedback'
+  | 'placementLabel'
+  | 'requestWorkExit'
+  | 'resolveWorkExit'
+  | 'selectedEntityId'
+  | 'selectionLabel'
+  | 'selectPlaceable'
+  | 'setInputEnabled'
+  | 'setUiFocused'
+  | 'subscribeActions'
+  | 'toggleFieldKit'
+  | 'toolbar'
+  | 'workExitWarning'
+  | 'world'
+> & { readonly settings: Pick<GameRuntimeService['settings'], 'profile'> };
+
+/** Supplies only the runtime capabilities read by the mounted preview components. */
+@Service({ autoProvided: false })
+export class UiPreviewRuntime implements PreviewRuntimePort {
+  private readonly fixture = signal<PreviewFixture | null>(null);
+  private readonly toolbarSlot = signal<number | null>(null);
+  private readonly inspected = signal<Inspection | null>(null);
+  public readonly inspection = this.inspected.asReadonly();
+  public readonly machineInspectionId = computed(() => this.inspection()?.id ?? null);
+  public readonly selectedEntityId = this.machineInspectionId;
+  public readonly world = computed(() => this.fixture()?.world ?? null);
+  public readonly toolbar = computed(() => {
+    const toolbar = this.world()?.opening?.state.toolbar;
+    return toolbar && { ...toolbar, active: this.toolbarSlot() ?? toolbar.active };
+  });
+  public readonly activePlaceable = computed(() => {
+    const toolbar = this.toolbar();
+    return toolbar?.slots[toolbar.active] ?? null;
+  });
+  public readonly selectionLabel = computed(() => this.fixture()?.selectionLabel ?? null);
+  public readonly placementLabel = computed(() => this.fixture()?.placementLabel ?? null);
+  public readonly placementFeedback = computed(() => this.fixture()?.placementFeedback ?? null);
+  public readonly currentSceneKey = signal<SceneKey | null>('Game').asReadonly();
+  public readonly isReady = signal(true).asReadonly();
+  public readonly errorMessage = signal<string | null>(null).asReadonly();
+  public readonly freeCamActive = signal(false).asReadonly();
+  public readonly events$ = EMPTY;
+  public readonly settings = { profile: signal(defaultProfile).asReadonly() };
+  private focusAfterClose?: () => void;
+  private readonly openingUi = new OpeningUiController({
+    world: this.world,
+    selectedEntityId: this.selectedEntityId,
+    submit: () => this.command(),
+    setUiFocused: () => this.setUiFocused(),
+    focusViewport: () => this.focusViewport(),
+  });
+  public readonly fieldKitOpen = this.openingUi.fieldKitOpen;
+  public readonly workExitWarning = this.openingUi.workExitWarning;
+
+  public initialize(fixture: PreviewFixture, kitOpen: boolean, focusAfterClose: () => void): void {
+    this.focusAfterClose = focusAfterClose;
+    this.fixture.set(fixture);
+    this.openingUi.restoreCrafting(kitOpen);
+    this.openInspector();
+  }
+
+  public openInspector(): void {
+    this.inspected.set(this.fixture()?.inspection ?? null);
+  }
+
+  public closeMachineInspection(): void {
+    this.inspected.set(null);
+  }
+
+  public toggleFieldKit(): void {
+    this.openingUi.toggleFieldKit();
+  }
+
+  public requestWorkExit(continuation: () => void): void {
+    this.openingUi.requestWorkExit(continuation);
+  }
+
+  public resolveWorkExit(cancel: boolean): void {
+    this.openingUi.resolveWorkExit(cancel);
+  }
+
+  public selectPlaceable(slot: number): void {
+    if (isToolbarSlot(slot)) this.toolbarSlot.set(slot);
+  }
+
+  public command(): CommandSubmission {
+    return { status: 'unavailable' };
+  }
+
+  public canFocusCrafting(): boolean {
+    return true;
+  }
+
+  public setInputEnabled(): void {
+    // Preview dialogs have no game input to pause.
+  }
+
+  public setUiFocused(): void {
+    // Browser focus is sufficient for the preview components.
+  }
+
+  public subscribeActions(): () => void {
+    // Fixture controls use their DOM bindings without game action frames.
+    return () => undefined;
+  }
+
+  public focusViewport(): void {
+    this.focusAfterClose?.();
+  }
+}
