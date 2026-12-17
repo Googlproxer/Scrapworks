@@ -7,22 +7,20 @@
     [title]="alertLabel()"
     (click)="openAlerts.emit()"
   >
-    <span class="icon" aria-hidden="true">{{ alertCount() ? '⚠' : '✓' }}</span>
-    <span class="count">{{ alertCount() }}</span>
-    <span class="label">{{ alertCount() === 1 ? 'alert' : 'alerts' }}</span>
+    {{ alertCount() }} {{ alertCount() === 1 ? 'alert' : 'alerts' }}
     <span class="sw-visually-hidden">, open factory overview</span>
   </button>
-  <p class="weather" data-weather>
+  <p class="reading weather" data-weather>
     @let forecast = weather();
-    <span class="icon" aria-hidden="true">{{ forecast?.icon ?? '–' }}</span>
-    <span class="name">{{ forecast?.name ?? 'No forecast' }}</span>
-    <span class="detail">{{ forecast?.detail ? '· ' + forecast?.detail : '' }}</span>
+    <span class="reading-label">Weather</span>
+    <span class="reading-value">
+      {{ forecast?.name ?? 'No forecast' }}
+      <span class="detail">{{ forecast?.detail ? '· ' + forecast?.detail : '' }}</span>
+    </span>
   </p>
-  <p class="clock" data-clock>
-    <span class="icon" aria-hidden="true">{{ clock().daytime ? '☀' : '☾' }}</span>
-    <span class="sw-visually-hidden">Day {{ clock().day }}, </span>
-    <time>{{ clock().text }}</time>
-    <span class="day" aria-hidden="true">Day {{ clock().day }}</span>
+  <p class="reading clock" data-clock>
+    <span class="reading-label">Day {{ clock().day }}</span>
+    <time class="reading-value">{{ clock().text }}</time>
   </p>
-  <button type="button" class="menu" data-menu (click)="openMenu()">Menu</button>
+  <button type="button" class="sw-primary menu" data-menu (click)="openMenu()">Menu</button>
 </section>

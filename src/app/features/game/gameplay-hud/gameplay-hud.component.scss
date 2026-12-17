@@ -14,15 +14,7 @@
 }
 .corner-actions button {
   pointer-events: auto;
-  min-block-size: 44px;
-}
-kbd {
-  margin-inline-start: 6px;
-  padding: 0 4px;
-  border: 1px solid currentcolor;
-  border-radius: 3px;
-  font: inherit;
-  font-size: 0.8em;
+  min-block-size: 48px;
 }
 .free-cam-help,
 .selection-status,
@@ -35,7 +27,7 @@ kbd {
   border: 6px solid transparent;
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
   color: var(--sw-cream);
-  font-size: 0.85rem;
+  font-size: 14px;
 }
 .free-cam-help {
   inset-block-end: 220px;

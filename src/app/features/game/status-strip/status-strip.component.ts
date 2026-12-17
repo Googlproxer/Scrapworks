@@ -5,8 +5,6 @@ import { GameRuntimeService } from '../game-runtime.service';
 import { NO_ALERTS, settleAlerts } from './settled-alerts';
 import { weatherLabel } from './weather-label';
 
-const WEATHER_ICONS = { rain: '☂', dunkelflaute: '☁' } as const;
-
 /** Always-visible glance information: machine alerts, weather and the day clock. */
 @Component({
   selector: 'app-status-strip',
@@ -47,11 +45,7 @@ export class StatusStripComponent {
   public readonly weather = computed(() => {
     const weather = this.runtime.world()?.factory?.environment?.weather;
     if (!weather) return null;
-    const label = weatherLabel(weather, this.tick());
-    return {
-      ...label,
-      icon: label.kind === 'clear' ? (this.clock().daytime ? '☀' : '☾') : WEATHER_ICONS[label.kind],
-    };
+    return weatherLabel(weather, this.tick());
   });
 
   public openMenu(): void {

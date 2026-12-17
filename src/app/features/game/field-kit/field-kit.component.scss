@@ -19,28 +19,17 @@
 .activity {
   border: 6px solid transparent;
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
+  padding: 6px 10px 10px;
 }
-.guide-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 4px;
-  padding: 4px 4px 4px 8px;
-}
-.guide-content .objective {
-  grid-row: 1;
-  grid-column: 1;
-}
+// Quiet steel plate, as in the accepted HUD concept's guide toggle.
 .guide-toggle {
-  grid-row: 1;
-  grid-column: 2;
-  min-inline-size: 32px;
-  min-block-size: 32px;
-  padding: 0;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  color: var(--sw-cream);
 }
 .objective-copy h2 {
-  margin: 4px 0 2px;
-  font-size: 0.95rem;
+  margin: 8px 0 2px;
+  font-size: 16px;
   line-height: 1.3;
 }
 .objective.collapsed .objective-copy h2 {
@@ -60,14 +49,14 @@
   overflow: hidden;
   min-block-size: 2.7em;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 14px;
   line-height: 1.35;
 }
 .guide-status {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-block-size: 1.6rem;
+  min-block-size: 32px;
 }
 .guide-status progress {
   flex: 1 1 0;
@@ -89,8 +78,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  min-block-size: 2.5rem;
-  gap: 4px;
+  min-block-size: 48px;
+  gap: 6px;
 }
 .kit-objective .objective-copy h2 {
   margin-block-start: 0;
@@ -100,48 +89,23 @@
   padding-block: 4px;
   border-block-start: 1px solid var(--sw-line);
 }
+// Each row follows the kit's progress pattern: label and value above a full-height track.
 .activity {
   display: grid;
-  gap: 2px;
+  gap: 6px;
   margin: 0;
-  padding: 2px;
   list-style: none;
 }
-.activity button {
-  background-color: var(--sw-steel);
-  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
-  color: var(--sw-cream);
-}
-.activity button,
-.activity .salvage {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  grid-template-rows: auto 16px;
-  align-items: center;
-  gap: 2px 8px;
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding: 4px 8px;
-  text-align: start;
-  font-family: inherit;
-}
-.activity .salvage {
-  color: var(--sw-cream);
-}
-.activity-name {
-  font-family: 'Arial Black', 'Segoe UI Black', 'Trebuchet MS', sans-serif;
-  font-size: 0.8rem;
-}
-.activity-detail {
+.activity-label {
+  margin: 0 0 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.85rem;
+  color: var(--sw-muted);
+  font-size: 14px;
 }
-.activity progress {
-  grid-column: 1 / -1;
-  inline-size: 100%;
-  block-size: 16px;
+.activity-label span {
+  color: var(--sw-cream);
 }
 .opening-guide.kit-open {
   display: none;

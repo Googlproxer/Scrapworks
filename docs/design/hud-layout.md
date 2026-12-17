@@ -19,6 +19,10 @@ Stability is a primary metric. Nothing appears, disappears or changes size unles
 - Player actions are the exception: opening the Field Kit or an inspector, holding the controls key, pinning the controls list, collapsing the objective or entering build mode may change the layout.
 - Give changing text fixed widths and tabular numbers.
 
+## UI kit
+
+Every HUD element uses the [UI kit](../art/ui-kit.md) pieces and no others: inset wells for recessed status surfaces, plate faces for controls (steel for neutral status and quiet actions, cream for secondary actions, coral for primary actions), the kit's 24 px progress track with its label and value beside it, and 48 px controls. Do not add new borders, rounded chips, Unicode glyph icons or colours outside the kit tokens.
+
 ## HUD regions
 
 | Region         | Content                                                                                                                                                                |

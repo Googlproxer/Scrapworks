@@ -6,60 +6,54 @@
   max-inline-size: calc(100% - 24px);
   color: var(--sw-cream);
 }
+// One inset well, as for the toolbar; actions use the kit's plate faces.
 .status-strip {
   display: flex;
   align-items: center;
-  gap: 4px 12px;
-  padding: 4px 6px;
+  gap: 6px 16px;
+  padding: 6px;
   border: 6px solid transparent;
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
   font-variant-numeric: tabular-nums;
 }
-p {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+button {
+  min-block-size: 48px;
+}
+// Steel is the kit's neutral status plate; a count that needs the player uses the cream face.
+.alerts {
+  min-inline-size: 7.5rem;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  color: var(--sw-cream);
+}
+.alerts.raised {
+  background-color: var(--sw-cream);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-cream.svg');
+  color: var(--sw-navy);
+}
+.reading {
+  display: grid;
   margin: 0;
   white-space: nowrap;
 }
-.icon {
-  display: inline-block;
-  inline-size: 1.2em;
-  text-align: center;
+.reading-label {
+  color: var(--sw-muted);
+  font-size: 14px;
+  line-height: 1.2;
 }
-.alerts {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-block-size: 40px;
-  // Three-digit counts and the plural fit without moving the strip.
-  min-inline-size: 8.5rem;
-}
-.alerts.raised {
-  background-color: var(--sw-coral);
-  --sw-button-face: url('/assets/ui/kit/v1/plate-coral.svg');
-  color: var(--sw-navy);
-}
-.alerts .count {
-  min-inline-size: 3ch;
-  text-align: end;
+.reading-value {
+  font-size: 16px;
+  line-height: 1.35;
 }
 .weather {
-  // Room for the longest forecast, for example "Dunkelflaute until 23:50".
-  min-inline-size: 15rem;
+  // Room for the longest forecast, for example "Dunkelflaute · until 23:50".
+  min-inline-size: 14rem;
 }
 .weather .detail {
   color: var(--sw-muted);
 }
 .clock {
-  min-inline-size: 7.5rem;
-}
-.clock .day {
-  color: var(--sw-muted);
-  font-size: 0.85em;
-}
-.menu {
-  min-block-size: 40px;
+  min-inline-size: 6.5rem;
 }
 @media (max-width: 760px) {
   .status-strip {

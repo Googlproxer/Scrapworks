@@ -13,10 +13,10 @@
       [attr.aria-expanded]="controlsVisible()"
       (click)="controlsPinned.set(!controlsPinned())"
     >
-      Controls <kbd>{{ helpKey() }}</kbd>
+      Controls · {{ helpKey() }}
     </button>
     <button type="button" data-open-field-kit (click)="runtime.toggleFieldKit()">
-      Open field kit <kbd>{{ kitKey() }}</kbd>
+      Open field kit · {{ kitKey() }}
     </button>
   </div>
   @if (runtime.freeCamActive()) {

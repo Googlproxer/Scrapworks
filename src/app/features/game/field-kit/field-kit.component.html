@@ -5,7 +5,6 @@
   <aside
     class="opening-guide"
     [class.kit-open]="runtime.fieldKitOpen()"
-    [class.collapsed]="guideCollapsed()"
     aria-label="Objective and background work"
   >
     <div class="guide-content">
@@ -14,11 +13,9 @@
         class="guide-toggle"
         aria-controls="objective-copy"
         [attr.aria-expanded]="!guideCollapsed()"
-        [attr.aria-label]="guideCollapsed() ? 'Show objective details' : 'Hide objective details'"
-        [title]="guideCollapsed() ? 'Show objective details' : 'Hide objective details'"
         (click)="toggleGuide()"
       >
-        <span aria-hidden="true">{{ guideCollapsed() ? '▸' : '▾' }}</span>
+        {{ guideCollapsed() ? 'Show guide' : 'Hide guide' }}
       </button>
       <div id="objective-copy" class="objective" [class.collapsed]="guideCollapsed()">
         <ng-container [ngTemplateOutlet]="objectiveCard" />
@@ -26,47 +23,37 @@
     </div>
     <ul class="activity" aria-label="Background work">
       @let research = researchActivity();
-      <li>
-        <button
-          type="button"
-          data-activity="research"
-          (click)="navigate({ kind: 'research', id: research?.id ?? '' })"
-        >
-          <span class="activity-name">Research</span>
-          <span class="activity-detail">{{ research?.name ?? 'Nothing queued' }}</span>
-          <progress
-            [value]="research?.progress ?? 0"
-            max="1"
-            aria-label="Research progress"
-          ></progress>
-        </button>
+      <li data-activity="research">
+        <p class="activity-label">
+          Research · <span>{{ research?.name ?? 'Nothing queued' }}</span>
+        </p>
+        <progress
+          [value]="research?.progress ?? 0"
+          max="1"
+          aria-label="Research progress"
+        ></progress>
       </li>
       @if (miniActivity(); as mini) {
-        <li>
-          <button
-            type="button"
-            data-activity="minifab"
-            (click)="navigate({ kind: 'craft', id: mini.id ?? '', quantity: mini.remaining ?? 1 })"
-          >
-            <span class="activity-name">MiniFab</span>
-            <span class="activity-detail" [title]="mini.status">
-              {{ mini.id ? mini.name : mini.status }}
-              @if (mini.remaining; as remaining) {
-                · {{ remaining }} left
-              }
-            </span>
-            <progress
-              [value]="mini.progress ?? 0"
-              max="1"
-              aria-label="MiniFab operation progress"
-            ></progress>
-          </button>
+        <li data-activity="minifab">
+          <p class="activity-label" [title]="mini.status">
+            MiniFab ·
+            <span
+              >{{ mini.id ? mini.name : mini.status
+              }}{{ mini.remaining ? ' · ' + mini.remaining + ' left' : '' }}</span
+            >
+          </p>
+          <progress
+            [value]="mini.progress ?? 0"
+            max="1"
+            aria-label="MiniFab operation progress"
+          ></progress>
         </li>
       }
       @let salvage = salvageProgress();
-      <li class="salvage" data-activity="salvage">
-        <span class="activity-name">Salvage</span>
-        <span class="activity-detail">{{ salvage === null ? 'Idle' : 'Salvaging' }}</span>
+      <li data-activity="salvage">
+        <p class="activity-label">
+          Salvage · <span>{{ salvage === null ? 'Idle' : 'Salvaging' }}</span>
+        </p>
         <progress [value]="salvage ?? 0" max="1" aria-label="Salvage cycle progress"></progress>
       </li>
     </ul>
