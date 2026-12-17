@@ -9,7 +9,7 @@ export and the official desktop MCP connection. Scene units are centimetres. Gam
 
 ## Recovering retired scene sources
 
-Commit `6cd9f6fcdf3bc66997e03d28439bc22c019b427e` (`6cd9f6f`, "Cut over to Babylon and add action input") preserves the complete scenes before the static character and Babylon title were retired:
+Commit `10be8a1f14ab3966eac7cc16bfc96b55d911a8af` (`10be8a1`, "Cut over to Babylon and add action input") preserves the complete scenes before the static character and Babylon title were retired:
 
 - `assets/game.scene/`: original static rig, skeleton, geometry, materials and hierarchy.
 - `assets/main-menu.scene/`: original title mesh, material and complete scene context.
@@ -18,7 +18,7 @@ Commit `6cd9f6fcdf3bc66997e03d28439bc22c019b427e` (`6cd9f6f`, "Cut over to Babyl
 From the repository root, export these committed sources to a ZIP for inspection or recovery:
 
 ```sh
-git archive --format=zip --output=retired-scene-sources-6cd9f6f.zip 6cd9f6fcdf3bc66997e03d28439bc22c019b427e assets/game.scene assets/main-menu.scene src/game/presentation/fit-menu-logo.ts
+git archive --format=zip --output=retired-scene-sources-10be8a1.zip 10be8a1f14ab3966eac7cc16bfc96b55d911a8af assets/game.scene assets/main-menu.scene src/game/presentation/fit-menu-logo.ts
 ```
 
 Extract the ZIP into a separate directory to inspect the old scenes. For the complete historical Editor project and its dependencies, omit the three path arguments when exporting the commit.

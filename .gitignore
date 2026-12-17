@@ -56,3 +56,9 @@ Thumbs.db
 /agentdata/
 
 /src/scene-registrations.ts
+
+# Raw Mixamo inputs for local character conversion only
+/art/characters/Female Locomotion Pack/
+/art/characters/Protag/v1/Female Locomotion Pack.zip
+/art/characters/Protag/v1/Protag-v1-mixamo-ref.fbx
+/art/characters/Protag/v3/Protag_v3_rigged.zip

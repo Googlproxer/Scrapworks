@@ -4,7 +4,7 @@ Updated 28 October 2026 for repository cleanup. The active [migration plan](3d-m
 
 ## 0 Review the preserved repository
 
-Preserve active authoring, source art and provenance. The [cleanup record](3d-cleanup.md) documents retired assets/tools and recovery; retired scene sources are recoverable from Git commit `6cd9f6f` using the [scene recovery instructions](../../assets/README.md#recovering-retired-scene-sources). Generated exports and caches remain ignored. A successful local build does not establish a clean dependency install or a Git commit; report those separately.
+Preserve active authoring, source art and provenance. The [cleanup record](3d-cleanup.md) documents retired assets/tools and recovery; retired scene sources are recoverable from Git commit `10be8a1` using the [scene recovery instructions](../../assets/README.md#recovering-retired-scene-sources). Generated exports and caches remain ignored. A successful local build does not establish a clean dependency install or a Git commit; report those separately.
 
 ## Integration checks
 

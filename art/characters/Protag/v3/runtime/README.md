@@ -1,6 +1,6 @@
 # Protagonist runtime v3
 
-Current player character, prepared on 2 November 2026 from the user's [rigged Mixamo archive](../Protag_v3_rigged.zip) and [edited Blender source](../Protag-v3.blend). The source Meshy character, UV correction, torso alignment, outfit and full geometry are retained. Original source files are read only during conversion.
+Current player character, prepared on 2 November 2026 from the user's private rigged Mixamo archive and [edited Blender source](../Protag-v3.blend). The source Meshy character, UV correction, torso alignment, outfit and full geometry are retained. Original source files are read only during conversion.
 
 ## Deliverables
 
@@ -46,6 +46,8 @@ Integration checks passed: 49 focused renderer tests, a final 24-test rerun of t
 
 ## Reproduce and validate
 
+Place your private copy of `Protag_v3_rigged.zip` in `art/characters/Protag/v3/` to reproduce or validate the conversion. Git ignores the archive. The checked-in runtime GLB supplies the game and regular builds.
+
 Run these from the repository root with Blender 5.2.2. The Python tools require Blender's `bpy` runtime and run in isolated background processes; they do not operate on the user's open Blender file.
 
 ```powershell
@@ -66,4 +68,4 @@ node tools/art/contact-sheet-protagonist-runtime.ts
 
 The ZIP is a user-supplied Mixamo export of the edited Meshy character. Its animation stacks identify `mixamo.com`. The converter records exact archive/member/source hashes. On 12 November 2026 the user confirmed that the character was exported from Meshy's free version and modified in Blender. [Meshy's current ownership guidance](https://help.meshy.ai/en/articles/10137554-what-is-the-ownership-of-the-generated-models) assigns free-plan models [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The shipped [asset credits](../../../../../public/attributions.html) identify Meshy, link the licence, describe modifications and separately credit Mixamo.
 
-No asset-specific Meshy URL/model identifier, acquisition receipt or standalone licence file accompanies the archive. The free-plan confirmation and current provider guidance establish the documented attribution route; they do not supply the missing asset-specific acquisition record. Preserve any original creator/source notices if recovered. [Adobe's FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) permits Mixamo character/animation use in games; the model's CC BY notice does not relicense Adobe's animation content. Rights from the separate retired MPFB experiment do not apply to this model. Keep these records with future distributions.
+No asset-specific Meshy URL/model identifier, acquisition receipt or standalone licence file accompanies the archive. The free-plan confirmation and current provider guidance establish the documented attribution route; they do not supply the missing asset-specific acquisition record. Preserve any original creator/source notices if recovered. [Adobe's FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) permits Mixamo character/animation use in games; the model's CC BY notice does not relicense Adobe's animation content. Adobe's [published distribution guidance](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400) says to keep raw Mixamo character and animation files out of public distribution. Rights from the separate retired MPFB experiment do not apply to this model. Keep these records with future distributions.

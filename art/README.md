@@ -22,14 +22,14 @@ The world/machinery images and retained modelling references guide the 3D design
 
 ## Opening the Blender protagonist
 
-Open [Protag-v3.blend](characters/Protag/v3/Protag-v3.blend) for the editable authoring source. The [current runtime derivative guide](characters/Protag/v3/runtime/README.md) documents the rigged Mixamo archive, animated Blender derivative, full material, validation and reproduction. Preserve the full source mesh: the user owns later polygon optimisation. Earlier source versions live under [Protag/](characters/Protag/); the [v2 derivative record](characters/protagonist-runtime-v2/README.md) is historical.
+Open [Protag-v3.blend](characters/Protag/v3/Protag-v3.blend) for the editable authoring source. The [current runtime derivative guide](characters/Protag/v3/runtime/README.md) documents the private Mixamo input, animated Blender derivative, full material, validation and reproduction. Preserve the full source mesh: the user owns later polygon optimisation. Earlier source versions live under [Protag/](characters/Protag/); the [v2 derivative record](characters/protagonist-runtime-v2/README.md) is historical.
 
 ## Recovering retired MPFB sources
 
-The separate MPFB experiment is preserved at Git commit `6cd9f6fcdf3bc66997e03d28439bc22c019b427e`, under `art/characters/3d/protagonist-mpfb-v1/`. That directory contains its editable Blender project, rigged GLB, library, licensing, README and original validation. Recover it into a separate directory to consult those records:
+The separate MPFB experiment is preserved at Git commit `10be8a1f14ab3966eac7cc16bfc96b55d911a8af`, under `art/characters/3d/protagonist-mpfb-v1/`. That directory contains its editable Blender project, rigged GLB, library, licensing, README and original validation. Recover it into a separate directory to consult those records:
 
 ```sh
-git archive --format=zip --output=retired-mpfb-sources-6cd9f6f.zip 6cd9f6fcdf3bc66997e03d28439bc22c019b427e art/characters/3d/protagonist-mpfb-v1
+git archive --format=zip --output=retired-mpfb-sources-10be8a1.zip 10be8a1f14ab3966eac7cc16bfc96b55d911a8af art/characters/3d/protagonist-mpfb-v1
 ```
 
 The retired experiment's reproduction tools are recoverable from the cleanup's pre-removal commit. See [cleanup recovery](../docs/plans/3d-cleanup.md#recovery) and [retired scene sources](../assets/README.md#recovering-retired-scene-sources). Active runtime sources have their own provenance; the MPFB licence does not establish rights for the separate user-supplied model or animation archive.

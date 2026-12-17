@@ -99,7 +99,7 @@ The [asset record](../../art/characters/protagonist-runtime-v2/README.md) contai
 - [x] Move title imagery to Angular and retain loading/error/Retry. Add Controls and in-game menu access; hide diagnostic state and the focus indicator in production.
 - [x] Keep all production Angular templates in separate HTML files; inline templates are confined to tests.
 - [x] Remove obsolete public sprites, duplicate static character, generated Tiled export, star/template files and unused event/title runtime code after reference checks.
-- [x] Preserve active source art and retain retired scene sources in Git commit `6cd9f6f`, with [recovery instructions](../../assets/README.md#recovering-retired-scene-sources). The historical terrain atlas and old production tooling were subsequently retired in the [28 October cleanup](3d-cleanup.md).
+- [x] Preserve active source art and retain retired scene sources in Git commit `10be8a1`, with [recovery instructions](../../assets/README.md#recovering-retired-scene-sources). The historical terrain atlas and old production tooling were subsequently retired in the [28 October cleanup](3d-cleanup.md).
 - [x] Repair export/packaging policy, documentation links, outdated input examples, TDD/art/ownership guidance and matching diagram exports.
 - [x] Verify production has no Phaser runtime, obsolete asset copies, authoring libraries or development UI. Record current test/build/export results and migration-scene measurements.
 

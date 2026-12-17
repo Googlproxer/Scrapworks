@@ -23,10 +23,10 @@ Complete Game/MainMenu authoring directories and the Editor project remain intac
 
 ## Recovery
 
-Pre-cleanup commit **`dc8afc71d07ea6fd3af06f560ad8c46a184895fc`** contains the tracked retired files. Export selected paths to a ZIP and inspect in a separate directory:
+Pre-cleanup commit **`2823563576ffa6f733d901099485d108c67f1d89`** contains the tracked retired files. Export selected paths to a ZIP and inspect in a separate directory:
 
 ```sh
-git archive --format=zip --output=retired-project-sources.zip dc8afc71d07ea6fd3af06f560ad8c46a184895fc docs/history docs/plans/3d-cleanup-baseline.md docs/reports/assets docs/reports/cleanup/2026-10-17 docs/reports/workflow/2026-10-17 art/world/tilesets art/characters/protagonist-sprites-v1.png art/characters/protagonist-sprites-v2.png art/prompts.md art/relocation-2026-10-17.json tools/art tools/scenes/compare-audit.mjs assets/ambientcg/Grass001 assets/models/Protag-v1.glb
+git archive --format=zip --output=retired-project-sources.zip 2823563576ffa6f733d901099485d108c67f1d89 docs/history docs/plans/3d-cleanup-baseline.md docs/reports/assets docs/reports/cleanup/2026-10-17 docs/reports/workflow/2026-10-17 art/world/tilesets art/characters/protagonist-sprites-v1.png art/characters/protagonist-sprites-v2.png art/prompts.md art/relocation-2026-10-17.json tools/art tools/scenes/compare-audit.mjs assets/ambientcg/Grass001 assets/models/Protag-v1.glb
 ```
 
 The rejected-tool trials were uncommitted. A **complete local recovery archive of all 151 removed files**, including those trials and their build products, was ZIP/CRC-checked and every member compared with its pre-removal SHA-256. Its directory is:
@@ -37,7 +37,7 @@ C:\Users\googl\.codex\visualizations\2026\10\27\01a17b8e-cfe4-79d0-99a7-bfcf728f
 
 `retired-files.zip` contains the full retirement set; `manifest.json` records every original path, size and hash plus the protected-source baseline. This is a persistent local recovery copy outside the repository; Git recovery covers the tracked files. External installed applications and external design projects were not changed.
 
-Retired static scene/MPFB sources from the earlier cutover remain at commit `6cd9f6f`; see [scene recovery](../../assets/README.md#recovering-retired-scene-sources) and [MPFB provenance recovery](../../art/README.md#recovering-retired-mpfb-sources).
+Retired static scene/MPFB sources from the earlier cutover remain at commit `10be8a1`; see [scene recovery](../../assets/README.md#recovering-retired-scene-sources) and [MPFB provenance recovery](../../art/README.md#recovering-retired-mpfb-sources).
 
 ## Phase 4 Make Babylon the default and remove the 2D runtime
 

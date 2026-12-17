@@ -16,7 +16,7 @@ Scene coordinates are centimetres. Reclamation Basin spans 51,200 units on each 
 The neutral character anchor has unit scale; the model adapter owns the one-time
 glTF scale conversion. Original model sources remain under `art/characters/`.
 The retired serialized rig and complete prior scenes are recoverable from Git commit
-`6cd9f6f` using the [recovery instructions](../../assets/README.md#recovering-retired-scene-sources).
+`10be8a1` using the [recovery instructions](../../assets/README.md#recovering-retired-scene-sources).
 The obsolete public GLB duplicate is removed. Keep licences and source/export records with each derivative.
 
 Start development from the project root:
