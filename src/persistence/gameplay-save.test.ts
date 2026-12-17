@@ -705,6 +705,23 @@ test('first autosave needs no manual checkpoint and histories independently reta
   );
 });
 
+test('visibility checkpoints share the autosave queue and leave manual revisions intact', async () => {
+  const h = harness();
+  await h.coordinator.save();
+  const manual = (await h.repository.load())!;
+  h.tick();
+  h.coordinator.advanceActive(1);
+  await Promise.all([h.coordinator.autosaveOnHide(), h.coordinator.autosaveOnHide()]);
+  const auto = (await h.repository.load())!;
+  assert.equal(auto.kind, 'auto');
+  assert.equal(auto.world.resources.tick, h.current().capture().resources.tick);
+  assert.equal(auto.previousToken, manual.token);
+  assert.equal(h.coordinator.dirty, false);
+  await h.coordinator.autosaveOnHide();
+  assert.equal((await h.repository.list()).length, 2);
+  assert.deepEqual(await h.repository.load(manual.token), manual);
+});
+
 test('recovery inspects without writing then appends from the latest head with the selected source recorded', async () => {
   const h = harness();
   await h.coordinator.save();
@@ -868,6 +885,7 @@ test('candidate staging and world replacement cannot schedule a stale-session au
   const replace = h.host.replace.bind(h.host);
   vi.spyOn(h.host, 'replace').mockImplementationOnce(async (save) => {
     h.coordinator.advanceActive(10000);
+    await h.coordinator.autosaveOnHide();
     await replace(save);
   });
   await h.coordinator.load();
@@ -882,6 +900,7 @@ test('deleting an active run does not recreate it automatically until a delibera
   await h.coordinator.delete();
   h.tick();
   h.coordinator.advanceActive(120);
+  await h.coordinator.autosaveOnHide();
   await h.coordinator.refresh();
   assert.equal((await h.repository.list()).length, 0);
   await h.coordinator.save();

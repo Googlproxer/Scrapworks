@@ -246,27 +246,39 @@ export class SaveCoordinator {
   /** Called with completed simulation time only; paused/hidden sessions publish no new steps. */
   public advanceActive(seconds: number): void {
     const binding = this.host.binding();
-    if (
-      !binding ||
-      this.closed ||
-      this.replacements > 0 ||
-      !Number.isFinite(seconds) ||
-      seconds < 0
-    )
-      return;
+    if (!binding || !this.canAutosave(binding) || !Number.isFinite(seconds) || seconds < 0) return;
     const key = `${binding.runId}/${binding.generation}`;
     if (this.timerSession !== key) {
       this.timerSession = key;
       this.activeSeconds = 0;
     }
-    if (this.conflicts.has(binding.runId) || this.disabledAutosaves.has(binding.runId)) return;
     this.activeSeconds += seconds;
     if (this.activeSeconds < AUTOSAVE_SECONDS) return;
     this.activeSeconds = 0;
-    if (!this.dirty) return;
-    void this.queue(async () => {
+    void this.queueAutosave(binding);
+  }
+
+  /** Request a checkpoint when the document is hidden, even before the active timer is due. */
+  public autosaveOnHide(): Promise<void> {
+    const binding = this.host.binding();
+    if (!binding || !this.canAutosave(binding)) return Promise.resolve();
+    return this.queueAutosave(binding);
+  }
+
+  private canAutosave(binding: SaveBinding): boolean {
+    return (
+      !this.closed &&
+      this.replacements === 0 &&
+      !this.conflicts.has(binding.runId) &&
+      !this.disabledAutosaves.has(binding.runId)
+    );
+  }
+
+  private queueAutosave(binding: SaveBinding): Promise<void> {
+    if (!this.dirty) return Promise.resolve();
+    return this.queue(async () => {
       this.valid(binding);
-      if (this.dirty) await this.write(binding, 'auto');
+      if (this.canAutosave(binding) && this.dirty) await this.write(binding, 'auto');
     }, true);
   }
 

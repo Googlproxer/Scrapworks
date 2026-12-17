@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   computed,
+  DOCUMENT,
   effect,
   DestroyRef,
   inject,
@@ -11,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
-import { firstValueFrom, Subscription, timer, finalize } from 'rxjs';
+import { firstValueFrom, fromEvent, Subscription, timer, finalize } from 'rxjs';
 import type { SaveRepository } from '@contracts/save';
 import { SaveCoordinator } from '../../../persistence/save-coordinator';
 import { GameRuntimeService } from '../game/game-runtime.service';
@@ -125,6 +126,28 @@ export class GameplaySaveService {
         this.coordinator.advanceActive(seconds);
       });
     });
+    const ownerDocument = inject(DOCUMENT);
+    this.lifetime.add(
+      fromEvent(ownerDocument, 'visibilitychange').subscribe(() => {
+        if (!ownerDocument.hidden) return;
+        this.coordinator.name = this.runName().name;
+        void this.coordinator.autosaveOnHide();
+      }),
+    );
+    const ownerWindow = ownerDocument.defaultView;
+    if (ownerWindow)
+      effect((onCleanup) => {
+        if (!this.hasSession()) return;
+        const warning = fromEvent<BeforeUnloadEvent>(ownerWindow, 'beforeunload').subscribe(
+          (event) => {
+            // Commands can be pending before the next published view reaches Angular.
+            if (!this.coordinator.dirty) return;
+            event.preventDefault();
+            event.returnValue = true;
+          },
+        );
+        onCleanup(() => warning.unsubscribe());
+      });
     void this.coordinator.refresh();
     inject(DestroyRef).onDestroy(() => {
       this.fileReadSerial++;

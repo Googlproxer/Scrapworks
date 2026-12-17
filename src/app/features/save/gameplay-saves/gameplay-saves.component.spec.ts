@@ -16,12 +16,15 @@ describe('Gameplay run history and backup controls', () => {
   async function setup() {
     const simulation = new Simulation(worldFixture());
     const view = signal(simulation.view),
-      runId = signal('active-run');
+      runId = signal<string | null>('active-run');
     const repository = new MemorySaveRepository();
     const runtime = {
       world: view,
       runId,
-      saveBinding: () => ({ runId: runId(), generation: 1, version: view().tick, pending: false }),
+      saveBinding: () => {
+        const run = runId();
+        return run ? { runId: run, generation: 1, version: view().tick, pending: false } : null;
+      },
       holdForSave: () => () => undefined,
       holdForSaveConfirmation: () => () => undefined,
       captureForSave: async () => simulation.capture(),
@@ -41,12 +44,57 @@ describe('Gameplay run history and backup controls', () => {
     await fixture.whenStable();
     await saves.refresh();
     await fixture.whenStable();
-    return { fixture, saves, repository, runtime, view, simulation };
+    return { fixture, saves, repository, runtime, view, simulation, runId };
   }
 
   afterEach(() => {
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
+  });
+
+  it('warns before unload until a visibility checkpoint commits, then stops warning', async () => {
+    const h = await setup();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+
+    const canUnload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    try {
+      expect(canUnload()).toBe(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await h.saves.refresh();
+      expect(await h.repository.load()).toBeUndefined();
+
+      let finish!: () => void;
+      let entered!: () => void;
+      const blocked = new Promise<void>((resolve) => (finish = resolve));
+      const saving = new Promise<void>((resolve) => (entered = resolve));
+      const write = h.repository.save.bind(h.repository);
+      vi.spyOn(h.repository, 'save').mockImplementationOnce(async (...args) => {
+        entered();
+        await blocked;
+        await write(...args);
+      });
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await saving;
+      try {
+        expect(canUnload()).toBe(false);
+      } finally {
+        finish();
+        await h.saves.refresh();
+      }
+      expect((await h.repository.load())?.kind).toBe('auto');
+      expect(canUnload()).toBe(true);
+
+      h.view.set({ ...h.view(), tick: h.view().tick + 1 });
+      expect(canUnload()).toBe(false);
+      h.runId.set(null);
+      await h.fixture.whenStable();
+      expect(canUnload()).toBe(true);
+    } finally {
+      h.fixture.destroy();
+      h.simulation.dispose();
+    }
   });
 
   it('names runs, inspects independent history and imports without activating, with accessible stable controls', async () => {
