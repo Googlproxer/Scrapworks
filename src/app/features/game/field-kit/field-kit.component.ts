@@ -35,6 +35,7 @@ import { minifabStatus } from '../../ui/opening-labels';
 import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
 import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolbar.component';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
+import { StatusStripComponent } from '../status-strip/status-strip.component';
 
 export const FIELD_KIT_TABS = ['inventory', 'research', 'factory', 'guide'] as const;
 
@@ -52,6 +53,7 @@ export type FieldKitTab = (typeof FIELD_KIT_TABS)[number];
     PlaceableToolbarComponent,
     NgTemplateOutlet,
     HelpHint,
+    StatusStripComponent,
   ],
   providers: [InventoryAssignments],
   selector: 'app-field-kit',
@@ -74,7 +76,6 @@ export class FieldKitComponent {
   public readonly opening = computed(() => this.runtime.world()?.opening);
   public readonly miniFabAvailable = computed(() => !!this.opening()?.state.minifab.owned);
 
-  public readonly usedSlots = computed(() => this.opening()?.bag.slots.filter(Boolean).length ?? 0);
   private readonly controls = computed(() => {
     const bindings = (this.runtime.settings?.profile() ?? defaultProfile).contexts.gameplay;
 
@@ -90,6 +91,7 @@ export class FieldKitComponent {
       rotate: label('rotatePlacement'),
       confirm: label('confirm'),
       interact: label('interact'),
+      help: label('controlsHelp'),
     };
   });
   public readonly guide = computed(() => guideStep(this.runtime.world(), this.controls()));
@@ -126,8 +128,7 @@ export class FieldKitComponent {
   public readonly miniActivity = computed(() => {
     const world = this.runtime.world();
     const mini = world?.opening?.state.minifab;
-    if (!mini?.owned || (!mini.request && !mini.job && !mini.output.length && !mini.input.length))
-      return null;
+    if (!mini?.owned) return null;
     const recipes = catalogueFor(world).recipes;
     const job = recipes.find((recipe) => recipe.id === mini.job?.recipe);
     const target = recipes.find((recipe) => recipe.id === mini.request?.recipe) ?? job;
@@ -344,9 +345,5 @@ export class FieldKitComponent {
           ? tabs[tabs.length - 1]
           : tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
     this.selectTab(tab);
-  }
-
-  public percent(fraction: number): string {
-    return `${Math.round(fraction * 100)}%`;
   }
 }

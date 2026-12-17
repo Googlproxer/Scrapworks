@@ -98,6 +98,16 @@ export class GameplaySaveService {
   public constructor() {
     const subscription = this.coordinator.changes$.subscribe((status) => {
       this.statusValue.set(status);
+      // The in-game HUD no longer shows save status text, so failures surface as notices.
+      if (status.phase === 'error')
+        this.ui?.openNotification({
+          key: 'save-error',
+          title: 'Save problem',
+          message: status.message,
+          tone: 'error',
+        });
+      else if (status.message === 'Game saved.')
+        this.ui?.openNotification({ key: 'save-result', message: 'Game saved.', tone: 'success' });
       if (status.removedResearch.length)
         this.ui?.openNotification({
           key: 'research-queue-adjusted',

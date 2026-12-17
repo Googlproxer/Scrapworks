@@ -24,6 +24,7 @@ export interface GuideControls {
   readonly rotate: string;
   readonly confirm: string;
   readonly interact: string;
+  readonly help?: string;
 }
 
 export function guideStep(world: WorldView | null, controls?: GuideControls): GuideObjective {
@@ -303,6 +304,7 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
         return {
           title: 'Gather scrap for your first prybar',
           ...salvage(),
+          instruction: `${salvage().instruction} Hold ${controls?.help ?? 'H'} for controls.`,
           reason: `${salvageHelp} The prybar makes salvage faster.`,
           progress: {
             value: Math.max(0, toolTech.costs[0].quantity + tool.inputs[0].quantity - remaining),

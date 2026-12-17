@@ -1,31 +1,59 @@
 .game-help {
+  pointer-events: none;
+}
+.corner-actions {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 12px;
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  // The toolbar sits between the two buttons.
+  pointer-events: none;
+}
+.corner-actions button {
+  pointer-events: auto;
+  min-block-size: 44px;
+}
+kbd {
+  margin-inline-start: 6px;
+  padding: 0 4px;
+  border: 1px solid currentcolor;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 0.8em;
+}
+.free-cam-help,
+.selection-status,
+.physics-help {
   position: absolute;
   inset-inline-start: 12px;
-  inset-block-end: 128px;
-  inline-size: min(80ch, calc(100% - 24px));
-  pointer-events: none;
-  font-size: 0.85rem;
-}
-.game-help p {
-  margin: 4px 0;
+  inline-size: min(60ch, calc(100% - 24px));
+  margin: 0;
   padding: 6px 10px;
   border: 6px solid transparent;
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
   color: var(--sw-cream);
+  font-size: 0.85rem;
 }
-.game-help .selection-status {
+.free-cam-help {
+  inset-block-end: 220px;
+}
+.selection-status {
+  inset-block-end: 70px;
+  inline-size: auto;
   min-block-size: calc(1.2em + 24px);
-  line-height: 1.2;
 }
-.game-help .placement-status {
-  min-block-size: calc(2.4em + 24px);
-  line-height: 1.2;
+.physics-help {
+  inset-block-end: 130px;
 }
-.game-help .empty-status {
-  border-image: none;
+.selection-status.empty-status {
+  visibility: hidden;
 }
-@media (max-width: 600px), (max-height: 480px) {
-  .game-help p:first-child:not(.free-cam-help) {
-    display: none;
+@media (max-width: 900px) {
+  // Keep both corner buttons clear of the centred toolbar on narrow screens.
+  .corner-actions {
+    inset-block-end: calc(max(12px, env(safe-area-inset-bottom)) + 150px);
   }
 }

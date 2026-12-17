@@ -55,7 +55,7 @@ function building(kind: MachineKind, column: number): BuildingView {
   };
 }
 
-function factory(pipeConnected: boolean): FactorySummary {
+function factory(pipeConnected: boolean, recyclerBlocked: boolean): FactorySummary {
   const environment: EnvironmentSummary = {
     localEcology: { habitat: 'shoreline', health: 52, status: 'recovering', pointsPerMinute: 2 },
     columns: 3,
@@ -114,6 +114,7 @@ function factory(pipeConnected: boolean): FactorySummary {
     requested: 240,
     used: 240,
     curtailed: 205,
+    alerts: recyclerBlocked ? [{ id: 'recycler', buildingId: 'recycler', status: 'blocked' }] : [],
     connections: [
       {
         id: 'power-link',
@@ -202,7 +203,12 @@ function world(fixture: PreviewFixtureId): WorldView {
       },
     ],
     buildings: stocked ? [building('solar-panel', 3), building('recycler', 4)] : [],
-    factory: stocked ? factory(fixture === 'pipe-junction') : undefined,
+    factory: stocked
+      ? factory(
+          fixture === 'pipe-junction',
+          fixture === 'workshop' || fixture === 'recycler-blocked',
+        )
+      : undefined,
   };
 }
 

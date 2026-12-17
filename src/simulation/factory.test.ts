@@ -414,6 +414,10 @@ test('opening line evidence follows delivered extractor scrap through recycler w
       tick(30);
       assert.equal(extractor.machine!.status, 'no-power');
       assert(!factory.summary(true).opening!.extractedScrap);
+      assert.deepEqual(
+        factory.summary().alerts?.find((alert) => alert.id === extractor.id),
+        { id: extractor.id, buildingId: 'extractor', status: 'no-power' },
+      );
       resources.tick = 4800;
     }
     if (scenario === 'broken') {

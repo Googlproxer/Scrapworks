@@ -2,30 +2,36 @@
   <app-placeable-toolbar />
 }
 <div class="game-help" [hidden]="runtime.fieldKitOpen() || !!runtime.machineInspectionId()">
+  @if (controlsVisible()) {
+    <app-controls-overlay id="controls-overlay" />
+  }
+  <div class="corner-actions">
+    <button
+      type="button"
+      data-controls-help
+      aria-controls="controls-overlay"
+      [attr.aria-expanded]="controlsVisible()"
+      (click)="controlsPinned.set(!controlsPinned())"
+    >
+      Controls <kbd>{{ helpKey() }}</kbd>
+    </button>
+    <button type="button" data-open-field-kit (click)="runtime.toggleFieldKit()">
+      Open field kit <kbd>{{ kitKey() }}</kbd>
+    </button>
+  </div>
   @if (runtime.freeCamActive()) {
     <p class="free-cam-help" role="status">
       Mouse to aim · WASD to fly · E to rise · Q to descend · Scroll to change speed · Escape to
       release the mouse · F8 or Free Cam to reattach
     </p>
-  } @else {
-    <p>
-      WASD / left stick to move · Shift / stick press to sprint · Right drag / right stick to orbit
-      · F to hold salvage · G to toggle salvage · E / click to inspect nearby machines or pick up
-      ground items · Tab for field kit · 1–8 selects a placeable · B builds · R rotates · Escape for
-      menu
-    </p>
   }
-  @let selection = runtime.selectionLabel();
-  @let feedback = runtime.placementLabel();
-  <p class="selection-status" [class.empty-status]="!selection" aria-live="polite">
-    {{ selection }}
-  </p>
-  <p class="placement-status" [class.empty-status]="!feedback" aria-live="polite">
-    {{ feedback }}
-  </p>
   @if (developer) {
+    @let selection = runtime.selectionLabel();
+    <p class="selection-status" [class.empty-status]="!selection" aria-live="polite">
+      {{ selection }}
+    </p>
     @if (runtime.world()?.bodies?.length) {
-      <p>
+      <p class="physics-help">
         Physics test: push the brown crates and barrel. Watch the falling stack and blue moving
         block. Enable collision debug drawings to see their bounds.
       </p>

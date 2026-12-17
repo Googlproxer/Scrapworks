@@ -52,14 +52,25 @@ describe('Development UI previews', () => {
     const guide = root.querySelector<HTMLButtonElement>('.guide-toggle')!;
     guide.click();
     await harness.fixture.whenStable();
-    expect(guide.textContent).toContain('Show objective guide');
+    expect(guide.getAttribute('aria-expanded')).toBe('false');
     root.querySelector<HTMLAnchorElement>('a[href$="fixture=workshop"]')!.click();
     await harness.fixture.whenStable();
     expect(router.url).toBe('/dev/ui/hud?fixture=workshop');
-    expect(root.querySelector('.guide-toggle')?.textContent).toContain('Hide objective guide');
-    expect(root.querySelector('.placement-status')?.textContent).toContain(
+    expect(root.querySelector('.guide-toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('[data-placement-rejection]')?.textContent).toContain(
       'This space is occupied.',
     );
+    expect(root.querySelector('[data-alerts]')?.textContent).toContain('1');
+    expect(root.querySelector('[data-clock]')?.textContent).toContain('Day 1');
+    expect(root.querySelector('app-controls-overlay')).toBeNull();
+    const help = root.querySelector<HTMLButtonElement>('[data-controls-help]')!;
+    help.click();
+    await harness.fixture.whenStable();
+    expect(help.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('app-controls-overlay')?.textContent).toContain('Toggle salvage');
+    expect((await axe.run(root)).violations).toEqual([]);
+    help.click();
+    await harness.fixture.whenStable();
 
     await harness.navigateByUrl('/dev/ui/field-kit?fixture=missing&tab=missing');
     expect(

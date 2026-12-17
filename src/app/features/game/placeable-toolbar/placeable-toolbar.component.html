@@ -105,6 +105,9 @@
         } @else {
           Assign placeables from Inventory &amp; Crafting.
         }
+        @if (placementRejection(); as rejection) {
+          <span class="rejection" data-placement-rejection>✕ {{ rejection }}</span>
+        }
       </p>
     </div>
   }

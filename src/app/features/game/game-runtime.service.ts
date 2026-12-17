@@ -203,6 +203,8 @@ export class GameRuntimeService {
   public readonly debugDrawStatus = this.debugDrawStatusValue.asReadonly();
   private readonly freeCamActiveValue = signal(false);
   public readonly freeCamActive = this.freeCamActiveValue.asReadonly();
+  /** True while the player holds the controls-help binding during gameplay. */
+  public readonly controlsHelpHeld = signal(false);
   private readonly inspectionValue = signal<Inspection | null>(null);
   public readonly inspection = this.inspectionValue.asReadonly();
   private readonly machineInspectionValue = signal<string | null>(null);
@@ -319,6 +321,13 @@ export class GameRuntimeService {
           dispatch: (frame) => {
             if (this.saveHolds && (!this.saveConfirmationInputs || frame.context !== 'ui')) return;
             if (generation !== this.generation || this.inspectorActive()) return;
+            const help = frame.states['controlsHelp'];
+            this.controlsHelpHeld.set(
+              frame.context === 'gameplay' &&
+                this.gameplayAllowed() &&
+                help?.kind === 'button' &&
+                help.held,
+            );
             if (frame.context === 'gameplay' && !this.gameplayAllowed()) return;
             const revision = this.inputCoordinator.revision;
             if (frame.context === 'gameplay') {

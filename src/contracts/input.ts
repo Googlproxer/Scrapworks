@@ -268,6 +268,7 @@ export const actions = {
     sprint: 'button',
     interact: 'button',
     inventory: 'button',
+    controlsHelp: 'button',
     menu: 'button',
   },
   ui: {
@@ -343,6 +344,7 @@ export const defaultProfile = {
       sprint: [key('ShiftLeft'), pad('leftStick')],
       interact: [key('KeyE'), mouse('primary'), pad('west')],
       inventory: [key('Tab'), pad('north')],
+      controlsHelp: [key('KeyH'), pad('dpadUp')],
       menu: [key('Escape'), pad('start')],
     },
 
@@ -487,6 +489,7 @@ export function validateBindingProfile(value: unknown): BindingProfile {
         'slot8',
         'previousSlot',
         'nextSlot',
+        'controlsHelp',
       ],
     ],
     ['ui', ['wind']],

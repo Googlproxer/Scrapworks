@@ -369,7 +369,7 @@ describe('GamePageComponent integration', () => {
     expect(document.activeElement).toBe(canvas);
     expect(getComputedStyle(indicator).display).toBe('block');
 
-    page.querySelector<HTMLButtonElement>('[data-controls]')!.focus();
+    page.querySelector<HTMLButtonElement>('.top-right button')!.focus();
     expect(getComputedStyle(indicator).display).toBe('none');
   });
 });

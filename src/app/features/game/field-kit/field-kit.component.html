@@ -1,74 +1,75 @@
 @if (opening(); as opening) {
+  @if (!runtime.fieldKitOpen()) {
+    <app-status-strip (openAlerts)="navigate({ kind: 'factory' })" />
+  }
   <aside
     class="opening-guide"
     [class.kit-open]="runtime.fieldKitOpen()"
-    aria-label="Opening guidance"
+    [class.collapsed]="guideCollapsed()"
+    aria-label="Objective and background work"
   >
     <div class="guide-content">
-      <button
-        type="button"
-        (click)="runtime.toggleFieldKit()"
-        [attr.aria-expanded]="runtime.fieldKitOpen()"
-        aria-controls="field-kit"
-      >
-        Open field kit · {{ usedSlots() }}/{{ opening.bag.slots.length }} slots
-      </button>
       <button
         type="button"
         class="guide-toggle"
         aria-controls="objective-copy"
         [attr.aria-expanded]="!guideCollapsed()"
+        [attr.aria-label]="guideCollapsed() ? 'Show objective details' : 'Hide objective details'"
+        [title]="guideCollapsed() ? 'Show objective details' : 'Hide objective details'"
         (click)="toggleGuide()"
       >
-        {{ guideCollapsed() ? 'Show objective guide' : 'Hide objective guide' }}
+        <span aria-hidden="true">{{ guideCollapsed() ? '▸' : '▾' }}</span>
       </button>
-      <div id="objective-copy" [hidden]="guideCollapsed()">
+      <div id="objective-copy" class="objective" [class.collapsed]="guideCollapsed()">
         <ng-container [ngTemplateOutlet]="objectiveCard" />
       </div>
-      @if (researchActivity(); as activity) {
-        <details class="work-status">
-          <summary>Research · {{ activity.name }} · {{ percent(activity.progress) }}</summary>
-          <p role="status">{{ activity.status }}</p>
-          <progress
-            [value]="activity.progress"
-            max="1"
-            aria-label="Current research work"
-          ></progress>
-          <button type="button" (click)="navigate({ kind: 'research', id: activity.id })">
-            View research task
-          </button>
-        </details>
-      }
-      @if (miniActivity(); as activity) {
-        <details class="work-status">
-          <summary>MiniFab · {{ activity.id ? activity.name : activity.status }}</summary>
-          <p role="status">{{ activity.status }}</p>
-          @if (activity.remaining; as remaining) {
-            <p>{{ remaining }} units remaining</p>
-          }
-          <progress
-            [value]="activity.progress ?? 0"
-            max="1"
-            aria-label="Current MiniFab operation"
-          ></progress>
-          @if (activity.id; as id) {
-            <button
-              type="button"
-              (click)="navigate({ kind: 'craft', id, quantity: activity.remaining ?? 1 })"
-            >
-              View MiniFab request
-            </button>
-          }
-        </details>
-      }
-      <div class="salvage-progress">
-        @let progress = salvageProgress();
-        @if (progress !== null) {
-          <span>Salvaging</span>
-          <progress [value]="progress" max="1" aria-label="Salvage cycle progress"></progress>
-        }
-      </div>
     </div>
+    <ul class="activity" aria-label="Background work">
+      @let research = researchActivity();
+      <li>
+        <button
+          type="button"
+          data-activity="research"
+          (click)="navigate({ kind: 'research', id: research?.id ?? '' })"
+        >
+          <span class="activity-name">Research</span>
+          <span class="activity-detail">{{ research?.name ?? 'Nothing queued' }}</span>
+          <progress
+            [value]="research?.progress ?? 0"
+            max="1"
+            aria-label="Research progress"
+          ></progress>
+        </button>
+      </li>
+      @if (miniActivity(); as mini) {
+        <li>
+          <button
+            type="button"
+            data-activity="minifab"
+            (click)="navigate({ kind: 'craft', id: mini.id ?? '', quantity: mini.remaining ?? 1 })"
+          >
+            <span class="activity-name">MiniFab</span>
+            <span class="activity-detail" [title]="mini.status">
+              {{ mini.id ? mini.name : mini.status }}
+              @if (mini.remaining; as remaining) {
+                · {{ remaining }} left
+              }
+            </span>
+            <progress
+              [value]="mini.progress ?? 0"
+              max="1"
+              aria-label="MiniFab operation progress"
+            ></progress>
+          </button>
+        </li>
+      }
+      @let salvage = salvageProgress();
+      <li class="salvage" data-activity="salvage">
+        <span class="activity-name">Salvage</span>
+        <span class="activity-detail">{{ salvage === null ? 'Idle' : 'Salvaging' }}</span>
+        <progress [value]="salvage ?? 0" max="1" aria-label="Salvage cycle progress"></progress>
+      </li>
+    </ul>
   </aside>
   @if (runtime.fieldKitOpen()) {
     <section id="field-kit" class="field-kit sw-shell" aria-labelledby="field-kit-title">
@@ -283,40 +284,40 @@
 <ng-template #objectiveCard>
   @let objective = guide();
   <div class="objective-copy">
-    <div>
-      <h2 data-objective-title aria-live="polite" aria-atomic="true">{{ objective.title }}</h2>
-      <p class="guide-copy">{{ objective.instruction }}</p>
-      @if (objective.completed) {
-        <p class="guide-success">✓ {{ objective.completed }}</p>
-      }
-      @if (objective.progress; as progress) {
-        <progress
-          [value]="progress.value"
-          [max]="progress.total"
-          [attr.aria-label]="progress.label"
-        ></progress>
-        <span class="guide-progress">{{
-          progress.label === 'Research work'
-            ? percent(progress.value / progress.total)
-            : progress.value + '/' + progress.total
-        }}</span>
-      }
-    </div>
-    <div class="guide-actions">
-      @if (objective.action; as action) {
-        <button class="sw-primary" type="button" (click)="navigate(action)">
-          {{ actionLabel(action) }}
-        </button>
-      }
-      @if (objective.reason || objective.goal) {
-        <app-help-hint
-          label="Objective help"
-          [text]="
-            (objective.reason ?? '') +
-            (objective.goal ? ' More in the Field Manual and its material plan.' : '')
-          "
-        />
-      }
+    <h2 data-objective-title aria-live="polite" aria-atomic="true">{{ objective.title }}</h2>
+    <div class="objective-body">
+      <p class="guide-copy" [title]="objective.instruction">{{ objective.instruction }}</p>
+      <!-- One reserved row: progress when the objective has it, otherwise the last completion. -->
+      <div class="guide-status">
+        @if (objective.progress; as progress) {
+          <progress
+            [value]="progress.value"
+            [max]="progress.total"
+            [attr.aria-label]="progress.label"
+          ></progress>
+          @if (progress.label !== 'Research work') {
+            <span class="guide-progress">{{ progress.value }}/{{ progress.total }}</span>
+          }
+        } @else if (objective.completed) {
+          <p class="guide-success">✓ {{ objective.completed }}</p>
+        }
+      </div>
+      <div class="guide-actions">
+        @if (objective.action; as action) {
+          <button class="sw-primary" type="button" (click)="navigate(action)">
+            {{ actionLabel(action) }}
+          </button>
+        }
+        @if (objective.reason || objective.goal) {
+          <app-help-hint
+            label="Objective help"
+            [text]="
+              (objective.reason ?? '') +
+              (objective.goal ? ' More in the Field Manual and its material plan.' : '')
+            "
+          />
+        }
+      </div>
     </div>
   </div>
 </ng-template>

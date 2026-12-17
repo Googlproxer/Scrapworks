@@ -12,6 +12,7 @@ import type {
   FactorySummary,
   MachineData,
   MachineKind,
+  MachineAlert,
   OpeningMachineSummary,
 } from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
@@ -680,8 +681,24 @@ export class FactorySystem {
       requested: this.requested,
       used,
       curtailed: Math.max(0, this.environment.renewableAvailable - this.environment.renewableUsed),
+      alerts: this.alerts(),
       connections: this.state.connections.map((c) => ({ ...c })),
     };
+  }
+
+  private alerts(): MachineAlert[] {
+    const alerts: MachineAlert[] = [];
+    for (const entity of this.list()) {
+      const status = entity.machine!.status;
+      if (
+        status === 'missing-input' ||
+        status === 'no-power' ||
+        status === 'blocked' ||
+        status === 'depleted'
+      )
+        alerts.push({ id: entity.id, buildingId: entity.building!.buildingId, status });
+    }
+    return alerts;
   }
 
   private openingMachine(entity: SimulationEntity | undefined): OpeningMachineSummary | null {

@@ -1,0 +1,28 @@
+<section class="status-strip" aria-label="Factory status">
+  <button
+    type="button"
+    class="alerts"
+    data-alerts
+    [class.raised]="alertCount() > 0"
+    [title]="alertLabel()"
+    (click)="openAlerts.emit()"
+  >
+    <span class="icon" aria-hidden="true">{{ alertCount() ? '⚠' : '✓' }}</span>
+    <span class="count">{{ alertCount() }}</span>
+    <span class="label">{{ alertCount() === 1 ? 'alert' : 'alerts' }}</span>
+    <span class="sw-visually-hidden">, open factory overview</span>
+  </button>
+  <p class="weather" data-weather>
+    @let forecast = weather();
+    <span class="icon" aria-hidden="true">{{ forecast?.icon ?? '–' }}</span>
+    <span class="name">{{ forecast?.name ?? 'No forecast' }}</span>
+    <span class="detail">{{ forecast?.detail ? '· ' + forecast?.detail : '' }}</span>
+  </p>
+  <p class="clock" data-clock>
+    <span class="icon" aria-hidden="true">{{ clock().daytime ? '☀' : '☾' }}</span>
+    <span class="sw-visually-hidden">Day {{ clock().day }}, </span>
+    <time>{{ clock().text }}</time>
+    <span class="day" aria-hidden="true">Day {{ clock().day }}</span>
+  </p>
+  <button type="button" class="menu" data-menu (click)="openMenu()">Menu</button>
+</section>

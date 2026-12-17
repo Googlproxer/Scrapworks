@@ -5,85 +5,143 @@
 .opening-guide {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   position: absolute;
   z-index: 2;
-  inset-inline-start: 16px;
-  inset-block-start: 100px;
-  inline-size: min(320px, calc(100vw - 32px));
-  padding: 2px;
+  inset-inline-start: 12px;
+  inset-block-start: 12px;
+  inline-size: min(340px, calc(100vw - 24px));
   max-block-size: calc(100dvh - 240px);
   overflow: auto;
   overscroll-behavior: contain;
+}
+.guide-content,
+.activity {
   border: 6px solid transparent;
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
 }
-.opening-guide h2 {
-  font-size: 1rem;
-  margin: 0;
+.guide-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px;
+  padding: 4px 4px 4px 8px;
 }
-.opening-guide p {
-  margin: 0 0 8px;
+.guide-content .objective {
+  grid-row: 1;
+  grid-column: 1;
 }
 .guide-toggle {
-  margin-block: 2px 4px;
+  grid-row: 1;
+  grid-column: 2;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  padding: 0;
+}
+.objective-copy h2 {
+  margin: 4px 0 2px;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+.objective.collapsed .objective-copy h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+// Collapsing is a player action; the expanded card keeps every row reserved.
+.objective.collapsed .objective-body {
+  display: none;
 }
 .guide-copy {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-block-size: 2.7em;
+  margin: 0;
   font-size: 0.9rem;
+  line-height: 1.35;
+}
+.guide-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 1.6rem;
+}
+.guide-status progress {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.guide-progress {
+  min-inline-size: 5ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.guide-success {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sw-highlight);
 }
 .guide-actions {
   display: flex;
   flex-wrap: wrap;
-  min-block-size: 2.2rem;
+  align-items: center;
+  min-block-size: 2.5rem;
   gap: 4px;
 }
-.guide-content {
-  padding: 4px;
-}
-.objective-copy {
-  display: flex;
-  align-items: start;
-  gap: 6px 10px;
-  flex-wrap: wrap;
-}
-.objective-copy h2 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-.objective-copy .guide-copy,
-.guide-success {
-  margin: 2px 0;
-}
-.guide-progress {
-  margin-inline-start: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.guide-success {
-  color: var(--sw-highlight);
+.kit-objective .objective-copy h2 {
+  margin-block-start: 0;
 }
 .kit-objective {
   flex-basis: 100%;
   padding-block: 4px;
   border-block-start: 1px solid var(--sw-line);
 }
-.work-status {
-  margin-block: 4px;
+.activity {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
 }
-.work-status summary {
-  cursor: pointer;
+.activity button {
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  color: var(--sw-cream);
 }
-.work-status progress {
-  max-inline-size: 100%;
-}
-.salvage-progress {
-  display: flex;
-  gap: 8px;
+.activity button,
+.activity .salvage {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-rows: auto 16px;
   align-items: center;
-  color: var(--sw-muted);
-  min-block-size: 1.5em;
+  gap: 2px 8px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 4px 8px;
+  text-align: start;
+  font-family: inherit;
 }
-.salvage-progress progress {
-  flex: 1 1 0;
-  min-inline-size: 0;
+.activity .salvage {
+  color: var(--sw-cream);
+}
+.activity-name {
+  font-family: 'Arial Black', 'Segoe UI Black', 'Trebuchet MS', sans-serif;
+  font-size: 0.8rem;
+}
+.activity-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+.activity progress {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  block-size: 16px;
 }
 .opening-guide.kit-open {
   display: none;

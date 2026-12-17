@@ -1,0 +1,11 @@
+<section class="controls-overlay" aria-labelledby="controls-overlay-title">
+  <h2 id="controls-overlay-title">Controls</h2>
+  <dl>
+    @for (row of rows(); track row.label) {
+      <div>
+        <dt>{{ row.label }}</dt>
+        <dd>{{ row.keys }}</dd>
+      </div>
+    }
+  </dl>
+</section>

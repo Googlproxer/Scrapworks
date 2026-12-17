@@ -1,0 +1,72 @@
+:host {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  max-inline-size: calc(100% - 24px);
+  color: var(--sw-cream);
+}
+.status-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 6px;
+  border: 6px solid transparent;
+  border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
+  font-variant-numeric: tabular-nums;
+}
+p {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+}
+.icon {
+  display: inline-block;
+  inline-size: 1.2em;
+  text-align: center;
+}
+.alerts {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-block-size: 40px;
+  // Three-digit counts and the plural fit without moving the strip.
+  min-inline-size: 8.5rem;
+}
+.alerts.raised {
+  background-color: var(--sw-coral);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-coral.svg');
+  color: var(--sw-navy);
+}
+.alerts .count {
+  min-inline-size: 3ch;
+  text-align: end;
+}
+.weather {
+  // Room for the longest forecast, for example "Dunkelflaute until 23:50".
+  min-inline-size: 15rem;
+}
+.weather .detail {
+  color: var(--sw-muted);
+}
+.clock {
+  min-inline-size: 7.5rem;
+}
+.clock .day {
+  color: var(--sw-muted);
+  font-size: 0.85em;
+}
+.menu {
+  min-block-size: 40px;
+}
+@media (max-width: 760px) {
+  .status-strip {
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  .weather {
+    min-inline-size: 0;
+  }
+}
