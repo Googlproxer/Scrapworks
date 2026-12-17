@@ -1,8 +1,8 @@
 # Portfolio assets and final qualification
 
-Created 10 November 2026 after the user split the asset audit out of the [Milestone 10 delivery plan](milestone-10-portfolio-prototype.md). Updated 12 November: **Step A audited; selected world-art work and final qualification pending**. This is a separate work plan within M10's existing scope, not a new numbered milestone. The user's later human pacing playtest remains deferred.
+Created 10 November 2026 after the user split the asset audit out of the [Milestone 10 delivery plan](milestone-10-portfolio-prototype.md). Updated 12 November: **Step A audited; selected world-art work and final qualification pending**. This is a separate work plan, not a new numbered milestone. On 17 December 2026 the user completed the human playtest and marked M10 complete; this plan continues as a post-M10 follow-up and no longer gates the milestone.
 
-The existing Fibery **M10.1** task owns this follow-up and retains Source ID `milestone.10.step.01.open`. Its dependency is **M10.7**, the current-asset local handoff. M10.4 owns the earlier current-asset performance baseline and portable test; it must not wait for this asset work. M10 remains incomplete until this follow-up supplies final asset-dependent qualification and refreshes the delivered artifact/material.
+This follow-up was the Fibery **M10.1** task (Source ID `milestone.10.step.01.open`); Fibery is now discontinued, so this plan is its record. Its dependency is **M10.7**, the current-asset local handoff. M10.4 owns the earlier current-asset performance baseline and portable test; it must not wait for this asset work. Until this follow-up supplies final asset-dependent qualification and refreshes the delivered artifact/material, final asset performance remains unqualified.
 
 ## Entry conditions and baseline
 
@@ -40,7 +40,7 @@ The proposed numeric gates and full workload methodology remain owned by [M10 St
 
 - [ ] Refresh screenshots/capture material, attribution, exact source/asset/build identity, browser/measurement results, limits and static-serving instructions against the final artifact. Replace provisional captures and clearly separate baseline from final results.
 - [ ] Rebuild/package the final local production artifact and retain the portable test/instructions for later hardware. Hosting choice/upload/public release remain separate.
-- [ ] Close the existing M10.1 task and M10 milestone only against delivered final asset/qualification/handoff evidence, preserving the five completed groundwork packages and M1–M9 credit. Stop at the portfolio prototype.
+- [ ] Close the existing M10.1 task only against delivered final asset/qualification/handoff evidence, preserving the five completed groundwork packages and M1–M9 credit. Stop at the portfolio prototype.
 
 ## Validation boundary
 

@@ -11,9 +11,9 @@ Updated 9 November 2026. Scrapworks is a browser-first 3D factory-restoration ga
 - [Opening catalogue](design/opening-catalogue.md): agreed crafting/research order and UI-bound safe handcrafting, with provisional costs/timings and a checked bootstrap budget.
 - [First working factory catalogue](design/factory-catalogue.md): equipment, wired proportional power, bounded recycler outcomes, local buffers and bootstrap/recovery accounting.
 - [Restoration catalogue](design/restoration-catalogue.md): paid water/greenhouse/storage/coal equipment, numerical dispatch, weather, conservation and health rules.
-- [Fibery catalogue and trees](design/balance/README.md): connected databases, entity-linked crafting/research whiteboards and import receipt.
+- [Balance authoring history](design/balance/README.md): historical Fibery catalogue, whiteboards and import receipts (Fibery is discontinued).
 - [Implementation roadmap](plans/README.md): ten milestones with verified groundwork and outstanding gameplay tasks.
-- [Fibery project tracking](plans/fibery-tracking.md): working task board, milestone hierarchy and current design decisions.
+- [Fibery project tracking (historical)](plans/fibery-tracking.md): the discontinued task board's configuration and import receipt.
 - [Art Document](art/README.md): approved finish, identity, readability and 3D production guidance.
 - [Source art](../art/README.md): editable Blender sources, references, exact prompts and provenance.
 

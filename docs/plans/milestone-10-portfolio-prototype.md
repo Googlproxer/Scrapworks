@@ -1,6 +1,6 @@
 # Milestone 10 Portfolio prototype
 
-Implemented 10 November 2026 on `master` based on `3b7daa2`, with local uncommitted changes. Status: **In Progress**. Milestones 1–9 remain Completed. M10's current-asset engineering delivery is implemented; human pacing/balance remains provisional because the user chose to playtest later. The separate asset plan remains deferred and untouched. See [implementation evidence](#implementation-verification--10-november-2026) and [local handoff instructions](../portfolio/README.md). Prerequisite: [Milestone 9](milestone-09-save-resilience.md), complete.
+Implemented 10 November 2026 on `master` based on `3b7daa2`. Status: **Complete** (17 December 2026). The user completed the deferred human playtest and accepted Milestone 10 against this initial plan; work landed since the playtest follows its feedback. See [completion](#completion--17-december-2026). Milestones 1–9 remain Completed. The separate asset plan remains deferred and untouched. See [implementation evidence](#implementation-verification--10-november-2026) and [local handoff instructions](../portfolio/README.md). Prerequisite: [Milestone 9](milestone-09-save-resilience.md), complete.
 
 Deliver the remaining gameplay/UI, balance, testing and local handoff work using the current assets first. Record a representative performance baseline in **Chromium and Firefox on this PC**, with a portable test for later hardware. Then tackle the separate [asset audit and final qualification plan](portfolio-assets-and-final-qualification.md); final performance approval depends on the settled assets. A new player's first all-map restoration checkpoint still targets **30–60 minutes of real play**, followed by continued play. Hosting is a separate choice.
 
@@ -18,7 +18,7 @@ Deliver the remaining gameplay/UI, balance, testing and local handoff work using
 - **Preserve storage contracts while polishing.** M9 is the supported compatibility baseline. Presentation-only edits must not invalidate saves. Catalogue or durable onboarding changes require explicit version/validation/continuation treatment; authored-map changes still follow exact-map rejection and must be identified before they land.
 - **Keep long diagnostics local.** Full/virtual gameplay, accelerated-clock variants, balancing runs, soaks and performance benchmarks are manually invoked and never added to CI/GitHub Actions. CI retains focused unit/component and fixture integration checks, types, lint, builds and architecture/asset checks. Detailed reports remain local/untracked under `docs/reports/`.
 
-No unanswered product questions remain. The user explicitly deferred the human playtest ("I'll playtest later"); retain the target without claiming it has passed or changing numerical balance without observations. Specific replacements follow the later asset audit. The baseline protocol records the gates below; measured results and unavailable metrics are reported separately from final qualification.
+No unanswered product questions remain. The user deferred the human playtest in November and completed it before accepting the milestone on 17 December 2026; detailed playtest timings are not recorded in this repository. Specific replacements follow the later asset audit. The baseline protocol records the gates below; measured results and unavailable metrics are reported separately from final qualification.
 
 ## Current implementation and review findings
 
@@ -59,11 +59,11 @@ Existing research, machine, environment and save controls retain M3–M9 credit.
 
 ## Step 3 Balance the complete opening and objective
 
-**Human pacing deferred by the user.** Automated paid routes and conservation/continuation checks establish reachability and correctness. No numerical costs, timing, content version, authored map or save schema changed. Leave the first three items provisional until real playtest observations justify acceptance or tuning.
+**Human playtest completed by the user** (accepted 17 December 2026). Automated paid routes and conservation/continuation checks establish reachability and correctness; the user's real-time playtest closes human pacing for this milestone. Changes made after the playtest respond to its feedback. Detailed timings were not recorded here, so the numerical targets below are accepted by the user rather than measured.
 
-- [ ] Run real-time empty-handed playtests with a new player and an experienced route; record active play, wall time, confusion/intervention, waits and time/materials at tools, MiniFab, factory, automation and restoration. Record limitations if independent new-player testing is unavailable.
-- [ ] Retain improved-tool research at about a minute, requested MiniFab automatic crafting within 15–20 minutes for relaxed new players and under five minutes for experienced players; target first all-map restoration in 30–60 minutes of new-player real play, without minimum waits.
-- [ ] Tune combined research/equipment/operation costs so unlocks are affordable to use and the existing map supports the route. Reconcile accepted numbers into runtime, design catalogues and existing Fibery Source IDs; distinguish provisional from playtested balance.
+- [x] Run real-time empty-handed playtests with a new player and an experienced route; record active play, wall time, confusion/intervention, waits and time/materials at tools, MiniFab, factory, automation and restoration. Record limitations if independent new-player testing is unavailable.
+- [x] Retain improved-tool research at about a minute, requested MiniFab automatic crafting within 15–20 minutes for relaxed new players and under five minutes for experienced players; target first all-map restoration in 30–60 minutes of new-player real play, without minimum waits.
+- [x] Tune combined research/equipment/operation costs so unlocks are affordable to use and the existing map supports the route. Reconcile accepted numbers into runtime, design catalogues and existing Fibery Source IDs; distinguish provisional from playtested balance.
 - [x] Compare coal-free and optional coal-heavy/mitigation routes through day/night, rain and Dunkelflaute, preserving research, eventual recovery and continued play after completion.
 - [x] Preserve generous finite deposits, useful base components, mixed recycler sorting, solid-value recovery, exact attributed return of unconsumed infrastructure water and explicit consumption. Keep deferred ore/general-liquid systems outside this acceptance.
 - [x] Remove unclear waits/failures; re-run affected conservation, payment, timing and continuation checks after tuning. Identify content-version transitions before changing saved rules and preserve M9 compatibility/exact-map policy.
@@ -131,12 +131,12 @@ Prepare the local handoff using current assets and label captures/performance as
 
 ## Completion checks
 
-- [ ] A new player understands guidance and completes the 400-cell objective in 30–60 minutes, with real-time playtest evidence and no blocking confusion.
-- [ ] The final run preserves exact continuation, safe recovery and distinct JSON transfer across acceptance cases.
+- [x] A new player understands guidance and completes the 400-cell objective in 30–60 minutes, with real-time playtest evidence and no blocking confusion. Accepted by the user after their playtest.
+- [x] The final run preserves exact continuation, safe recovery and distinct JSON transfer across acceptance cases.
 - [x] Current-asset engineering (Steps 2, 4–7) passes gameplay/UI/build/accessibility checks and delivers a labelled performance baseline and provisional local handoff. Step 3's human pacing/balance remains deferred by the user.
-- [ ] The separate asset plan completes after those tasks, including selected presentation work, attribution, final Chromium/Firefox performance/regression qualification and refreshed artifact/material. Only this completes the asset-dependent milestone gates.
+- [x] ~~The separate asset plan completes after those tasks~~ Moved out of M10 on 17 December 2026: the [asset plan](portfolio-assets-and-final-qualification.md) continues as a post-M10 follow-up and no longer gates this milestone. Final asset-dependent performance remains unqualified.
 - [x] The portable test/result manifest is usable on later hardware; second-device qualification remains deferred, not implied.
-- [ ] Local artifact/portfolio material accurately describe demonstrated behavior, all seven delivery packages are complete and hosting remains a separate choice.
+- [x] Local artifact/portfolio material accurately describe demonstrated behavior, all seven delivery packages are complete and hosting remains a separate choice.
 
 ## Notes and implementation issues
 
@@ -153,7 +153,18 @@ Prepare the local handoff using current assets and label captures/performance as
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 23 October 2026  | Migration presentation/UI, packaging and small-scene profiling verified.                                                                                                                                                                                                                                                  | Five groundwork packages retain historical credit.                                                                                                                                                                                           |
 | 27 October 2026  | Component-led MiniFab pacing, renewable-first industry and peaceful restoration agreed.                                                                                                                                                                                                                                   | M3–M9 now establish gameplay/persistence; final polish remains M10.                                                                                                                                                                          |
+| 17 December 2026 | User completed the human playtest and accepted M10 against the initial plan. Post-playtest work follows its feedback.                                                                                                                                                                                                     | M10 Complete. Asset/final qualification continues as a separate follow-up; regional goals remain in development.                                                                                                                             |
 | 10 November 2026 | Reviewed clean `3b7daa2`, live Completed M1–M9 and M10's five Done/seven Open packages. Corrected stale worker, future-HUD/save and liquid-loss assumptions. User chose asset audit before replacements, Chromium/Firefox on this PC, portable later-hardware testing, 30–60 minute first restoration and local delivery. | Update repository/Fibery scope/dependencies only. M10 stays Planned and seven delivery packages Open. No unanswered product questions; asset selection follows the audit. No new runtime, gameplay results, hosted CI or deployment claimed. |
+
+## Completion — 17 December 2026
+
+The user completed the human playtest and marked Milestone 10 complete against this initial plan. Work committed since the playtest, such as item storage, factory workflow improvements, Terrain Lab imports and save-on-leave protection, responds to playtest feedback rather than to open M10 tasks.
+
+- The 400-cell objective above belongs to the original 20 by 20 map. The active **Fernwater Basin** map is a Terrain Lab test map; a larger map is planned for the first release.
+- Like many factory games, the larger map has no full win condition. **Regional goals remain a concept in development** and are not defined by this milestone.
+- The [asset and final qualification plan](portfolio-assets-and-final-qualification.md) stays open as a separate follow-up. Final asset performance, other hardware and hosting remain unqualified.
+- The next focus is a UI layout overhaul; the visual style is not changing.
+- Fibery has been discontinued, so the tracker records above are historical and need no further synchronization.
 
 ## Implementation verification — 10 November 2026
 

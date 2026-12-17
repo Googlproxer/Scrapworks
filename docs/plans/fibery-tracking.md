@@ -1,4 +1,6 @@
-# Scrapworks project tracking in Fibery
+# Scrapworks project tracking in Fibery (historical)
+
+> **Discontinued.** Fibery was discontinued in December 2026. This page and its import receipt are a historical record; links to Fibery may no longer work. The [roadmap](README.md) and milestone plans are the current task record.
 
 Configured 28 October 2026 in the existing **Project Tracking** space. The sample project, seven sample tasks and Example dashboard were removed after a local backup; the useful table, hierarchy and board views were repurposed.
 
