@@ -6,6 +6,8 @@ The [player progression design](docs/design/player-progression.md) records the p
 
 Babylon.js is the sole world renderer and Babylon.js Editor owns scene/world-layout authoring. The single Miniplex worker implements the empty-handed opening, manual local saves, shared research, renewable industry, transport and M8 restoration/water/expanded energy. The [restoration catalogue](docs/design/restoration-catalogue.md) records provisional rates, paid equipment, weather, batteries and optional coal. The current map is 20 by 20 cells with an eight-cell lake and generous scrap/coal. M8 local acceptance is complete; see the [roadmap](docs/plans/README.md) for evidence and limits.
 
+A playable test build of the latest `master` is at <https://googlproxer.github.io/Scrapworks/>. CI publishes it after each green master build; saves stay in that browser.
+
 Start with the [documentation index](docs/README.md), [3D cleanup record](docs/plans/3d-cleanup.md), and [implementation roadmap](docs/plans/README.md). Editable Blender projects, artwork, references and provenance are indexed in [art/](art/README.md); visual guidance remains in the [Art Document](docs/art/README.md).
 
 The [local portfolio handoff](docs/portfolio/README.md) explains the objective guide/field manual, controls, named runs/autosave/recovery/JSON transfer, static preview and portable Chromium/Firefox hardware diagnostic. It separates current-asset baseline evidence from later asset qualification and the user's pending human pacing playtest.
