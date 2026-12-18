@@ -1,17 +1,12 @@
 :host {
   position: absolute;
   z-index: 3;
-  inset-block-end: 172px;
+  inset-block-end: 212px;
   inset-inline-start: 12px;
   inline-size: min(30rem, calc(100% - 24px));
   max-block-size: calc(100dvh - 240px);
   overflow: auto;
   color: var(--sw-cream);
-}
-.controls-overlay {
-  padding: 8px 12px;
-  border: 6px solid transparent;
-  border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
 }
 h2 {
   margin: 0 0 6px;

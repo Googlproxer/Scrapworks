@@ -26,7 +26,7 @@ export function weatherLabel(weather: Readonly<WeatherState>, tick: number): Wea
     return {
       kind: weather.kind,
       name: WEATHER_NAMES[weather.kind],
-      detail: `until ${clockTime(weather.endTick)}`,
+      detail: `Until ${clockTime(weather.endTick)}`,
     };
   if (weather.nextTick - tick <= ENVIRONMENT_SETTINGS.forecastLeadTicks && weather.nextTick > tick)
     return {

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Rain: steel cloud plate with angled coral-free drops, keep aspect ratio</title>
+  <path fill="#091D2C" d="M18 12h16l6 6h10l8 8v10l-4 4H10l-4-4V24Z"/>
+  <path fill="#142C40" d="M14 6h16l6 6h10l8 8v12l-4 4H6l-4-4V18Z"/>
+  <path fill="#C1CDD3" d="M16 10h12l6 6h10l6 6v8l-2 2H8l-2-2v-10Z"/>
+  <path fill="#7393A3" d="M8 22h42v8l-2 2H8l-2-2Z"/>
+  <path fill="#F1E1BD" d="M16 10h12l3 3H18l-8 8H6l10-10Z"/>
+  <path fill="#142C40" d="M14 40h6l-6 14H8Zm14 0h6l-6 14h-6Zm14 0h6l-6 14h-6Z"/>
+  <path fill="#8FC1DA" d="M15 42h3l-5 10h-3Zm14 0h3l-5 10h-3Zm14 0h3l-5 10h-3Z"/>
+</svg>

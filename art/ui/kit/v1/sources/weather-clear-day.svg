@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Clear day: faceted sun with clipped rays, keep aspect ratio</title>
+  <path fill="#091D2C" d="M31 6h6l2 9-5 2-5-2Zm0 46h6l2 9h-10Zm-25-19v-6l9-2 2 5-2 5Zm46 0v-6l9 2-2 5ZM14 12l4-4 7 6-2 5-5 1Zm32 34 4-4 6 7-4 4ZM12 49l4 4 7-6-1-5-5-1Zm36-35-4-4-7 6 2 5 5 1Z"/>
+  <path fill="#FFF1CF" d="M29 2h6l1 10h-8Zm0 50h8l-2 10h-6ZM2 29v6l10 1v-8Zm50-1v8l10-1v-6ZM9 13l4-4 8 7-5 5Zm34 34 5-5 7 8-4 4ZM9 51l4 4 8-7-5-5Zm46-38-4-4-8 7 5 5Z"/>
+  <path fill="#142C40" d="M25 14h14l11 11v14L39 50H25L14 39V25Z"/>
+  <path fill="#F1E1BD" d="M26 17h12l9 9v12l-9 9H26l-9-9V26Z"/>
+  <path fill="#F3D489" d="M38 17l9 9v12l-9 9H28l15-15V22Z"/>
+  <path fill="#FFF1CF" d="M26 17h12l-3 3h-8l-7 7v8l-3 3V26Z"/>
+</svg>

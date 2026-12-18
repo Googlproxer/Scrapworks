@@ -4,7 +4,8 @@
   inset-block-end: max(12px, env(safe-area-inset-bottom));
   inset-inline-start: 50%;
   transform: translateX(-50%);
-  inline-size: min(clamp(36rem, 48dvw, 56rem), calc(100% - 16px));
+  // Room for the HUD frame around eight readable slots.
+  inline-size: min(clamp(40rem, 52dvw, 60rem), calc(100% - 16px));
   color: var(--sw-cream);
 }
 .toolbar {
@@ -83,6 +84,16 @@ kbd {
   font-size: 12px;
   block-size: 3.5em;
   overflow: auto;
+}
+// On the HUD the frame grounds the toolbar, so the slots and caption sit on its face.
+.sw-hud-panel .toolbar {
+  padding: 0;
+  border: 0;
+}
+// The frame narrows the caption, so three lines are reserved for hint plus refusal.
+.sw-hud-panel .toolbar-caption {
+  block-size: 4.5em;
+  background: transparent;
 }
 .toolbar-caption .rejection {
   display: block;

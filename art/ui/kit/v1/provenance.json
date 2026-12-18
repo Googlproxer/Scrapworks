@@ -16,7 +16,7 @@
   ],
   "screenConceptPrompts": "../../concepts/2026-11-10/generation.json",
   "creation": {
-    "sources": "Twenty-six editable SVG pieces, including two mirrored edge derivatives; not raster extractions or exact pixel crops of the generated screen concepts",
+    "sources": "Thirty-three editable SVG pieces, including two mirrored edge derivatives; not raster extractions or exact pixel crops of the generated screen concepts",
     "sourceTool": "Codex vector/source authoring",
     "bitmapExports": "Sharp rasterization at twice each SVG's intrinsic width and height; transparent backgrounds preserved",
     "previewTool": "Local Playwright Chromium rendering of reference.html and responsive.html",
@@ -286,6 +286,69 @@
         [56, 56]
       ],
       "stretch": false
+    },
+    {
+      "source": "sources/hud-frame.svg",
+      "raster": "rasters/hud-frame.png",
+      "sourceDimensions": [160, 160],
+      "cssSizes": [[40, 40]],
+      "stretch": true,
+      "note": "HUD panel nine-slice: 160-unit square sliced at 48, rendered with a 40 CSS px border-image width over a 24 px layout border. Corner clamp, bolt, fastener and coral repair sit inside the fixed corners.",
+      "added": "2026-12-18"
+    },
+    {
+      "source": "sources/hud-alert.svg",
+      "raster": "rasters/hud-alert.png",
+      "sourceDimensions": [64, 64],
+      "cssSizes": [[28, 28]],
+      "stretch": false,
+      "note": "Alert count marker for the HUD status strip.",
+      "added": "2026-12-18"
+    },
+    {
+      "source": "sources/hud-clear-ok.svg",
+      "raster": "rasters/hud-clear-ok.png",
+      "sourceDimensions": [64, 64],
+      "cssSizes": [[28, 28]],
+      "stretch": false,
+      "note": "No-alert marker for the HUD status strip.",
+      "added": "2026-12-18"
+    },
+    {
+      "source": "sources/weather-clear-day.svg",
+      "raster": "rasters/weather-clear-day.png",
+      "sourceDimensions": [64, 64],
+      "cssSizes": [[32, 32]],
+      "stretch": false,
+      "note": "Clear weather while solar panels can generate.",
+      "added": "2026-12-18"
+    },
+    {
+      "source": "sources/weather-clear-night.svg",
+      "raster": "rasters/weather-clear-night.png",
+      "sourceDimensions": [64, 64],
+      "cssSizes": [[32, 32]],
+      "stretch": false,
+      "note": "Clear weather at night.",
+      "added": "2026-12-18"
+    },
+    {
+      "source": "sources/weather-rain.svg",
+      "raster": "rasters/weather-rain.png",
+      "sourceDimensions": [64, 64],
+      "cssSizes": [[32, 32]],
+      "stretch": false,
+      "note": "Rain: reduced solar, stronger wind.",
+      "added": "2026-12-18"
+    },
+    {
+      "source": "sources/weather-dunkelflaute.svg",
+      "raster": "rasters/weather-dunkelflaute.png",
+      "sourceDimensions": [64, 64],
+      "cssSizes": [[32, 32]],
+      "stretch": false,
+      "note": "Dunkelflaute: dim and windless.",
+      "added": "2026-12-18"
     }
   ],
   "validation": {

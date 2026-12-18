@@ -21,16 +21,16 @@ Stability is a primary metric. Nothing appears, disappears or changes size unles
 
 ## UI kit
 
-Every HUD element uses the [UI kit](../art/ui-kit.md) pieces and no others: inset wells for recessed status surfaces, plate faces for controls (steel for neutral status and quiet actions, cream for secondary actions, coral for primary actions), the kit's 24 px progress track with its label and value beside it, and 48 px controls. Do not add new borders, rounded chips, Unicode glyph icons or colours outside the kit tokens.
+Every HUD element uses the [UI kit](../art/ui-kit.md) pieces and no others: the [HUD panel frame](../art/ui-kit.md#hud-panels-and-status-icons) (`.sw-hud-panel`) for every panel over the world, kit icons for alert state and weather, plate faces for controls (steel for neutral status and quiet actions, cream for secondary actions, coral for primary actions), the kit's 24 px progress track with its label and value beside it, and 48 px controls. Do not add new borders, rounded chips, Unicode glyph icons or colours outside the kit tokens. New pieces go into the kit and its guide first.
 
 ## HUD regions
 
-| Region         | Content                                                                                                                                                                |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Top left       | Objective card (title, one instruction, reserved progress row, action and help) and the background-work list (research, MiniFab once owned, salvage), each with a bar. |
-| Top right      | Status strip: alerts, weather with the next change once forecast, day clock, Menu. Developer tools sit below it. Notifications start below the strip.                  |
-| Bottom centre  | Placeable toolbar with its caption. Placement refusals appear in the caption's reserved second line.                                                                   |
-| Bottom corners | Controls (hold H, or click to pin) and Open field kit (Tab).                                                                                                           |
+| Region         | Content                                                                                                                                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Top left       | Objective card (title, one instruction, reserved progress row, action and help) and the background-work list, each row with a bar. Research and MiniFab (once owned) are steel plate buttons that open their field-kit tab; salvage is a plain row. |
+| Top right      | Status strip: alert icon and count (opens the factory overview), weather icon and name with the next change once forecast, day clock, Menu. Developer tools sit below it. Notifications start below the strip.                                      |
+| Bottom centre  | Placeable toolbar with its caption. Placement refusals appear in the caption's reserved second line.                                                                                                                                                |
+| Bottom corners | Controls (hold H, or click to pin) and Open field kit (Tab).                                                                                                                                                                                        |
 
 Controls, Graphics and Save & load are in the pause menu during play. Save failures and manual saves raise notifications.
 

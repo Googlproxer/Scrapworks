@@ -1,4 +1,5 @@
 import { Component, computed, inject, linkedSignal, output } from '@angular/core';
+import { NgOptimizedImage } from '@angular/common';
 import { dayClock } from '@content/factory';
 import { UiInputAdapterService } from '@app/features/ui/ui-input-adapter.service';
 import { GameRuntimeService } from '../game-runtime.service';
@@ -7,6 +8,7 @@ import { weatherLabel } from './weather-label';
 
 /** Always-visible glance information: machine alerts, weather and the day clock. */
 @Component({
+  imports: [NgOptimizedImage],
   selector: 'app-status-strip',
   templateUrl: './status-strip.component.html',
   styleUrl: './status-strip.component.scss',
@@ -46,6 +48,14 @@ export class StatusStripComponent {
     const weather = this.runtime.world()?.factory?.environment?.weather;
     if (!weather) return null;
     return weatherLabel(weather, this.tick());
+  });
+  public readonly alertIcon = computed(() =>
+    this.alertCount() ? 'assets/ui/kit/v1/hud-alert.svg' : 'assets/ui/kit/v1/hud-clear-ok.svg',
+  );
+  public readonly weatherIcon = computed(() => {
+    const kind = this.weather()?.kind ?? 'clear';
+    const name = kind === 'clear' ? (this.clock().daytime ? 'clear-day' : 'clear-night') : kind;
+    return `assets/ui/kit/v1/weather-${name}.svg`;
   });
 
   public openMenu(): void {

@@ -265,14 +265,14 @@ export class FieldKitComponent {
         () => {
           const element = this.element.nativeElement;
           if (destination.kind === 'research') {
-            this.researchPanel()?.selectTechnology(destination.id);
+            if (destination.id) this.researchPanel()?.selectTechnology(destination.id);
             afterNextRender(
               () => this.highlight([element.querySelector('[data-research-action]')]),
               { injector: this.injector },
             );
           } else if (destination.kind === 'craft') {
             const panel = this.miniFabPanel() ?? this.handcraftPanel();
-            panel?.selectRecipe(destination.id, destination.quantity);
+            if (destination.id) panel?.selectRecipe(destination.id, destination.quantity);
             element.querySelector<HTMLElement>('[data-craft-heading]')?.focus();
             this.highlight([element.querySelector('[data-craft-action]')]);
           } else if (destination.kind === 'inventory') {

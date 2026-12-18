@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>No alerts: leaf check plate, keep aspect ratio</title>
+  <path fill="#091D2C" d="M14 8h44l4 4v40l-10 10H8l-2-2V18Z"/>
+  <path fill="#142C40" d="M10 2h46l4 4v42L48 58H4l-2-2V12Z"/>
+  <path fill="#C5D58E" d="M12 6h42l2 2v38L46 54H6V14Z"/>
+  <path fill="#8FA653" d="M14 10h38v35l-8 6H10V16Z"/>
+  <path fill="#142C40" d="m17 29 6-6 7 7 12-13 6 6-18 19Z"/>
+</svg>

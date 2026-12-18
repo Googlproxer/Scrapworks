@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Alert marker: coral warning plate with navy exclamation, keep aspect ratio</title>
+  <path fill="#091D2C" d="M33 8h8l21 40v8l-4 4H9l-3-4v-6Z"/>
+  <path fill="#142C40" d="M28 2h8l23 42v8l-5 5H5l-4-5v-8Z"/>
+  <path fill="#FFBA91" d="M29 6h6l20 38v5l-3 3H8l-3-3v-5Z"/>
+  <path fill="#F08A65" d="M31 11h4l17 33v4l-2 2H10l-2-2v-4Z"/>
+  <path fill="#142C40" d="M28 19h8l-2 16h-4Z"/>
+  <path fill="#142C40" d="m29 39 3-2 3 2v4l-3 2-3-2Z"/>
+</svg>

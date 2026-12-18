@@ -9,7 +9,12 @@
     {{ expanded() ? 'Hide toolbar' : 'Show toolbar' }}
   </button>
 }
-<div class="toolbar-work" [class.expanded]="expanded()" [id]="editor ? 'field-kit-toolbar' : null">
+<div
+  class="toolbar-work"
+  [class.sw-hud-panel]="!editor"
+  [class.expanded]="expanded()"
+  [id]="editor ? 'field-kit-toolbar' : null"
+>
   <div
     class="toolbar"
     role="toolbar"

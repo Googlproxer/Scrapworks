@@ -60,7 +60,19 @@ describe('Development UI previews', () => {
     expect(root.querySelector('[data-placement-rejection]')?.textContent).toContain(
       'This space is occupied.',
     );
-    expect(root.querySelector('[data-alerts]')?.textContent).toContain('1');
+    const alerts = root.querySelector<HTMLElement>('[data-alerts]')!;
+    expect(alerts.textContent).toContain('1');
+    expect(alerts.querySelector('img')?.getAttribute('src')).toContain('hud-alert.svg');
+    expect(root.querySelector('[data-weather] img')?.getAttribute('src')).toMatch(/weather-/);
+    for (const id of ['research', 'minifab']) {
+      const row = root.querySelector<HTMLButtonElement>(`[data-activity="${id}"] button`)!;
+      const plate = row.getBoundingClientRect();
+      const track = row.querySelector('progress')!.getBoundingClientRect();
+      // The track stays inside the plate's 12 px rim.
+      expect(track.left - plate.left).toBeGreaterThanOrEqual(12);
+      expect(plate.right - track.right).toBeGreaterThanOrEqual(12);
+      expect(plate.bottom - track.bottom).toBeGreaterThanOrEqual(12);
+    }
     expect(root.querySelector('[data-clock]')?.textContent).toContain('Day 1');
     expect(root.querySelector('app-controls-overlay')).toBeNull();
     const help = root.querySelector<HTMLButtonElement>('[data-controls-help]')!;

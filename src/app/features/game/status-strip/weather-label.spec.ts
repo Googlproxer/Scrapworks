@@ -23,7 +23,7 @@ describe('weatherLabel', () => {
     expect(weatherLabel(rain, 4500)).toEqual({
       kind: 'dunkelflaute',
       name: 'Dunkelflaute',
-      detail: `until ${clockTime(5000)}`,
+      detail: `Until ${clockTime(5000)}`,
     });
   });
 

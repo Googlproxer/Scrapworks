@@ -11,15 +11,11 @@
   inset-inline-start: 12px;
   inset-block-start: 12px;
   inline-size: min(340px, calc(100vw - 24px));
-  max-block-size: calc(100dvh - 240px);
+  max-block-size: calc(100dvh - 185px);
   overflow: auto;
   overscroll-behavior: contain;
-}
-.guide-content,
-.activity {
-  border: 6px solid transparent;
-  border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
-  padding: 6px 10px 10px;
+  scrollbar-color: var(--sw-line) transparent;
+  scrollbar-width: thin;
 }
 // Quiet steel plate, as in the accepted HUD concept's guide toggle.
 .guide-toggle {
@@ -96,7 +92,38 @@
   margin: 0;
   list-style: none;
 }
+// Research and MiniFab rows open their field-kit tab. The steel plate, trailing
+// arrow and hover lift mark them as actions; the track sits inside the plate's
+// 12px rim so nothing crosses the border.
+.activity-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 4px 8px;
+  inline-size: 100%;
+  padding: 10px 16px 14px;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  color: var(--sw-cream);
+  font-family: inherit;
+  text-align: start;
+}
+.activity-open progress {
+  grid-column: 1 / -1;
+}
+.activity-arrow {
+  grid-row: 1;
+  grid-column: 2;
+  inline-size: 20px;
+  block-size: 20px;
+  background: url('/assets/ui/kit/v1/select-arrow.svg') center / contain no-repeat;
+  rotate: -90deg;
+}
+.activity-static {
+  padding: 0 16px 4px;
+}
 .activity-label {
+  display: block;
   margin: 0 0 2px;
   overflow: hidden;
   text-overflow: ellipsis;
