@@ -483,29 +483,85 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
   };
 }
 
-export const FIELD_MANUAL = [
+export interface FieldManualTopic {
+  readonly id: string;
+  readonly title: string;
+  /** Item sprite shown beside the topic name. */
+  readonly icon: string;
+  readonly points: readonly string[];
+}
+
+export const FIELD_MANUAL: readonly FieldManualTopic[] = [
   {
+    id: 'basics',
     title: 'Move, salvage and build',
-    text: 'Review or rebind movement, orbit, salvage, interact and build in Controls. Approach live scrap to salvage. Interact with nearby machines to inspect them. Assign crafted placeables from the inventory grid, select their toolbar slot, rotate and build.',
+    icon: 'prybar',
+    points: [
+      'Review or rebind movement, orbit, salvage, interact and build in Controls. Hold the help key (H by default) to show the controls overlay.',
+      'Approach live scrap to salvage it.',
+      'Interact with a nearby machine to inspect it.',
+      'Assign crafted placeables from the inventory grid, select their toolbar slot, rotate and build.',
+    ],
   },
   {
+    id: 'crafting',
     title: 'Crafting and the MiniFab',
-    text: 'Handcrafting requires its panel to stay open. Leaving asks before cancelling unfinished work: completed items remain and the unfinished unit returns its original inputs. Research grants recipes, not free equipment. The MiniFab uses bag stock for requested precursors and keeps one-operation buffers. Collect output or clear retained inputs when full. Winding with the pointer, arrow keys or right stick gives an optional local boost; empty charge never stops baseline crafting.',
+    icon: 'mini-fabricator',
+    points: [
+      'Handcrafting requires its panel to stay open. Leaving asks before cancelling unfinished work: completed items remain and the unfinished unit returns its original inputs.',
+      'Research grants recipes, not free equipment.',
+      'The MiniFab uses bag stock for requested precursors and keeps one-operation buffers. Collect output or clear retained inputs when full.',
+      'Winding with the pointer, arrow keys or right stick gives an optional local boost; empty charge never stops baseline crafting.',
+    ],
   },
   {
+    id: 'research',
     title: 'Research payments and shared work',
-    text: 'Historical extraction/production totals establish eligibility; they are not spendable materials. Field Research pays from available bag stock; labs pay from their own input buffers. Contributed materials are spent permanently. Field work and powered, supplied labs advance one shared queue. Field Research starts enabled. Queue a technology when its prerequisites are complete or planned earlier in the queue. Reordering/removing a technology retains its payments and partial work; queue it again to resume.',
+    icon: 'research-kit',
+    points: [
+      'Historical extraction and production totals establish eligibility; they are not spendable materials.',
+      'Field Research pays from available bag stock; labs pay from their own input buffers. Contributed materials are spent permanently.',
+      'Field work and powered, supplied labs advance one shared queue. Field Research starts enabled.',
+      'Queue a technology when its prerequisites are complete or planned earlier in the queue.',
+      'Reordering or removing a technology retains its payments and partial work; queue it again to resume.',
+    ],
   },
   {
+    id: 'machines',
     title: 'Machine and transport recovery',
-    text: 'Interact with a machine within two metres to open its controls; Factory shows global statistics. Missing input: load the selected recipe’s materials. No power: connect a generator and check supply/demand. Blocked: collect output or make room downstream. Disabled: enable the machine. Idle: choose a researched recipe supported by its input count. Depleted: use another deposit. Facing material ports connect automatically. Belts need no power. Power cables require two selected endpoints. Connect facing water ports in the utility inspector. Sorters try matching item filters first, then Any exits for unmatched items or overflow. Dismantling returns solid value and unconsumed infrastructure water to its sources.',
+    icon: 'recycler',
+    points: [
+      'Interact with a machine within two metres to open its controls. The Factory tab lists every machine that needs attention and can locate it.',
+      'Missing input: load the selected recipe’s materials. No power: connect a generator and check supply and demand.',
+      'Blocked: collect output or make room downstream. Disabled: enable the machine.',
+      'Idle: choose a researched recipe supported by its input count. Depleted: use another deposit.',
+      'Facing material ports connect automatically. Belts need no power. Power cables require two selected endpoints.',
+      'Connect facing water ports in the utility inspector.',
+      'Sorters try matching item filters first, then Any exits for unmatched items or overflow.',
+      'Dismantling returns solid value and unconsumed infrastructure water to its sources.',
+    ],
   },
   {
+    id: 'environment',
     title: 'Water, weather and peaceful restoration',
-    text: 'Solar varies with daylight. Rain reduces solar output and increases wind output. A Dunkelflaute reduces both. Batteries store surplus, and shortages slow or pause work. Coal starts and stops slowly, needs fuel and water, and causes local emissions. Untreated water increases emissions. Supply greenhouses with clean water to restore nearby land. Return treated water to improve lake quality.',
+    icon: 'greenhouse',
+    points: [
+      'Solar varies with daylight. Rain reduces solar output and increases wind output. A Dunkelflaute reduces both.',
+      'Batteries store surplus, and shortages slow or pause work.',
+      'Coal starts and stops slowly, needs fuel and water, and causes local emissions. Untreated water increases emissions.',
+      'Supply greenhouses with clean water to restore nearby land. Return treated water to improve lake quality.',
+    ],
   },
   {
+    id: 'saves',
     title: 'Pause, save, recover and transfer',
-    text: 'Menu pauses; hidden games do not advance and there is no offline production. Autosaves commit every two active minutes, retaining five auto and three manual revisions per run. An in-flight write is not yet saved. Use recovery to select a valid older revision; loading alone does not overwrite history. Validate/import a backup as a distinct run, then activate it deliberately. Download current progress works even when browser storage fails. Each browser profile and hosting origin owns separate saves; export JSON to transfer or protect against cleared site data.',
+    icon: 'item-storage',
+    points: [
+      'Menu pauses; hidden games do not advance and there is no offline production.',
+      'Autosaves commit every two active minutes, retaining five auto and three manual revisions per run. An in-flight write is not yet saved.',
+      'Use recovery to select a valid older revision; loading alone does not overwrite history.',
+      'Validate and import a backup as a distinct run, then activate it deliberately. Download current progress works even when browser storage fails.',
+      'Each browser profile and hosting origin owns separate saves; export JSON to transfer or protect against cleared site data.',
+    ],
   },
-] as const;
+];

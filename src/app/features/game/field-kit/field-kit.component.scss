@@ -238,20 +238,6 @@ header .actions {
 .details-switch {
   display: none;
 }
-.manual-panel section {
-  max-inline-size: 75ch;
-  border-block-start: 1px solid var(--sw-line);
-  padding-block: 8px;
-}
-.manual-panel h3 {
-  margin-block: 8px;
-}
-.manual-panel h4 {
-  margin: 0;
-}
-.manual-panel p {
-  max-inline-size: 75ch;
-}
 @container field-kit (width < 66rem) {
   .tabs button {
     padding-inline: 8px;

@@ -1,0 +1,154 @@
+<div class="topics" role="tablist" aria-orientation="vertical" aria-label="Field manual topics">
+  <button
+    type="button"
+    role="tab"
+    class="topic"
+    id="manual-topic-objective"
+    aria-controls="manual-entry-objective"
+    [attr.aria-selected]="topicId() === 'objective'"
+    [tabIndex]="topicId() === 'objective' ? 0 : -1"
+    (click)="selectTopic('objective')"
+    (keydown)="topicKey($event)"
+  >
+    <img ngSrc="assets/ui/kit/v1/hud-locate.svg" width="32" height="32" alt="" />
+    <span>Current objective</span>
+  </button>
+  @for (topic of topics; track topic.id) {
+    <button
+      type="button"
+      role="tab"
+      class="topic"
+      [id]="'manual-topic-' + topic.id"
+      [attr.aria-controls]="'manual-entry-' + topic.id"
+      [attr.aria-selected]="topicId() === topic.id"
+      [tabIndex]="topicId() === topic.id ? 0 : -1"
+      (click)="selectTopic(topic.id)"
+      (keydown)="topicKey($event)"
+    >
+      <app-item-sprite [item]="topic.icon" [size]="32" />
+      <span>{{ topic.title }}</span>
+    </button>
+  }
+</div>
+<div class="entries">
+  @let current = objective();
+  <div
+    class="entry objective-sheet sw-inset"
+    role="tabpanel"
+    tabindex="0"
+    id="manual-entry-objective"
+    aria-labelledby="manual-topic-objective"
+    data-manual-objective
+    [hidden]="topicId() !== 'objective'"
+  >
+    <div class="objective-header">
+      <div class="objective-heading">
+        <p class="eyebrow sw-muted">Current objective</p>
+        <h3 id="manual-objective-title">{{ current.title }}</h3>
+      </div>
+      @if (current.action; as action) {
+        <button type="button" class="sw-primary" (click)="navigate.emit(action)">
+          {{ actionLabel() }}
+        </button>
+      }
+    </div>
+    <p class="objective-text">{{ current.instruction }} {{ current.reason }}</p>
+    @if (current.progress; as progress) {
+      <div class="sw-meter">
+        <span class="sw-meter-label">{{ progress.label }}</span>
+        <span class="sw-meter-value"
+          >{{ progress.value | number: '1.0-1' }} / {{ progress.total }}</span
+        >
+        <progress
+          [value]="progress.value"
+          [max]="progress.total"
+          [attr.aria-label]="progress.label"
+        ></progress>
+      </div>
+    }
+    @if (plan(); as plan) {
+      <div class="plan">
+        <section class="plan-steps" aria-labelledby="plan-steps-title">
+          <h4 id="plan-steps-title">Steps</h4>
+          <ul>
+            @for (step of steps(); track step.key) {
+              <li>
+                <button
+                  type="button"
+                  class="step sw-steel"
+                  data-plan-step
+                  [title]="step.detail"
+                  (click)="navigate.emit(step.destination)"
+                >
+                  <app-item-sprite [item]="step.icon" [size]="32" />
+                  <span class="step-text">
+                    <span class="step-name">{{ step.name }}</span>
+                    <span class="step-kind">{{ step.kind }} · {{ step.detail }}</span>
+                  </span>
+                  <span class="step-arrow" aria-hidden="true"></span>
+                </button>
+              </li>
+            } @empty {
+              <li class="sw-muted all-done">
+                No research or construction left for this objective.
+              </li>
+            }
+          </ul>
+        </section>
+        <section class="plan-materials" aria-labelledby="plan-materials-title">
+          <h4 id="plan-materials-title">Materials in your bag</h4>
+          <ul>
+            @for (row of plan.direct; track row.item) {
+              <li class="sw-meter" data-plan-material>
+                <app-item-sprite [item]="row.item" [size]="32" />
+                <span class="sw-meter-label">{{ itemName(row.item) }}</span>
+                <span class="sw-meter-value">{{ row.available }} / {{ row.quantity }}</span>
+                <progress
+                  [attr.aria-label]="itemName(row.item) + ' in bag of needed'"
+                  [max]="row.quantity"
+                  [value]="row.available < row.quantity ? row.available : row.quantity"
+                ></progress>
+              </li>
+            } @empty {
+              <li class="sw-muted all-done">All inputs are accounted for.</li>
+            }
+          </ul>
+          <ul class="plan-notes sw-muted">
+            @if (plan.rawScrap > 0) {
+              <li class="sw-item-line">
+                <app-item-sprite item="scrap" [size]="24" />Salvage {{ plan.rawScrap }} more raw
+                scrap, or collect it from a running extractor.
+              </li>
+            }
+            @if (plan.expected.length) {
+              <li>On the way from current work: {{ materials(plan.expected) }}.</li>
+            }
+            @if (plan.competing.length) {
+              <li>Other queued work may use {{ plan.competing.map(itemName).join(', ') }}.</li>
+            }
+          </ul>
+          @if (plan.shortcut; as target) {
+            <button type="button" (click)="navigate.emit(target)">Craft missing materials</button>
+          }
+        </section>
+      </div>
+    }
+  </div>
+  @for (topic of topics; track topic.id) {
+    <div
+      class="entry topic-entry sw-inset"
+      role="tabpanel"
+      tabindex="0"
+      [id]="'manual-entry-' + topic.id"
+      [attr.aria-labelledby]="'manual-topic-' + topic.id"
+      [hidden]="topicId() !== topic.id"
+    >
+      <h4>{{ topic.title }}</h4>
+      <ul>
+        @for (point of topic.points; track $index) {
+          <li>{{ point }}</li>
+        }
+      </ul>
+    </div>
+  }
+</div>

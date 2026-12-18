@@ -444,6 +444,56 @@ html {
   .sw-muted {
     color: var(--sw-muted);
   }
+  // Labelled meter: an optional 32 px sprite, the label and a tabular value on one line,
+  // then the full-width track. The value column keeps its width so the bar never moves.
+  .sw-meter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    min-inline-size: 0;
+  }
+  .sw-meter:has(> app-item-sprite) {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+  .sw-meter > app-item-sprite {
+    grid-row: span 2;
+  }
+  .sw-meter-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sw-meter-value {
+    min-inline-size: var(--sw-meter-value, 9ch);
+    color: var(--sw-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    white-space: nowrap;
+  }
+  .sw-meter > progress {
+    grid-column: -3 / -1;
+  }
+  // Stat tile: one fixed 72 px inset well holding a 40 px sprite over a short tabular value.
+  // The name lives in the tooltip and a visually hidden label, as for recipe tiles.
+  .sw-stat-tile {
+    display: grid;
+    grid-template-rows: 40px auto;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    inline-size: 72px;
+    block-size: 72px;
+    padding: 2px;
+    border: 6px solid transparent;
+    border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
   .sw-visually-hidden {
     position: absolute;
     inline-size: 1px;

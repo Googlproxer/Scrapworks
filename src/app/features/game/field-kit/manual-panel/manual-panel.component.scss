@@ -1,0 +1,156 @@
+// A vertical topic list beside the selected entry; the current objective is the first topic.
+:host {
+  container-type: inline-size;
+  display: grid;
+  align-items: start;
+  gap: 10px;
+  color: var(--sw-cream);
+}
+@container (width >= 44rem) {
+  :host {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+}
+.entries {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+h3,
+h4 {
+  margin: 0;
+}
+.objective-sheet:not([hidden]) {
+  display: grid;
+  gap: 6px;
+}
+.objective-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 56px;
+}
+.objective-heading {
+  min-inline-size: 0;
+}
+.eyebrow {
+  margin: 0;
+  font-size: 13px;
+}
+.objective-header h3 {
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+.objective-header button {
+  flex: none;
+  min-block-size: 48px;
+}
+.objective-text {
+  max-inline-size: 75ch;
+  margin: 0 0 4px;
+  line-height: 1.4;
+}
+.plan {
+  display: grid;
+  gap: 8px 16px;
+  margin-block-start: 4px;
+}
+@container (width >= 40rem) {
+  .plan {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.plan h4 {
+  margin-block-end: 6px;
+  font-size: 0.875rem;
+}
+.plan ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.all-done {
+  display: flex;
+  align-items: center;
+  min-block-size: 48px;
+}
+// Each step is a steel plate row that opens its research or recipe. Sprite, name and the
+// trailing arrow sit inside the plate's 12 px rim, as in the HUD activity rows.
+.step {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 60px;
+  padding: 8px 16px 12px 14px;
+  font-family: inherit;
+  font-weight: 400;
+  text-align: start;
+}
+.step-text {
+  display: grid;
+  min-inline-size: 0;
+}
+.step-name {
+  font-family: 'Arial Black', 'Segoe UI Black', 'Trebuchet MS', sans-serif;
+  font-weight: 900;
+}
+.step-name,
+.step-kind {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.step-kind {
+  color: var(--sw-muted);
+  font-size: 13px;
+}
+.step-arrow {
+  inline-size: 20px;
+  block-size: 20px;
+  background: url('/assets/ui/kit/v1/select-arrow.svg') center / contain no-repeat;
+  rotate: -90deg;
+}
+.plan-notes {
+  margin-block-start: 8px !important;
+  font-size: 14px;
+}
+.plan-notes:empty {
+  display: none;
+}
+.plan-materials > button {
+  margin-block-start: 8px;
+}
+.topics {
+  display: grid;
+  gap: 6px;
+}
+// Vertical topic tabs keep the kit's tab faces; the sprite stands for the topic.
+.topic {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 56px;
+  text-align: start;
+}
+.entry {
+  min-inline-size: 0;
+  padding: 10px 16px 12px;
+}
+.topic-entry h4 {
+  margin-block-end: 6px;
+  font-size: 1rem;
+}
+.topic-entry ul {
+  display: grid;
+  gap: 6px;
+  max-inline-size: 75ch;
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  line-height: 1.45;
+}
