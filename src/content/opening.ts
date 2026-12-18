@@ -293,6 +293,25 @@ export const OPENING_SETTINGS = Object.freeze({
   maxDegreesPerSecond: 720,
 });
 
+/** Fraction of the current salvage cycle completed, or null when nothing is being salvaged. */
+export function salvageProgress(
+  opening:
+    | {
+        readonly tool: string | null;
+        readonly state: { readonly salvage: { readonly remaining: number } | null };
+      }
+    | null
+    | undefined,
+): number | null {
+  const job = opening?.state.salvage;
+  if (!job) return null;
+  const seconds =
+    opening.tool === 'prybar'
+      ? OPENING_SETTINGS.prybarSalvageSeconds
+      : OPENING_SETTINGS.handSalvageSeconds;
+  return Math.min(1, Math.max(0, 1 - job.remaining / seconds));
+}
+
 export const ITEM_NAMES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(EQUIPMENT_BLUEPRINTS.map((b) => [b.id, b.name])),
   scrap: 'Mixed scrap',

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <title>HUD panel frame: thick steel rim, uneven clipped corners, corner clamp, fasteners, coral repair and deep lower-right extrusion; nine-slice at 48 units</title>
+  <path fill="#091D2C" d="M36 7h124v124l-29 29H17L7 150V36Z"/>
+  <path fill="#142C40" d="M30 0h118l5 5v118l-28 28H10L0 141V30Z"/>
+  <path fill="#7393A3" d="M32 4h114l3 3v114l-26 26H12l-8-8V32Z"/>
+  <path fill="#52758A" d="M34 8h110l1 1v110l-24 24H14l-6-6V34Z"/>
+  <path fill="#31495D" d="M36 13h104v104l-21 21H17l-4-4V36Z"/>
+  <path fill="#20394C" d="m13 120 7 9h96l24-24v12l-21 21H17l-4-4Z"/>
+  <path fill="#7393A3" d="m32 4 4 9h104l6-9Z"/>
+  <path fill="#091D2C" d="M40 22h91v91l-17 17H24l-2-2V40Z"/>
+  <path fill="#142C40" d="M41 25h87v87l-16 15H26l-1-1V41Z"/>
+  <path fill="#20394C" d="M41 25h87v7H34l-9 9Z"/>
+  <!-- Upper-left clamp over the long cut -->
+  <path fill="#091D2C" d="M4 34 34 4h14v8H38L12 38v10H4Z"/>
+  <path fill="#142C40" d="M0 30 30 0h16v8H34L8 34v12H0Z"/>
+  <path fill="#7393A3" d="M3 31 31 3h12v3H33L6 33v10H3Z"/>
+  <path fill="#52758A" d="M6 33 33 6h10v2H34L8 34v9H6Z"/>
+  <!-- Upper-right bolt -->
+  <path fill="#091D2C" d="m131 13 4-3h5l3 3v5l-3 3h-5l-4-3Z"/>
+  <path fill="#142C40" d="m129 11 4-3h5l3 3v5l-3 3h-5l-4-3Z"/>
+  <path fill="#C1CDD3" d="m131 12 3-2h3l2 2v3l-2 2h-3l-3-2Z"/>
+  <!-- Lower-left fastener -->
+  <path fill="#091D2C" d="m12 129 5-5h7l5 5v7l-5 5h-7l-5-5Z"/>
+  <path fill="#FFF1CF" d="m9 126 5-5h7l5 5v7l-5 5h-7l-5-5Z"/>
+  <path fill="#142C40" d="m11 127 4-4h5l4 4v5l-4 4h-5l-4-4Z"/>
+  <path fill="#7393A3" d="m13 128 3-3h3l3 3v3l-3 3h-3l-3-3Z"/>
+  <!-- Lower-right coral repair across the cut -->
+  <path fill="#091D2C" d="m112 151 33-33h11v13l-21 22h-23Z"/>
+  <path fill="#142C40" d="m108 147 33-33h12v14l-21 22h-24Z"/>
+  <path fill="#FFBA91" d="m112 146 31-29h7v10l-20 20h-18Z"/>
+  <path fill="#F08A65" d="m117 145 27-25h4v7l-18 18h-13Z"/>
+  <path fill="#142C40" d="m133 132 3-2 3 2v3l-3 2-3-2Z"/>
+</svg>

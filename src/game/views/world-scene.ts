@@ -13,6 +13,7 @@ import { PlacementController } from './placement-controller';
 import { PlayerController } from './player-controller';
 import { PlayerView } from './player-view';
 import { SelectionController } from './selection-controller';
+import { SalvageProgressView } from './salvage-progress-view';
 import { SessionDriver } from './session-driver';
 import { WorldFrame } from './world-frame';
 import { attachDebugDraw, debugDrawForScene } from '../debug/draw/debug-draw';
@@ -80,6 +81,7 @@ export class WorldScene {
       this.placement = own(
         new PlacementController(this.owner, definition, this.selection, this.frame),
       );
+      const salvage = own(new SalvageProgressView(this.owner, this.frame));
       const driver = own(new SessionDriver(this.owner, this.frame));
       const environment = own(
         new EnvironmentViews(this.owner, definition, this.frame, this.camera.camera),
@@ -99,6 +101,7 @@ export class WorldScene {
         { script: environment, order: 55 },
         { script: this.selection, order: 60 },
         { script: this.placement, order: 70 },
+        { script: salvage, order: 75 },
         { script: this.rendering, order: 80 },
       ]);
     } catch (error) {

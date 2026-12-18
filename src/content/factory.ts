@@ -116,10 +116,43 @@ export const RECYCLER_OUTCOMES = [
   ],
 ] as const;
 
+/** Simulation seconds since the reference sunrise, including the configured opening offset. */
+function cycleSeconds(tick: number): number {
+  return tick * 0.05 + FACTORY_SETTINGS.initialDaySeconds;
+}
+
 export function renewableFactors(tick: number): { daylight: number; wind: number } {
-  const seconds = tick * 0.05 + FACTORY_SETTINGS.initialDaySeconds;
+  const seconds = cycleSeconds(tick);
   return {
     daylight: Math.max(0, Math.sin((2 * Math.PI * seconds) / FACTORY_SETTINGS.daySeconds)),
     wind: 0.5 + 0.5 * Math.sin(seconds / 19) * Math.sin(seconds / 31),
+  };
+}
+
+/** The hour at which solar output rises from zero; it falls back to zero twelve hours later. */
+export const SUNRISE_HOUR = 6;
+
+export interface DayClock {
+  /** Whole in-game day, counted from 1. */
+  readonly day: number;
+  readonly hour: number;
+  readonly minute: number;
+  /** True while solar panels can generate, from sunrise until sunset. */
+  readonly daytime: boolean;
+}
+
+/**
+ * Maps the renewable day cycle onto a 24-hour clock. Solar output follows the sine in
+ * `renewableFactors`, so it is zero from 18:00 to 06:00 and peaks at 12:00.
+ */
+export function dayClock(tick: number): DayClock {
+  const fraction = cycleSeconds(tick) / FACTORY_SETTINGS.daySeconds;
+  const minutes = Math.floor((fraction * 24 + SUNRISE_HOUR) * 60);
+  const minuteOfDay = ((minutes % 1440) + 1440) % 1440;
+  return {
+    day: Math.floor(minutes / 1440) + 1,
+    hour: Math.floor(minuteOfDay / 60),
+    minute: minuteOfDay % 60,
+    daytime: minuteOfDay >= SUNRISE_HOUR * 60 && minuteOfDay < (SUNRISE_HOUR + 12) * 60,
   };
 }

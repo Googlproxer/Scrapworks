@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Clear night: faceted crescent moon with a star, keep aspect ratio</title>
+  <path fill="#091D2C" d="M30 9h10L28 21v18l12 12h12l-9 8H27L13 45V25Z"/>
+  <path fill="#142C40" d="M26 4h12L25 17v22l13 13h13l-10 9H24L8 45V21Z"/>
+  <path fill="#F1E1BD" d="M27 8h4L21 18v24l12 12h9l-4 3H26L12 43V23Z"/>
+  <path fill="#FFF1CF" d="M27 8h4L21 18v9l-5 5v-9Z"/>
+  <path fill="#C1CDD3" d="m21 33 2 9 10 12h9l-4 3H26L14 44Z"/>
+  <path fill="#142C40" d="m47 12 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/>
+  <path fill="#FFF1CF" d="m47 15 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
+</svg>

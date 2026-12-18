@@ -90,7 +90,21 @@ export interface FactorySummary {
   readonly requested: number;
   readonly used: number;
   readonly curtailed: number;
+  /** Placed machines whose current status needs attention, sorted by ID. */
+  readonly alerts?: readonly MachineAlert[];
   readonly connections: readonly Readonly<PowerConnection>[];
+}
+
+/** Machine states that need the player's attention; idle and disabled machines are not alerts. */
+export type MachineAlertStatus = Extract<
+  MachineData['status'],
+  'missing-input' | 'no-power' | 'blocked' | 'depleted'
+>;
+
+export interface MachineAlert {
+  readonly id: string;
+  readonly buildingId: string;
+  readonly status: MachineAlertStatus;
 }
 
 export interface OpeningMachineSummary {

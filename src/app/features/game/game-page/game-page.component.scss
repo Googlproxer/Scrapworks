@@ -83,6 +83,10 @@
   justify-items: end;
   gap: 6px;
 }
+.top-right.in-game {
+  // Developer tools sit under the player status strip.
+  inset-block-start: 76px;
+}
 .top-right > div {
   display: flex;
   flex-wrap: wrap;

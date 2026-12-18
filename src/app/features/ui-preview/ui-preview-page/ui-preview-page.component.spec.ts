@@ -52,14 +52,37 @@ describe('Development UI previews', () => {
     const guide = root.querySelector<HTMLButtonElement>('.guide-toggle')!;
     guide.click();
     await harness.fixture.whenStable();
-    expect(guide.textContent).toContain('Show objective guide');
+    expect(guide.getAttribute('aria-expanded')).toBe('false');
     root.querySelector<HTMLAnchorElement>('a[href$="fixture=workshop"]')!.click();
     await harness.fixture.whenStable();
     expect(router.url).toBe('/dev/ui/hud?fixture=workshop');
-    expect(root.querySelector('.guide-toggle')?.textContent).toContain('Hide objective guide');
-    expect(root.querySelector('.placement-status')?.textContent).toContain(
+    expect(root.querySelector('.guide-toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('[data-placement-rejection]')?.textContent).toContain(
       'This space is occupied.',
     );
+    const alerts = root.querySelector<HTMLElement>('[data-alerts]')!;
+    expect(alerts.textContent).toContain('1');
+    expect(alerts.querySelector('img')?.getAttribute('src')).toContain('hud-alert.svg');
+    expect(root.querySelector('[data-weather] img')?.getAttribute('src')).toMatch(/weather-/);
+    for (const id of ['research', 'minifab']) {
+      const row = root.querySelector<HTMLButtonElement>(`[data-activity="${id}"] button`)!;
+      const plate = row.getBoundingClientRect();
+      const track = row.querySelector('progress')!.getBoundingClientRect();
+      // The track stays inside the plate's 12 px rim.
+      expect(track.left - plate.left).toBeGreaterThanOrEqual(12);
+      expect(plate.right - track.right).toBeGreaterThanOrEqual(12);
+      expect(plate.bottom - track.bottom).toBeGreaterThanOrEqual(12);
+    }
+    expect(root.querySelector('[data-clock]')?.textContent).toContain('Day 1');
+    expect(root.querySelector('app-controls-overlay')).toBeNull();
+    const help = root.querySelector<HTMLButtonElement>('[data-controls-help]')!;
+    help.click();
+    await harness.fixture.whenStable();
+    expect(help.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('app-controls-overlay')?.textContent).toContain('Toggle salvage');
+    expect((await axe.run(root)).violations).toEqual([]);
+    help.click();
+    await harness.fixture.whenStable();
 
     await harness.navigateByUrl('/dev/ui/field-kit?fixture=missing&tab=missing');
     expect(

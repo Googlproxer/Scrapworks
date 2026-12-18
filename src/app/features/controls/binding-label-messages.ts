@@ -172,6 +172,7 @@ export const englishControlLabels = {
   'action.sprint': 'Sprint',
   'action.interact': 'Interact',
   'action.inventory': 'Inventory',
+  'action.controlsHelp': 'Show controls',
   'action.menu': 'Menu',
   'action.navigate': 'Navigate',
   'action.submit': 'Select',

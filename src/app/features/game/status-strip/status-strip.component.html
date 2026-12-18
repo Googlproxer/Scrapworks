@@ -1,0 +1,31 @@
+<section class="status-strip sw-hud-panel" aria-label="Factory status">
+  <button
+    type="button"
+    class="alerts"
+    data-alerts
+    [class.raised]="alertCount() > 0"
+    [title]="alertLabel()"
+    (click)="openAlerts.emit()"
+  >
+    <img class="icon" [ngSrc]="alertIcon()" width="28" height="28" loading="eager" alt="" />
+    <span class="count">{{ alertCount() }}</span>
+    <span class="sw-visually-hidden">
+      {{ alertCount() === 1 ? 'alert' : 'alerts' }}, open factory overview
+    </span>
+  </button>
+  <p class="reading weather" data-weather>
+    @let forecast = weather();
+    <img class="icon" [ngSrc]="weatherIcon()" width="32" height="32" loading="eager" alt="" />
+    <span class="reading-text">
+      <span class="reading-value">{{ forecast?.name ?? 'No forecast' }}</span>
+      <span class="reading-label">{{ forecast?.detail || 'Weather' }}</span>
+    </span>
+  </p>
+  <p class="reading clock" data-clock>
+    <span class="reading-text">
+      <time class="reading-value">{{ clock().text }}</time>
+      <span class="reading-label">Day {{ clock().day }}</span>
+    </span>
+  </p>
+  <button type="button" class="sw-primary menu" data-menu (click)="openMenu()">Menu</button>
+</section>

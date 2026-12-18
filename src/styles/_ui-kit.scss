@@ -274,6 +274,23 @@ html {
   details[open] > summary {
     margin-block-end: 10px;
   }
+  // HUD panels sit directly on the world: a thick steel rim with a corner clamp, fasteners,
+  // a coral repair and the kit's deep lower-right extrusion. The artwork overhangs the
+  // layout border (60% of the frame) into the padding, which starts inside the navy face.
+  .sw-hud-panel {
+    --sw-hud-frame: 40px;
+    border: calc(var(--sw-hud-frame) * 0.6) solid transparent;
+    border-image: url('/assets/ui/kit/v1/hud-frame.svg') 48 fill / var(--sw-hud-frame) / 0 stretch;
+    background: transparent;
+    padding: calc(var(--sw-hud-frame) * 0.25) calc(var(--sw-hud-frame) * 0.35)
+      calc(var(--sw-hud-frame) * 0.3) calc(var(--sw-hud-frame) * 0.3);
+    color: var(--sw-cream);
+  }
+  @media (max-height: 820px), (max-width: 1100px) {
+    .sw-hud-panel {
+      --sw-hud-frame: 30px;
+    }
+  }
   .sw-inset {
     border: 6px solid transparent;
     border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;

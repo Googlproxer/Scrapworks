@@ -1,0 +1,30 @@
+:host {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: 212px;
+  inset-inline-start: 12px;
+  inline-size: min(30rem, calc(100% - 24px));
+  max-block-size: calc(100dvh - 240px);
+  overflow: auto;
+  color: var(--sw-cream);
+}
+h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+dl {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 12px;
+}
+dt {
+  color: var(--sw-muted);
+}
+dd {
+  margin: 0;
+}

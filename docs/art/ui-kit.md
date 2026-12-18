@@ -79,6 +79,24 @@ Text fields follow the pause/save concept: a cream editable face, warm recessed 
 
 Do not clip a rectangular CSS border to create progress corners: doing so removes the diagonal joins and produces disconnected edge tips. The track artwork draws each corner continuously. Fill remains inside its padded well, so empty, partial and full states use the same frame. The [input/progress close-up](../../art/ui/kit/v1/previews/inputs-progress.png) includes all three states. Keep the minimum control height at 48 CSS px and reserve arrow space so values cannot overlap it.
 
+## HUD panels and status icons
+
+Added 18 December 2026 at the user's request, after a playtest found plain inset wells too generic for panels that sit directly on the world. HUD panels get a heavier frame than dialogs so they read as bolted-on field equipment. The pieces below extend the kit; they do not replace dialog shells, tabs or plates.
+
+| Piece           | Source                                                           | Construction                                                                                                                                                                                                 |
+| --------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| HUD panel frame | [hud-frame.svg](../../art/ui/kit/v1/sources/hud-frame.svg)       | 160×160 source, slices 48, render at 40 CSS px (30 px below 820 px tall or 1100 px wide). Thick steel rim, upper-left clamp, bolt, fastener, coral repair and deep lower-right extrusion around a navy face. |
+| Alert icon      | [hud-alert.svg](../../art/ui/kit/v1/sources/hud-alert.svg)       | Coral warning plate. Shown at 28 CSS px beside the alert count while any alert is active.                                                                                                                    |
+| All-clear icon  | [hud-clear-ok.svg](../../art/ui/kit/v1/sources/hud-clear-ok.svg) | Leaf check plate. Replaces the alert icon at the same size when nothing needs attention.                                                                                                                     |
+| Weather icons   | [weather-\*.svg](../../art/ui/kit/v1/sources/)                   | Clear day (sun), clear night (moon), rain and dunkelflaute (dark cloud and stilled turbine). Shown at 32 CSS px beside the weather name.                                                                     |
+
+Rules:
+
+- Use `.sw-hud-panel` for every panel that floats over the world: the objective guide, background work, status strip, placeable toolbar and controls overlay. Do not nest a HUD frame inside another HUD frame, or an inset well directly inside one; controls and tracks sit on the navy face.
+- Clickable rows inside a HUD panel are steel plate buttons with a trailing cream arrow (`select-arrow.svg` turned to point right). Their label and 24 px progress track sit inside the plate's 12 px rim; nothing crosses the plate edge. Rows that cannot be clicked have no plate and no arrow.
+- Icons are drawn with the kit tokens, have broad flat planes and a deep-shadow offset, and are decorative (`alt=""`). The count, weather name and accessible name stay live text. Coral is reserved for the alert icon and primary actions; it does not mark a whole panel.
+- Each icon's slot keeps its size whatever state it shows, so the strip does not move when weather or alerts change.
+
 ## Shared visual rules
 
 | Token       | Value     | Role                                             |

@@ -30,11 +30,12 @@ import { defaultProfile } from '@contracts/input';
 import { MaterialPlanComponent } from './material-plan/material-plan.component';
 import { catalogueFor, materialPlan, type OpeningDestination } from './opening-plan';
 import { activeResearchStatus } from './research-status';
-import { ITEM_NAMES, OPENING_SETTINGS, personalWorkSeconds } from '@content/opening';
+import { ITEM_NAMES, personalWorkSeconds } from '@content/opening';
 import { minifabStatus } from '../../ui/opening-labels';
 import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
 import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolbar.component';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
+import { StatusStripComponent } from '../status-strip/status-strip.component';
 
 export const FIELD_KIT_TABS = ['inventory', 'research', 'factory', 'guide'] as const;
 
@@ -52,6 +53,7 @@ export type FieldKitTab = (typeof FIELD_KIT_TABS)[number];
     PlaceableToolbarComponent,
     NgTemplateOutlet,
     HelpHint,
+    StatusStripComponent,
   ],
   providers: [InventoryAssignments],
   selector: 'app-field-kit',
@@ -74,7 +76,6 @@ export class FieldKitComponent {
   public readonly opening = computed(() => this.runtime.world()?.opening);
   public readonly miniFabAvailable = computed(() => !!this.opening()?.state.minifab.owned);
 
-  public readonly usedSlots = computed(() => this.opening()?.bag.slots.filter(Boolean).length ?? 0);
   private readonly controls = computed(() => {
     const bindings = (this.runtime.settings?.profile() ?? defaultProfile).contexts.gameplay;
 
@@ -90,19 +91,10 @@ export class FieldKitComponent {
       rotate: label('rotatePlacement'),
       confirm: label('confirm'),
       interact: label('interact'),
+      help: label('controlsHelp'),
     };
   });
   public readonly guide = computed(() => guideStep(this.runtime.world(), this.controls()));
-  public readonly salvageProgress = computed(() => {
-    const opening = this.opening();
-    const job = opening?.state.salvage;
-    if (!job) return null;
-    const seconds =
-      opening.tool === 'prybar'
-        ? OPENING_SETTINGS.prybarSalvageSeconds
-        : OPENING_SETTINGS.handSalvageSeconds;
-    return Math.max(0, 1 - job.remaining / seconds);
-  });
   private readonly spatialCue = computed(
     () => ({ title: this.guide().title, marker: this.guide().marker }),
     {
@@ -126,8 +118,7 @@ export class FieldKitComponent {
   public readonly miniActivity = computed(() => {
     const world = this.runtime.world();
     const mini = world?.opening?.state.minifab;
-    if (!mini?.owned || (!mini.request && !mini.job && !mini.output.length && !mini.input.length))
-      return null;
+    if (!mini?.owned) return null;
     const recipes = catalogueFor(world).recipes;
     const job = recipes.find((recipe) => recipe.id === mini.job?.recipe);
     const target = recipes.find((recipe) => recipe.id === mini.request?.recipe) ?? job;
@@ -264,14 +255,14 @@ export class FieldKitComponent {
         () => {
           const element = this.element.nativeElement;
           if (destination.kind === 'research') {
-            this.researchPanel()?.selectTechnology(destination.id);
+            if (destination.id) this.researchPanel()?.selectTechnology(destination.id);
             afterNextRender(
               () => this.highlight([element.querySelector('[data-research-action]')]),
               { injector: this.injector },
             );
           } else if (destination.kind === 'craft') {
             const panel = this.miniFabPanel() ?? this.handcraftPanel();
-            panel?.selectRecipe(destination.id, destination.quantity);
+            if (destination.id) panel?.selectRecipe(destination.id, destination.quantity);
             element.querySelector<HTMLElement>('[data-craft-heading]')?.focus();
             this.highlight([element.querySelector('[data-craft-action]')]);
           } else if (destination.kind === 'inventory') {
@@ -344,9 +335,5 @@ export class FieldKitComponent {
           ? tabs[tabs.length - 1]
           : tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
     this.selectTab(tab);
-  }
-
-  public percent(fraction: number): string {
-    return `${Math.round(fraction * 100)}%`;
   }
 }

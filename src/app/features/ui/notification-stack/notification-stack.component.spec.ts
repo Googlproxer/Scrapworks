@@ -38,7 +38,8 @@ describe('Viewport notifications', () => {
       const stack = root.querySelector<HTMLElement>('.notification-stack')!;
       expect(getComputedStyle(stack).position).toBe('fixed');
       const box = stack.getBoundingClientRect();
-      expect(box.top).toBeCloseTo(16, 0);
+      // 5rem leaves the in-game status strip uncovered.
+      expect(box.top).toBeCloseTo(80, 0);
       expect(window.innerWidth - box.right).toBeCloseTo(16, 0);
       expect(root.querySelectorAll('article')).toHaveLength(5);
       expect(root.querySelector('[role="alert"]')?.textContent).toContain('Materials are needed');

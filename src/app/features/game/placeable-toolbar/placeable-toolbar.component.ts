@@ -63,6 +63,12 @@ export class PlaceableToolbarComponent {
     return this.slots().find((slot) => !slot.item)?.index ?? this.active();
   });
 
+  /** Why the current placement is refused, shown inline in the reserved caption. */
+  public readonly placementRejection = computed(() => {
+    const feedback = this.runtime.placementFeedback();
+    return feedback && !feedback.valid ? this.runtime.placementLabel() : null;
+  });
+
   public amount(item: string): number {
     return this.runtime.world()?.inventory[item] ?? 0;
   }

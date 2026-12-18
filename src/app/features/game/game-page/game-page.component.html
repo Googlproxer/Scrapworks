@@ -88,49 +88,58 @@
     </div>
   }
 
-  <div class="top-right">
-    <div>
-      <button class="button" type="button" data-controls (click)="openControls()">Controls</button>
-      <button class="button" type="button" data-graphics (click)="openGraphics()">Graphics</button>
-      @if (gameRuntimeService.currentSceneKey() === 'Game') {
-        <button class="button" type="button" (click)="inputAdapter.openMenu()">Menu</button>
-        @if (developer) {
-          <button
-            class="button"
-            type="button"
-            [disabled]="!gameRuntimeService.isReady() && !gameRuntimeService.freeCamActive()"
-            [attr.aria-pressed]="gameRuntimeService.freeCamActive()"
-            (click)="gameRuntimeService.toggleFreeCam()"
-          >
-            Free Cam
+  @let inGame = gameRuntimeService.currentSceneKey() === 'Game';
+  <!-- In play, the status strip owns the top-right corner; settings live in the pause menu. -->
+  @if (!inGame || developer) {
+    <div class="top-right" [class.in-game]="inGame">
+      <div>
+        @if (!inGame) {
+          <button class="button" type="button" data-controls (click)="openControls()">
+            Controls
           </button>
-          <button
-            class="button"
-            type="button"
-            [disabled]="!gameRuntimeService.isReady() || saves.busy()"
-            (click)="openDevTools()"
-          >
-            Dev Tools
+          <button class="button" type="button" data-graphics (click)="openGraphics()">
+            Graphics
           </button>
         }
+        @if (developer) {
+          @if (inGame) {
+            <button
+              class="button"
+              type="button"
+              [disabled]="!gameRuntimeService.isReady() && !gameRuntimeService.freeCamActive()"
+              [attr.aria-pressed]="gameRuntimeService.freeCamActive()"
+              (click)="gameRuntimeService.toggleFreeCam()"
+            >
+              Free Cam
+            </button>
+            <button
+              class="button"
+              type="button"
+              [disabled]="!gameRuntimeService.isReady() || saves.busy()"
+              (click)="openDevTools()"
+            >
+              Dev Tools
+            </button>
+          }
+          <button
+            class="button"
+            type="button"
+            [disabled]="!gameRuntimeService.isReady() && !gameRuntimeService.inspectorActive()"
+            [attr.aria-pressed]="gameRuntimeService.inspectorActive()"
+            (click)="gameRuntimeService.toggleInspector()"
+          >
+            {{ gameRuntimeService.inspectorActive() ? 'Close Inspector' : 'Inspector' }}
+          </button>
+        }
+      </div>
+      @if (!inGame) {
+        <app-gameplay-saves [compact]="true" />
       }
-      @if (developer) {
-        <button
-          class="button"
-          type="button"
-          [disabled]="!gameRuntimeService.isReady() && !gameRuntimeService.inspectorActive()"
-          [attr.aria-pressed]="gameRuntimeService.inspectorActive()"
-          (click)="gameRuntimeService.toggleInspector()"
-        >
-          {{ gameRuntimeService.inspectorActive() ? 'Close Inspector' : 'Inspector' }}
-        </button>
+      @if (developer && gameRuntimeService.debugDrawStatus().available) {
+        <app-debug-draw-panel />
       }
     </div>
-    <app-gameplay-saves [compact]="true" />
-    @if (developer && gameRuntimeService.debugDrawStatus().available) {
-      <app-debug-draw-panel />
-    }
-  </div>
+  }
 
   @if (developer && gameRuntimeService.inspectorState().phase === 'loading') {
     <p class="inspector-status" role="status">Loading Inspector…</p>

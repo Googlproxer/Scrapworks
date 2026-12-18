@@ -713,10 +713,13 @@ describe('Field kit opening UI', () => {
     const toggle = root.querySelector<HTMLButtonElement>('.guide-toggle')!;
     toggle.click();
     await fixture.whenStable();
-    expect(root.querySelector<HTMLElement>('#objective-copy')!.hidden).toBe(true);
+    // Collapsing keeps the objective title visible and hides only its details.
+    expect(root.querySelector('#objective-copy')!.classList).toContain('collapsed');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelector('[data-objective-title]')).not.toBeNull();
     toggle.click();
     await fixture.whenStable();
-    expect(root.querySelector<HTMLElement>('#objective-copy')!.hidden).toBe(false);
+    expect(root.querySelector('#objective-copy')!.classList).not.toContain('collapsed');
     runtime.fieldKitOpen.set(true);
     await fixture.whenStable();
     root

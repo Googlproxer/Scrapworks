@@ -1,0 +1,71 @@
+:host {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  max-inline-size: calc(100% - 16px);
+  color: var(--sw-cream);
+}
+.status-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px 18px;
+  font-variant-numeric: tabular-nums;
+}
+button {
+  min-block-size: 48px;
+}
+// The icon carries the alert state; the steel plate marks it as a quiet action.
+.alerts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 5.5rem;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  color: var(--sw-cream);
+  font-size: 18px;
+}
+.alerts .count {
+  min-inline-size: 2ch;
+  text-align: end;
+}
+.icon {
+  flex: none;
+  display: block;
+}
+.reading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  white-space: nowrap;
+}
+.reading-text {
+  display: grid;
+}
+.reading-value {
+  font-size: 16px;
+  line-height: 1.3;
+}
+.reading-label {
+  color: var(--sw-muted);
+  font-size: 14px;
+  line-height: 1.2;
+}
+.weather {
+  // Room for the longest forecast, for example "Dunkelflaute until 23:50".
+  min-inline-size: 11.5rem;
+}
+.clock {
+  min-inline-size: 3.5rem;
+}
+@media (max-width: 760px) {
+  .status-strip {
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  .weather {
+    min-inline-size: 0;
+  }
+}

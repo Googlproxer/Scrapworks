@@ -87,6 +87,24 @@
       "bytes": 441
     },
     {
+      "source": "art/ui/kit/v1/sources/hud-alert.svg",
+      "target": "public/assets/ui/kit/v1/hud-alert.svg",
+      "sha256": "fdca509711364bd85ae422b026ce29fbc081cdce8f500e48b35c91326091a5f2",
+      "bytes": 533
+    },
+    {
+      "source": "art/ui/kit/v1/sources/hud-clear-ok.svg",
+      "target": "public/assets/ui/kit/v1/hud-clear-ok.svg",
+      "sha256": "e12d2b2ed87e7094883ae0688674c323ea84fb4de6d61e08f23f10140775d4b5",
+      "bytes": 452
+    },
+    {
+      "source": "art/ui/kit/v1/sources/hud-frame.svg",
+      "target": "public/assets/ui/kit/v1/hud-frame.svg",
+      "sha256": "34f1a39ed3500c3f6bcc9115076a51f96ef90608e80994af9bf08f4463e15f6b",
+      "bytes": 2012
+    },
+    {
       "source": "art/ui/kit/v1/sources/input-face.svg",
       "target": "public/assets/ui/kit/v1/input-face.svg",
       "sha256": "efeaff8e4114aa253637a8c17bb9a15eccbf74810dccc3b228418ccd3e6e3a6f",
@@ -157,6 +175,30 @@
       "target": "public/assets/ui/kit/v1/title-repair.svg",
       "sha256": "ec6e7917498ee34b9fed62d5b5a93cc173501a97b5ae1272324af4192086dcbd",
       "bytes": 665
+    },
+    {
+      "source": "art/ui/kit/v1/sources/weather-clear-day.svg",
+      "target": "public/assets/ui/kit/v1/weather-clear-day.svg",
+      "sha256": "8d938a0b9bd1b161355b8ea55e2473f335ce31bb1c0832c90e8724ae2b7bc05c",
+      "bytes": 785
+    },
+    {
+      "source": "art/ui/kit/v1/sources/weather-clear-night.svg",
+      "target": "public/assets/ui/kit/v1/weather-clear-night.svg",
+      "sha256": "be410fd7aa55b2c10a5f1e9476de48e594d2dc13e4b30f4474866950b7bc2965",
+      "bytes": 641
+    },
+    {
+      "source": "art/ui/kit/v1/sources/weather-dunkelflaute.svg",
+      "target": "public/assets/ui/kit/v1/weather-dunkelflaute.svg",
+      "sha256": "30ca40e339a1e878d43652d44ba9c001fc17d8822d0a22c82757a8accbfc951d",
+      "bytes": 751
+    },
+    {
+      "source": "art/ui/kit/v1/sources/weather-rain.svg",
+      "target": "public/assets/ui/kit/v1/weather-rain.svg",
+      "sha256": "0c20cd5ff388d50ce7035090f8b7d0c0fa5822601c95f5e3b37d9e40e66ac758",
+      "bytes": 663
     },
     {
       "source": "art/ui/sprites/v1/png/128/air-scrubber.png",

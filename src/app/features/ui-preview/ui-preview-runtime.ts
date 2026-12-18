@@ -15,6 +15,7 @@ type PreviewRuntimePort = Pick<
   | 'canFocusCrafting'
   | 'closeMachineInspection'
   | 'command'
+  | 'controlsHelpHeld'
   | 'currentSceneKey'
   | 'errorMessage'
   | 'events$'
@@ -65,6 +66,7 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
   public readonly isReady = signal(true).asReadonly();
   public readonly errorMessage = signal<string | null>(null).asReadonly();
   public readonly freeCamActive = signal(false).asReadonly();
+  public readonly controlsHelpHeld = signal(false);
   public readonly events$ = EMPTY;
   public readonly settings = { profile: signal(defaultProfile).asReadonly() };
   private focusAfterClose?: () => void;

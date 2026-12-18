@@ -5,85 +5,131 @@
 .opening-guide {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   position: absolute;
   z-index: 2;
-  inset-inline-start: 16px;
-  inset-block-start: 100px;
-  inline-size: min(320px, calc(100vw - 32px));
-  padding: 2px;
-  max-block-size: calc(100dvh - 240px);
+  inset-inline-start: 12px;
+  inset-block-start: 12px;
+  inline-size: min(340px, calc(100vw - 24px));
+  max-block-size: calc(100dvh - 185px);
   overflow: auto;
   overscroll-behavior: contain;
-  border: 6px solid transparent;
-  border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
+  scrollbar-color: var(--sw-line) transparent;
+  scrollbar-width: thin;
 }
-.opening-guide h2 {
-  font-size: 1rem;
-  margin: 0;
-}
-.opening-guide p {
-  margin: 0 0 8px;
-}
+// Quiet steel plate, as in the accepted HUD concept's guide toggle.
 .guide-toggle {
-  margin-block: 2px 4px;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  color: var(--sw-cream);
+}
+.objective-copy h2 {
+  margin: 8px 0 2px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.objective.collapsed .objective-copy h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+// Collapsing is a player action; the expanded card keeps every row reserved.
+.objective.collapsed .objective-body {
+  display: none;
 }
 .guide-copy {
-  font-size: 0.9rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-block-size: 2.7em;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.guide-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 32px;
+}
+.guide-status progress {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.guide-progress {
+  min-inline-size: 5ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.guide-success {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sw-highlight);
 }
 .guide-actions {
   display: flex;
   flex-wrap: wrap;
-  min-block-size: 2.2rem;
-  gap: 4px;
+  align-items: center;
+  min-block-size: 48px;
+  gap: 6px;
 }
-.guide-content {
-  padding: 4px;
-}
-.objective-copy {
-  display: flex;
-  align-items: start;
-  gap: 6px 10px;
-  flex-wrap: wrap;
-}
-.objective-copy h2 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-.objective-copy .guide-copy,
-.guide-success {
-  margin: 2px 0;
-}
-.guide-progress {
-  margin-inline-start: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.guide-success {
-  color: var(--sw-highlight);
+.kit-objective .objective-copy h2 {
+  margin-block-start: 0;
 }
 .kit-objective {
   flex-basis: 100%;
   padding-block: 4px;
   border-block-start: 1px solid var(--sw-line);
 }
-.work-status {
-  margin-block: 4px;
+// Each row follows the kit's progress pattern: label and value above a full-height track.
+.activity {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  list-style: none;
 }
-.work-status summary {
-  cursor: pointer;
-}
-.work-status progress {
-  max-inline-size: 100%;
-}
-.salvage-progress {
-  display: flex;
-  gap: 8px;
+// Research and MiniFab rows open their field-kit tab. The steel plate, trailing
+// arrow and hover lift mark them as actions; the track sits inside the plate's
+// 12px rim so nothing crosses the border.
+.activity-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
   align-items: center;
-  color: var(--sw-muted);
-  min-block-size: 1.5em;
+  gap: 4px 8px;
+  inline-size: 100%;
+  padding: 10px 16px 14px;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  color: var(--sw-cream);
+  font-family: inherit;
+  text-align: start;
 }
-.salvage-progress progress {
-  flex: 1 1 0;
-  min-inline-size: 0;
+.activity-open progress {
+  grid-column: 1 / -1;
+}
+.activity-arrow {
+  grid-row: 1;
+  grid-column: 2;
+  inline-size: 20px;
+  block-size: 20px;
+  background: url('/assets/ui/kit/v1/select-arrow.svg') center / contain no-repeat;
+  rotate: -90deg;
+}
+.activity-label {
+  display: block;
+  margin: 0 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sw-muted);
+  font-size: 14px;
+}
+.activity-label span {
+  color: var(--sw-cream);
 }
 .opening-guide.kit-open {
   display: none;
