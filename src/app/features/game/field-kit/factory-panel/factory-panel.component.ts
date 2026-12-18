@@ -1,5 +1,6 @@
 import { Component, computed } from '@angular/core';
 import { FACTORY_SETTINGS } from '@content/factory';
+import { POWER_SOURCE_KINDS } from '@contracts/factory';
 import { OpeningPanel } from '../opening-panel';
 import { EnvironmentPanelComponent } from '../environment-panel/environment-panel.component';
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
@@ -63,8 +64,30 @@ export class FactoryPanelComponent extends OpeningPanel {
       ],
     };
   });
+  /** One row per wired network holding a generator or battery, in the simulation's order. */
+  public readonly networks = computed(() =>
+    (this.world()?.factory?.networks ?? []).map((network, index) => {
+      const consumers =
+        network.members.length -
+        Object.values(network.sources).reduce((sum, count) => sum + (count ?? 0), 0);
+      return {
+        id: network.id,
+        name: `Network ${index + 1}`,
+        machines: consumers === 1 ? '1 machine' : `${Math.max(0, consumers)} machines`,
+        sources: POWER_SOURCE_KINDS.flatMap((item) => {
+          const count = network.sources[item] ?? 0;
+          return count ? [{ item, count, name: this.name(item) }] : [];
+        }),
+        available: network.available,
+        used: network.used,
+        unmet: Math.max(0, network.requested - network.used),
+        stored: network.stored / 1000,
+        capacity: network.capacity / 1000,
+      };
+    }),
+  );
   public readonly powerHelp =
-    'Machines share generation only within a common wired network; these totals cover every network. ' +
+    'Machines share generation only within a common wired network. The meters above total every network; each network below shows its own load and batteries. ' +
     'Solar follows daylight, rain lowers solar and raises wind, and a Dunkelflaute reduces both. ' +
     'Batteries store surplus; stored energy or optional coal covers shortages, and work safely waits when power runs short.';
 

@@ -77,3 +77,42 @@ h3 {
   align-items: center;
   min-block-size: 72px;
 }
+h4 {
+  margin: 8px 0 2px;
+  font-size: 0.875rem;
+}
+.networks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.network-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.network-name {
+  flex: none;
+}
+.network-sources {
+  display: flex;
+  gap: 8px;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+.network-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--sw-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+// The empty message keeps one network row's height.
+.no-networks {
+  display: flex;
+  align-items: center;
+  min-block-size: 3.6em;
+}

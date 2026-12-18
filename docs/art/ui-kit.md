@@ -129,6 +129,7 @@ Updated 18 December 2026 (UI layout overhaul, phase 5). The Factory tab is a set
 
 - Left column: **Needs attention** (the shared problems list with Locate and Inspect), then **Environment**. Right column: **Power**, then **Placed equipment**. Each column stacks its own sheets, so a long problems list never stretches the power sheet.
 - Every value that changes is a meter row: power load (used of generation) and battery charge, average health, fully restored area, local habitat health or water quality, and one quality meter per lake. Meters are always drawn, empty when there is nothing to measure. A one-line muted note under a meter carries the secondary figures (demand, shortfall, spare power; battery flow and lowest forecast).
+- Under the totals, **Networks** lists one row per wired network that holds a generator or battery, in the simulation's order (Network 1, 2…): name, source sprites with counts, a load meter (used of that network's generation), then a note with its machine count, shortfall and battery charge. With no network the list keeps one row's height with a hint to wire a source.
 - Generation sources (solar daylight, wind per turbine, coal) and placed equipment counts are stat tiles. An empty equipment sheet keeps one tile's height.
 - Explanations (network sharing, weather effects, natural recovery thresholds, water return) live behind each sheet's ? help. The local ecology status reserves two lines. There is no win-condition text; weather and the clock stay on the HUD.
 

@@ -61,6 +61,42 @@
         </li>
       }
     </ul>
+    <h4 id="power-networks-title">Networks</h4>
+    <ul class="networks" aria-labelledby="power-networks-title" data-power-networks>
+      @for (network of networks(); track network.id) {
+        <li class="network" data-power-network [attr.data-network-id]="network.id">
+          <div class="sw-meter">
+            <span class="sw-meter-label network-label">
+              <span class="network-name">{{ network.name }}</span>
+              <span class="network-sources">
+                @for (source of network.sources; track source.item) {
+                  <span class="network-source" [title]="source.name">
+                    <app-item-sprite [item]="source.item" [size]="24" />
+                    <span class="sw-visually-hidden">{{ source.name }} </span>×{{ source.count }}
+                  </span>
+                }
+              </span>
+            </span>
+            <span class="sw-meter-value"
+              >{{ watts(network.used) }} / {{ watts(network.available) }}</span
+            >
+            <progress
+              [attr.aria-label]="network.name + ' power used of generation'"
+              [max]="network.available || 1"
+              [value]="network.available ? network.used : 0"
+            ></progress>
+          </div>
+          <p class="meter-note sw-muted">
+            {{ network.machines }} · Short {{ watts(network.unmet) }} · Battery
+            {{ kilojoules(network.stored) }} / {{ kilojoules(network.capacity) }} kJ
+          </p>
+        </li>
+      } @empty {
+        <li class="no-networks sw-muted">
+          Wire a generator or battery to machines to start a network.
+        </li>
+      }
+    </ul>
   </section>
   <section class="sheet equipment-sheet sw-inset" aria-labelledby="machine-counts-title">
     <h3 id="machine-counts-title">Placed equipment</h3>

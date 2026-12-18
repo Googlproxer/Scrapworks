@@ -140,6 +140,19 @@ function factory(
           ]
         : [],
     },
+    networks: [
+      {
+        id: 'battery',
+        members: ['battery', 'recycler', 'solar-panel'],
+        sources: { 'solar-panel': 1, battery: 1 },
+        available: 445,
+        requested: 240,
+        used: 240,
+        curtailed: 205,
+        stored: 650,
+        capacity: 1200,
+      },
+    ],
     connections: [
       {
         id: 'power-link',
