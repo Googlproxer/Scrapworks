@@ -1,17 +1,7 @@
-import {
-  Component,
-  computed,
-  signal,
-  effect,
-  untracked,
-  linkedSignal,
-  viewChild,
-  ElementRef,
-} from '@angular/core';
+import { Component, computed, signal, linkedSignal, viewChild, ElementRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { form, FormField } from '@angular/forms/signals';
 import { canFabricate } from '@content/first-factory';
-import { FACTORY_SETTINGS, MACHINES, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
+import { FACTORY_SETTINGS, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
 import { hasPowerTerminal } from '@content/machinery-spatial';
 import { machineMaterials } from '@content/machine-materials';
 import type { FactoryCommand } from '@contracts/factory';
@@ -22,7 +12,8 @@ import { UtilityInspectionComponent } from './utility-inspection/utility-inspect
 import { inventorySpace } from '../inventory-slots/inventory-slot-capacity';
 import { MachineBufferTransferComponent } from './machine-buffer-transfer/machine-buffer-transfer.component';
 import { HandcraftExitWarningComponent } from '../handcraft-exit-warning/handcraft-exit-warning.component';
-import { MACHINE_ADVICE, MACHINE_STATUS, machineAdvice } from '../field-kit/machine-advice';
+import { InspectionStatusComponent } from './inspection-status/inspection-status.component';
+import { inspectorLayout } from './inspector-layout';
 import { QuantityControl } from '@app/shared/quantity-control/quantity-control';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
 import { RecipePreview } from '../recipe-preview/recipe-preview';
@@ -30,11 +21,24 @@ import { RecipeBrowser } from '../field-kit/recipe-browser/recipe-browser';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 
+interface TransferTarget {
+  readonly value: string;
+  readonly label: string;
+  readonly action: string;
+  readonly buffer: 'input' | 'output';
+  readonly direction: 'load' | 'unload';
+  readonly item: string;
+}
+
 @Component({
-  host: { class: 'sw-shell sw-dialog', '[class.with-item-buffers]': 'hasBuffers()' },
+  host: {
+    class: 'sw-shell sw-dialog',
+    '[class.with-item-buffers]': 'hasBuffers()',
+    '[class.sw-side-panel]': 'sidePanel()',
+  },
   imports: [
     ItemSprite,
-    FormField,
+    InspectionStatusComponent,
     NgTemplateOutlet,
     TransportPanelComponent,
     UtilityInspectionComponent,
@@ -50,28 +54,7 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
   templateUrl: './machine-inspection.component.html',
 })
 export class MachineInspectionComponent extends OpeningPanel {
-  public readonly adviceExamples = Object.values(MACHINE_ADVICE);
-  public readonly machineStatus = MACHINE_STATUS;
-  public readonly nextAction = computed(() => machineAdvice(this.selected(), this.runtime.world()));
-
-  public constructor() {
-    super();
-    effect(() => {
-      const inputs = this.isStorage()
-        ? this.loadMaterials().map((entry) => entry.item)
-        : this.acceptedMaterials().input;
-      untracked(() => {
-        if (!inputs.includes(this.model().item))
-          this.model.update((m) => ({ ...m, item: inputs[0] ?? '' }));
-      });
-    });
-  }
-
   public readonly settings = FACTORY_SETTINGS;
-  public readonly model = signal({
-    item: 'scrap',
-  });
-  public readonly fields = form(this.model);
   public readonly count = signal(1);
   public readonly requestLimit = Number.MAX_SAFE_INTEGER;
   public readonly quantityValid = signal(true);
@@ -83,6 +66,12 @@ export class MachineInspectionComponent extends OpeningPanel {
       : null;
   });
   public readonly selectedId = this.runtime.machineInspectionId;
+  /** Simple equipment docks to the side so the world stays visible; machines keep the frame. */
+  public readonly sidePanel = computed(() => {
+    const id = this.selectedId();
+    const kind = this.world()?.buildings.find((building) => building.id === id)?.buildingId;
+    return inspectorLayout(kind) === 'side';
+  });
   public readonly warningOpen = computed(() => this.runtime.workExitWarning?.() ?? false);
 
   public close(): void {
@@ -93,10 +82,6 @@ export class MachineInspectionComponent extends OpeningPanel {
   public readonly hasBuffers = computed(() => {
     const machine = this.selected()?.machine;
     return !!(machine?.input.slots.length || machine?.output.slots.length);
-  });
-  public readonly showsPowerDemand = computed(() => {
-    const kind = this.machineKind();
-    return isMachineKind(kind) && MACHINES[kind].watts > 0;
   });
   public readonly showsWiring = computed(() => {
     const kind = this.machineKind();
@@ -111,29 +96,63 @@ export class MachineInspectionComponent extends OpeningPanel {
     const requested = this.count();
     return this.quantityValid() && Number.isSafeInteger(requested) && requested > 0;
   });
-  public readonly canLoadInput = computed(() => {
-    return (
-      this.hasValidTransferQuantity() &&
-      this.count() <= this.transferMaximum('input', 'load', this.model().item)
-    );
-  });
   public readonly canLoadMaterials = computed(
     () =>
       !!this.selected()?.machine?.input.slots.length &&
       (this.isStorage() || this.loadMaterials().length > 0),
   );
+  public readonly selectedTarget = computed(
+    () => this.transferTargets().find((target) => target.value === this.maxFor()) ?? null,
+  );
   public readonly selectedMaximum = computed(() => {
-    const target = this.maxFor();
-    if (!target) return 0;
-    if (target === 'load') return this.transferMaximum('input', 'load', this.model().item);
-    const [buffer, item] = target.split(':');
-    return this.transferMaximum(buffer === 'input' ? 'input' : 'output', 'unload', item ?? '');
+    const target = this.selectedTarget();
+    return target ? this.transferMaximum(target.buffer, target.direction, target.item) : 0;
   });
+  public readonly canTransfer = computed(
+    () => this.hasValidTransferQuantity() && this.count() <= this.selectedMaximum(),
+  );
   private readonly machineKind = computed(() => this.selected()?.building?.buildingId);
   public readonly isStorage = computed(() => this.machineKind() === 'item-storage');
-  public readonly loadLabel = computed(() =>
-    this.isStorage() ? 'Store from bag' : 'Load input from bag',
+  public readonly isLaboratory = computed(() => this.machineKind() === 'laboratory');
+  /** Rules for one kind of machine, behind its ? help rather than always on screen. */
+  public readonly kindHelp = computed(() => {
+    switch (this.machineKind()) {
+      case 'recycler':
+        return 'Eight scrap per batch. Random plates/wire with scrap remainder; both refined materials within three batches. Returned scrap is not new production.';
+      case 'laboratory':
+        return 'One shared research queue. This lab uses its own complete bundles at up to 4× field speed. Inputs: four slots. Queue edits retain technology progress.';
+      case 'extractor':
+        return 'Extracts from the deposit under it with available power. No input materials are needed.';
+      default:
+        return '';
+    }
+  });
+  public readonly recoveryHelp = computed(() =>
+    this.hasBuffers()
+      ? 'Recovers embodied scrap and intact contents. All returns must fit your bag; otherwise the machine, work and wires stay in place.'
+      : 'Recovers embodied scrap if it fits in your bag.',
   );
+  /** Wires on this machine, named by what is on the other end. */
+  public readonly wires = computed(() => {
+    const id = this.selected()?.id;
+    if (!id) return [];
+    const kinds = new Map(this.world()?.buildings.map((b) => [b.id, b.buildingId]) ?? []);
+    return (this.world()?.factory?.connections ?? [])
+      .filter((wire) => wire.from === id || wire.to === id)
+      .map((wire) => {
+        const kind = kinds.get(wire.from === id ? wire.to : wire.from);
+        return {
+          id: wire.id,
+          kind: kind ?? 'power-connection',
+          name: kind ? this.name(kind) : 'Removed equipment',
+        };
+      });
+  });
+  public readonly cycleLabel = computed(() => {
+    const job = this.selected()?.machine?.job;
+    if (!job) return 'Idle';
+    return job.remaining > 0 ? `${this.seconds(job.remaining)} s left` : 'Done';
+  });
 
   public bufferLabel(buffer: string): string {
     return this.isStorage() && buffer === 'input' ? 'storage' : buffer;
@@ -219,40 +238,6 @@ export class MachineInspectionComponent extends OpeningPanel {
     const recipe = this.selectedRecipe();
     return recipe ? [{ inputs: recipe.inputs, outputs: recipe.outputs }] : [];
   });
-  /** Reserve all supported layouts invisibly; these are not the permitted loading choices. */
-  public readonly bufferLayoutItems = computed(() => {
-    const kind = this.machineKind();
-
-    const unique = (items: readonly string[]) => [...new Set(items)].sort();
-
-    if (kind === 'recycler')
-      return {
-        input: ['scrap'],
-        output: unique(RECYCLER_OUTCOMES.flatMap((r) => r.map((s) => s.item))),
-      };
-    if (kind === 'extractor') return { input: [], output: ['scrap', 'coal'] };
-    if (kind === 'coal-generator') return { input: ['coal'], output: [] };
-    if (kind === 'laboratory')
-      return {
-        input: unique(this.technologies.flatMap((t) => t.costs.map((s) => s.item))),
-        output: [],
-      };
-    const tier =
-      kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
-    const recipes = tier
-      ? this.recipes.filter((r) =>
-          canFabricate(
-            r,
-            tier,
-            this.technologies.map((t) => t.id),
-          ),
-        )
-      : [];
-    return {
-      input: unique(recipes.flatMap((r) => r.inputs.map((s) => s.item))),
-      output: unique(recipes.flatMap((r) => r.outputs.map((s) => s.item))),
-    };
-  });
   public readonly bufferItems = computed(() => {
     const machine = this.selected()?.machine;
 
@@ -269,28 +254,36 @@ export class MachineInspectionComponent extends OpeningPanel {
       ]),
     };
   });
+  /** Every exact transfer this machine allows: load each accepted material, collect each stack. */
   public readonly transferTargets = computed(() => {
     const machine = this.selected()?.machine;
-    const targets = this.canLoadMaterials()
-      ? [
-          {
-            value: 'load',
-            label: this.model().item ? `Load ${this.name(this.model().item)}` : this.loadLabel(),
-          },
-        ]
+    const targets: TransferTarget[] = this.canLoadMaterials()
+      ? this.loadMaterials().map(({ item, quantity }) => ({
+          value: `load:${item}`,
+          label: `${this.isStorage() ? 'Store' : 'Load'} ${this.name(item)} · ${quantity} in bag`,
+          action: `${this.isStorage() ? 'Store' : 'Load'} ${this.name(item)}`,
+          buffer: 'input' as const,
+          direction: 'load' as const,
+          item,
+        }))
       : [];
     for (const buffer of ['input', 'output'] as const) {
       if (!machine?.[buffer].slots.length) continue;
       for (const item of this.bufferItems()[buffer]) {
+        const action = `Collect ${this.name(item)} from ${this.bufferLabel(buffer)}`;
         targets.push({
           value: `${buffer}:${item}`,
-          label: `Collect ${this.name(item)} from ${this.bufferLabel(buffer)}`,
+          label: action,
+          action,
+          buffer,
+          direction: 'unload',
+          item,
         });
       }
     }
     return targets;
   });
-  public readonly maxFor = linkedSignal<readonly { value: string; label: string }[], string>({
+  public readonly maxFor = linkedSignal<readonly TransferTarget[], string>({
     source: this.transferTargets,
     computation: (targets, previous) =>
       targets.find((target) => target.value === previous?.value)?.value ?? targets[0]?.value ?? '',
@@ -363,25 +356,17 @@ export class MachineInspectionComponent extends OpeningPanel {
     else this.configure(machine.enabled, id);
   }
 
-  public transfer(
-    buffer: 'input' | 'output',
-    direction: 'load' | 'unload',
-    item = this.model().item,
-  ): void {
-    if (
-      !this.hasValidTransferQuantity() ||
-      this.count() > this.transferMaximum(buffer, direction, item)
-    )
-      return;
-    const target = this.selectedId();
-    if (target)
-      this.send({
-        type: 'factory-transfer',
-        target,
-        buffer,
-        direction,
-        item,
-        quantity: this.count(),
-      });
+  public transferSelected(): void {
+    const target = this.selectedTarget();
+    const id = this.selectedId();
+    if (!target || !id || !this.canTransfer()) return;
+    this.send({
+      type: 'factory-transfer',
+      target: id,
+      buffer: target.buffer,
+      direction: target.direction,
+      item: target.item,
+      quantity: this.count(),
+    });
   }
 }

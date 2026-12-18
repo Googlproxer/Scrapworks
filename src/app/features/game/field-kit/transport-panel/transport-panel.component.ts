@@ -7,10 +7,23 @@ import {
   uniqueTransportFilters,
 } from '@content/transport';
 import { OPENING_CONTENT } from '@content/opening';
-import { ANY_TRANSPORT_FILTER, type ConveyorTurn, type MaterialPort } from '@contracts/transport';
+import {
+  ANY_TRANSPORT_FILTER,
+  type ConveyorTurn,
+  type MaterialPort,
+  type TransportData,
+} from '@contracts/transport';
 import type { FactoryCommand } from '@contracts/factory';
 import { OpeningPanel } from '../opening-panel';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
+
+const TRANSPORT_STATUS: Readonly<Record<TransportData['status'], string>> = {
+  idle: 'Idle',
+  moving: 'Moving',
+  blocked: 'Blocked',
+  disconnected: 'Not connected',
+  incompatible: 'Item not accepted',
+};
 
 @Component({
   imports: [FormField, HelpHint],
@@ -87,6 +100,27 @@ export class TransportPanelComponent extends OpeningPanel {
     uniqueTransportFilters(this.filterPorts.map((port) => this.config()[port] || null)),
   );
   public readonly notice = signal('');
+  public readonly portHelp = computed(() =>
+    this.selected()?.transport
+      ? 'Turquoise arrows mark inputs and amber arrows mark outputs. Facing ports across a shared tile edge connect automatically. If stock is waiting, check the destination’s filters, recipe and free buffer space.'
+      : 'Turquoise arrows mark inputs and amber arrows mark outputs. Facing ports across a shared tile edge connect automatically.',
+  );
+  private readonly status = computed(() => this.selected()?.transport?.status ?? 'idle');
+  public readonly statusLabel = computed(() => TRANSPORT_STATUS[this.status()]);
+  public readonly statusTone = computed(() =>
+    this.status() === 'moving'
+      ? 'ok'
+      : this.status() === 'blocked' || this.status() === 'incompatible'
+        ? 'alert'
+        : 'idle',
+  );
+  public readonly statusIcon = computed(() =>
+    this.statusTone() === 'ok'
+      ? '/assets/ui/kit/v1/hud-clear-ok.svg'
+      : this.statusTone() === 'alert'
+        ? '/assets/ui/kit/v1/hud-alert.svg'
+        : null,
+  );
   public readonly laneContents = computed(() =>
     [0, 1, 2].map((lane) => ({
       lane,

@@ -101,6 +101,35 @@ describe('Factory controls', () => {
     });
   }
 
+  /** The exact-transfer choices, by value, and the shared Move button. */
+  const transferOptions = (root: HTMLElement) => [
+    ...(root.querySelector<HTMLSelectElement>('#transfer-max-target')?.options ?? []),
+  ];
+
+  const loads = (root: HTMLElement) =>
+    transferOptions(root)
+      .filter((option) => option.value.startsWith('load:'))
+      .map((option) => option.value.slice('load:'.length));
+
+  const collections = (root: HTMLElement) =>
+    transferOptions(root)
+      .filter((option) => !option.value.startsWith('load:'))
+      .map((option) => option.textContent!.trim());
+
+  const chooseTransfer = async (
+    root: HTMLElement,
+    value: string,
+    fixture: { whenStable(): Promise<unknown> },
+  ) => {
+    const select = root.querySelector<HTMLSelectElement>('#transfer-max-target')!;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+  };
+
+  const transferButton = (root: HTMLElement) =>
+    root.querySelector<HTMLButtonElement>('.transfer-button')!;
+
   it.each(['solar-panel', 'wind-turbine'] as const)(
     'describes healthy idle %s generation without asking for a recipe',
     async (kind) => {
@@ -113,7 +142,7 @@ describe('Factory controls', () => {
       expect(advice.textContent).toContain('generation');
       expect(advice.textContent).not.toMatch(/recipe|input count/);
       expect(
-        root.querySelector('app-machine-buffer-transfer, #factory-item, #factory-count'),
+        root.querySelector('app-machine-buffer-transfer, #transfer-max-target, #factory-count'),
       ).toBeNull();
       expect(root.querySelector('.power-readout')).toBeNull();
       expect(root.querySelector('#factory-wiring')).not.toBeNull();
@@ -174,7 +203,7 @@ describe('Factory controls', () => {
     expect(root.querySelectorAll('app-inventory-slots')).toHaveLength(2);
     expect(root.querySelector('[aria-label="Storage slots"]')).not.toBeNull();
     expect(root.querySelector('#factory-wiring')).toBeNull();
-    expect(root.textContent).toContain('Collect Recovered wire from storage');
+    expect(collections(root)).toContain('Collect Recovered wire from storage');
     expect(root.querySelector('img[src$="/item-storage.png"]')).not.toBeNull();
     const pause = [...root.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Pause transfers',
@@ -252,6 +281,80 @@ describe('Factory controls', () => {
     },
   );
 
+  it('leads with a status header naming the reason, the wired network and its power draw', async () => {
+    inspectMachine('recycler', { status: 'blocked', requested: 120, allocated: 60 });
+    const view = editableView(world()!);
+    view.factory = {
+      ...view.factory!,
+      networks: [
+        {
+          id: 'solar-a',
+          members: ['advice-machine', 'solar-a'],
+          sources: { 'solar-panel': 1 },
+          available: 60,
+          requested: 120,
+          used: 60,
+          curtailed: 0,
+          stored: 0,
+          capacity: 0,
+        },
+      ],
+    };
+    world.set(view);
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const badge = root.querySelector('[data-machine-status]')!;
+    expect(badge.textContent).toContain('Output blocked');
+    expect(badge.textContent).toContain('· output full');
+    expect(badge.querySelector('img')?.getAttribute('src')).toContain('hud-alert.svg');
+    const power = root.querySelector('[data-machine-power]')!;
+    expect(power.textContent).toContain('Power · Network 1');
+    expect(power.textContent).toContain('60 / 120 W');
+    expect(power.querySelector('progress')!.value).toBe(60);
+    expect(
+      root.querySelector('app-inspection-status')?.nextElementSibling?.matches('.local-buffers'),
+    ).toBe(true);
+    expect(root.classList.contains('sw-side-panel')).toBe(false);
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+
+  it('opens simple equipment as a side panel and keeps rules behind help', async () => {
+    inspectMachine('pipe-junction');
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.classList.contains('sw-side-panel')).toBe(true);
+    expect(root.textContent).not.toContain('The N marker');
+    expect(
+      root.querySelector('[aria-label="Overflow help"]')?.getAttribute('aria-description'),
+    ).toContain('The N marker');
+    expect(root.querySelector('[data-machine-network]')?.textContent).toBeFalsy();
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+
+  it('docks the side panel left over a clear backdrop and keeps machines centred over a dim one', async () => {
+    for (const [kind, backdrop] of [
+      ['pipe-junction', 'sw-clear-backdrop'],
+      ['recycler', 'cdk-overlay-dark-backdrop'],
+    ] as const) {
+      inspectMachine(kind);
+      TestBed.inject(UiService);
+      TestBed.tick();
+      const dialog = TestBed.inject(Dialog).openDialogs[0];
+      try {
+        expect(dialog.overlayRef.backdropElement?.classList.contains(backdrop)).toBe(true);
+        const pane = dialog.overlayRef.overlayElement.getBoundingClientRect();
+        if (kind === 'pipe-junction') expect(pane.left).toBeLessThanOrEqual(24);
+        else expect(pane.left).toBeGreaterThan(0);
+      } finally {
+        selected.set(null);
+        TestBed.tick();
+        dialog.close();
+      }
+    }
+  });
+
   it('provides a separate inspection shell without construction controls', async () => {
     const fixture = TestBed.createComponent(MachineInspectionComponent);
     await fixture.whenStable();
@@ -288,10 +391,13 @@ describe('Factory controls', () => {
     const fixture = TestBed.createComponent(MachineInspectionComponent);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).toContain('both refined materials within three batches');
-    [...root.querySelectorAll('button')]
-      .find((b) => b.textContent?.trim() === 'Load input from bag')!
-      .click();
+    expect(
+      root
+        .querySelector('[aria-label="Mixed-output recycler help"]')
+        ?.getAttribute('aria-description'),
+    ).toContain('both refined materials within three batches');
+    expect(transferButton(root).textContent?.trim()).toBe('Load Mixed scrap');
+    transferButton(root).click();
     expect(runtime.requestWorkExit).toHaveBeenCalled();
     expect(runtime.command).toHaveBeenLastCalledWith({
       type: 'factory-transfer',
@@ -581,13 +687,12 @@ describe('Factory controls', () => {
     const fixture = TestBed.createComponent(MachineInspectionComponent);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement,
-      selector = root.querySelector<HTMLSelectElement>('#factory-item')!,
+      selector = root.querySelector<HTMLSelectElement>('#transfer-max-target')!,
       count = root.querySelector<HTMLInputElement>('input[type="number"]')!,
-      load = [...root.querySelectorAll('button')].find(
-        (b) => b.textContent?.trim() === 'Load input from bag',
-      )!;
-    expect([...selector.options].map((option) => option.value)).toEqual(['scrap']);
-    expect(selector.options[0].textContent).toContain('150 available');
+      load = transferButton(root);
+    expect(loads(root)).toEqual(['scrap']);
+    expect(selector.value).toBe('load:scrap');
+    expect(selector.options[0].textContent).toContain('150 in bag');
     count.value = '150';
     count.dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
@@ -610,8 +715,8 @@ describe('Factory controls', () => {
     empty.inventory = { wire: 5 };
     world.set(empty);
     await fixture.whenStable();
-    expect(selector.value).toBe('scrap');
-    expect(selector.options[0].textContent).toContain('0 available');
+    expect(selector.value).toBe('load:scrap');
+    expect(selector.options[0].textContent).toContain('0 in bag');
     expect(load.disabled).toBe(true);
   });
 
@@ -668,17 +773,11 @@ describe('Factory controls', () => {
       await fixture.whenStable();
       const root = fixture.nativeElement as HTMLElement,
         count = root.querySelector<HTMLInputElement>('input[type="number"]')!,
-        transfers = [...root.querySelectorAll<HTMLButtonElement>('button')].filter(
-          (button) =>
-            !button.closest('[aria-hidden="true"]') &&
-            /^(Load input from bag|Collect .+ from (input|output))$/.test(
-              button.textContent!.trim(),
-            ),
-        ),
-        collect = transfers.find(
-          (button) => button.textContent!.trim() === 'Collect Mixed scrap from input',
-        )!;
-      expect(transfers.length).toBeGreaterThan(1);
+        targets = transferOptions(root).map((option) => option.value),
+        collect = transferButton(root);
+      expect(targets.length).toBeGreaterThan(1);
+      await chooseTransfer(root, 'input:scrap', fixture);
+      expect(collect.textContent?.trim()).toBe('Collect Mixed scrap from input');
       expect(collect.disabled).toBe(false);
       const original = await session.inspect(target),
         originalBag = session.readView().inventory;
@@ -686,14 +785,13 @@ describe('Factory controls', () => {
         count.value = invalid;
         count.dispatchEvent(new Event('input', { bubbles: true }));
         await fixture.whenStable();
-        for (const button of transfers) {
-          expect(button.disabled).toBe(true);
-          button.click();
+        for (const target of targets) {
+          await chooseTransfer(root, target, fixture);
+          expect(collect.disabled).toBe(true);
+          collect.click();
+          // Direct calls must also be safe before Angular updates the button's disabled state.
+          fixture.componentInstance.transferSelected();
         }
-        // Direct calls must also be safe before Angular updates a button's disabled state.
-        fixture.componentInstance.transfer('input', 'load');
-        fixture.componentInstance.transfer('input', 'unload', 'scrap');
-        fixture.componentInstance.transfer('output', 'unload', 'scrap');
         const tick = session.readView().tick;
         session.advance(0.05);
         expect(session.failed).toBe(false);
@@ -704,7 +802,7 @@ describe('Factory controls', () => {
       }
       count.value = '1';
       count.dispatchEvent(new Event('input', { bubbles: true }));
-      await fixture.whenStable();
+      await chooseTransfer(root, 'input:scrap', fixture);
       expect(collect.disabled).toBe(false);
       collect.click();
       session.advance(0.05);
@@ -818,28 +916,19 @@ describe('Factory controls', () => {
     const fixture = TestBed.createComponent(MachineInspectionComponent);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement,
-      material = root.querySelector<HTMLSelectElement>('#factory-item')!,
       picker = root.querySelector<HTMLElement>('#fabrication-recipe-options')!;
 
-    const materials = () => [...material.options].map((option) => option.value);
+    const materials = () => loads(root);
 
-    const collections = () =>
-      [...root.querySelectorAll('button')]
-        .filter(
-          (b) =>
-            !b.closest('[aria-hidden="true"]') &&
-            b.textContent?.trim().startsWith('Collect') &&
-            b.textContent.includes(' from '),
-        )
-        .map((b) => b.textContent!.trim());
+    const collectionLabels = () => collections(root);
 
     expect(materials()).toEqual(['plate', 'wire']);
-    expect(material.value).toBe('plate');
+    expect(root.querySelector<HTMLSelectElement>('#transfer-max-target')!.value).toBe('load:plate');
     expect(picker.hidden).toBe(true);
     expect(root.querySelector('.fabrication-recipes figcaption')?.textContent).toContain(
       'Electrical part',
     );
-    expect(collections()).toEqual([
+    expect(collectionLabels()).toEqual([
       'Collect Metal plate from input',
       'Collect Recovered wire from input',
       'Collect Electrical part from output',
@@ -869,7 +958,7 @@ describe('Factory controls', () => {
     await fixture.whenStable();
     expect(picker.hidden).toBe(true);
     expect(materials()).toEqual(['electrical-part', 'mechanical-part']);
-    expect(collections()).toEqual([
+    expect(collectionLabels()).toEqual([
       'Collect Electrical part from input',
       'Collect Mechanical part from input',
       'Collect Basic research kit from output',
@@ -879,14 +968,14 @@ describe('Factory controls', () => {
     publish();
     await fixture.whenStable();
     expect(materials()).not.toContain('plate');
-    expect(collections()).toContain('Collect Metal plate from input');
-    expect(collections()).toContain('Collect Electrical part from output');
-    expect(collections()).not.toContain('Collect Basic Fabricator from output');
+    expect(collectionLabels()).toContain('Collect Metal plate from input');
+    expect(collectionLabels()).toContain('Collect Electrical part from output');
+    expect(collectionLabels()).not.toContain('Collect Basic Fabricator from output');
     machine.recipe = null;
     publish();
     await fixture.whenStable();
-    expect(root.querySelector('#factory-item')).toBeNull();
-    expect(collections()).toEqual([
+    expect(materials()).toEqual([]);
+    expect(collectionLabels()).toEqual([
       'Collect Metal plate from input',
       'Collect Electrical part from output',
     ]);
@@ -952,11 +1041,10 @@ describe('Factory controls', () => {
         root.style.width = `${width}px`;
         root.style.height = '800px';
         const material = root.querySelector<HTMLSelectElement>('#transfer-max-target')!;
-        const power = root.querySelector('.power-controls')!;
-        expect(power.querySelector('button')?.textContent).toContain('Disable machine');
-        expect(
-          power.closest('.machine-summary')?.nextElementSibling?.matches('.local-buffers'),
-        ).toBe(true);
+        const status = root.querySelector('app-inspection-status')!;
+        expect(status.querySelector('.toggle')?.textContent).toContain('Disable machine');
+        expect(status.querySelector('[data-machine-power]')).not.toBeNull();
+        expect(status.nextElementSibling?.matches('.local-buffers')).toBe(true);
         material.focus();
 
         const geometry = () => [

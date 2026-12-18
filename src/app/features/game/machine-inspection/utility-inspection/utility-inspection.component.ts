@@ -4,9 +4,10 @@ import { ENVIRONMENT_SETTINGS, UTILITIES, isUtilityKind, fluidPorts } from '@con
 import { OpeningPanel } from '../../field-kit/opening-panel';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
+import { HelpHint } from '@app/shared/help-hint/help-hint';
 
 @Component({
-  imports: [ItemSprite],
+  imports: [ItemSprite, HelpHint],
   selector: 'app-utility-inspection',
   styleUrl: './utility-inspection.component.scss',
   templateUrl: './utility-inspection.component.html',
@@ -14,6 +15,13 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 export class UtilityInspectionComponent extends OpeningPanel {
   public readonly directions: readonly CardinalDirection[] = ['north', 'east', 'south', 'west'];
   public readonly settings = ENVIRONMENT_SETTINGS;
+  public readonly batteryCapacity = ENVIRONMENT_SETTINGS.batteryJoules / 1000;
+  /** Rules for how water moves through this kind of equipment, behind the water ? help. */
+  public readonly waterHelp = computed(() =>
+    this.selected()?.building?.buildingId === 'water-treatment'
+      ? 'Raw water needs treatment power. Clean source water passes through without treatment work or electricity cost. Dismantling returns water in the connected network to its extraction sources.'
+      : 'Water keeps its source and quality as it moves. A full buffer backs flow up upstream. Dismantling returns water in the connected network to its extraction sources.',
+  );
   public readonly world = this.runtime.world;
   public readonly environment = computed(() => this.world()?.factory?.environment);
   public readonly selected = computed(() => {
@@ -82,8 +90,8 @@ export class UtilityInspectionComponent extends OpeningPanel {
     )
       return 'Lake empty; natural refill allows pumping to resume.';
     if (kind === 'water-treatment')
-      return 'Clean water bypasses at no cost; other water requires treatment power.';
-    return 'Flow uses available buffers. Dismantling returns water in the connected network to its extraction sources.';
+      return 'Clean water bypasses at no cost; other water needs treatment power.';
+    return 'Flowing through available buffers.';
   });
 
   public send(command: FluidCommand): void {

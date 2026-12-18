@@ -4,14 +4,20 @@
   container: machine-buffer-workspace / inline-size;
 }
 
+.machine-side {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+/* Under the machine's buffers, where the column has room: the stack-move hint and button. */
 .move-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-block-size: 3lh;
-  margin-block-start: 8px;
-  margin-block-end: 8px;
 }
 
 .move-controls p {
@@ -29,12 +35,48 @@ button[aria-disabled='true'] {
   color: var(--sw-muted);
 }
 
-.transfer-workspace,
-.buffer-grid {
+.transfer-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   align-content: start;
+}
+
+/* Input → work → output, read left to right on wide panes and top to bottom on narrow ones. */
+.buffer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'input' 'work' 'output';
+  gap: 8px;
+  align-content: start;
+}
+
+.buffer-grid[data-layout='output'] {
+  grid-template-areas: 'work' 'output';
+}
+
+.buffer-grid[data-layout='input'] {
+  grid-template-areas: 'input' 'work';
+}
+
+[data-buffer='input'] {
+  grid-area: input;
+}
+
+[data-buffer='output'] {
+  grid-area: output;
+}
+
+.work-column {
+  grid-area: work;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.work-column:empty {
+  display: none;
 }
 
 .transfer-area {
@@ -44,45 +86,90 @@ button[aria-disabled='true'] {
   outline-offset: -1px;
 }
 
+.bag-area {
+  align-self: start;
+}
+
 .transfer-area.drop-ready {
   outline: 2px dashed var(--sw-highlight);
   outline-offset: -2px;
 }
 
 .transfer-area h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin: 0;
   font-size: 1rem;
 }
 
+.slot-count {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .transfer-area app-inventory-slots {
-  max-inline-size: 19rem;
+  --sw-transfer-columns: 2;
+  max-inline-size: 12rem;
 }
 
+.transfer-area[data-buffer='output'] app-inventory-slots {
+  --sw-transfer-columns: 3;
+  max-inline-size: 17rem;
+}
+
+.transfer-area[data-buffer='input']:only-of-type app-inventory-slots,
+.buffer-grid[data-layout='input'] .transfer-area app-inventory-slots {
+  --sw-transfer-columns: 4;
+  max-inline-size: 22rem;
+}
+
+/* The bag is a narrow column beside the machine: six small slots wide, four rows tall. */
 .bag-area app-inventory-slots {
-  max-inline-size: 29rem;
+  max-inline-size: 22rem;
   --sw-transfer-columns: 6;
-}
-
-@media (max-height: 800px) {
-  .bag-area app-inventory-slots {
-    --sw-transfer-slot-size: 56px;
-  }
+  --sw-transfer-slot-size: 56px;
 }
 
 @container machine-buffer-workspace (width >= 52rem) {
   .transfer-workspace {
-    grid-template-columns: minmax(18rem, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
     gap: 16px;
   }
 
-  .buffer-grid:has(> :nth-child(2)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .buffer-grid {
+    grid-template-columns: 9.5rem minmax(11rem, 1fr) 13.5rem;
+    grid-template-areas: 'input work output';
+    align-items: start;
+  }
+
+  .buffer-grid[data-layout='output'] {
+    grid-template-columns: minmax(11rem, 1fr) 13.5rem;
+    grid-template-areas: 'work output';
+  }
+
+  .buffer-grid[data-layout='input'] {
+    grid-template-columns: 20rem minmax(11rem, 1fr);
+    grid-template-areas: 'input work';
   }
 }
 
+@media (max-height: 820px) {
+  .bag-area app-inventory-slots {
+    --sw-transfer-slot-size: 52px;
+  }
+}
+
+/* Short windows trade width for height: the bag becomes three rows of eight. */
 @media (max-height: 760px) {
   @container machine-buffer-workspace (width >= 52rem) {
+    .transfer-workspace {
+      grid-template-columns: minmax(16rem, 27rem) minmax(0, 1fr);
+    }
+
     .bag-area app-inventory-slots {
+      max-inline-size: 27rem;
+      --sw-transfer-columns: 8;
       --sw-transfer-slot-size: 48px;
     }
   }
@@ -102,7 +189,7 @@ button[aria-disabled='true'] {
 @container machine-buffer-workspace (width < 52rem) {
   .move-controls {
     position: sticky;
-    inset-block-start: -8px;
+    inset-block-end: -8px;
     z-index: 2;
     padding-block: 4px;
     background: var(--sw-navy);

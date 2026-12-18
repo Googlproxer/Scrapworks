@@ -1,25 +1,3 @@
-<div class="move-controls">
-  <p>
-    @if (move(); as current) {
-      @if (current.quantity) {
-        {{ current.quantity }} {{ name(active()!.item) }} can move.
-      } @else {
-        This stack cannot move right now.
-      }
-    } @else {
-      Drag, Shift-click, or select a stack to move it.
-    }
-  </p>
-  <button type="button" [attr.aria-disabled]="!move()?.quantity" (click)="moveSelected()">
-    @if (move(); as current) {
-      {{
-        current.destination === 'input' ? 'Move to ' + inputLabel().toLowerCase() : 'Move to bag'
-      }}
-    } @else {
-      Move stack
-    }
-  </button>
-</div>
 <div class="transfer-workspace">
   <section
     class="transfer-area bag-area"
@@ -41,41 +19,69 @@
       (transferEnd)="endDrag()"
     />
   </section>
-  <div class="buffer-grid">
-    @for (buffer of buffers(); track buffer) {
-      <section
-        class="transfer-area"
-        [attr.aria-labelledby]="'machine-' + buffer + '-title'"
-        [class.drop-ready]="
-          buffer === 'input' && move()?.destination === 'input' && !!move()?.quantity
-        "
-        (dragover)="buffer === 'input' ? dragOver($event, 'input') : undefined"
-        (drop)="buffer === 'input' ? drop($event, 'input') : undefined"
-      >
-        <h3 [id]="'machine-' + buffer + '-title'">
-          {{ buffer === 'input' ? inputLabel() : 'Output' }} ·
-          {{ machine()[buffer].slots.length }} slots
-        </h3>
-        <app-inventory-slots
-          [slots]="machine()[buffer].slots"
-          [label]="
-            buffer === 'input' && inputLabel() === 'Storage'
-              ? 'Storage slots'
-              : 'Machine ' + buffer + ' slots'
+  <div class="machine-side">
+    <div class="buffer-grid" [attr.data-layout]="buffers().join('-')">
+      <div class="work-column"><ng-content /></div>
+      @for (buffer of buffers(); track buffer) {
+        <section
+          class="transfer-area"
+          [attr.data-buffer]="buffer"
+          [attr.aria-labelledby]="'machine-' + buffer + '-title'"
+          [class.drop-ready]="
+            buffer === 'input' && move()?.destination === 'input' && !!move()?.quantity
           "
-          [transferSource]="true"
-          [selectedTransferSlot]="selectedSlot(buffer)"
-          (transferSelect)="select(buffer, $event)"
-          (transferQuick)="quickTransfer(buffer, $event)"
-          (transferStart)="startDrag($event, buffer)"
-          (transferEnd)="endDrag()"
-        />
-        @if (buffer === 'output') {
-          <button type="button" [disabled]="!hasOutput()" (click)="collectOutput.emit()">
-            Collect all output
-          </button>
+          (dragover)="buffer === 'input' ? dragOver($event, 'input') : undefined"
+          (drop)="buffer === 'input' ? drop($event, 'input') : undefined"
+        >
+          <h3 [id]="'machine-' + buffer + '-title'">
+            {{ buffer === 'input' ? inputLabel() : 'Output' }}
+            <span class="sw-muted slot-count">{{ machine()[buffer].slots.length }} slots</span>
+          </h3>
+          <app-inventory-slots
+            [slots]="machine()[buffer].slots"
+            [label]="
+              buffer === 'input' && inputLabel() === 'Storage'
+                ? 'Storage slots'
+                : 'Machine ' + buffer + ' slots'
+            "
+            [transferSource]="true"
+            [selectedTransferSlot]="selectedSlot(buffer)"
+            (transferSelect)="select(buffer, $event)"
+            (transferQuick)="quickTransfer(buffer, $event)"
+            (transferStart)="startDrag($event, buffer)"
+            (transferEnd)="endDrag()"
+          />
+          @if (buffer === 'output') {
+            <button type="button" [disabled]="!hasOutput()" (click)="collectOutput.emit()">
+              Collect all output
+            </button>
+          }
+        </section>
+      }
+    </div>
+    <div class="move-controls">
+      <p>
+        @if (move(); as current) {
+          @if (current.quantity) {
+            {{ current.quantity }} {{ name(active()!.item) }} can move.
+          } @else {
+            This stack cannot move right now.
+          }
+        } @else {
+          Drag, Shift-click, or select a stack to move it.
         }
-      </section>
-    }
+      </p>
+      <button type="button" [attr.aria-disabled]="!move()?.quantity" (click)="moveSelected()">
+        @if (move(); as current) {
+          {{
+            current.destination === 'input'
+              ? 'Move to ' + inputLabel().toLowerCase()
+              : 'Move to bag'
+          }}
+        } @else {
+          Move stack
+        }
+      </button>
+    </div>
   </div>
 </div>

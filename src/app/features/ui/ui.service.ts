@@ -1,5 +1,5 @@
 import { Dialog, type DialogConfig, type DialogRef } from '@angular/cdk/dialog';
-import type { ComponentType } from '@angular/cdk/overlay';
+import { Overlay, type ComponentType, type PositionStrategy } from '@angular/cdk/overlay';
 import { DestroyRef, effect, inject, Injector, Service, untracked } from '@angular/core';
 import { take } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,6 +12,7 @@ import {
 import { OpeningFeedback } from './opening-feedback';
 import { UiDialogRegistry } from './ui-dialog-registry';
 import { MachineInspectionComponent } from '../game/machine-inspection/machine-inspection.component';
+import { inspectorLayout, type InspectorLayout } from '../game/machine-inspection/inspector-layout';
 import { DevToolsComponent } from '../game/dev-tools/dev-tools.component';
 import { environment } from '@environments/environment';
 
@@ -35,6 +36,8 @@ export class UiService {
   private readonly openDialogs = new Set<Pick<DialogRef, 'close'>>();
   private readonly pausingDialogs = new Set<Pick<DialogRef, 'close'>>();
   private machineDialog?: DialogRef<unknown, MachineInspectionComponent>;
+  private machineLayout?: InspectorLayout;
+  private readonly overlay = inject(Overlay);
 
   constructor() {
     this.gameRuntimeService.interactionMessages$?.pipe(takeUntilDestroyed()).subscribe((message) =>
@@ -48,8 +51,13 @@ export class UiService {
     effect(() => {
       const id = this.gameRuntimeService.machineInspectionId?.();
       const warning = this.gameRuntimeService.workExitWarning?.() ?? false;
+      const kind = this.gameRuntimeService
+        .world?.()
+        ?.buildings.find((building) => building.id === id)?.buildingId;
       untracked(() => {
+        const layout = inspectorLayout(kind);
         if (id && !this.machineDialog) {
+          this.machineLayout = layout;
           this.machineDialog = this.openDialog(
             'machine-inspection',
             MachineInspectionComponent,
@@ -57,10 +65,20 @@ export class UiService {
               ariaLabelledBy: 'machine-inspection-title',
               autoFocus: '#machine-inspection-title',
               restoreFocus: false,
+              positionStrategy: this.inspectorPosition(layout),
+              backdropClass: this.inspectorBackdrop(layout),
             },
             'live',
           );
         } else if (!id) this.machineDialog?.close();
+        else if (this.machineDialog && layout !== this.machineLayout) {
+          // Another entity took over the open inspector: move between frame and side panel.
+          const overlay = this.machineDialog.overlayRef;
+          overlay.updatePositionStrategy(this.inspectorPosition(layout));
+          overlay.backdropElement?.classList.remove(this.inspectorBackdrop(this.machineLayout));
+          overlay.backdropElement?.classList.add(this.inspectorBackdrop(layout));
+          this.machineLayout = layout;
+        }
         if (this.machineDialog) this.machineDialog.disableClose = warning;
       });
     });
@@ -88,6 +106,18 @@ export class UiService {
         dialog.close();
       }
     });
+  }
+
+  /** The frame centres over a dimmed world; the side panel docks left over a clear one, beside the alerts and notifications. */
+  private inspectorPosition(layout: InspectorLayout): PositionStrategy {
+    const position = this.overlay.position().global();
+    return layout === 'side'
+      ? position.start('16px').centerVertically()
+      : position.centerHorizontally().centerVertically();
+  }
+
+  private inspectorBackdrop(layout: InspectorLayout | undefined): string {
+    return layout === 'side' ? 'sw-clear-backdrop' : 'cdk-overlay-dark-backdrop';
   }
 
   public openUIDialog<C, D = unknown>(
@@ -139,6 +169,7 @@ export class UiService {
           this.gameRuntimeService.setInputEnabled(true);
         if (key === 'machine-inspection') {
           this.machineDialog = undefined;
+          this.machineLayout = undefined;
           if (this.gameRuntimeService.workExitWarning?.())
             this.gameRuntimeService.resolveWorkExit(false);
           this.gameRuntimeService.closeMachineInspection();

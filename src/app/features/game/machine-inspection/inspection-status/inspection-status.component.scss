@@ -1,0 +1,70 @@
+:host {
+  container: inspection-status / inline-size;
+  display: block;
+  min-inline-size: 0;
+  padding: 4px 8px;
+}
+.status-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: center;
+  min-inline-size: 0;
+}
+/* Wide: badge and switch, then power, on one row; the next action sits underneath. */
+@container inspection-status (width >= 46rem) {
+  .status-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+  }
+  .machine-advice {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  min-inline-size: 0;
+}
+.status-line .sw-status-badge {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.toggle {
+  flex: 0 0 auto;
+  min-inline-size: 11.5em;
+  margin: 0;
+}
+.stable-summary {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.stable-summary > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  min-inline-size: 0;
+  max-inline-size: 70ch;
+}
+.layout-reservation {
+  visibility: hidden;
+  pointer-events: none;
+}
+.power-meter {
+  --sw-meter-value: 12ch;
+}
+.network-line {
+  margin: 0;
+  min-block-size: 32px;
+}
+.advice-hint {
+  display: none;
+}
+@media (max-height: 760px) {
+  .advice-hint {
+    display: block;
+  }
+  .machine-advice {
+    display: none;
+  }
+}

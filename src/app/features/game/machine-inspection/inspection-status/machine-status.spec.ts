@@ -1,0 +1,83 @@
+import { newMachine } from '@simulation/factory';
+import type { PowerNetworkSummary } from '@contracts/factory';
+import type { Inspection } from '@contracts/simulation';
+import type { MachineKind, MachineData } from '@contracts/factory';
+import { machineNetwork, machineStatusLine } from './machine-status';
+
+const network = (id: string, members: string[]): PowerNetworkSummary => ({
+  id,
+  members,
+  sources: { 'solar-panel': 1 },
+  available: 100,
+  requested: 120,
+  used: 100,
+  curtailed: 0,
+  stored: 0,
+  capacity: 0,
+});
+
+function entity(kind: MachineKind, overrides: Partial<MachineData> = {}): Inspection['entity'] {
+  return {
+    id: 'machine-1',
+    kind: 'building',
+    building: {
+      id: 'machine-1',
+      buildingId: kind,
+      position: { x: 0, y: 0, z: 0 },
+      cell: { column: 0, row: 0 },
+      footprint: { width: 1, depth: 1 },
+      rotation: 0,
+    },
+    machine: { ...newMachine(kind, 'machine-1', null), ...overrides },
+  };
+}
+
+const name = (item: string) => ({ scrap: 'Mixed scrap', plate: 'Metal plate' })[item] ?? item;
+
+describe('machineNetwork', () => {
+  it('names the wired network that holds a machine in the simulation order', () => {
+    const networks = [network('a', ['solar-a', 'x']), network('b', ['solar-b', 'machine-1'])];
+    expect(machineNetwork(networks, 'machine-1')?.name).toBe('Network 2');
+    expect(machineNetwork(networks, 'loose')).toBeNull();
+    expect(machineNetwork(undefined, 'machine-1')).toBeNull();
+  });
+});
+
+describe('machineStatusLine', () => {
+  it('gives an alert reason for each stopped state', () => {
+    const wired = machineNetwork([network('a', ['machine-1'])], 'machine-1');
+    expect(
+      machineStatusLine(entity('recycler', { status: 'blocked' }), null, undefined, name),
+    ).toEqual({ label: 'Output blocked', reason: 'output full', tone: 'alert' });
+    expect(
+      machineStatusLine(entity('recycler', { status: 'no-power' }), null, undefined, name).reason,
+    ).toBe('not wired to a power source');
+    expect(
+      machineStatusLine(entity('recycler', { status: 'no-power' }), wired, undefined, name).reason,
+    ).toBe('Network 1 is short of power');
+    expect(
+      machineStatusLine(entity('recycler', { status: 'missing-input' }), null, undefined, name),
+    ).toEqual({ label: 'Missing input', reason: 'needs Mixed scrap', tone: 'alert' });
+    expect(
+      machineStatusLine(entity('extractor', { status: 'depleted' }), null, undefined, name).reason,
+    ).toBe('deposit empty');
+    expect(
+      machineStatusLine(entity('water-pump', { status: 'blocked' }), null, undefined, name).reason,
+    ).toBe('water buffers full');
+  });
+
+  it('marks running, idle, disabled and storage states without alerting', () => {
+    expect(
+      machineStatusLine(entity('recycler', { status: 'working' }), null, undefined, name).tone,
+    ).toBe('ok');
+    expect(
+      machineStatusLine(entity('basic-fabricator', { status: 'idle' }), null, undefined, name),
+    ).toEqual({ label: 'Idle', reason: 'no recipe chosen', tone: 'idle' });
+    expect(
+      machineStatusLine(entity('recycler', { enabled: false }), null, undefined, name),
+    ).toEqual({ label: 'Disabled', reason: 'switched off', tone: 'idle' });
+    expect(machineStatusLine(entity('item-storage'), null, undefined, name).label).toBe(
+      'Transfers enabled',
+    );
+  });
+});
