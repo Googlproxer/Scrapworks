@@ -65,7 +65,9 @@ describe('Field kit opening UI', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('.bag li')).toHaveLength(24);
-    expect(root.textContent).toContain('Bare hands');
+    expect(root.querySelector('[data-equip-slot="tool"]')?.getAttribute('aria-label')).toBe(
+      'Tool slot: empty',
+    );
     expect(root.querySelector('.guide-progress')?.textContent).toContain('0/8');
     expect(root.querySelector('[aria-labelledby="nearby-title"]')).toBeNull();
     expect(getComputedStyle(root.querySelector('#research-panel')!).display).toBe('none');

@@ -7,36 +7,45 @@
        from the bag onto its socket to equip it, and drag it back to the bag to unequip. -->
   <section class="equipment" aria-labelledby="equipment-title">
     <h4 id="equipment-title">Equipped</h4>
-    @for (socket of sockets(); track socket.slot) {
-      <button
-        type="button"
-        class="equip-socket sw-steel"
-        [attr.data-tool-slot]="socket.slot === 'tool' ? '' : null"
-        [attr.data-equip-slot]="socket.slot"
-        [class.filled]="!!socket.item"
-        [class.drop-target]="assignments.targetAvailable({ kind: socket.slot })"
-        [attr.aria-description]="
-          socket.item
-            ? 'Drag to the bag or activate to unequip.'
-            : 'Drag it here from the bag, or select it in the bag and then this slot.'
-        "
-        [title]="socket.item ? name(socket.item) + ' · drag to the bag to unequip' : socket.empty"
-        [draggable]="!!socket.item"
-        (dragstart)="assignments.start($event, { kind: 'equipped', slot: socket.slot })"
-        (dragend)="assignments.endDrag()"
-        (dragover)="assignments.dragOver($event, { kind: socket.slot })"
-        (drop)="assignments.drop($event, { kind: socket.slot })"
-        (click)="activateSocket(socket.slot, !!socket.item)"
-      >
-        @if (socket.item) {
-          <app-item-sprite [item]="socket.item" [size]="32" />
-        }
-        <span class="socket-label">
-          <small>{{ socket.label }}</small>
-          <span>{{ socket.item ? name(socket.item) : socket.empty }}</span>
-        </span>
-      </button>
-    }
+    <!-- Icon-only sockets in a row with room for more tools later. An empty socket
+         shows a faint outline of what it takes; names live in the tooltip. -->
+    <ul class="equip-sockets">
+      @for (socket of sockets(); track socket.slot) {
+        <li>
+          <button
+            type="button"
+            class="equip-socket"
+            [attr.data-tool-slot]="socket.slot === 'tool' ? '' : null"
+            [attr.data-equip-slot]="socket.slot"
+            [class.filled]="!!socket.item"
+            [class.drop-target]="assignments.targetAvailable({ kind: socket.slot })"
+            [attr.aria-label]="
+              socket.label + ' slot: ' + (socket.item ? name(socket.item) : 'empty')
+            "
+            [attr.aria-description]="
+              socket.item
+                ? 'Drag to the bag or activate to unequip.'
+                : 'Drag a ' +
+                  name(socket.takes) +
+                  ' here from the bag, or select it there and then this slot.'
+            "
+            [title]="
+              socket.item
+                ? name(socket.item) + ' · drag to the bag to unequip'
+                : socket.label + ' slot · drag a ' + name(socket.takes) + ' here'
+            "
+            [draggable]="!!socket.item"
+            (dragstart)="assignments.start($event, { kind: 'equipped', slot: socket.slot })"
+            (dragend)="assignments.endDrag()"
+            (dragover)="assignments.dragOver($event, { kind: socket.slot })"
+            (drop)="assignments.drop($event, { kind: socket.slot })"
+            (click)="activateSocket(socket.slot, !!socket.item)"
+          >
+            <app-item-sprite [item]="socket.item ?? socket.takes" [size]="36" />
+          </button>
+        </li>
+      }
+    </ul>
   </section>
   <!-- The Field Kit docks its toolbar here, between the bag and the rarely used disclosure. -->
   <ng-content />

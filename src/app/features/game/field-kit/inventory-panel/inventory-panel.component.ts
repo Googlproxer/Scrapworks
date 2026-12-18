@@ -17,17 +17,17 @@ export class InventoryPanelComponent extends OpeningPanel {
   public readonly sockets = computed(() => {
     const opening = this.opening();
     return [
-      { slot: 'tool', label: 'Tool', empty: 'Bare hands', item: opening?.tool ?? null },
+      { slot: 'tool', label: 'Tool', takes: 'prybar', item: opening?.tool ?? null },
       {
         slot: 'minifab',
         label: 'MiniFab',
-        empty: 'None',
+        takes: 'minifab',
         item: opening?.state.minifab.owned ? 'minifab' : null,
       },
     ] as const satisfies readonly {
       slot: EquipSlot;
       label: string;
-      empty: string;
+      takes: string;
       item: string | null;
     }[];
   });

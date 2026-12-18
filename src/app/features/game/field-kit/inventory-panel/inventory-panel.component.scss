@@ -1,10 +1,9 @@
-// Two small sockets in one row under the bag: quiet inset wells, not buttons
-// that compete with the bag.
+// Equipment under the bag: icon-only sockets the size of the toolbar's, in a
+// wrapping row that leaves room for more tools.
 .equipment {
-  display: grid;
-  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-block: 4px 8px;
 }
 .equipment h4 {
@@ -12,34 +11,36 @@
   font-size: 0.875rem;
   color: var(--sw-muted);
 }
-// Quiet steel plates, so equipment reads below the bag in importance.
-.equip-socket {
+.equip-sockets {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  min-inline-size: 0;
   margin: 0;
-  padding: 6px 12px 8px;
-  font-weight: 700;
-  text-align: start;
+  padding: 0;
+  list-style: none;
+}
+.equip-socket {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  --sw-item-sprite-size: 64%;
 }
 .equip-socket.filled {
+  background-color: var(--sw-cream);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-cream.svg');
   cursor: grab;
 }
-.socket-label {
-  display: grid;
-  min-inline-size: 0;
-  line-height: 1.2;
-  font-size: 0.8125rem;
-}
-.socket-label small {
-  font-size: 0.75rem;
-  color: var(--sw-muted);
-}
-.socket-label span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+// An empty socket shows a faint outline of the tool it takes.
+.equip-socket:not(.filled) app-item-sprite {
+  filter: grayscale(1);
+  opacity: 0.3;
 }
 .drop-target {
   outline: 2px dashed var(--sw-highlight);
