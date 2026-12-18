@@ -8,12 +8,12 @@ import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import type { WorldFrame } from './world-frame';
 
 /** Scene centimetres. The bar reads like the UI kit's progress track at gameplay distance. */
-const WIDTH = 120;
-const HEIGHT = 22;
-const RIM = 4;
-const CUT = 6;
-const SHADOW = 3;
-const LIFT = 45;
+const WIDTH = 80;
+const HEIGHT = 14;
+const RIM = 3;
+const CUT = 4;
+const SHADOW = 2;
+const LIFT = 30;
 
 const KIT = {
   deepShadow: Color3.FromHexString('#091D2C'),
