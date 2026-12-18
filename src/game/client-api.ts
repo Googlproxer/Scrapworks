@@ -28,6 +28,7 @@ export interface GameClientOptions {
   readonly actions: ActionFrameSink;
   readonly placement?: PlacementPort;
   readonly guidance?: () => WorldGuidance | null;
+  readonly located?: () => string | null;
   readonly bindings?: BindingProfile;
   readonly developerFixture?: boolean;
   readonly debugDrawSettings?: DebugDrawSettings;

@@ -4,6 +4,7 @@ import axe from 'axe-core';
 import { Simulation } from '@simulation/simulation';
 import { editableView } from '../../../../../testing/editable-view';
 import { GameRuntimeService } from '../../game-runtime.service';
+import { FactoryProblemsService } from '../../factory-problems/factory-problems.service';
 import { FactoryPanelComponent } from './factory-panel.component';
 
 describe('Factory statistics', () => {
@@ -30,7 +31,18 @@ describe('Factory statistics', () => {
     view.buildings = [building, { ...building, id: 'two' }];
     const command = vi.fn();
     TestBed.configureTestingModule({
-      providers: [{ provide: GameRuntimeService, useValue: { world: signal(view), command } }],
+      providers: [
+        {
+          provide: GameRuntimeService,
+          useValue: {
+            world: signal(view),
+            command,
+            locatedMachine: signal(null),
+            machineDistance: () => null,
+          },
+        },
+        FactoryProblemsService,
+      ],
     });
     const fixture = TestBed.createComponent(FactoryPanelComponent);
     await fixture.whenStable();

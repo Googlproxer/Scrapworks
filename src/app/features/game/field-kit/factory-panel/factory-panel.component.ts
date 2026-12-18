@@ -5,10 +5,11 @@ import { EnvironmentPanelComponent } from '../environment-panel/environment-pane
 import { MACHINE_STATUS } from '../machine-advice';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
+import { ProblemsListComponent } from '../../factory-problems/problems-list/problems-list.component';
 
 @Component({
   selector: 'app-factory-panel',
-  imports: [ItemSprite, EnvironmentPanelComponent],
+  imports: [ItemSprite, EnvironmentPanelComponent, ProblemsListComponent],
   templateUrl: './factory-panel.component.html',
   styleUrl: './factory-panel.component.scss',
 })

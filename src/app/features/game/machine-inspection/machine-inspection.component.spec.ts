@@ -11,6 +11,7 @@ import { OPENING_TECHNOLOGIES } from '@content/opening';
 import { newMachine } from '@simulation/factory';
 import { MachineInspectionComponent } from './machine-inspection.component';
 import { GameRuntimeService } from '../game-runtime.service';
+import { FactoryProblemsService } from '../factory-problems/factory-problems.service';
 import { FieldKitComponent } from '../field-kit/field-kit.component';
 import { UiService } from '../../ui/ui.service';
 import { editableView } from '../../../../testing/editable-view';
@@ -33,6 +34,9 @@ describe('Factory controls', () => {
     selected = signal<string | null>(null);
   const runtime = {
     world,
+    locatedMachine: signal<string | null>(null),
+    locateMachine: vi.fn(),
+    machineDistance: () => null,
     inspection,
     selectedEntityId: selected,
     selection: signal(null),
@@ -64,7 +68,11 @@ describe('Factory controls', () => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       imports: [MachineInspectionComponent],
-      providers: [UiService, { provide: GameRuntimeService, useValue: runtime }],
+      providers: [
+        UiService,
+        { provide: GameRuntimeService, useValue: runtime },
+        FactoryProblemsService,
+      ],
     });
   });
 

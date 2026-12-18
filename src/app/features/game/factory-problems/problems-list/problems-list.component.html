@@ -1,0 +1,43 @@
+<ul class="problems" aria-label="Machines and routes that need attention">
+  @for (row of rows(); track row.id) {
+    @let name = label(row.buildingId);
+    <li class="problem" data-problem [attr.data-status]="row.status">
+      <app-item-sprite [item]="row.buildingId" [size]="32" />
+      <span class="problem-text">
+        <span class="problem-name">{{ name }}</span>
+        <span class="problem-reason">{{ row.reason }}</span>
+      </span>
+      <span class="problem-distance" [title]="'Distance to the ' + name">
+        {{ row.distance === null ? '–' : row.distance + ' m' }}
+      </span>
+      <button
+        type="button"
+        class="icon-action"
+        data-locate
+        [class.sw-steel]="!row.located"
+        [attr.aria-pressed]="row.located"
+        [attr.aria-label]="'Locate ' + name"
+        [title]="row.located ? 'Stop marking this ' + name : 'Mark this ' + name + ' in the world'"
+        (click)="locate(row.id)"
+      >
+        <img ngSrc="assets/ui/kit/v1/hud-locate.svg" width="24" height="24" alt="" />
+      </button>
+      <button
+        type="button"
+        class="icon-action"
+        data-inspect
+        [disabled]="!row.inReach"
+        [attr.aria-label]="'Inspect ' + name"
+        [title]="row.inReach ? 'Inspect this ' + name : 'Move within ' + reach + ' m to inspect'"
+        (click)="inspect(row.id)"
+      >
+        <img ngSrc="assets/ui/kit/v1/hud-inspect.svg" width="24" height="24" alt="" />
+      </button>
+    </li>
+  } @empty {
+    <li class="all-clear" data-all-clear>
+      <img ngSrc="assets/ui/kit/v1/hud-clear-ok.svg" width="28" height="28" alt="" />
+      Everything is running
+    </li>
+  }
+</ul>

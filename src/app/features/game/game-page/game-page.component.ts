@@ -22,6 +22,7 @@ import { NotificationStackComponent } from '../../ui/notification-stack/notifica
 import { DebugDrawPanelComponent } from '../debug-draw-panel/debug-draw-panel.component';
 import { FieldKitComponent } from '../field-kit/field-kit.component';
 import { GameRuntimeService } from '../game-runtime.service';
+import { FactoryProblemsService } from '../factory-problems/factory-problems.service';
 import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
 
 @Component({
@@ -40,6 +41,7 @@ import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
   templateUrl: './game-page.component.html',
   providers: [
     GameRuntimeService,
+    FactoryProblemsService,
     UiService,
     UiInputAdapterService,
     GameplaySaveService,

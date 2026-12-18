@@ -13,6 +13,8 @@ export interface WorldScenePorts {
   readonly session: WorldSessionBridge;
   readonly placement?: PlacementPort;
   readonly guidance?: () => WorldGuidance | null;
+  /** Building the player asked to find from the problems list, or null. */
+  readonly located?: () => string | null;
   readonly developerFixture?: boolean;
   readonly graphicsSettings?: GraphicsSettings;
   readonly selection: Subject<WorldSelection>;

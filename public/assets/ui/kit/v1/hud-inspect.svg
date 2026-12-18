@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Inspect: faceted magnifier with cream rim and steel lens, keep aspect ratio</title>
+  <path fill="#091D2C" d="M22 10h16l12 12v16l-1 1 13 13v4l-4 4h-4L41 47l-3 3H22L10 38V22Z"/>
+  <path fill="#142C40" d="M18 6h16l12 12v16l-2 2 15 15v4l-4 4h-4L37 44l-3 2H18L6 34V18Z"/>
+  <path fill="#F1E1BD" d="M19 10h14l9 9v14l-9 9H19l-9-9V19Z"/>
+  <path fill="#FFF1CF" d="M19 10h14l-3 3H20l-7 7v10l-3 3V19Z"/>
+  <path fill="#31495D" d="M21 15h10l6 6v10l-6 6H21l-6-6V21Z"/>
+  <path fill="#627E90" d="M21 15h10l-2 2h-7l-5 5v7l-2 2V21Z"/>
+  <path fill="#F1E1BD" d="m43 41 3-3 11 11v3l-2 2h-3L41 43Z"/>
+</svg>

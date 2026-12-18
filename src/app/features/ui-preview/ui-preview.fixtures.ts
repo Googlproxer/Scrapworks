@@ -44,18 +44,22 @@ const scrap = { item: 'scrap', quantity: FACTORY_SETTINGS.recyclerInput };
 const plate = { item: 'plate', quantity: 2 };
 const wire = { item: 'wire', quantity: 3 };
 
-function building(kind: MachineKind, column: number): BuildingView {
+function building(kind: MachineKind | 'conveyor', column: number, row = 4): BuildingView {
   return {
     id: kind,
     buildingId: kind,
-    position: { x: column + 0.5, y: 0, z: 4.5 },
-    cell: { column, row: 4 },
+    position: { x: column + 0.5, y: 0, z: row + 0.5 },
+    cell: { column, row },
     rotation: 0,
     footprint: { width: 1, depth: 1 },
   };
 }
 
-function factory(pipeConnected: boolean, recyclerBlocked: boolean): FactorySummary {
+function factory(
+  pipeConnected: boolean,
+  recyclerBlocked: boolean,
+  workshop = false,
+): FactorySummary {
   const environment: EnvironmentSummary = {
     localEcology: { habitat: 'shoreline', health: 52, status: 'recovering', pointsPerMinute: 2 },
     columns: 3,
@@ -114,7 +118,28 @@ function factory(pipeConnected: boolean, recyclerBlocked: boolean): FactorySumma
     requested: 240,
     used: 240,
     curtailed: 205,
-    alerts: recyclerBlocked ? [{ id: 'recycler', buildingId: 'recycler', status: 'blocked' }] : [],
+    alerts: [
+      ...(workshop
+        ? [{ id: 'extractor', buildingId: 'extractor', status: 'depleted' } as const]
+        : []),
+      ...(recyclerBlocked
+        ? [{ id: 'recycler', buildingId: 'recycler', status: 'blocked' } as const]
+        : []),
+    ],
+    transport: {
+      connections: [],
+      segments: workshop
+        ? [
+            {
+              id: 'conveyor',
+              turn: 'straight',
+              filters: [null, null],
+              units: [{ item: 'wire', progress: 20, lane: 0 }],
+              status: 'incompatible',
+            },
+          ]
+        : [],
+    },
     connections: [
       {
         id: 'power-link',
@@ -202,11 +227,20 @@ function world(fixture: PreviewFixtureId): WorldView {
         rotation: 0,
       },
     ],
-    buildings: stocked ? [building('solar-panel', 3), building('recycler', 4)] : [],
+    buildings: stocked
+      ? [
+          building('solar-panel', 3),
+          building('recycler', 4),
+          ...(fixture === 'workshop'
+            ? [building('conveyor', 2, 3), building('extractor', 14, 9)]
+            : []),
+        ]
+      : [],
     factory: stocked
       ? factory(
           fixture === 'pipe-junction',
           fixture === 'workshop' || fixture === 'recycler-blocked',
+          fixture === 'workshop',
         )
       : undefined,
   };

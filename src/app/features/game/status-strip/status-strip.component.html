@@ -1,16 +1,19 @@
 <section class="status-strip sw-hud-panel" aria-label="Factory status">
   <button
+    #alertButton
     type="button"
     class="alerts"
     data-alerts
+    aria-controls="factory-problems"
+    [attr.aria-expanded]="problemsOpen()"
     [class.raised]="alertCount() > 0"
     [title]="alertLabel()"
-    (click)="openAlerts.emit()"
+    (click)="toggleProblems()"
   >
     <img class="icon" [ngSrc]="alertIcon()" width="28" height="28" loading="eager" alt="" />
     <span class="count">{{ alertCount() }}</span>
     <span class="sw-visually-hidden">
-      {{ alertCount() === 1 ? 'alert' : 'alerts' }}, open factory overview
+      {{ alertCount() === 1 ? 'problem' : 'problems' }}, show list
     </span>
   </button>
   <p class="reading weather" data-weather>
@@ -29,3 +32,14 @@
   </p>
   <button type="button" class="sw-primary menu" data-menu (click)="openMenu()">Menu</button>
 </section>
+@if (problemsOpen()) {
+  <section
+    id="factory-problems"
+    class="problems-panel sw-hud-panel"
+    aria-labelledby="factory-problems-title"
+    data-problems-panel
+  >
+    <h2 id="factory-problems-title" class="problems-title">Needs attention</h2>
+    <app-problems-list (acted)="closeProblems()" />
+  </section>
+}
