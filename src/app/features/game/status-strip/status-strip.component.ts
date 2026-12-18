@@ -1,37 +1,36 @@
-import { Component, computed, inject, linkedSignal, output } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { dayClock } from '@content/factory';
 import { UiInputAdapterService } from '@app/features/ui/ui-input-adapter.service';
 import { GameRuntimeService } from '../game-runtime.service';
-import { NO_ALERTS, settleAlerts } from './settled-alerts';
+import { FactoryProblemsService } from '../factory-problems/factory-problems.service';
+import { ProblemsListComponent } from '../factory-problems/problems-list/problems-list.component';
 import { weatherLabel } from './weather-label';
 
 /** Always-visible glance information: machine alerts, weather and the day clock. */
 @Component({
-  imports: [NgOptimizedImage],
+  imports: [NgOptimizedImage, ProblemsListComponent],
   selector: 'app-status-strip',
   templateUrl: './status-strip.component.html',
   styleUrl: './status-strip.component.scss',
+  host: {
+    '(keydown.escape)': 'escape($event)',
+    '(focusout)': 'leave($event)',
+  },
 })
 export class StatusStripComponent {
   private readonly runtime = inject(GameRuntimeService);
   private readonly inputAdapter = inject(UiInputAdapterService, { optional: true });
-  public readonly openAlerts = output();
+  private readonly problems = inject(FactoryProblemsService);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly alertButton = viewChild.required<ElementRef<HTMLButtonElement>>('alertButton');
+  /** The problems list opens only when the player asks for it. */
+  public readonly problemsOpen = signal(false);
 
-  private readonly tracked = linkedSignal<
-    ReturnType<GameRuntimeService['world']>,
-    typeof NO_ALERTS
-  >({
-    source: () => this.runtime.world(),
-    computation: (world, previous) =>
-      world?.factory
-        ? settleAlerts(previous?.value ?? NO_ALERTS, world.factory.alerts ?? [], world.tick)
-        : NO_ALERTS,
-  });
-  public readonly alertCount = computed(() => this.tracked().settled.length);
+  public readonly alertCount = this.problems.count;
   public readonly alertLabel = computed(() => {
     const count = this.alertCount();
-    return count === 1 ? '1 machine needs attention' : `${count} machines need attention`;
+    return count === 1 ? '1 problem needs attention' : `${count} problems need attention`;
   });
 
   private readonly tick = computed(() => this.runtime.world()?.tick ?? 0);
@@ -57,6 +56,29 @@ export class StatusStripComponent {
     const name = kind === 'clear' ? (this.clock().daytime ? 'clear-day' : 'clear-night') : kind;
     return `assets/ui/kit/v1/weather-${name}.svg`;
   });
+
+  public toggleProblems(): void {
+    this.problemsOpen.update((open) => !open);
+  }
+
+  public closeProblems(returnFocus = false): void {
+    if (!this.problemsOpen()) return;
+    this.problemsOpen.set(false);
+    if (returnFocus) this.alertButton().nativeElement.focus();
+  }
+
+  /** Escape closes an open list first, before the game handles the key. */
+  public escape(event: Event): void {
+    if (!this.problemsOpen()) return;
+    event.preventDefault();
+    this.closeProblems(true);
+  }
+
+  /** Focus moving to the world or another panel closes the list. */
+  public leave(event: FocusEvent): void {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || !this.element.nativeElement.contains(next)) this.closeProblems();
+  }
 
   public openMenu(): void {
     this.inputAdapter?.openMenu();

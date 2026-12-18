@@ -24,7 +24,11 @@ type PreviewRuntimePort = Pick<
   | 'freeCamActive'
   | 'inspection'
   | 'isReady'
+  | 'locatedMachine'
+  | 'locateMachine'
+  | 'machineDistance'
   | 'machineInspectionId'
+  | 'openMachineInspection'
   | 'placementFeedback'
   | 'placementLabel'
   | 'requestWorkExit'
@@ -89,6 +93,27 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
 
   public openInspector(): void {
     this.inspected.set(this.fixture()?.inspection ?? null);
+  }
+
+  private readonly located = signal<string | null>(null);
+  public readonly locatedMachine = this.located.asReadonly();
+
+  public locateMachine(id: string | null): void {
+    this.located.set(id === this.located() ? null : id);
+  }
+
+  /** Flat distance between fixture positions; previews have no construction grid. */
+  public machineDistance(id: string): number | null {
+    const world = this.world(),
+      building = world?.buildings.find((entry) => entry.id === id);
+    if (!world || !building) return null;
+    const { x, z } = world.player.position;
+    return Math.hypot(building.position.x - x, building.position.z - z);
+  }
+
+  public openMachineInspection(id: string): void {
+    const inspection = this.fixture()?.inspection;
+    if (inspection?.id === id) this.inspected.set(inspection);
   }
 
   public closeMachineInspection(): void {

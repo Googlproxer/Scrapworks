@@ -1,6 +1,6 @@
 # HUD layout and stability
 
-**Status:** Phase 1 (HUD) implemented; Field Kit, research, factory overview and inspector phases follow.  
+**Status:** Phase 1 (HUD), phase 2 (problems list) and phase 3 (Field Kit Inventory & Crafting) implemented; research, factory overview and inspector phases follow.  
 **Date:** 17 December 2026  
 **Related:** [UI/UX overhaul](scrapworks-ui-ux-overhaul.md)
 
@@ -29,15 +29,21 @@ Every HUD element uses the [UI kit](../art/ui-kit.md) pieces and no others: the 
 | Region         | Content                                                                                                                                                                                                                                                                                            |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Top left       | Objective card (title, one instruction, reserved progress row, action and help) and the background-work list, each row with a bar. Research and MiniFab (once owned) are steel plate buttons that open their field-kit tab. Salvage progress is shown in the world instead (see Layout stability). |
-| Top right      | Status strip: alert icon and count (opens the factory overview), weather icon and name with the next change once forecast, day clock, Menu. Developer tools sit below it. Notifications start below the strip.                                                                                     |
+| Top right      | Status strip: alert icon and count (opens the problems list), weather icon and name with the next change once forecast, day clock, Menu. Developer tools sit below it. Notifications start below the strip.                                                                                        |
 | Bottom centre  | Placeable toolbar with its caption. Placement refusals appear in the caption's reserved second line.                                                                                                                                                                                               |
 | Bottom corners | Controls (hold H, or click to pin) and Open field kit (Tab).                                                                                                                                                                                                                                       |
 
 Controls, Graphics and Save & load are in the pause menu during play. Save failures and manual saves raise notifications.
 
-## Alerts
+## Alerts and the problems list
 
-`FactorySummary.alerts` lists placed machines whose status is `missing-input`, `no-power`, `blocked` or `depleted`. The HUD counts an alert once its status has lasted five simulation seconds, so short gaps between deliveries do not flicker the count. Problems present when a world is first shown count at once.
+`factoryProblems` (`src/app/features/game/factory-problems/`) combines `FactorySummary.alerts`, the placed machines whose status is `missing-input`, `no-power`, `blocked` or `depleted`, with conveyors and sorters whose status is `incompatible` (holding an item nothing downstream accepts). Blocked belts are left out because the full or stopped machine downstream raises its own alert, and a belt with no outgoing connection can be a deliberate pick-up point. A problem counts once its status has lasted five simulation seconds, so short gaps between deliveries do not flicker the count. Problems present when a world is first shown count at once.
+
+`FactoryProblemsService`, provided beside the game runtime, owns that settled list so the HUD count, its problems list and the Field Kit's Factory tab always agree, including while the Field Kit hides the strip.
+
+- **Problems list.** The alert button toggles a HUD panel under the status strip. It overlays the world and notifications and never moves the strip; Escape, or focus leaving it, closes it and Escape returns focus to the alert button. The same list heads the Factory tab under "Needs attention". Each row shows the building's sprite, name, reason and distance, then two icon actions. Rows sort nearest first. An empty list shows a single all-clear row.
+- **Locate** marks the building in the world with a coral chevron and a tall beam drawn over terrain (`LocateBeaconView`) and returns the player to the world (closing the Field Kit if needed). Pressing it again clears the mark. The mark also clears once the player is within reach or the problem resolves.
+- **Inspect** opens the machine inspector. Inspection keeps its two-metre reach, so the action is disabled further away and its tooltip says so.
 
 ## Day clock
 

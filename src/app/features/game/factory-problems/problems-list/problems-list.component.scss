@@ -1,0 +1,66 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+.problems {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+// Sprite, name and reason, distance, then two fixed 48 px actions: columns line up
+// across rows and nothing moves when a distance or located state changes.
+.problem,
+.all-clear {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 4.5ch 48px 48px;
+  align-items: center;
+  gap: 4px 10px;
+  min-block-size: 48px;
+}
+.all-clear {
+  grid-template-columns: 32px minmax(0, 1fr);
+  color: var(--sw-muted);
+}
+.all-clear img {
+  justify-self: center;
+}
+.problem-text {
+  display: grid;
+  min-inline-size: 0;
+}
+.problem-name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.problem-reason {
+  color: var(--sw-muted);
+  font-size: 14px;
+  line-height: 1.2;
+}
+.problem-distance {
+  color: var(--sw-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+// Icon-only plate buttons: the icon sits inside the plate's 12 px rim.
+.icon-action {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  min-inline-size: 48px;
+  block-size: 48px;
+  min-block-size: 48px;
+  padding: 10px 12px 14px;
+}
+.icon-action img {
+  display: block;
+}
+.icon-action:disabled img {
+  opacity: 0.45;
+  filter: grayscale(1);
+}

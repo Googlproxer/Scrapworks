@@ -9,6 +9,7 @@ import type { OpeningCommand } from '@contracts/opening';
 import { Simulation } from '@simulation/simulation';
 import { personalWorkSeconds, REVISED_OPENING } from '@content/opening';
 import { GameRuntimeService } from '../game-runtime.service';
+import { FactoryProblemsService } from '../factory-problems/factory-problems.service';
 import { editableView } from '../../../../testing/editable-view';
 import { FieldKitComponent } from './field-kit.component';
 
@@ -39,6 +40,10 @@ describe('Field kit opening UI', () => {
     focusViewport: vi.fn(),
     resolveWorkExit: vi.fn(),
     requestWorkExit: vi.fn((continuation: () => void) => continuation()),
+    locatedMachine: signal<string | null>(null),
+    locateMachine: vi.fn(),
+    machineDistance: () => null,
+    openMachineInspection: vi.fn(),
     subscribeActions: vi.fn((listener: (frame: ActionFrame) => void) => {
       emit = listener;
       return () => undefined;
@@ -56,7 +61,7 @@ describe('Field kit opening UI', () => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       imports: [FieldKitComponent],
-      providers: [{ provide: GameRuntimeService, useValue: runtime }],
+      providers: [{ provide: GameRuntimeService, useValue: runtime }, FactoryProblemsService],
     });
   });
 

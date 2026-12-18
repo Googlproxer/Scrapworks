@@ -23,6 +23,7 @@ import {
   type PreviewSurface,
 } from '../ui-preview.fixtures';
 import { UiPreviewRuntime } from '../ui-preview-runtime';
+import { FactoryProblemsService } from '../../game/factory-problems/factory-problems.service';
 
 @Component({
   selector: 'app-ui-preview-stage',
@@ -32,6 +33,7 @@ import { UiPreviewRuntime } from '../ui-preview-runtime';
     UiService,
     UiDialogRegistry,
     { provide: GameRuntimeService, useExisting: UiPreviewRuntime },
+    FactoryProblemsService,
   ],
   host: { class: 'sw-ui' },
   templateUrl: './ui-preview-stage.component.html',

@@ -69,3 +69,18 @@ button {
     min-inline-size: 0;
   }
 }
+// Opened by the player from the alert button; it overlays the world and notifications
+// below the strip and never moves the strip itself.
+.problems-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  inline-size: min(30rem, calc(100vw - 16px));
+  max-block-size: min(24rem, calc(100dvh - 120px));
+  overflow-y: auto;
+}
+.problems-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.3;
+}

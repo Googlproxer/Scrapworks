@@ -105,6 +105,18 @@
       "bytes": 2012
     },
     {
+      "source": "art/ui/kit/v1/sources/hud-inspect.svg",
+      "target": "public/assets/ui/kit/v1/hud-inspect.svg",
+      "sha256": "0ce4760a5c18ef6c878cfc0a781f02f513b058b9c9b1493df613c0ae6d1a7d52",
+      "bytes": 684
+    },
+    {
+      "source": "art/ui/kit/v1/sources/hud-locate.svg",
+      "target": "public/assets/ui/kit/v1/hud-locate.svg",
+      "sha256": "fdfc12cab94c3ec066c5a7571f7e9a8cf6859332444f351774a68898909b6d32",
+      "bytes": 541
+    },
+    {
       "source": "art/ui/kit/v1/sources/input-face.svg",
       "target": "public/assets/ui/kit/v1/input-face.svg",
       "sha256": "efeaff8e4114aa253637a8c17bb9a15eccbf74810dccc3b228418ccd3e6e3a6f",

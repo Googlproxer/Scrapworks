@@ -16,7 +16,7 @@
   ],
   "screenConceptPrompts": "../../concepts/2026-11-10/generation.json",
   "creation": {
-    "sources": "Thirty-three editable SVG pieces, including two mirrored edge derivatives; not raster extractions or exact pixel crops of the generated screen concepts",
+    "sources": "Thirty-five editable SVG pieces, including two mirrored edge derivatives; not raster extractions or exact pixel crops of the generated screen concepts",
     "sourceTool": "Codex vector/source authoring",
     "bitmapExports": "Sharp rasterization at twice each SVG's intrinsic width and height; transparent backgrounds preserved",
     "previewTool": "Local Playwright Chromium rendering of reference.html and responsive.html",
@@ -348,6 +348,24 @@
       "cssSizes": [[32, 32]],
       "stretch": false,
       "note": "Dunkelflaute: dim and windless.",
+      "added": "2026-12-18"
+    },
+    {
+      "source": "sources/hud-locate.svg",
+      "raster": "rasters/hud-locate.png",
+      "sourceDimensions": [64, 64],
+      "cssSizes": [[24, 24]],
+      "stretch": false,
+      "note": "Locate action in the problems list: marks a machine in the world.",
+      "added": "2026-12-18"
+    },
+    {
+      "source": "sources/hud-inspect.svg",
+      "raster": "rasters/hud-inspect.png",
+      "sourceDimensions": [64, 64],
+      "cssSizes": [[24, 24]],
+      "stretch": false,
+      "note": "Inspect action in the problems list: opens the machine inspector within reach.",
       "added": "2026-12-18"
     }
   ],

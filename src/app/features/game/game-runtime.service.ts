@@ -14,6 +14,7 @@ import {
   Injector,
   Service,
   signal,
+  untracked,
 } from '@angular/core';
 import type { InspectorState, UiKeyInput } from '@contracts/game-client';
 import type { GameState, SceneKey } from '@contracts/game-state';
@@ -141,6 +142,9 @@ export class GameRuntimeService {
   public readonly selection = this.selectionValue.asReadonly();
   private readonly placementValue = signal<PlacementFeedback | null>(null);
   public readonly worldGuidance = signal<WorldGuidance | null>(null);
+  private readonly locatedValue = signal<string | null>(null);
+  /** Building marked in the world by the problems list's Locate action. */
+  public readonly locatedMachine = this.locatedValue.asReadonly();
   public readonly placementFeedback = this.placementValue.asReadonly();
   public readonly placementLabel = computed(() => {
     const feedback = this.placementFeedback();
@@ -257,6 +261,14 @@ export class GameRuntimeService {
         this.closeMachineInspection();
     });
     effect(() => {
+      const id = this.locatedValue();
+      if (!id) return;
+      const distance = this.machineDistance(id);
+      // Arriving within reach, or the building disappearing, ends the search.
+      if (distance === null || distance <= OPENING_SETTINGS.reach + 1e-9)
+        untracked(() => this.locatedValue.set(null));
+    });
+    effect(() => {
       // Read even while unmounted so later preference changes remain observed.
       const profile = this.settings.profile();
       this.inputCoordinator.updateBindings(profile);
@@ -317,6 +329,7 @@ export class GameRuntimeService {
         developerFixture: !!environment.dev,
         debugDrawSettings: this.debugDrawSettings(),
         guidance: this.worldGuidance,
+        located: this.locatedMachine,
         actions: {
           dispatch: (frame) => {
             if (this.saveHolds && (!this.saveConfirmationInputs || frame.context !== 'ui')) return;
@@ -661,6 +674,7 @@ export class GameRuntimeService {
     this.unsubscribeInspection = undefined;
     this.inspectionValue.set(null);
     this.selectionValue.set(null);
+    this.locatedValue.set(null);
     this.placementValue.set(null);
     const unsubscribe = this.unsubscribe;
     this.unsubscribe = undefined;
@@ -925,6 +939,21 @@ export class GameRuntimeService {
         )
           this.inspectionValue.set(value);
       });
+  }
+
+  /** Metres from the player to the nearest cell of a placed building, or null if unknown. */
+  public machineDistance(id: string): number | null {
+    const world = this.world(),
+      building = world?.buildings.find((entry) => entry.id === id);
+    if (!world || !building || !this.definition) return null;
+    return buildingDistance(this.definition, world.player.position, building);
+  }
+
+  /** Mark a building in the world until the player reaches it; null or the same ID clears it. */
+  public locateMachine(id: string | null): void {
+    const next = id === this.locatedValue() ? null : id;
+    this.locatedValue.set(next);
+    if (next) this.focusViewport();
   }
 
   public closeMachineInspection(): void {

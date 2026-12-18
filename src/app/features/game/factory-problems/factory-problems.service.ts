@@ -1,0 +1,78 @@
+import { computed, effect, inject, linkedSignal, Service, untracked } from '@angular/core';
+import { OPENING_SETTINGS } from '@content/opening';
+import { GameRuntimeService } from '../game-runtime.service';
+import { factoryProblems, PROBLEM_REASONS, type FactoryProblem } from './factory-problems';
+import { NO_PROBLEMS, settleProblems, type SettledProblems } from './settled-problems';
+
+export interface ProblemRow extends FactoryProblem {
+  readonly reason: string;
+  /** Whole metres to the nearest cell of the building, or null when unknown. */
+  readonly distance: number | null;
+  readonly inReach: boolean;
+  readonly located: boolean;
+}
+
+/**
+ * One shared view of what has stopped in the factory, read by the HUD alert count, its
+ * problems list and the Field Kit's Factory tab. Provided beside the game runtime.
+ */
+@Service({ autoProvided: false })
+export class FactoryProblemsService {
+  private readonly runtime = inject(GameRuntimeService);
+
+  private readonly tracked = linkedSignal<
+    ReturnType<GameRuntimeService['world']>,
+    SettledProblems<FactoryProblem>
+  >({
+    source: () => this.runtime.world(),
+    computation: (world, previous) =>
+      world?.factory
+        ? settleProblems(previous?.value ?? NO_PROBLEMS, factoryProblems(world), world.tick)
+        : NO_PROBLEMS,
+  });
+
+  public readonly count = computed(() => this.tracked().settled.length);
+
+  /** Settled problems, nearest first; ties keep ID order so rows do not swap places. */
+  public readonly rows = computed<ProblemRow[]>(() => {
+    const located = this.runtime.locatedMachine();
+    return this.tracked()
+      .settled.map((problem) => {
+        const metres = this.runtime.machineDistance(problem.id);
+        return {
+          ...problem,
+          reason: PROBLEM_REASONS[problem.status],
+          distance: metres === null ? null : Math.round(metres),
+          inReach: metres !== null && metres <= OPENING_SETTINGS.reach + 1e-9,
+          located: problem.id === located,
+        };
+      })
+      .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+  });
+
+  public constructor() {
+    effect(() => {
+      const located = this.runtime.locatedMachine();
+      if (!located) return;
+      // A problem that resolves while the player is on the way needs no beacon.
+      const current = factoryProblems(this.runtime.world());
+      if (!current.some((problem) => problem.id === located))
+        untracked(() => this.runtime.locateMachine(null));
+    });
+  }
+
+  /** Mark the building in the world and return the player to it; again to clear. */
+  public locate(id: string): void {
+    this.runtime.requestWorkExit(() => {
+      if (this.runtime.fieldKitOpen()) this.runtime.toggleFieldKit();
+      this.runtime.locateMachine(id);
+    });
+  }
+
+  public inspect(id: string): void {
+    this.runtime.requestWorkExit(() => {
+      if (this.runtime.fieldKitOpen()) this.runtime.toggleFieldKit();
+      this.runtime.openMachineInspection(id);
+    });
+  }
+}

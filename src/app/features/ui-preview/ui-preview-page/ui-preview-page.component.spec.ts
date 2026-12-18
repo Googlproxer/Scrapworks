@@ -61,8 +61,24 @@ describe('Development UI previews', () => {
       'This space is occupied.',
     );
     const alerts = root.querySelector<HTMLElement>('[data-alerts]')!;
-    expect(alerts.textContent).toContain('1');
+    expect(alerts.querySelector('.count')?.textContent).toBe('3');
     expect(alerts.querySelector('img')?.getAttribute('src')).toContain('hud-alert.svg');
+    const strip = root.querySelector('.status-strip')!.getBoundingClientRect();
+    alerts.click();
+    await harness.fixture.whenStable();
+    expect(alerts.getAttribute('aria-expanded')).toBe('true');
+    const panel = root.querySelector<HTMLElement>('[data-problems-panel]')!;
+    expect(panel.querySelectorAll('[data-problem]')).toHaveLength(3);
+    // The list overlays the world below the strip without moving it.
+    expect(root.querySelector('.status-strip')!.getBoundingClientRect()).toEqual(strip);
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(strip.bottom);
+    expect((await axe.run(root)).violations).toEqual([]);
+    panel
+      .querySelector('button')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await harness.fixture.whenStable();
+    expect(root.querySelector('[data-problems-panel]')).toBeNull();
+    expect(document.activeElement).toBe(alerts);
     expect(root.querySelector('[data-weather] img')?.getAttribute('src')).toMatch(/weather-/);
     for (const id of ['research', 'minifab']) {
       const row = root.querySelector<HTMLButtonElement>(`[data-activity="${id}"] button`)!;
