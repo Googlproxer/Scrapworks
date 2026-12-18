@@ -518,6 +518,80 @@ test('power sharing is proportional, isolated supply is not global and blocked/i
   assert.equal(blocked.status, 'blocked');
 });
 
+test('wired groups report as separate networks that merge when joined and split when a bridging building is dismantled', () => {
+  // Turbine A → recycler · bridge recycler · recycler ← turbine B, plus a consumer wired to nothing.
+  const f = fixture([
+    'wind-turbine',
+    'recycler',
+    'recycler',
+    'recycler',
+    'wind-turbine',
+    'recycler',
+  ]);
+  f.connect(0, 1);
+  f.connect(3, 4);
+  for (const i of [1, 2, 3, 5]) f.feed(i, 'scrap', 8);
+  f.tick();
+  const ids = f.machines.map((e) => e.id);
+
+  const networks = () => f.factory.summary().networks!;
+
+  assert.deepEqual(
+    networks().map((n) => ({ id: n.id, members: n.members, sources: n.sources })),
+    [
+      { id: ids[0], members: [ids[0], ids[1]], sources: { 'wind-turbine': 1 } },
+      { id: ids[4], members: [ids[3], ids[4]], sources: { 'wind-turbine': 1 } },
+    ],
+  );
+  // Consumers on no network still count in the totals, which add up the networks' supply.
+  const summary = f.factory.summary();
+  assert.equal(
+    summary.available,
+    networks().reduce((n, x) => n + x.available, 0),
+  );
+  assert.equal(summary.requested, networks().reduce((n, x) => n + x.requested, 0) + 2 * 120);
+  for (const n of networks()) {
+    assert.equal(n.requested, 120);
+    assert(n.used > 0 && n.used <= n.available + 1e-8);
+    assert.equal(n.capacity, 0);
+  }
+
+  // A bridging recycler wired to both sides makes one network with both turbines.
+  f.connect(1, 2);
+  f.connect(2, 3);
+  f.tick();
+  assert.deepEqual(
+    networks().map((n) => ({ id: n.id, members: n.members, sources: n.sources })),
+    [{ id: ids[0], members: ids.slice(0, 5), sources: { 'wind-turbine': 2 } }],
+  );
+  assert.equal(networks()[0].requested, 3 * 120);
+
+  // Dismantling the bridge removes its wires and splits the network back in two.
+  const bridge = f.machines[2];
+  f.player.transform!.position = { ...bridge.building!.position };
+  f.player.inventory!.slots = f.player.inventory!.slots.map(() => null);
+  assert(f.factory.command({ type: 'factory-dismantle', target: bridge.id }).accepted);
+  f.tick();
+  assert.deepEqual(
+    networks().map((n) => n.id),
+    [ids[0], ids[4]],
+  );
+  assert.deepEqual(networks()[1].members, [ids[3], ids[4]]);
+});
+
+test('network battery storage and curtailment stay with their own network', () => {
+  const f = fixture(['solar-panel', 'battery', 'solar-panel']);
+  f.connect(0, 1);
+  f.tick();
+  const [charging, alone] = f.factory.summary().networks!;
+  assert.deepEqual(charging.sources, { 'solar-panel': 1, battery: 1 });
+  assert(charging.stored > 0 && charging.capacity > charging.stored);
+  assert.equal(charging.curtailed, 0);
+  assert.equal(alone.capacity, 0);
+  assert(alone.curtailed > 0);
+  assert.equal(alone.curtailed, alone.available);
+});
+
 test('cyclic power edges never duplicate generation and zero-power work resumes', () => {
   const f = fixture(['solar-panel', 'recycler', 'basic-fabricator']);
   f.connect(0, 1);
