@@ -43,7 +43,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     await open('Research');
     await page.locator(`[data-technology="${id}"]`).click();
     await page.getByRole('button', { name: `Queue ${name}`, exact: true }).click();
-    const enable = page.getByRole('button', { name: 'Enable field research', exact: true });
+    const enable = page.locator('button.field-toggle[aria-pressed="false"]');
     if (await enable.count()) await enable.click();
     await until((v) => !!v.opening.ledgers[id]?.unlocked, name);
     console.log(JSON.stringify({ restorationResearched: id, tick: (await read()).tick }));
@@ -159,7 +159,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
     ['Greenhouse restoration', 'greenhouse'],
   ])
     await research(name, id);
-  const field = page.getByRole('button', { name: 'Pause field research', exact: true });
+  const field = page.locator('button.field-toggle[aria-pressed="true"]');
   if (await field.count()) await field.click();
   if (!initial.world.resources.environment?.completed)
     assert(
@@ -344,7 +344,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   await open('Research');
   await research('Coal power — optional', 'coal-power');
   await research('Pollution mitigation — optional', 'pollution-mitigation');
-  const pause = page.getByRole('button', { name: 'Pause field research', exact: true });
+  const pause = page.locator('button.field-toggle[aria-pressed="true"]');
   if (await pause.count()) await pause.click();
   await ensure('coal-generator', 1);
   await ensure('air-scrubber', 1);

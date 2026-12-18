@@ -47,20 +47,3 @@
   text-align: end;
   white-space: nowrap;
 }
-// Icon-only plate buttons: the icon sits inside the plate's 12 px rim.
-.icon-action {
-  display: grid;
-  place-items: center;
-  inline-size: 48px;
-  min-inline-size: 48px;
-  block-size: 48px;
-  min-block-size: 48px;
-  padding: 10px 12px 14px;
-}
-.icon-action img {
-  display: block;
-}
-.icon-action:disabled img {
-  opacity: 0.45;
-  filter: grayscale(1);
-}

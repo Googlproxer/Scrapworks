@@ -83,14 +83,17 @@ Do not clip a rectangular CSS border to create progress corners: doing so remove
 
 Added 18 December 2026 at the user's request, after a playtest found plain inset wells too generic for panels that sit directly on the world. HUD panels get a heavier frame than dialogs so they read as bolted-on field equipment. The pieces below extend the kit; they do not replace dialog shells, tabs or plates.
 
-| Piece           | Source                                                           | Construction                                                                                                                                                                                                 |
-| --------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| HUD panel frame | [hud-frame.svg](../../art/ui/kit/v1/sources/hud-frame.svg)       | 160×160 source, slices 48, render at 40 CSS px (30 px below 820 px tall or 1100 px wide). Thick steel rim, upper-left clamp, bolt, fastener, coral repair and deep lower-right extrusion around a navy face. |
-| Alert icon      | [hud-alert.svg](../../art/ui/kit/v1/sources/hud-alert.svg)       | Coral warning plate. Shown at 28 CSS px beside the alert count while any alert is active.                                                                                                                    |
-| All-clear icon  | [hud-clear-ok.svg](../../art/ui/kit/v1/sources/hud-clear-ok.svg) | Leaf check plate. Replaces the alert icon at the same size when nothing needs attention.                                                                                                                     |
-| Weather icons   | [weather-\*.svg](../../art/ui/kit/v1/sources/)                   | Clear day (sun), clear night (moon), rain and dunkelflaute (dark cloud and stilled turbine). Shown at 32 CSS px beside the weather name.                                                                     |
-| Locate icon     | [hud-locate.svg](../../art/ui/kit/v1/sources/hud-locate.svg)     | Cream map pin with a navy core. 24 CSS px inside a 48 px icon-only plate button.                                                                                                                             |
-| Inspect icon    | [hud-inspect.svg](../../art/ui/kit/v1/sources/hud-inspect.svg)   | Cream-rimmed magnifier with a steel lens. 24 CSS px inside a 48 px icon-only plate button.                                                                                                                   |
+| Piece           | Source                                                             | Construction                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| HUD panel frame | [hud-frame.svg](../../art/ui/kit/v1/sources/hud-frame.svg)         | 160×160 source, slices 48, render at 40 CSS px (30 px below 820 px tall or 1100 px wide). Thick steel rim, upper-left clamp, bolt, fastener, coral repair and deep lower-right extrusion around a navy face. |
+| Alert icon      | [hud-alert.svg](../../art/ui/kit/v1/sources/hud-alert.svg)         | Coral warning plate. Shown at 28 CSS px beside the alert count while any alert is active.                                                                                                                    |
+| All-clear icon  | [hud-clear-ok.svg](../../art/ui/kit/v1/sources/hud-clear-ok.svg)   | Leaf check plate. Replaces the alert icon at the same size when nothing needs attention.                                                                                                                     |
+| Weather icons   | [weather-\*.svg](../../art/ui/kit/v1/sources/)                     | Clear day (sun), clear night (moon), rain and dunkelflaute (dark cloud and stilled turbine). Shown at 32 CSS px beside the weather name.                                                                     |
+| Locate icon     | [hud-locate.svg](../../art/ui/kit/v1/sources/hud-locate.svg)       | Cream map pin with a navy core. 24 CSS px inside a 48 px icon-only plate button.                                                                                                                             |
+| Inspect icon    | [hud-inspect.svg](../../art/ui/kit/v1/sources/hud-inspect.svg)     | Cream-rimmed magnifier with a steel lens. 24 CSS px inside a 48 px icon-only plate button.                                                                                                                   |
+| Research states | [research-\*.svg](../../art/ui/kit/v1/sources/)                    | Available (cream open padlock), locked (steel closed padlock) and researching (flask with leaf contents). Researched reuses the all-clear leaf check. 20–24 CSS px beside a technology.                      |
+| Remove / close  | [action-remove.svg](../../art/ui/kit/v1/sources/action-remove.svg) | Faceted cream cross. 24 CSS px inside a 48 px icon-only plate button, for closing a drawer or removing an entry.                                                                                             |
+| Zoom icons      | [zoom-in/out/fit.svg](../../art/ui/kit/v1/sources/)                | Magnifier with plus or minus, and four corner brackets for fit. 24 CSS px inside 48 px icon-only plate buttons over a pannable view.                                                                         |
 
 Rules:
 
@@ -98,7 +101,7 @@ Rules:
 - Clickable rows inside a HUD panel are steel plate buttons with a trailing cream arrow (`select-arrow.svg` turned to point right). Their label and 24 px progress track sit inside the plate's 12 px rim; nothing crosses the plate edge. Rows that cannot be clicked have no plate and no arrow.
 - Icons are drawn with the kit tokens, have broad flat planes and a deep-shadow offset, and are decorative (`alt=""`). The count, weather name and accessible name stay live text. Coral is reserved for the alert icon and primary actions; it does not mark a whole panel.
 - Each icon's slot keeps its size whatever state it shows, so the strip does not move when weather or alerts change.
-- Icon-only actions are 48×48 CSS px plate buttons with the 24 px icon centred inside the 12 px rim; the name lives in the accessible name and tooltip. Quiet actions use the steel face and become cream while toggled on (`aria-pressed`); a disabled action keeps its footprint on steel with a faded grayscale icon, and its tooltip says why.
+- Icon-only actions are 48×48 CSS px plate buttons (`.sw-icon-button`, with `.sw-steel` for quiet actions) with the 24 px icon centred inside the 12 px rim; the name lives in the accessible name and tooltip. Quiet actions use the steel face and become cream while toggled on (`aria-pressed`); a disabled action keeps its footprint on steel with a faded grayscale icon, and its tooltip says why.
 
 ## Field Kit layout
 
@@ -108,6 +111,15 @@ Updated 18 December 2026 (UI layout overhaul, phase 3). The title plate, section
 - Right region: handcrafting until a MiniFab is equipped, then the MiniFab replaces it; there is no Handcraft / MiniFab switch. A single-row category dropdown sits over a grid of equal 64 CSS px icon tiles whose names live in the tooltip and accessible name.
 - One craft or request button, no batch stepper: a click makes one, Shift 5, Ctrl (or ⌘) 10 and both 50, capped at one output stack. The hint sits beside the button.
 - The MiniFab progress bar is always present, empty when idle. The detail column reads recipe, progress, request, winding strip, then the material plan and recovery tools.
+
+## Research layout
+
+Updated 18 December 2026 (UI layout overhaul, phase 4). The Research tab has two regions and one overlay.
+
+- Technology tree: the whole upper region, in an inset well. The state legend floats in its upper-left corner and the view tools (zoom out, zoom in, fit, ? help) in its upper-right corner, so no header rows take height from the graph. Payments, lab speed, queue shortcuts and planned branches live in the ? help.
+- Technology nodes are one size (184×88 CSS px) in every state, with everything inside the plate rim: the technology's item sprite, its name, its state icon, a queue ordinal badge and a reserved progress track drawn once work is queued or retained. Faces follow the kit: cream for work that can start (available, researching), steel for researched and locked (locked also fades its sprite), coral for the selection. Technologies that can start now on the way to the selection get a dashed leaf outline.
+- Queue strip: a fixed-height row under the tree. Field research is a toggle plate (steel when paused, cream when on), followed by equal 112×80 CSS px queue tiles: ordinal, sprite and state icon over a progress track, the current task on cream, the selection on coral and the rest on steel. The name and status live in the tooltip and accessible name, and a one-line status beside the Queue heading names the current task. Drag a tile to reorder; Alt+Left / Alt+Right and Delete do the same from the keyboard. Long queues scroll sideways inside the strip.
+- Detail drawer: opens over the tree's right side (344 CSS px, the full width on narrow panes) only when the player selects a node or tile, so the tree and strip never move. It reads name and close, status, progress, then one primary action (Queue, or Remove once queued) with move earlier / later arrows, then cost rows (sprite, invested bar, count, bag stock), lifetime output rows, prerequisite tiles to select, unlock tiles and the material plan. The cost and unlock area is the drawer's only scroll region.
 
 ## Shared visual rules
 
@@ -151,7 +163,7 @@ Other dialogs compose the same pieces:
 
 - Controls: aligned table on wide windows; stacked action/binding rows on narrow windows. No horizontal table overflow. Keep Reset and Save in the footer.
 - Pause/save: two content columns when they fit; compact Current game, Recovery and Import views when they do not. Preserve the warning and activation flow. Pin Resume/Close and the current view's essential actions.
-- Research: catalogue and queue can sit together on wide screens; make each available as a focused view on compact screens. Reordering and investment state persist across view changes.
+- Research: see [Research layout](#research-layout). The tree and queue strip stay together at every width; the detail drawer covers the tree on narrow panes. Reordering and investment state persist across view changes.
 - Factory: status grid reduces columns while labels and values stay together. Progress does not need a minimum desktop width.
 - Confirmation: naturally sized text with wrapping action buttons; primary and cancel remain visible, and destructive meaning is expressed in the labels.
 

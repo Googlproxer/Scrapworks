@@ -1,220 +1,276 @@
 @if (opening(); as opening) {
-  <div class="research-layout">
-    <div class="research-intro">
-      <h3 id="research-title">Research</h3>
-      <button
-        type="button"
-        [attr.aria-pressed]="opening.state.fieldEnabled"
-        (click)="runtime.command({ type: 'research', enabled: !opening.state.fieldEnabled })"
-      >
-        {{ opening.state.fieldEnabled ? 'Pause field research' : 'Enable field research' }}
-      </button>
-      <app-help-hint
-        label="Research payments and queue help"
-        [text]="
-          'Research permanently spends the listed materials. Moving or removing a queued task preserves invested materials and progress. A supplied and powered lab works at up to ' +
-          labRate +
-          '× field speed on the same task.'
-        "
-      />
-      <details class="research-help">
-        <summary>Planned branches</summary>
-        <ul class="help-copy sw-scroll-region">
-          @for (entry of roadmap; track entry.id) {
-            <li>
-              <strong>{{ entry.name }}</strong> · {{ entry.note }}
-            </li>
-          }
-        </ul>
-      </details>
-      <small>Research payments are permanent.</small>
-    </div>
-    <section class="research-workspace" aria-labelledby="technologies-title">
-      <app-technology-tree
-        [technologies]="technologies"
-        [ledgers]="opening.ledgers"
-        [queue]="opening.state.researchQueue"
-        [researchWork]="opening.observations?.researchWork ?? null"
-        [(selectedId)]="selectedId"
-      />
-      <div class="research-sidebar">
-        <div
-          id="technology-details"
-          class="technology-details"
-          role="region"
-          aria-label="Selected technology details"
-          tabindex="0"
-        >
-          @if (selected(); as technology) {
-            <article class="technology" [attr.aria-labelledby]="'technology-' + technology.id">
-              <h4 [id]="'technology-' + technology.id">{{ technology.name }}</h4>
-              <p class="technology-status">{{ researchStatus(technology) }}</p>
-              <progress
-                [value]="opening.ledgers[technology.id]?.work ?? 0"
-                [max]="technology.seconds"
-                [attr.aria-label]="technology.name + ' research progress'"
-              ></progress>
+  <h3 id="research-title" class="sw-visually-hidden">Research</h3>
+  <div class="research-workspace" [class.drawer-open]="!!selected()">
+    <app-technology-tree
+      [technologies]="technologies"
+      [ledgers]="opening.ledgers"
+      [queue]="opening.state.researchQueue"
+      [researchWork]="opening.observations?.researchWork ?? null"
+      [icons]="icons()"
+      [coveredInline]="selected() ? drawerWidth : 0"
+      [(selectedId)]="selectedId"
+    >
+      <app-help-hint label="Research help" [text]="helpText" />
+    </app-technology-tree>
+    <!-- Opens over the tree's right side only when the player selects a technology. -->
+    <aside
+      id="technology-details"
+      class="technology-drawer"
+      aria-label="Selected technology details"
+      [hidden]="!selected()"
+    >
+      @if (selected(); as technology) {
+        @let ledger = opening.ledgers[technology.id];
+        @let position = queuePosition(technology.id);
+        <article class="technology" [attr.aria-labelledby]="'technology-' + technology.id">
+          <header class="technology-header">
+            <app-item-sprite [item]="icons()[technology.id] ?? ''" [size]="40" />
+            <h4 [id]="'technology-' + technology.id">{{ technology.name }}</h4>
+            <button
+              type="button"
+              class="sw-icon-button sw-steel"
+              aria-label="Close technology details"
+              title="Close (or click the tree background)"
+              (click)="selectedId.set(null)"
+            >
+              <img ngSrc="assets/ui/kit/v1/action-remove.svg" width="24" height="24" alt="" />
+            </button>
+          </header>
+          <p class="technology-status">
+            <img [ngSrc]="stateIcon(technology)" width="24" height="24" alt="" />
+            <span>{{ researchStatus(technology) }}</span>
+          </p>
+          <div class="progress-row">
+            <progress
+              [value]="ledger?.work ?? 0"
+              [max]="technology.seconds"
+              [attr.aria-label]="technology.name + ' research progress'"
+            ></progress>
+            <span class="progress-value"
+              >{{ seconds(ledger?.work ?? 0) }} / {{ technology.seconds }} s</span
+            >
+          </div>
+          <div class="technology-actions">
+            @if (position < 0 || ledger?.unlocked) {
               <button
                 type="button"
-                class="sw-primary"
+                class="sw-primary queue-action"
                 data-research-action
                 [disabled]="!canQueue(technology.id)"
+                [attr.aria-label]="'Queue ' + technology.name"
                 (click)="
                   queueCommand({ type: 'research-queue', action: 'add', technology: technology.id })
                 "
               >
-                Queue {{ technology.name }}
+                Queue
               </button>
-              <h5 class="research-requirements">
-                Research costs · {{ technology.seconds }} s field work
-              </h5>
-              <ul class="research-costs">
-                @for (cost of technology.costs; track cost.item) {
-                  <li class="sw-inset">
-                    <strong class="sw-item-line">
-                      <app-item-sprite [item]="cost.item" [size]="28" />{{ name(cost.item) }}
-                    </strong>
-                    <span
-                      >Bag {{ amount(cost.item) }} · Invested
-                      {{ opening.ledgers[technology.id]?.consumed?.[cost.item] ?? 0 }}/{{
-                        cost.quantity
-                      }}</span
-                    >
-                    @if (eligibility(technology, cost.item); as target) {
-                      <span
-                        >{{ cost.item === 'scrap' ? 'Extracted' : 'Produced' }}
-                        {{ history(cost.item) }}/{{ target }} lifetime</span
-                      >
-                    }
+            } @else {
+              <button
+                type="button"
+                class="sw-steel queue-action"
+                data-research-action
+                [attr.aria-label]="'Remove ' + technology.name + ' from queue'"
+                (click)="askRemove(technology.id)"
+              >
+                Remove
+              </button>
+            }
+            <button
+              type="button"
+              class="sw-icon-button sw-steel move-earlier"
+              [disabled]="position < 0 || !canMove(technology.id, position - 1)"
+              [attr.aria-label]="'Move earlier: ' + technology.name"
+              title="Research earlier (Alt+Left on a queue tile)"
+              (click)="move(technology.id, position - 1)"
+            >
+              <span class="arrow" aria-hidden="true"></span>
+            </button>
+            <button
+              type="button"
+              class="sw-icon-button sw-steel move-later"
+              [disabled]="position < 0 || !canMove(technology.id, position + 1)"
+              [attr.aria-label]="'Move later: ' + technology.name"
+              title="Research later (Alt+Right on a queue tile)"
+              (click)="move(technology.id, position + 1)"
+            >
+              <span class="arrow" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="technology-body sw-scroll-region" tabindex="0" aria-label="Costs and unlocks">
+            <h5 class="research-requirements">
+              Research cost · {{ technology.seconds }} s field work
+            </h5>
+            <ul class="cost-rows research-costs">
+              @for (cost of technology.costs; track cost.item) {
+                @let invested = ledger?.consumed?.[cost.item] ?? 0;
+                <li [title]="name(cost.item) + ' · ' + amount(cost.item) + ' in bag'">
+                  <app-item-sprite [item]="cost.item" [size]="32" [alt]="name(cost.item)" />
+                  <progress
+                    [value]="invested"
+                    [max]="cost.quantity"
+                    [attr.aria-label]="name(cost.item) + ' invested'"
+                  ></progress>
+                  <span class="count">{{ invested }}/{{ cost.quantity }}</span>
+                  <span class="bag sw-muted">Bag {{ amount(cost.item) }}</span>
+                </li>
+              }
+            </ul>
+            @if (technology.eligibility.length) {
+              <h5>Lifetime output needed</h5>
+              <ul class="cost-rows">
+                @for (cost of technology.eligibility; track cost.item) {
+                  <li
+                    [title]="
+                      name(cost.item) +
+                      (cost.item === 'scrap' ? ' extracted' : ' produced') +
+                      ' so far'
+                    "
+                  >
+                    <app-item-sprite [item]="cost.item" [size]="32" [alt]="name(cost.item)" />
+                    <progress
+                      [value]="history(cost.item)"
+                      [max]="cost.quantity"
+                      [attr.aria-label]="
+                        name(cost.item) + (cost.item === 'scrap' ? ' extracted' : ' produced')
+                      "
+                    ></progress>
+                    <span class="count">{{ history(cost.item) }}/{{ cost.quantity }}</span>
+                    <span class="bag sw-muted">{{ cost.item === 'scrap' ? 'Mined' : 'Made' }}</span>
                   </li>
                 }
               </ul>
-              @if (outstanding().length) {
-                <details>
-                  <summary>Outstanding prerequisites ({{ outstanding().length }})</summary>
-                  <ul>
-                    @for (entry of outstanding(); track entry.id) {
-                      <li>
-                        <button type="button" (click)="selectTechnology(entry.id)">
-                          {{ entry.name }}
-                        </button>
-                      </li>
-                    }
-                  </ul>
-                </details>
-              }
-              @if (unlockedRecipes(technology.id).length || equipment(technology.id).length) {
-                <details>
-                  <summary>Unlocks and construction costs</summary>
-                  <ul>
-                    @for (recipe of unlockedRecipes(technology.id); track recipe.id) {
-                      <li>
-                        <app-item-sprite
-                          [item]="recipe.outputs[0]?.item ?? 'mini-fabricator'"
-                          [size]="28"
-                        />
-                        {{ recipe.name }} · {{ materials(recipe.inputs) }}
-                      </li>
-                    }
-                    @for (blueprint of equipment(technology.id); track blueprint.id) {
-                      <li>
-                        <app-item-sprite [item]="blueprint.id" [size]="28" />
-                        {{ blueprint.name }} blueprint · {{ materials(blueprint.inputs) }}
-                      </li>
-                    }
-                  </ul>
-                </details>
-              }
-              <app-material-plan
-                [world]="runtime.world()"
-                [goal]="{ kind: 'research', id: technology.id }"
-                (navigate)="navigate.emit($event)"
-              />
-            </article>
-          } @else {
-            <p>Select a technology to see what it unlocks and how to reach it.</p>
-          }
-        </div>
-        <section class="research-queue" aria-labelledby="queue-title">
-          <h4 id="queue-title" #queueHeading tabindex="-1">Research queue</h4>
-          <p role="status">
-            @if (active(); as active) {
-              Current: {{ active.name }}. {{ researchStatus(active) }}
-            } @else {
-              No active research. Select a technology in the tree to queue it.
             }
-          </p>
-          <ol>
-            @for (technology of queue(); track technology.id; let index = $index) {
-              <li [value]="index + 1">
-                <strong class="sw-item-line">
-                  <app-item-sprite [item]="researchIcon(technology)" [size]="24" />
-                  {{ technology.name }}
-                </strong>
-                <span>{{ researchStatus(technology) }}</span>
-                <progress
-                  [value]="opening.ledgers[technology.id]?.work ?? 0"
-                  [max]="technology.seconds"
-                  [attr.aria-label]="technology.name + ' queue progress'"
-                ></progress>
-                <div class="queue-actions">
-                  <button
-                    type="button"
-                    [disabled]="!canMove(technology.id, index - 1)"
-                    [attr.aria-label]="'Move up: ' + technology.name"
-                    (click)="
-                      queueCommand({
-                        type: 'research-queue',
-                        action: 'move',
-                        technology: technology.id,
-                        index: index - 1,
-                      })
-                    "
-                  >
-                    Move up
-                  </button>
-                  <button
-                    type="button"
-                    [disabled]="!canMove(technology.id, index + 1)"
-                    [attr.aria-label]="'Move down: ' + technology.name"
-                    (click)="
-                      queueCommand({
-                        type: 'research-queue',
-                        action: 'move',
-                        technology: technology.id,
-                        index: index + 1,
-                      })
-                    "
-                  >
-                    Move down
-                  </button>
-                  <button
-                    type="button"
-                    [attr.aria-label]="'Remove ' + technology.name + ' from queue'"
-                    (click)="askRemove(technology.id)"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </li>
-            }
-          </ol>
-          @if (removal().length) {
-            <section aria-label="Confirm queue removal">
-              <p role="status">
-                Remove these tasks together? Their payments and work are retained.
-              </p>
-              <ul>
-                @for (id of removal(); track id) {
-                  <li>{{ technologyName(id) }}</li>
+            @if (outstanding().length) {
+              <h5>Research first</h5>
+              <ul class="tile-row" aria-label="Outstanding prerequisites">
+                @for (entry of outstanding(); track entry.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="tile sw-steel"
+                      [attr.aria-label]="'Select ' + entry.name"
+                      [title]="entry.name"
+                      (click)="selectTechnology(entry.id)"
+                    >
+                      <app-item-sprite [item]="icons()[entry.id] ?? ''" [size]="32" />
+                    </button>
+                  </li>
                 }
               </ul>
-              <button type="button" (click)="resolveRemoval(true)">Remove listed tasks</button>
-              <button type="button" (click)="resolveRemoval(false)">Keep queue</button>
-            </section>
-          }
-        </section>
-      </div>
-    </section>
+            }
+            @if (unlocks(technology.id); as unlocked) {
+              @if (unlocked.length) {
+                <h5>Unlocks</h5>
+                <ul class="tile-row" aria-label="Unlocks and construction costs">
+                  @for (entry of unlocked; track entry.id) {
+                    <li class="tile sw-inset" [title]="entry.label">
+                      <app-item-sprite [item]="entry.item" [size]="32" [alt]="entry.label" />
+                    </li>
+                  }
+                </ul>
+              }
+            }
+            <app-material-plan
+              [world]="runtime.world()"
+              [goal]="{ kind: 'research', id: technology.id }"
+              (navigate)="navigate.emit($event)"
+            />
+          </div>
+        </article>
+      }
+    </aside>
   </div>
+  <section class="research-queue" aria-labelledby="queue-title">
+    <div class="queue-head">
+      <h4 id="queue-title" #queueHeading tabindex="-1">Queue</h4>
+      <p class="queue-status" role="status">
+        @if (active(); as active) {
+          Current: {{ active.name }} · {{ researchStatus(active) }}
+        } @else {
+          Nothing queued. Select a technology in the tree to queue it.
+        }
+      </p>
+    </div>
+    <div class="queue-row">
+      <button
+        type="button"
+        class="field-toggle"
+        [class.sw-steel]="!opening.state.fieldEnabled"
+        [attr.aria-pressed]="opening.state.fieldEnabled"
+        [title]="
+          opening.state.fieldEnabled
+            ? 'Field research is working the queue. Click to pause it.'
+            : 'Field research is paused. Click to resume it.'
+        "
+        (click)="runtime.command({ type: 'research', enabled: !opening.state.fieldEnabled })"
+      >
+        <img ngSrc="assets/ui/kit/v1/research-active.svg" width="24" height="24" alt="" />
+        <span
+          >Field research<small>{{ opening.state.fieldEnabled ? 'On' : 'Paused' }}</small></span
+        >
+      </button>
+      <ol
+        class="queue-tiles sw-scroll-region"
+        aria-label="Queued technologies. Alt+Left or Alt+Right moves a tile, Delete removes it."
+      >
+        @for (technology of queue(); track technology.id; let index = $index) {
+          <li
+            [class.drop-before]="dropIndex() === index && dragged() !== technology.id"
+            (dragover)="dragOver($event, index)"
+            (drop)="drop($event, index)"
+          >
+            <button
+              type="button"
+              class="queue-tile"
+              [class.current]="index === 0"
+              [attr.aria-pressed]="selectedId() === technology.id"
+              [attr.data-queue-tile]="technology.id"
+              [attr.aria-label]="index + 1 + '. ' + technology.name"
+              [attr.aria-description]="researchStatus(technology)"
+              aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Delete"
+              [title]="technology.name + ' · ' + researchStatus(technology)"
+              draggable="true"
+              (dragstart)="dragStart($event, technology.id)"
+              (dragend)="dragEnd()"
+              (keydown)="tileKey($event, technology.id, index)"
+              (click)="selectTechnology(technology.id, false)"
+            >
+              <span class="ordinal" aria-hidden="true">{{ index + 1 }}</span>
+              <app-item-sprite [item]="icons()[technology.id] ?? ''" [size]="32" />
+              <img [ngSrc]="stateIcon(technology)" width="20" height="20" alt="" />
+              <progress
+                [value]="opening.ledgers[technology.id]?.work ?? 0"
+                [max]="technology.seconds"
+                [attr.aria-label]="technology.name + ' queue progress'"
+              ></progress>
+            </button>
+          </li>
+        }
+        <li
+          class="queue-end"
+          [class.drop-before]="dropIndex() === queue().length"
+          (dragover)="dragOver($event, queue().length)"
+          (drop)="drop($event, queue().length)"
+        >
+          @if (!queue().length) {
+            <span class="sw-muted">Empty</span>
+          }
+        </li>
+      </ol>
+    </div>
+    @if (removal().length) {
+      <section class="removal sw-inset" aria-label="Confirm queue removal">
+        <p role="status">Remove these tasks together? Their payments and work are kept.</p>
+        <ul class="tile-row">
+          @for (id of removal(); track id) {
+            <li class="tile sw-inset" [title]="technologyName(id)">
+              <app-item-sprite [item]="icons()[id] ?? ''" [size]="32" [alt]="technologyName(id)" />
+            </li>
+          }
+        </ul>
+        <button type="button" class="sw-primary" (click)="resolveRemoval(true)">Remove all</button>
+        <button type="button" (click)="resolveRemoval(false)">Keep queue</button>
+      </section>
+    }
+  </section>
 }

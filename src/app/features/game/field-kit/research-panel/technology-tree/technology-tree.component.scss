@@ -1,40 +1,67 @@
 @use '../../panel';
+// The graph owns the whole region; the legend and view tools float in its upper corners.
 :host {
   container-type: inline-size;
+  position: relative;
   display: grid;
   min-width: 0;
   min-height: 0;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 8px;
-}
-.tree-heading {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-.tree-heading h4 {
-  margin: 0;
-}
-.tree-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: 0.85rem;
-  margin: 0;
+  grid-template-rows: minmax(0, 1fr);
 }
 .tree-viewport {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  border: 6px solid transparent;
+  border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
+  cursor: grab;
+  user-select: none;
 }
-.tree-viewport {
-  border: 1px solid var(--sw-line);
+.tree-viewport.dragging,
+.tree-viewport.dragging .tech-node {
+  cursor: grabbing;
+}
+.tree-legend,
+.tree-tools {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 12px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 4px;
   background: var(--sw-navy);
+  box-shadow: 3px 3px 0 var(--sw-shadow);
+}
+.tree-legend {
+  inset-inline-start: 12px;
+  gap: 4px 12px;
+  padding: 4px 10px;
+  list-style: none;
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+.tree-legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.tree-tools {
+  inset-inline-end: 24px;
+  gap: 4px;
+}
+.tree-tools button {
+  margin: 0;
 }
 .tech-tree {
   position: relative;
+  transform-origin: top left;
+}
+.tree-space {
+  position: relative;
+  overflow: hidden;
 }
 svg {
   position: absolute;
@@ -48,7 +75,7 @@ svg {
 }
 .edge-crossing {
   fill: none;
-  stroke: var(--sw-navy);
+  stroke: var(--sw-inset);
   stroke-width: 6;
 }
 .edge-highlight {
@@ -61,130 +88,90 @@ svg {
 marker path {
   fill: var(--sw-line);
 }
+// One node size for every state: sprite, name and state icon on top, progress track below,
+// all inside the plate's 12 px rim.
 .tech-node {
   position: absolute;
-  width: 184px;
-  height: 88px;
-  box-sizing: border-box;
+  inline-size: 184px;
+  block-size: 88px;
+  min-block-size: 0;
   margin: 0;
-  padding: 8px 10px;
+  padding: 11px 12px 13px;
   display: grid;
-  grid-template-rows: 1fr auto auto;
-  text-align: left;
-  line-height: 1.2;
-  border-width: 2px;
+  grid-template-columns: 40px minmax(0, 1fr) 24px;
+  grid-template-rows: 40px 1fr;
+  column-gap: 6px;
+  align-items: center;
+  text-align: start;
+  line-height: 1.15;
+}
+.tech-name {
+  font-size: 0.8125rem;
+  overflow-wrap: normal;
+  hyphens: auto;
+}
+.tech-state {
+  align-self: start;
+}
+.queue-badge {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  min-inline-size: 18px;
+  padding-inline: 3px;
+  font-size: 0.75rem;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--sw-navy);
+  background: var(--sw-highlight);
+  box-shadow: 2px 2px 0 var(--sw-shadow);
+}
+.queue-badge:empty {
+  visibility: hidden;
+}
+.tech-progress {
+  grid-column: 1 / -1;
+  align-self: end;
+  block-size: 16px;
+}
+.tech-progress progress {
+  block-size: 16px;
+}
+// Kit faces: cream for work that can start, steel for finished or locked work,
+// coral for the selection (as with recipe tiles).
+.tech-node:is(.researched, .locked) {
+  background-color: var(--sw-steel);
+  color: var(--sw-cream);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+}
+.tech-node.locked {
+  color: var(--sw-muted);
+}
+.tech-node.locked .tech-sprite {
+  filter: grayscale(0.8);
+  opacity: 0.55;
 }
 .tech-node[aria-pressed='true'] {
-  outline: 3px solid var(--sw-cream);
-  outline-offset: 3px;
+  background-color: var(--sw-coral);
+  color: var(--sw-navy);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-coral.svg');
 }
 .tech-node:focus-visible {
   outline: 3px solid var(--sw-focus);
   outline-offset: 5px;
   z-index: 1;
 }
-.tech-node:is(.researched, .locked, .researching) {
-  background: var(--tech-surface);
-  border: 2px solid var(--tech-edge);
-  --sw-button-face: none;
-  color: #fff3df;
-}
-.tech-node.researched {
-  --tech-surface: #2b583a;
-  --tech-edge: #89c488;
-}
-.tech-node.available {
-  background: var(--sw-cream);
-  --sw-button-face: url('/assets/ui/kit/v1/plate-cream.svg');
-  color: var(--sw-navy);
-}
-.tech-node.locked {
-  --tech-surface: #73323c;
-  --tech-edge: #d8898b;
-}
-.tech-node.researching {
-  --tech-surface: #245568;
-  --tech-edge: #7ec2ca;
-}
-.tech-node.researching progress {
-  position: absolute;
-  inset-inline: 10px;
-  inset-block-end: 1px;
-  inline-size: calc(100% - 20px);
-  block-size: 5px;
+// Technologies that can start now on the way to the selection.
+.tech-node.frontier {
+  outline: 3px dashed var(--sw-leaf);
+  outline-offset: 3px;
 }
 .tech-node.unrelated:not(:focus-visible, :hover) {
-  filter: saturate(0.65) brightness(0.86);
-}
-.tech-node.frontier {
-  box-shadow: inset 0 -5px var(--sw-coral);
-}
-.tree-legend .researched {
-  color: #8be6ae;
-}
-.tree-legend .available {
-  color: #f1d369;
-}
-.tree-legend .locked {
-  color: #ffb0b0;
-}
-.tree-legend .researching {
-  color: #a6dce0;
-}
-.tech-state {
-  font-size: 0.8rem;
-}
-.queue-badge {
-  min-height: 1em;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.tree-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.tree-tools button {
-  min-width: 40px;
-  min-height: 40px;
-  margin: 0;
-}
-.zoom-level {
-  min-width: 5ch;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.pan-help {
-  font-size: 0.8rem;
-  color: var(--sw-muted);
+  filter: saturate(0.6) brightness(0.8);
 }
 @container (width < 640px) {
-  .pan-help {
+  .tree-legend {
     display: none;
   }
-}
-.tree-viewport {
-  cursor: grab;
-  user-select: none;
-}
-.tree-viewport.dragging,
-.tree-viewport.dragging .tech-node {
-  cursor: grabbing;
-}
-.tech-tree {
-  transform-origin: top left;
-}
-.tree-space {
-  position: relative;
-  overflow: hidden;
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

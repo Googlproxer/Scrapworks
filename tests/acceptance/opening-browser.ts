@@ -423,7 +423,7 @@ try {
     if (relaxed) await page.waitForTimeout(40000);
     await page.locator(`[data-technology="${id}"]`).click();
     await page.getByRole('button', { name: `Queue ${name}`, exact: true }).click();
-    const enable = page.getByRole('button', { name: 'Enable field research', exact: true });
+    const enable = page.locator('button.field-toggle[aria-pressed="false"]');
     if (await enable.count()) await enable.click();
     await until((probe) => !!probe.opening.ledgers[id]?.unlocked, name);
     await mark(name);

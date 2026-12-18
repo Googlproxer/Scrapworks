@@ -1,6 +1,6 @@
 # HUD layout and stability
 
-**Status:** Phase 1 (HUD), phase 2 (problems list) and phase 3 (Field Kit Inventory & Crafting) implemented; research, factory overview and inspector phases follow.  
+**Status:** Phase 1 (HUD), phase 2 (problems list), phase 3 (Field Kit Inventory & Crafting) and phase 4 ([Research](../art/ui-kit.md#research-layout)) implemented; factory overview and inspector phases follow.  
 **Date:** 17 December 2026  
 **Related:** [UI/UX overhaul](scrapworks-ui-ux-overhaul.md)
 
@@ -16,7 +16,7 @@ Stability is a primary metric. Nothing appears, disappears or changes size unles
 
 - Reserve space for every status, progress and feedback element. Idle states show an empty bar, a dash or "Idle".
 - Show progress as a bar rather than a text percentage. Never place a progress bar inside a collapsible section.
-- Player actions are the exception: opening the Field Kit or an inspector, holding the controls key, pinning the controls list, collapsing the objective or entering build mode may change the layout.
+- Player actions are the exception: opening the Field Kit or an inspector, selecting a technology (its detail drawer), holding the controls key, pinning the controls list, collapsing the objective or entering build mode may change the layout.
 - Salvage progress is the one bar that is not always shown (the user's decision, 18 December 2026). Salvaging is constant early on and rare once automation runs, so a permanent HUD row would dominate later play. A kit-coloured track appears in the world above the deposit or pile being salvaged, only while a cycle runs (`SalvageProgressView`). It never moves HUD elements.
 - Give changing text fixed widths and tabular numbers.
 

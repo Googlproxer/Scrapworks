@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Researching: faceted flask with leaf contents, keep aspect ratio</title>
+  <path fill="#091D2C" d="M24 6h20v6h-4v14l16 26v4l-4 4H16l-4-4v-4l16-26V12h-4Z"/>
+  <path fill="#142C40" d="M20 2h20v6h-4v14l16 26v4l-4 4H12l-4-4v-4l16-26V8h-4Z"/>
+  <path fill="#F1E1BD" d="M24 4h12v2h-4v17l15 25v3l-2 2H15l-2-2v-3l15-25V6h-4Z"/>
+  <path fill="#FFF1CF" d="M24 4h12l-2 2h-6v17L15 45v6l-2-2v-1l15-25V6h-4Z"/>
+  <path fill="#8FA653" d="M20 38h24l5 9v3l-2 2H17l-2-2v-3Z"/>
+  <path fill="#C5D58E" d="M20 38h24l-1 2H22l-5 9-2-2Z"/>
+  <path fill="#142C40" d="M26 43h4v4h-4Zm9 3h3v3h-3Z"/>
+</svg>

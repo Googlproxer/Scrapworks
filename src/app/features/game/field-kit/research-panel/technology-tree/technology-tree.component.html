@@ -1,36 +1,42 @@
-<div class="tree-heading">
-  <h4 id="technologies-title">Technology tree</h4>
-  <p class="tree-legend">
-    <span class="researched">✓ Researched</span>
-    <span class="available">◇ Available</span>
-    <span class="researching">◴ Researching</span>
-    <span class="locked">🔒 Locked</span>
-  </p>
-</div>
+<h4 id="technologies-title" class="sw-visually-hidden">Technology tree</h4>
+<!-- Legend and view tools float in the tree's corners so the graph keeps the whole region. -->
+<ul class="tree-legend" aria-label="Technology states">
+  @for (entry of legend; track entry.state) {
+    <li><img [ngSrc]="entry.icon" width="20" height="20" alt="" />{{ entry.state }}</li>
+  }
+</ul>
 <div class="tree-tools" role="group" aria-label="Technology tree view">
   <button
     type="button"
+    class="sw-icon-button sw-steel"
     aria-label="Zoom out"
+    title="Zoom out (scroll down)"
     [disabled]="zoom() <= minimumZoom"
     (click)="changeZoom(-1)"
   >
-    −
+    <img ngSrc="assets/ui/kit/v1/zoom-out.svg" width="24" height="24" alt="" />
   </button>
-  <span class="zoom-level" aria-live="polite">{{ zoomPercent() }}%</span>
   <button
     type="button"
+    class="sw-icon-button sw-steel"
     aria-label="Zoom in"
+    title="Zoom in (scroll up)"
     [disabled]="zoom() >= maximumZoom"
     (click)="changeZoom(1)"
   >
-    +
+    <img ngSrc="assets/ui/kit/v1/zoom-in.svg" width="24" height="24" alt="" />
   </button>
-  <button type="button" (click)="fit()">Fit tree</button>
-  <button type="button" (click)="resetZoom()">100%</button>
-  <button type="button" [disabled]="!selectedId()" (click)="selectedId.set(null)">
-    Clear selection
+  <button
+    type="button"
+    class="sw-icon-button sw-steel"
+    aria-label="Fit tree"
+    title="Fit the whole tree"
+    (click)="fit()"
+  >
+    <img ngSrc="assets/ui/kit/v1/zoom-fit.svg" width="24" height="24" alt="" />
   </button>
-  <span class="pan-help">Drag to pan · Scroll to zoom · Click the background to clear</span>
+  <ng-content />
+  <span class="sw-visually-hidden" aria-live="polite">Zoom {{ zoomPercent() }}%</span>
 </div>
 <div
   #treeViewport
@@ -43,7 +49,7 @@
 >
   <div
     class="tree-space"
-    [style.width.px]="tree().width * zoom()"
+    [style.width.px]="tree().width * zoom() + coveredInline()"
     [style.height.px]="tree().height * zoom()"
   >
     <div
@@ -86,8 +92,11 @@
         }
       </svg>
       @for (node of tree().nodes; track node.technology.id) {
+        @let id = node.technology.id;
         @let stateLabel = state(node.technology);
-        @let position = queue().indexOf(node.technology.id);
+        @let position = queue().indexOf(id);
+        @let work = ledgers()[id]?.work ?? 0;
+        @let frontier = selectedId() !== id && highlight().available.has(id);
         <button
           type="button"
           class="tech-node"
@@ -95,53 +104,44 @@
           [class.available]="stateLabel === 'Available'"
           [class.researching]="stateLabel === 'Researching'"
           [class.locked]="stateLabel === 'Locked'"
-          [class.unrelated]="highlight().edges.size && !highlight().nodes.has(node.technology.id)"
-          [class.frontier]="
-            selectedId() !== node.technology.id && highlight().available.has(node.technology.id)
-          "
+          [class.unrelated]="highlight().edges.size && !highlight().nodes.has(id)"
+          [class.frontier]="frontier"
           [style.left.px]="node.x"
           [style.top.px]="node.y"
-          [attr.data-technology]="node.technology.id"
-          [attr.aria-pressed]="selectedId() === node.technology.id"
+          [attr.data-technology]="id"
+          [attr.aria-pressed]="selectedId() === id"
+          [title]="stateLabel + (position >= 0 ? ' · queued ' + (position + 1) : '')"
           aria-controls="technology-details"
-          [attr.aria-describedby]="'prerequisites-' + node.technology.id"
-          (click)="select(node.technology.id)"
+          [attr.aria-describedby]="'prerequisites-' + id"
+          (click)="select(id)"
           (focus)="nodeFocus($event)"
-          (keydown)="nodeKey($event, node.technology.id)"
+          (keydown)="nodeKey($event, id)"
         >
-          <strong>{{ node.technology.name }}</strong>
-          <span class="tech-state">
-            <span aria-hidden="true">{{
-              stateLabel === 'Researched'
-                ? '✓'
-                : stateLabel === 'Available'
-                  ? '◇'
-                  : stateLabel === 'Researching'
-                    ? '◴'
-                    : '🔒'
-            }}</span>
-            {{ stateLabel }}
-            @if (
-              selectedId() !== node.technology.id && highlight().available.has(node.technology.id)
-            ) {
-              · Next prerequisite
+          <app-item-sprite class="tech-sprite" [item]="icons()[id] ?? ''" [size]="40" />
+          <strong class="tech-name">{{ node.technology.name }}</strong>
+          <img class="tech-state" [ngSrc]="stateIcon(stateLabel)" width="24" height="24" alt="" />
+          <span class="queue-badge" aria-hidden="true">{{
+            position >= 0 ? position + 1 : ''
+          }}</span>
+          <!-- The track is reserved on every node and drawn once work is queued or retained. -->
+          <span class="tech-progress">
+            @if (stateLabel !== 'Researched' && (position >= 0 || work > 0)) {
+              <progress
+                [attr.aria-label]="node.technology.name + ' research progress'"
+                [value]="work"
+                [max]="node.technology.seconds"
+              ></progress>
             }
           </span>
-          <span class="queue-badge">
-            @if (position >= 0) {
-              {{ position === 0 && stateLabel !== 'Researching' ? 'Waiting' : 'Queued' }}
-              {{ position + 1 }}
-            }
-          </span>
-          @if (stateLabel === 'Researching') {
-            <progress
-              aria-label="Research progress"
-              [value]="ledgers()[node.technology.id]?.work ?? 0"
-              [max]="node.technology.seconds"
-            ></progress>
-          }
-          <span class="visually-hidden" [id]="'prerequisites-' + node.technology.id"
-            >Prerequisites: {{ prerequisiteNames(node.technology) }}</span
+          <span class="sw-visually-hidden" [id]="'prerequisites-' + id"
+            >{{ stateLabel
+            }}{{
+              position >= 0
+                ? (position === 0 && stateLabel !== 'Researching' ? ', waiting ' : ', queued ') +
+                  (position + 1)
+                : ''
+            }}{{ frontier ? ', next prerequisite' : '' }}. Prerequisites:
+            {{ prerequisiteNames(node.technology) }}</span
           >
         </button>
       }

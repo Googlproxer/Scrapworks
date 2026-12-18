@@ -119,9 +119,7 @@ describe('Field kit opening UI', () => {
     await fixture.whenStable();
     root.querySelector<HTMLButtonElement>('[data-technology="material-recovery"]')!.click();
     await fixture.whenStable();
-    [...root.querySelectorAll('button')]
-      .find((button) => button.textContent?.trim() === 'Queue Material recovery')!
-      .click();
+    root.querySelector<HTMLButtonElement>('[aria-label="Queue Material recovery"]')!.click();
     expect(runtime.command).toHaveBeenLastCalledWith({
       type: 'research-queue',
       action: 'add',
@@ -163,7 +161,7 @@ describe('Field kit opening UI', () => {
       )?.textContent,
     ).toContain('6 s field work');
     const move = root.querySelector<HTMLButtonElement>(
-      '[aria-label="Move down: Mechanical assembly"]',
+      '[aria-label="Move later: Mechanical assembly"]',
     )!;
     move.focus();
     move.click();

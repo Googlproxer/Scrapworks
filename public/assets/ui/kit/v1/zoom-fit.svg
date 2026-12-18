@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Fit view: four cream corner brackets around a steel plate, keep aspect ratio</title>
+  <path fill="#091D2C" d="M8 8h22v8H16v14H8Zm30 0h22v22h-8V16H38ZM8 38h8v14h14v8H8Zm44 0h8v22H38v-8h14Z" transform="translate(3 3)"/>
+  <path fill="#F1E1BD" d="M6 6h20v6H12v14H6Zm32 0h20v20h-6V12H38ZM6 38h6v14h14v6H6Zm46 0h6v20H38v-6h14Z"/>
+  <path fill="#FFF1CF" d="M6 6h20l-2 2H8v18H6Zm32 0h20l-2 2H38Zm-32 32h2v18l-2 2Zm46 0h2l-2 2Z"/>
+  <path fill="#31495D" d="M20 20h24v24H20Z"/>
+  <path fill="#627E90" d="M20 20h24l-3 3H23v18l-3 3Z"/>
+</svg>

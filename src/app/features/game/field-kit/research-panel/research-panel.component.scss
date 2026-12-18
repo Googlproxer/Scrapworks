@@ -1,165 +1,315 @@
 @use '../panel';
+// Tree over a fixed queue strip. The detail drawer overlays the tree's right side only
+// while a technology is selected, so nothing else moves when it opens.
 :host {
   container-type: inline-size;
-  height: 100%;
-  min-height: 0;
-}
-.research-layout {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
   height: 100%;
   min-height: 0;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 8px;
-}
-.research-intro {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-.research-intro h3 {
-  margin: 0 auto 0 0;
-}
-.research-intro > button {
-  margin: 0;
-}
-.research-help {
-  margin: 0;
-}
-.research-help[open] {
-  flex-basis: 100%;
-}
-.help-copy {
-  max-block-size: 160px;
-}
-.help-copy p {
-  max-inline-size: 80ch;
 }
 .research-workspace {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(240px, 26cqw, 280px);
   min-height: 0;
-  gap: 16px;
 }
-.research-sidebar {
+.technology-drawer {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 344px;
+  max-inline-size: 100%;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(110px, 0.55fr);
-  min-inline-size: 0;
   min-block-size: 0;
-  border-inline-start: 1px solid var(--sw-line);
-  padding-inline-start: 4px;
-  gap: 8px;
-}
-.technology-details,
-.research-queue {
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding: 8px;
-}
-.technology-details {
-  padding: 8px 12px;
+  border: 6px solid transparent;
+  border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
+  background: var(--sw-navy);
+  background-clip: padding-box;
+  box-shadow: -4px 4px 0 var(--sw-shadow);
 }
 .technology {
-  padding: 0;
-  border: 0;
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  min-block-size: 0;
+  padding: 8px 4px 0 10px;
 }
-.technology h4 {
-  margin: 0 0 8px;
+.technology-header {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+}
+.technology-header h4 {
+  margin: 0;
   font-size: 1.05rem;
+  line-height: 1.2;
+}
+.technology-header button {
+  margin: 0;
 }
 .technology-status {
-  min-height: 2.5em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 2.8em;
+  margin: 6px 0 2px;
+  line-height: 1.3;
 }
-.technology > button {
-  min-height: 44px;
+.technology-status img {
+  flex: none;
 }
-.research-costs {
+.progress-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9ch;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 6px;
+}
+.progress-value {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+.technology-actions {
+  display: flex;
+  gap: 6px;
+  margin-block: 8px 4px;
+}
+.technology-actions button {
+  margin: 0;
+}
+.queue-action {
+  flex: 1;
+  min-block-size: 48px;
+}
+// The move arrows reuse the kit's cream arrow, turned to point along the queue.
+.arrow {
+  display: block;
+  inline-size: 20px;
+  block-size: 15px;
+  background: url('/assets/ui/kit/v1/select-arrow.svg') center / contain no-repeat;
+}
+.move-earlier .arrow {
+  rotate: 90deg;
+}
+.move-later .arrow {
+  rotate: -90deg;
+}
+button:disabled .arrow {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.technology-body {
+  padding: 0 6px 8px 0;
+}
+.technology-body h5 {
+  margin: 10px 0 4px;
+  font-size: 0.875rem;
+}
+.cost-rows {
   display: grid;
   gap: 4px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.research-costs li {
-  padding: 4px;
-}
-.research-costs span {
-  display: block;
+.cost-rows li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 6ch 7ch;
+  align-items: center;
+  gap: 8px;
   font-variant-numeric: tabular-nums;
 }
-.research-queue {
-  border-top: 1px solid var(--sw-line);
-  padding-top: 8px;
+.cost-rows .count {
+  text-align: end;
 }
-.research-queue > p {
-  min-height: 1.5em;
-}
-.research-queue ol {
-  padding-left: 24px;
-  margin-block: 4px;
-}
-.research-queue li {
-  margin-bottom: 8px;
-}
-.research-queue li > span {
-  display: block;
-}
-.queue-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.queue-actions button {
-  margin: 2px 4px 2px 0;
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.cost-rows .bag {
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
-@container (width < 700px) {
-  :host {
-    overflow: auto;
-    overscroll-behavior: contain;
+.tile-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+}
+// Queue strip: fixed height whether empty or full; long queues scroll sideways inside it.
+.research-queue {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 92px;
+  min-inline-size: 0;
+}
+.queue-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.queue-head h4 {
+  margin: 0;
+}
+.queue-status {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-block-size: 0;
+}
+.field-toggle {
+  display: grid;
+  grid-template-columns: 24px auto;
+  align-items: center;
+  gap: 8px;
+  inline-size: 168px;
+  block-size: 80px;
+  margin: 0;
+  text-align: start;
+}
+.field-toggle small {
+  display: block;
+  font-size: 0.8125rem;
+}
+.queue-tiles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 100%;
+  margin: 0;
+  padding: 4px 8px 4px 4px;
+  list-style: none;
+  overflow-y: hidden;
+  scrollbar-gutter: auto;
+}
+.queue-tiles li {
+  position: relative;
+  flex: none;
+}
+// Insertion marker while a tile is dragged over this position.
+.queue-tiles li.drop-before::before {
+  content: '';
+  position: absolute;
+  inset-block: 4px;
+  inset-inline-start: -6px;
+  inline-size: 4px;
+  background: var(--sw-highlight);
+}
+.queue-end {
+  min-inline-size: 24px;
+  block-size: 80px;
+  display: flex;
+  align-items: center;
+}
+// Queue tiles: ordinal, sprite and state icon above a progress track, inside the plate rim.
+.queue-tile {
+  display: grid;
+  grid-template-columns: auto 32px 20px;
+  grid-template-rows: 32px auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 4px;
+  inline-size: 112px;
+  block-size: 80px;
+  min-block-size: 0;
+  margin: 0;
+  padding: 10px 12px 13px;
+  background-color: var(--sw-steel);
+  color: var(--sw-cream);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+}
+.queue-tile.current {
+  background-color: var(--sw-cream);
+  color: var(--sw-navy);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-cream.svg');
+}
+.queue-tile[aria-pressed='true'] {
+  background-color: var(--sw-coral);
+  color: var(--sw-navy);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-coral.svg');
+}
+.queue-tile .ordinal {
+  font-variant-numeric: tabular-nums;
+  min-inline-size: 2ch;
+}
+.queue-tile progress {
+  grid-column: 1 / -1;
+  block-size: 16px;
+}
+.removal {
+  position: absolute;
+  z-index: 4;
+  inset-inline-start: 176px;
+  // Sits over the queue strip beside the field research toggle.
+  inset-block-end: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-inline-size: min(480px, calc(100% - 184px));
+  padding: 8px 12px;
+  background: var(--sw-navy);
+  background-clip: padding-box;
+  box-shadow: 3px 3px 0 var(--sw-shadow);
+}
+.removal p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.removal .tile-row {
+  margin: 0;
+  flex-basis: 100%;
+}
+.removal button {
+  margin: 0;
+}
+@container (width < 640px) {
+  .technology-drawer {
+    inline-size: 100%;
   }
-  .research-layout {
-    height: auto;
-    grid-template-rows: auto auto;
+  // Icon-only on narrow panes; the name stays in the accessibility tree and tooltip.
+  .field-toggle {
+    inline-size: 72px;
+    grid-template-columns: 24px;
+    justify-content: center;
   }
-  .research-workspace {
-    grid-template-columns: minmax(0, 1fr);
+  .field-toggle span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  app-technology-tree {
-    // Leave room for wrapped tools and a useful graph viewport on narrow panes.
-    height: max(300px, 52dvh);
-  }
-  .research-sidebar {
-    grid-template-rows: auto auto;
-    border-inline-start: 0;
-    padding-inline-start: 0;
-  }
-  .technology-details {
-    border-left: 0;
-    padding: 12px 8px;
-    border-top: 1px solid var(--sw-line);
-  }
-  .research-queue {
-    overflow: visible;
+  .removal {
+    inset-inline: 0;
+    max-inline-size: none;
   }
 }
-@media (max-height: 480px) and (min-width: 851px) {
+@media (max-height: 480px) {
   :host {
+    grid-template-rows: minmax(320px, 1fr) auto;
     overflow: auto;
-  }
-  .research-layout {
-    height: auto;
-    grid-template-rows: auto auto;
-  }
-  .research-workspace {
-    block-size: 480px;
   }
 }

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Remove or close: faceted cream cross, keep aspect ratio</title>
+  <path fill="#091D2C" d="M16 10h8l12 12 12-12h8l6 6v8L50 36l12 12v8l-6 6h-8L36 50 24 62h-8l-6-6v-8l12-12L10 24v-8Z"/>
+  <path fill="#142C40" d="M12 6h8l12 12L44 6h8l6 6v8L46 32l12 12v8l-6 6h-8L32 46 20 58h-8l-6-6v-8l12-12L6 20v-8Z"/>
+  <path fill="#F1E1BD" d="M14 11h5l13 13 13-13h5l3 3v5L40 32l13 13v5l-3 3h-5L32 40 19 53h-5l-3-3v-5l13-13-13-13v-5Z"/>
+  <path fill="#FFF1CF" d="M14 11h5l13 13 13-13h5l-2 3h-2L32 28 17 14h-3l-1 2v3l-2-0v-5Z"/>
+</svg>

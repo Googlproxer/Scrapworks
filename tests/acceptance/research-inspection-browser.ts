@@ -124,11 +124,8 @@ try {
   await page.getByRole('button', { name: 'New Game', exact: true }).click();
   await page.getByRole('button', { name: /^Open field kit/ }).click();
   await page.getByRole('tab', { name: 'Research', exact: true }).click();
-  assert(await page.getByRole('button', { name: 'Pause field research', exact: true }).isVisible());
-  assert.match(
-    await page.locator('.research-queue [role="status"]').innerText(),
-    /No active research/,
-  );
+  assert(await page.locator('button.field-toggle[aria-pressed="true"]').isVisible());
+  assert.match(await page.locator('.research-queue [role="status"]').innerText(), /Nothing queued/);
   assert.equal(await page.locator('.tech-node').count(), 19);
   await page.locator('[data-technology="material-recovery"]').click();
   assert(

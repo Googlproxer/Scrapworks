@@ -42,6 +42,9 @@ describe('Technology tree', () => {
     const initial = viewport.getBoundingClientRect();
     expect(initial.width).toBeGreaterThan(root.clientWidth * 0.65);
     expect(initial.height).toBeGreaterThan(root.clientHeight * 0.7);
+    const strip = root
+      .querySelector<HTMLElement>('.research-queue')!
+      .getBoundingClientRect().height;
     const queued = editableView(world());
     queued.opening!.state.researchQueue = REVISED_OPENING.technologies.map(
       (technology) => technology.id,
@@ -49,8 +52,12 @@ describe('Technology tree', () => {
     world.set(queued);
     await fixture.whenStable();
     expect(viewport.getBoundingClientRect().height).toBe(initial.height);
-    const queue = root.querySelector<HTMLElement>('.research-queue')!;
-    expect(queue.scrollHeight).toBeGreaterThan(queue.clientHeight);
+    // A long queue scrolls sideways inside its fixed strip.
+    const queue = root.querySelector<HTMLElement>('.queue-tiles')!;
+    expect(queue.scrollWidth).toBeGreaterThan(queue.clientWidth);
+    expect(root.querySelector<HTMLElement>('.research-queue')!.getBoundingClientRect().height).toBe(
+      strip,
+    );
     expect((await axe.run(root)).violations).toEqual([]);
   });
 
@@ -138,7 +145,8 @@ describe('Technology tree', () => {
     recovery.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.selectedId()).toBe('material-recovery');
-    expect(getComputedStyle(recovery).backgroundColor).toBe('rgb(115, 50, 60)');
+    // Selection uses the coral face, as recipe tiles do.
+    expect(getComputedStyle(recovery).backgroundColor).toBe('rgb(240, 138, 101)');
     viewport.dispatchEvent(
       new PointerEvent('pointerdown', {
         pointerId: 6,
@@ -205,9 +213,12 @@ describe('Technology tree', () => {
     expect(recovery.classList.contains('locked')).toBe(true);
     recovery.click();
     await fixture.whenStable();
-    expect(root.querySelector('.technology')!.textContent).toContain('Outstanding prerequisites');
+    expect(
+      root.querySelector('.technology [aria-label="Outstanding prerequisites"]')!.textContent,
+    ).toBeDefined();
+    expect(root.querySelector('[aria-label="Select Improvised tools"]')).not.toBeNull();
     expect(tool.classList.contains('frontier')).toBe(true);
-    expect(root.querySelector<HTMLButtonElement>('.technology > button')!.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('[data-research-action]')!.disabled).toBe(true);
     fixture.componentInstance.queueCommand({
       type: 'research-queue',
       action: 'add',
@@ -228,7 +239,7 @@ describe('Technology tree', () => {
     await fixture.whenStable();
     expect(tool.classList.contains('researched')).toBe(true);
     expect(recovery.classList.contains('available')).toBe(true);
-    const queue = root.querySelector<HTMLButtonElement>('.technology > button')!;
+    const queue = root.querySelector<HTMLButtonElement>('[data-research-action]')!;
     expect(queue.disabled).toBe(false); // Empty bag and zero extraction history still permit queuing.
     queue.click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
@@ -239,7 +250,10 @@ describe('Technology tree', () => {
     tool.click();
     await fixture.whenStable();
     expect(tool.getAttribute('aria-pressed')).toBe('true');
-    expect(getComputedStyle(tool).backgroundColor).toBe('rgb(43, 88, 58)');
+    expect(getComputedStyle(tool).backgroundColor).toBe('rgb(240, 138, 101)');
+    // Researched and locked technologies sit on the steel face with their state icon.
+    expect(getComputedStyle(recovery).backgroundColor).toBe('rgb(241, 225, 189)');
+    expect(tool.querySelector('.tech-state')!.getAttribute('src')).toContain('hud-clear-ok.svg');
     expect(world()).toEqual(updated);
     expect(
       [...root.querySelectorAll<HTMLElement>('[data-technology]')].map((node) => [
@@ -268,7 +282,8 @@ describe('Technology tree', () => {
     world.set(updated);
     await fixture.whenStable();
     expect(fixture.componentInstance.selectedId()).toBe('pollution-mitigation');
-    expect(first.querySelector('.queue-badge')!.textContent?.trim()).toBe('Waiting 1');
+    expect(first.querySelector('.queue-badge')!.textContent?.trim()).toBe('1');
+    expect(first.textContent).toContain('waiting 1');
     expect(first.classList.contains('available')).toBe(true);
     last.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),
@@ -276,6 +291,81 @@ describe('Technology tree', () => {
     expect(document.activeElement).toBe(first);
     root.style.width = '350px';
     await fixture.whenStable();
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+  it('opens the detail drawer only on selection and reorders the queue by drag or keyboard', async () => {
+    const { fixture, root, world, command } = setup();
+    const view = editableView(world());
+    for (const technology of REVISED_OPENING.technologies.slice(0, 2))
+      view.opening!.ledgers[technology.id] = {
+        consumed: {},
+        work: technology.seconds,
+        unlocked: true,
+      };
+    view.opening!.state.researchQueue = ['mechanical-assembly', 'electrical-assembly'];
+    world.set(view);
+    await fixture.whenStable();
+    const drawer = root.querySelector<HTMLElement>('#technology-details')!;
+    const viewport = root.querySelector<HTMLElement>('.tree-viewport')!.getBoundingClientRect();
+    const strip = root.querySelector<HTMLElement>('.research-queue')!.getBoundingClientRect();
+    expect(drawer.checkVisibility()).toBe(false);
+
+    const tiles = () => [...root.querySelectorAll<HTMLButtonElement>('[data-queue-tile]')];
+
+    expect(tiles().map((tile) => tile.dataset['queueTile'])).toEqual([
+      'mechanical-assembly',
+      'electrical-assembly',
+    ]);
+    // A queue tile selects its technology; the drawer overlays the tree without moving it.
+    tiles()[1].click();
+    await fixture.whenStable();
+    expect(drawer.checkVisibility()).toBe(true);
+    expect(drawer.textContent).toContain('Electrical assembly');
+    expect(root.querySelector<HTMLElement>('.tree-viewport')!.getBoundingClientRect()).toEqual(
+      viewport,
+    );
+    expect(root.querySelector<HTMLElement>('.research-queue')!.getBoundingClientRect()).toEqual(
+      strip,
+    );
+    tiles()[1].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true }),
+    );
+    expect(command).toHaveBeenLastCalledWith({
+      type: 'research-queue',
+      action: 'move',
+      technology: 'electrical-assembly',
+      index: 0,
+    });
+    command.mockClear();
+    const dataTransfer = new DataTransfer();
+    tiles()[0].dispatchEvent(new DragEvent('dragstart', { dataTransfer, bubbles: true }));
+    const end = root.querySelector<HTMLElement>('.queue-end')!;
+    const over = new DragEvent('dragover', { dataTransfer, bubbles: true, cancelable: true });
+    end.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    end.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    expect(command).toHaveBeenCalledExactlyOnceWith({
+      type: 'research-queue',
+      action: 'move',
+      technology: 'mechanical-assembly',
+      index: 1,
+    });
+    command.mockClear();
+    tiles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    expect(command).toHaveBeenCalledExactlyOnceWith({
+      type: 'research-queue',
+      action: 'remove',
+      technology: 'mechanical-assembly',
+    });
+    root.querySelector<HTMLButtonElement>('[aria-label="Close technology details"]')!.click();
+    await fixture.whenStable();
+    expect(drawer.checkVisibility()).toBe(false);
+    const toggle = root.querySelector<HTMLButtonElement>('.field-toggle')!;
+    toggle.click();
+    expect(command).toHaveBeenLastCalledWith({
+      type: 'research',
+      enabled: !view.opening!.state.fieldEnabled,
+    });
     expect((await axe.run(root)).violations).toEqual([]);
   });
 });

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Research locked: steel closed padlock with cream keyhole, keep aspect ratio</title>
+  <path fill="#091D2C" d="M24 6h16l8 8v16h8v26l-6 6H18l-4-4V30h4V14Z"/>
+  <path fill="#142C40" d="M20 2h16l8 8v16h8v24l-6 6H14l-4-4V26h6V10Z"/>
+  <path fill="#627E90" d="M22 6h12l6 6v14h-4V12l-2-2h-8l-2 2v14h-4V12Z"/>
+  <path fill="#627E90" d="M14 30h36v18l-4 4H14Z"/>
+  <path fill="#C1CDD3" d="M14 30h36l-3 3H17v19h-3Z"/>
+  <path fill="#31495D" d="M50 33v15l-4 4H17l3-3h25l2-2V33Z"/>
+  <path fill="#F1E1BD" d="M29 36h6l2 2v4l-1 1v4h-8v-4l-1-1v-4Z"/>
+</svg>
