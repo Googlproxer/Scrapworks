@@ -126,6 +126,7 @@ export type OpeningCommand =
   | { type: 'salvage'; target: string | null }
   | { type: 'pickup'; target: string }
   | { type: 'equip'; item: string | null }
+  | { type: 'unequip'; item: string }
   | { type: 'research'; enabled: boolean }
   | { type: 'research-queue'; action: 'add'; technology: string }
   | { type: 'research-queue'; action: 'remove'; technology: string; group?: readonly string[] }

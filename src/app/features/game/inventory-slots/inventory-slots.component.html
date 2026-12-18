@@ -1,8 +1,12 @@
+<!-- Dropping an equipped item anywhere on the bag returns it to the bag. -->
 <ol
   class="bag"
   [class.interactive]="interactive()"
   [class.transfer-source]="transferSource()"
+  [class.drop-target]="interactive() && !!editor?.targetAvailable({ kind: 'bag' })"
   [attr.aria-label]="label()"
+  (dragover)="interactive() && editor?.dragOver($event, { kind: 'bag' })"
+  (drop)="interactive() && editor?.drop($event, { kind: 'bag' })"
 >
   @for (slot of slots(); track $index) {
     <li

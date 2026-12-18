@@ -66,7 +66,7 @@ export class FieldKitComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly labels = inject(BindingLabels);
-  private readonly assignments = inject(InventoryAssignments);
+  public readonly assignments = inject(InventoryAssignments);
   private readonly researchPanel = viewChild(ResearchPanelComponent);
   private readonly handcraftPanel = viewChild(HandcraftPanelComponent);
   private readonly miniFabPanel = viewChild(MiniFabPanelComponent);
@@ -137,10 +137,8 @@ export class FieldKitComponent {
     };
   });
   public readonly guideCollapsed = signal(false);
-  public readonly kitGuideExpanded = signal(false);
   public readonly workArea = signal<'inventory' | 'craft'>('inventory');
   public readonly craftDetails = signal(false);
-  public readonly manualCrafting = signal(false);
   public readonly manual = FIELD_MANUAL;
 
   public toggleGuide(): void {
@@ -186,7 +184,6 @@ export class FieldKitComponent {
       untracked(() => {
         if (restore !== previousRestore) this.activeTab.set('inventory');
         previousRestore = restore;
-        this.manualCrafting.set(false);
         if (this.opening()?.state.handcraft || this.opening()?.state.minifab.request) {
           this.workArea.set('craft');
           this.craftDetails.set(true);
@@ -242,10 +239,6 @@ export class FieldKitComponent {
       if (destination.kind === 'craft') {
         this.workArea.set('craft');
         this.craftDetails.set(true);
-        const recipe = catalogueFor(this.runtime.world()).recipes.find(
-          (entry) => entry.id === destination.id,
-        );
-        this.manualCrafting.set(!!recipe && !recipe.minifab);
       }
       if (destination.kind === 'inventory') {
         this.workArea.set('inventory');
@@ -262,7 +255,7 @@ export class FieldKitComponent {
             );
           } else if (destination.kind === 'craft') {
             const panel = this.miniFabPanel() ?? this.handcraftPanel();
-            if (destination.id) panel?.selectRecipe(destination.id, destination.quantity);
+            if (destination.id) panel?.selectRecipe(destination.id);
             element.querySelector<HTMLElement>('[data-craft-heading]')?.focus();
             this.highlight([element.querySelector('[data-craft-action]')]);
           } else if (destination.kind === 'inventory') {
@@ -285,10 +278,6 @@ export class FieldKitComponent {
         { injector: this.injector },
       );
     });
-  }
-
-  public toggleCraftExecutor(): void {
-    this.runtime.requestWorkExit(() => this.manualCrafting.update((manual) => !manual));
   }
 
   public actionLabel(destination: OpeningDestination): string {

@@ -56,7 +56,7 @@ The [transparent dialog export](../../art/ui/kit/v1/previews/dialog-transparent.
 
 The hand crank uses three registered 256×256 sources: [housing](../../art/ui/kit/v1/sources/crank-base.svg), [raised arm and axle](../../art/ui/kit/v1/sources/crank-arm.svg), and [cylindrical grip](../../art/ui/kit/v1/sources/crank-grip.svg). The housing has small hex bolts at 12, 3, 6 and 9 o'clock. Its rim uses a single restrained steel bevel and a muted partial highlight; the four bolts and stationary housing shadow remain prominent. The arm retains its bevel, lower side plane and central bearing; the grip has a raised pin, end caps and ribs. Cast-shadow offsets are removed from the moving SVGs. The crank has no repair patch.
 
-Use a 224 CSS px canvas in the wide field kit, 152 px in the intermediate two-column layout and 200 px in the focused compact MiniFab view, maintaining a square aspect ratio. The component board shows a 320 px detail. Arm and grip layers share the 128,128 pivot; the responsive page demonstrates their rotation while the housing and bolts stay fixed.
+In the field kit the crank sits in a fixed winding strip under the MiniFab request button, 152–200 CSS px wide with the charge readout beside it (updated 18 December 2026), maintaining a square aspect ratio. Give the crank a length, not a percentage: its cast shadow offset is computed from that size and drop-shadow offsets cannot use percentages. The component board shows a 320 px detail. Arm and grip layers share the 128,128 pivot; the responsive page demonstrates their rotation while the housing and bolts stay fixed.
 
 Wrap the rotating `.crank-moving` group in a stationary `.crank-caster`. Apply the cast shadow to that outer wrapper, after the inner rotation is rendered. The shadow follows the changing silhouette while its light direction remains fixed in screen space: right by 2.7% of the nominal crank size and down by 3.6%, with a hard edge and the shared deep-shadow colour. Do not bake directional cast shadows into the arm/grip images or apply this filter to the rotating group; either would rotate the offset with the handle. Keep material outlines and bevel planes in the SVGs. The [four-angle preview](../../art/ui/kit/v1/previews/crank-shadow-angles.png) shows the result, and [pixel measurements](../reports/ui-art-2026-11-10/crank-shadow.json) verify the offset at 0°, 90°, 180° and 270°.
 
@@ -97,6 +97,15 @@ Rules:
 - Icons are drawn with the kit tokens, have broad flat planes and a deep-shadow offset, and are decorative (`alt=""`). The count, weather name and accessible name stay live text. Coral is reserved for the alert icon and primary actions; it does not mark a whole panel.
 - Each icon's slot keeps its size whatever state it shows, so the strip does not move when weather or alerts change.
 
+## Field Kit layout
+
+Updated 18 December 2026 (UI layout overhaul, phase 3). The title plate, section tabs and Close share one header row; narrower kits move the tabs to a second row. Inventory & Crafting has two regions.
+
+- Left column: the bag; an Equipped row of icon-only 52 px sockets under it (Tool and MiniFab today; the row wraps so later tools add sockets without moving anything else). An empty socket is a steel plate showing a faded grayscale sprite of the item it takes; a filled socket is a cream plate with the item's sprite. Names live in the aria-label and tooltip, not visible text; then the placeable toolbar, with the assignment notice in a reserved line beside the Toolbar heading. Drag the prybar or an unequipped MiniFab from the bag onto its socket to equip it, and drag a socket back onto the bag to unequip. Keyboard users select the bag item and then the socket, or activate a filled socket to unequip.
+- Right region: handcrafting until a MiniFab is equipped, then the MiniFab replaces it; there is no Handcraft / MiniFab switch. A single-row category dropdown sits over a grid of equal 64 CSS px icon tiles whose names live in the tooltip and accessible name.
+- One craft or request button, no batch stepper: a click makes one, Shift 5, Ctrl (or ⌘) 10 and both 50, capped at one output stack. The hint sits beside the button.
+- The MiniFab progress bar is always present, empty when idle. The detail column reads recipe, progress, request, winding strip, then the material plan and recovery tools.
+
 ## Shared visual rules
 
 | Token       | Value     | Role                                             |
@@ -126,12 +135,12 @@ The compact field kit reserves its viewport-height envelope across work-area cha
 
 Prefer fitting and reflow before scrolling: use available width, move columns, shorten repeated guidance, and provide a focused work area on compact layouts. Keep all functionality reachable; do not hide necessary instructions or controls merely to meet a screenshot height. A tall desktop window should not inherit an arbitrary half-viewport dialog height that forces avoidable scrolling.
 
-| Available dialog content width | Field kit arrangement                                                            | Scrolling policy                                                                       |
-| ------------------------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| At least 768 CSS px            | Inventory, Handcrafting, Mini Fabricator in three columns                        | Natural height; no scrolling when content fits                                         |
-| 608–767 CSS px                 | Inventory left; Handcrafting and Mini Fabricator stacked right                   | Use width before adding vertical length                                                |
-| Below 608 CSS px               | One selected work area: Inventory, Crafting or MiniFab; retain all main sections | Single body scroll region when needed; do not stack every work area into one long page |
-| Any width, short viewport      | Compact outer spacing and header, same text/control sizes                        | Body scrolls while header/navigation/footer remain available                           |
+| Available dialog content width | Field kit arrangement                                                                              | Scrolling policy                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| At least 768 CSS px            | Bag with its docked toolbar; recipe list; selected recipe with progress, request and winding strip | Each column scrolls on its own when it does not fit                                    |
+| 608–767 CSS px                 | Inventory left; Handcrafting and Mini Fabricator stacked right                                     | Use width before adding vertical length                                                |
+| Below 608 CSS px               | One selected work area: Inventory, Crafting or MiniFab; retain all main sections                   | Single body scroll region when needed; do not stack every work area into one long page |
+| Any width, short viewport      | Compact outer spacing and header, same text/control sizes                                          | Body scrolls while header/navigation/footer remain available                           |
 
 The proof uses container queries so these thresholds refer to the available dialog content width, not the whole device width. At compact sizes, the additional work-area selector is a proposed presentation of the same inventory/crafting/MiniFab state; switching views must not cancel work or reset form values. The reference demonstrates selection with native radios; future Angular implementation should use the application's accessible navigation and focus conventions.
 

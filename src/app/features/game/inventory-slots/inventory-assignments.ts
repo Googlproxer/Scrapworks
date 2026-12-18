@@ -5,8 +5,19 @@ import type { OpeningCommand } from '@contracts/opening';
 import type { CommandSubmission } from '@contracts/session-event';
 import { GameRuntimeService } from '../game-runtime.service';
 
-type Source = { kind: 'bag'; item: string } | { kind: 'toolbar'; slot: number };
-type Target = { kind: 'toolbar'; slot: number } | { kind: 'tool' } | { kind: 'clear' };
+/** The two equipment sockets under the bag. */
+export type EquipSlot = 'tool' | 'minifab';
+
+type Source =
+  | { kind: 'bag'; item: string }
+  | { kind: 'toolbar'; slot: number }
+  | { kind: 'equipped'; slot: EquipSlot };
+
+type Target =
+  { kind: 'toolbar'; slot: number } | { kind: EquipSlot } | { kind: 'clear' } | { kind: 'bag' };
+
+const EQUIPPABLE: Readonly<Record<EquipSlot, string>> = { tool: 'prybar', minifab: 'minifab' };
+
 type Pending = Extract<CommandSubmission, { status: 'queued' }> & { requireEmpty: boolean };
 
 @Injectable()
@@ -67,7 +78,11 @@ export class InventoryAssignments {
     }
     this.selected.set({ kind: 'bag', item });
     this.notice.set(
-      item === 'prybar' ? 'Select the tool slot to equip.' : 'Select a toolbar slot to assign.',
+      item === 'prybar'
+        ? 'Select the tool slot to equip.'
+        : item === 'minifab'
+          ? 'Select the MiniFab slot to equip.'
+          : 'Select a toolbar slot to assign.',
     );
   }
 
@@ -78,7 +93,7 @@ export class InventoryAssignments {
   }
 
   public isAssignable(item: string): boolean {
-    return item === 'prybar' || isPlaceable(item);
+    return item === 'prybar' || item === 'minifab' || isPlaceable(item);
   }
 
   public start(event: DragEvent, source: Source): void {
@@ -130,8 +145,9 @@ export class InventoryAssignments {
     this.apply(source?.kind === 'toolbar' ? source : { kind: 'toolbar', slot }, { kind: 'clear' });
   }
 
-  public unequip(): void {
-    this.submit({ type: 'equip', item: null });
+  /** Return an equipped item to the bag. */
+  public unequip(slot: EquipSlot): void {
+    this.submit({ type: 'unequip', item: EQUIPPABLE[slot] });
   }
 
   public cancel(): void {
@@ -142,8 +158,12 @@ export class InventoryAssignments {
 
   private accepts(source: Source | null, target: Target): boolean {
     if (!source || this.pending()) return false;
-    if (target.kind === 'tool') return source.kind === 'bag' && source.item === 'prybar';
+    if (target.kind === 'tool' || target.kind === 'minifab')
+      return source.kind === 'bag' && source.item === EQUIPPABLE[target.kind];
+    if (target.kind === 'bag') return source.kind === 'equipped';
     if (target.kind === 'clear') return source.kind === 'toolbar';
+    if (source.kind === 'equipped') return false;
+    if (target.kind !== 'toolbar') return false;
     return source.kind === 'toolbar' ? source.slot !== target.slot : isPlaceable(source.item);
   }
 
@@ -153,8 +173,10 @@ export class InventoryAssignments {
         this.submit({ type: 'toolbar-swap', from: source.slot, to: target.slot });
       else if (target.kind === 'clear')
         this.submit({ type: 'toolbar-assign', slot: source.slot, item: null });
-    } else if (target.kind === 'tool') {
-      this.submit({ type: 'equip', item: 'prybar' });
+    } else if (source.kind === 'equipped') {
+      if (target.kind === 'bag') this.unequip(source.slot);
+    } else if (target.kind === 'tool' || target.kind === 'minifab') {
+      this.submit({ type: 'equip', item: EQUIPPABLE[target.kind] });
     } else if (target.kind === 'toolbar' && isPlaceable(source.item)) {
       this.submit({ type: 'toolbar-assign', slot: target.slot, item: source.item });
     }

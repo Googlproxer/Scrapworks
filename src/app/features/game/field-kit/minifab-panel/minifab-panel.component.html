@@ -9,129 +9,114 @@
     (choose)="chooseMiniRecipe($event)"
   />
   <section class="recipe-detail">
-    <div class="minifab-content sw-scroll-region">
-      <div class="recipe-body sw-scroll-region">
-        <h3 class="recipe-header" id="minifab-title" data-craft-heading tabindex="-1">
-          Mini Fabricator
-        </h3>
-        <app-recipe-preview
-          [recipe]="miniRecipe()"
-          [quantity]="miniBatch()"
-          [stock]="runtime.world()?.inventory"
-          [duration]="personalSeconds(miniRecipe()) + ' s per unit at baseline'"
-        />
-        @if (progress !== null) {
-          <div class="minifab-progress">
-            <progress
-              [value]="progress"
-              max="1"
-              aria-label="MiniFab operation progress"
-              aria-describedby="minifab-operation-status"
-            ></progress>
-            <p id="minifab-operation-status">
-              {{ minifabStatus(opening.state.minifab) }}
-              @if (opening.state.minifab.request; as request) {
-                · {{ request.left }} left in batch
-              }
+    <div class="recipe-body">
+      <h3 class="recipe-header" id="minifab-title" data-craft-heading tabindex="-1">
+        Mini Fabricator
+      </h3>
+      <app-recipe-preview
+        [recipe]="miniRecipe()"
+        [quantity]="1"
+        [stock]="runtime.world()?.inventory"
+        [duration]="personalSeconds(miniRecipe()) + ' s per unit at baseline'"
+      />
+    </div>
+    <!-- Planning and recovery come last; progress and the request stay near the recipe. -->
+    <div class="recipe-extras">
+      <app-material-plan
+        [world]="runtime.world()"
+        [goal]="{ kind: 'craft', id: miniRecipeId(), quantity: 1 }"
+        (navigate)="navigate.emit($event)"
+      />
+      <details>
+        <summary>Request, buffers and recovery</summary>
+        @if (opening.state.handcraft; as handcraft) {
+          <div class="retained-handcraft">
+            <p>
+              Finishing handcraft: {{ recipeName(handcraft.recipe) }} ·
+              {{ handcraft.unitsLeft }} units remaining
             </p>
+            <progress
+              [value]="retainedHandcraftProgress()"
+              max="1"
+              aria-label="Handcraft progress"
+            ></progress>
+            <button type="button" (click)="runtime.requestWorkExit(cancelHandcraft)">
+              Cancel unfinished work
+            </button>
           </div>
         }
-        <app-material-plan
-          [world]="runtime.world()"
-          [goal]="{ kind: 'craft', id: miniRecipeId(), quantity: miniBatch() }"
-          (navigate)="navigate.emit($event)"
-        />
-        <details>
-          <summary>Request, buffers and recovery</summary>
-          @if (opening.state.handcraft; as handcraft) {
-            <div class="retained-handcraft">
-              <p>
-                Finishing handcraft: {{ recipeName(handcraft.recipe) }} ·
-                {{ handcraft.unitsLeft }} units remaining
-              </p>
-              <progress
-                [value]="retainedHandcraftProgress()"
-                max="1"
-                aria-label="Handcraft progress"
-              ></progress>
-              <button type="button" (click)="runtime.requestWorkExit(cancelHandcraft)">
-                Cancel unfinished work
-              </button>
-            </div>
-          }
-          @if (opening.state.minifab.request; as request) {
-            <p>Target: {{ recipeName(request.recipe) }} · {{ request.left }} remaining</p>
-          }
-          <p class="buffer">Input buffer: {{ materials(opening.state.minifab.input) }}</p>
-          <p class="buffer">Output buffer: {{ materials(opening.state.minifab.output) }}</p>
-          <button
-            type="button"
-            (click)="runtime.command({ type: 'minifab', recipe: null, quantity: 0 })"
-          >
-            Cancel request / return buffers
-          </button>
-          <button
-            type="button"
-            [disabled]="!!opening.state.handcraft"
-            (click)="runtime.command({ type: 'dismantle', item: 'minifab' })"
-          >
-            Disassemble MiniFab
-          </button>
-        </details>
-      </div>
-      <div class="minifab-power sw-scroll-region">
-        <app-winding-handle />
-        <div class="charge-stats">
-          <p>
-            Power-free baseline ·
-            {{ opening.state.minifab.charge > 0 ? '2x charged speed' : '1x baseline speed' }}
-          </p>
-          <p class="charge-readout">
-            {{ seconds(opening.state.minifab.charge) }} / {{ capacity() }} active boost seconds
-          </p>
-          <progress
-            [value]="opening.state.minifab.charge"
-            [max]="capacity()"
-            aria-label="MiniFab charge"
-          ></progress>
-        </div>
-      </div>
+        @if (opening.state.minifab.request; as request) {
+          <p>Target: {{ recipeName(request.recipe) }} · {{ request.left }} remaining</p>
+        }
+        <p class="buffer">Input buffer: {{ materials(opening.state.minifab.input) }}</p>
+        <p class="buffer">Output buffer: {{ materials(opening.state.minifab.output) }}</p>
+        <button
+          type="button"
+          (click)="runtime.command({ type: 'minifab', recipe: null, quantity: 0 })"
+        >
+          Cancel request / return buffers
+        </button>
+        <button
+          type="button"
+          [disabled]="!!opening.state.handcraft"
+          (click)="runtime.command({ type: 'dismantle', item: 'minifab' })"
+        >
+          Disassemble MiniFab
+        </button>
+      </details>
+    </div>
+    <!-- Always present: an idle MiniFab shows an empty bar, so nothing shifts when work starts. -->
+    <div class="minifab-progress">
+      <p id="minifab-operation-status">
+        {{ minifabStatus(opening.state.minifab) }}
+        @if (opening.state.minifab.request; as request) {
+          · {{ request.left }} left in batch
+        }
+      </p>
+      <progress
+        [value]="progress ?? 0"
+        max="1"
+        aria-label="MiniFab operation progress"
+        aria-describedby="minifab-operation-status"
+      ></progress>
     </div>
     <div class="recipe-actions">
-      <app-quantity-control
-        fieldId="minifab-batch"
-        label="MiniFab batch size"
-        [limit]="batchLimit()"
-        [maximum]="batchLimit()"
-        maxLabel="Maximum valid MiniFab request"
-        [disabled]="!!opening.state.minifab.request"
-        [(value)]="miniBatch"
-      />
       <button
-        class="sw-primary"
+        class="sw-primary craft-action"
         type="button"
         data-craft-action
-        [attr.aria-describedby]="
-          progress === null ? 'minifab-action-note' : 'minifab-action-note minifab-operation-status'
-        "
+        aria-describedby="minifab-action-note minifab-operation-status minifab-multiplier"
         [disabled]="!recipeUnlocked(miniRecipe()) || !!opening.state.minifab.request"
-        (click)="
-          runtime.command({ type: 'minifab', recipe: miniRecipeId(), quantity: miniBatch() })
-        "
+        (click)="request($event)"
+        (keydown.enter)="requestFromKey($event)"
       >
-        Request {{ miniBatch() }} from MiniFab
+        Request from MiniFab
       </button>
+      <span class="multiplier-hint" id="minifab-multiplier">{{ multiplierHint }}</span>
       <p id="minifab-action-note" role="status">
         @if (!recipeUnlocked(miniRecipe())) {
           Research {{ technologyName(miniRecipe().technology) }} to unlock this recipe.
-        } @else if (progress === null) {
-          @if (opening.state.minifab.request) {
-            {{ minifabStatus(opening.state.minifab) }}
-          } @else {
-            Makes compatible precursors and waits for missing stock.
-          }
+        } @else if (!opening.state.minifab.request) {
+          Makes compatible precursors and waits for missing stock.
         }
       </p>
+    </div>
+    <div class="minifab-power">
+      <app-winding-handle />
+      <div class="charge-stats">
+        <p>
+          Power-free baseline ·
+          {{ opening.state.minifab.charge > 0 ? '2x charged speed' : '1x baseline speed' }}
+        </p>
+        <p class="charge-readout">
+          {{ seconds(opening.state.minifab.charge) }} / {{ capacity() }} active boost seconds
+        </p>
+        <progress
+          [value]="opening.state.minifab.charge"
+          [max]="capacity()"
+          aria-label="MiniFab charge"
+        ></progress>
+      </div>
     </div>
   </section>
 }

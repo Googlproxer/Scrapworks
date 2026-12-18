@@ -40,7 +40,8 @@ export class InventorySlotsComponent {
   }
 
   public purpose(item: string): string {
-    if (item === 'prybar') return 'Equippable tool';
+    if (item === 'prybar') return 'Equippable tool. Drag it to the tool slot to equip.';
+    if (item === 'minifab') return 'Equippable MiniFab. Drag it to the MiniFab slot to equip.';
     return this.editor?.isAssignable(item)
       ? 'Shift-click to assign to the first empty toolbar slot'
       : 'Bag material';

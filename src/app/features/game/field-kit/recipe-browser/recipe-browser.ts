@@ -40,6 +40,8 @@ function categoryFor(recipe: OpeningRecipe): Category {
   return isPlaceable(item) ? 'Machines' : 'Parts & tools';
 }
 
+let nextBrowser = 0;
+
 @Component({
   selector: 'app-recipe-browser',
   imports: [ItemSprite],
@@ -65,6 +67,13 @@ export class RecipeBrowser {
         : 'All';
     },
   });
+  public readonly categoryId = `recipe-category-${nextBrowser++}`;
+
+  public chooseCategory(value: string): void {
+    const entry = categories.find((category) => category === value);
+    if (entry) this.category.set(entry);
+  }
+
   public readonly visible = computed(() =>
     this.recipes().filter(
       (recipe) => this.category() === 'All' || categoryFor(recipe) === this.category(),

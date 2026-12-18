@@ -109,32 +109,46 @@ kbd {
   inline-size: 100%;
 }
 :host(.in-kit) .toolbar {
-  inline-size: min(100%, 92dvh, 66rem);
+  inline-size: 100%;
   box-sizing: border-box;
-  margin-inline: auto;
+}
+// In the Field Kit the toolbar is docked under the bag, so its slots follow the
+// bag's sockets: key and sprite, with the name in the tooltip and accessible text.
+:host(.in-kit) .toolbar button {
+  --sw-item-sprite-size: min(64%, 56px);
+  padding-block: 10px 2px;
+}
+:host(.in-kit) .item-name {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 :host(.in-kit) .toolbar-work {
   max-inline-size: 100%;
   background: var(--sw-navy);
 }
+// Quiet steel actions on one row, with the notice in a reserved line beneath.
 .assignment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding-block: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-block: 6px 0;
+}
+.assignment-actions button {
+  min-inline-size: 0;
+  padding-inline: 6px;
+  font-size: 0.85rem;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+  color: var(--sw-cream);
 }
 .assignment-actions button,
 .toolbar-toggle {
   min-block-size: 44px;
 }
-.assignment-actions p {
-  flex: 1 1 12rem;
-  min-block-size: 2.5em;
-  margin: 0;
-  padding-inline: 4px;
-  font-size: 0.85rem;
-}
+
 button.depleted app-item-sprite {
   filter: grayscale(1);
   opacity: 0.5;
@@ -145,24 +159,6 @@ button.depleted .quantity {
 button.drop-target {
   outline: 2px dashed var(--sw-highlight);
   outline-offset: -3px;
-}
-@media (541px <= height < 900px) {
-  @container field-kit (width >= 60rem) {
-    :host(.in-kit) .toolbar-work {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 34%);
-      align-items: center;
-      gap: 12px;
-    }
-    .assignment-actions {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .assignment-actions button {
-      font-size: 0.8rem;
-      padding-inline: 8px;
-    }
-  }
 }
 @container field-kit (width < 28rem) {
   :host(.in-kit) .toolbar {
