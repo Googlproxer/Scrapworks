@@ -7,8 +7,8 @@ import { GameRuntimeService } from '../../game-runtime.service';
 import { FactoryProblemsService } from '../../factory-problems/factory-problems.service';
 import { FactoryPanelComponent } from './factory-panel.component';
 
-describe('Factory statistics', () => {
-  it('shows aggregate equipment, power and environmental statistics without machine controls', async () => {
+describe('Factory overview', () => {
+  it('leads with problems, then power, environment and equipment tiles without machine controls', async () => {
     const sim = new Simulation({
       version: 1,
       id: 'factory-stats',
@@ -47,10 +47,21 @@ describe('Factory statistics', () => {
     const fixture = TestBed.createComponent(FactoryPanelComponent);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).toContain('Mixed-output recycler: 2');
-    expect(root.textContent).toContain('Generation');
-    expect(root.textContent).toContain('Restoration, weather and water');
-    expect(root.querySelectorAll('button, input, select')).toHaveLength(0);
+    const headings = [...root.querySelectorAll('h3')].map((h) => h.textContent?.trim());
+    expect(headings).toEqual(['Needs attention', 'Environment', 'Power', 'Placed equipment']);
+    const tile = root.querySelector<HTMLElement>('[data-equipment] .sw-stat-tile')!;
+    expect(tile.textContent?.replace(/\s+/g, ' ').trim()).toBe('Mixed-output recycler: 2');
+    expect(tile.title).toBe('Mixed-output recycler');
+    // Meters are drawn even with no generation or storage, so nothing appears later.
+    expect(root.querySelector('[data-power-load] progress')).not.toBeNull();
+    expect(root.querySelector('[data-power-battery] progress')).not.toBeNull();
+    expect(root.querySelector('[data-power-load]')?.textContent).toContain('0 W / 0 W');
+    // Only the ? help buttons are interactive; machine controls stay in the inspector.
+    const controls = [...root.querySelectorAll('button, input, select')];
+    expect(controls.map((control) => control.getAttribute('aria-label'))).toEqual([
+      'Environment help',
+      'Power help',
+    ]);
     expect(root.textContent).not.toContain('Machine inspection');
     expect(command).not.toHaveBeenCalled();
     expect((await axe.run(root)).violations).toEqual([]);

@@ -1,107 +1,110 @@
 @if (environment(); as env) {
-  <section aria-labelledby="environment-title">
-    <h4 id="environment-title">Restoration, weather and water</h4>
-    <p class="stable-status" data-restoration-summary>
-      Health {{ seconds(env.average) }}% ·
-      @if (env.landscapeHealth; as landscape) {
-        {{ seconds(landscape.restoredArea) }} of
-        {{ seconds(landscape.landArea + landscape.waterArea) }} m² fully restored.
-      } @else {
-        {{ env.restored }}/{{ env.health.length }} cells fully restored.
-        {{
-          env.completed
-            ? 'Restoration checkpoint complete — keep playing.'
-            : 'Restore every land and water cell to 100%.'
-        }}
-      }
-    </p>
-    <progress aria-label="Average environmental health" max="100" [value]="env.average"></progress>
+  <section class="environment" aria-labelledby="environment-title">
+    <div class="sheet-header">
+      <h3 id="environment-title">Environment</h3>
+      <app-help-hint label="Environment help" [text]="help()" />
+    </div>
+    <div class="sw-meter" data-restoration-summary>
+      <span class="sw-meter-label">Average health</span>
+      <span class="sw-meter-value">{{ seconds(env.average) }}%</span>
+      <progress
+        aria-label="Average environmental health"
+        max="100"
+        [value]="env.average"
+      ></progress>
+    </div>
+    @let restored = restoration();
+    <div class="sw-meter" data-restored-area>
+      <span class="sw-meter-label">Fully restored</span>
+      <span class="sw-meter-value">{{ restored.label }}</span>
+      <progress
+        aria-label="Fully restored land and water"
+        [max]="restored.total || 1"
+        [value]="restored.value"
+      ></progress>
+    </div>
     @if (ecology(); as local) {
       <section class="ecology" aria-labelledby="ecology-title">
-        <h5 id="ecology-title">Local ecology</h5>
-        <div class="local-reading">
+        <h4 id="ecology-title">Where you stand</h4>
+        <div class="sw-meter local-reading">
           @if (local.habitat === 'water') {
-            <strong>
-              Wading · {{ local.source.replaceAll('-', ' ') | titlecase }} ·
-              {{ seconds(local.quality) }}% water quality
-            </strong>
-            <p>Return treated water to improve this lake and help its banks recover.</p>
+            <span class="sw-meter-label">
+              <strong>Wading · {{ local.source.replaceAll('-', ' ') | titlecase }}</strong>
+            </span>
+            <span class="sw-meter-value">{{ seconds(local.quality) }}% water</span>
+            <progress aria-label="Local water quality" max="100" [value]="local.quality"></progress>
           } @else if (local.status === 'unmeasured') {
-            <strong>Shoreline</strong>
-            <p>Land health is unavailable at this part of the bank.</p>
+            <span class="sw-meter-label"><strong>Shoreline</strong></span>
+            <span class="sw-meter-value">–</span>
+            <progress aria-label="Local land health" max="100" value="0"></progress>
           } @else {
-            <strong>{{ habitats[local.habitat] }} · {{ seconds(local.health) }}% health</strong>
-            <p>
-              @switch (local.status) {
-                @case ('recovering') {
-                  Nearby healthy land supports natural recovery at
-                  {{ seconds(local.pointsPerMinute) }} percentage points per minute.
-                }
-                @case ('waiting') {
-                  Restore neighbouring land to start natural recovery here.
-                }
-                @case ('polluted') {
-                  Local coal emissions paused natural recovery this interval.
-                }
-                @case ('ceiling') {
-                  Natural limit reached. Use restoration equipment to go further.
-                }
-                @case ('industrial') {
-                  Use restoration equipment to reach the seeding threshold.
-                }
-                @case ('seeding') {
-                  This land can seed recovery on neighbouring ground.
-                }
-              }
-            </p>
+            <span class="sw-meter-label"
+              ><strong>{{ habitats[local.habitat] }}</strong></span
+            >
+            <span class="sw-meter-value">{{ seconds(local.health) }}% health</span>
+            <progress aria-label="Local land health" max="100" [value]="local.health"></progress>
           }
         </div>
-        <p>
-          Land at {{ seedHealth }}% health or higher helps adjacent land recover up to
-          {{ ceiling }}%. Cleaner water speeds recovery on the banks.
+        <p class="local-status sw-muted" data-local-status>
+          @if (local.habitat === 'water') {
+            Return treated water to improve this lake and its banks.
+          } @else if (local.status === 'unmeasured') {
+            Land health is unavailable at this part of the bank.
+          } @else {
+            @switch (local.status) {
+              @case ('recovering') {
+                Recovering naturally · +{{ seconds(local.pointsPerMinute) }} percentage points per
+                minute.
+              }
+              @case ('waiting') {
+                Restore neighbouring land to start natural recovery here.
+              }
+              @case ('polluted') {
+                Local coal emissions paused natural recovery.
+              }
+              @case ('ceiling') {
+                Natural limit reached. Restoration equipment goes further.
+              }
+              @case ('industrial') {
+                Use restoration equipment to reach {{ seedHealth }}% and seed recovery.
+              }
+              @case ('seeding') {
+                This land can seed recovery on neighbouring ground.
+              }
+            }
+          }
         </p>
       </section>
     }
-    <p class="stable-status" data-weather>
-      {{ forecast() }}. Rain refills lakes, increases wind and lowers solar.
-    </p>
-    <p>
-      A Dunkelflaute sharply reduces wind and solar. Stored energy or optional coal covers
-      shortages; work can safely wait.
-    </p>
-    <p class="stable-status">
-      Batteries {{ seconds(env.storedEnergy / 1000) }}/{{ seconds(env.storageCapacity / 1000) }} kJ
-      · Storage flow {{ env.batteryRate.toFixed(1) }} W (positive charges). Renewable generation
-      {{ seconds(env.renewableUsed) }}/{{ seconds(env.renewableAvailable) }} W · Coal
-      {{ seconds(env.coalUsed) }} W · Forecast minimum renewable
-      {{ seconds(env.forecastRenewable) }} W.
-    </p>
-    <p class="stable-status">
+    <section class="lakes" aria-labelledby="lakes-title">
+      <h4 id="lakes-title">Water sources</h4>
+      <ul>
+        @for (source of sourceRows(); track source.id) {
+          <li class="sw-meter" [title]="source.detail">
+            <app-item-sprite item="water-clean" [size]="32" />
+            <span class="sw-meter-label">{{ source.id.replaceAll('-', ' ') | titlecase }}</span>
+            <span class="sw-meter-value">{{ seconds(source.volume) }} L</span>
+            <progress
+              [attr.aria-label]="(source.id.replaceAll('-', ' ') | titlecase) + ' water quality'"
+              max="100"
+              [value]="source.quality"
+            ></progress>
+            <span class="sw-visually-hidden">{{ source.detail }}</span>
+          </li>
+        } @empty {
+          <li class="sw-muted">No water source on this map.</li>
+        }
+      </ul>
+    </section>
+    <p class="rates sw-muted" data-environment-rates>
       @if (env.landscapeHealth) {
-        Machine restoration work {{ seconds(env.restorationRate * 0.04) }} m²/s · Local emissions
-        {{ seconds(env.pollutionRate * 0.04) }} m²/s at equivalent full health.
+        Restoring {{ seconds(env.restorationRate * 0.04) }} m²/s · Emissions
+        {{ seconds(env.pollutionRate * 0.04) }} m²/s
       } @else {
-        Restoration influence {{ seconds(env.restorationRate) }} health points/s · Local emissions
-        {{ seconds(env.pollutionRate) }} health points/s.
+        Restoring {{ seconds(env.restorationRate) }} points/s · Emissions
+        {{ seconds(env.pollutionRate) }} points/s
       }
     </p>
-    <ul>
-      @for (source of sourceRows(); track source.id) {
-        <li>
-          {{ source.id.replaceAll('-', ' ') | titlecase }} ·
-          @if (source.area !== undefined) {
-            {{ seconds(source.area) }} m² ·
-          } @else {
-            {{ source.cells.length }} lake cells ·
-          }
-          {{ seconds(source.volume) }} L in lake ·
-          {{ seconds(source.extracted - source.consumed - source.returned) }} L in infrastructure ·
-          {{ seconds(source.consumed) }} L consumed · quality {{ seconds(source.quality) }}%.
-        </li>
-      } @empty {
-        <li>No water source on this map.</li>
-      }
-    </ul>
     @if (!env.landscapeHealth) {
       <details (toggle)="toggleHealth($event)">
         <summary>Inspect land and water cell health</summary>
@@ -134,10 +137,5 @@
         }
       </details>
     }
-    <p>
-      Health persists without support. Local pollution can reduce it. Restoration spreads outward
-      from operating equipment within its range. Water in dismantled infrastructure returns to its
-      original sources.
-    </p>
   </section>
 }

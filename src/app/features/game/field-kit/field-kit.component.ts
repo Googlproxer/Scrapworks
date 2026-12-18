@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { timer, Subscription } from 'rxjs';
-import { FIELD_MANUAL, guideStep } from './opening-guide';
+import { guideStep } from './opening-guide';
 import { HandcraftExitWarningComponent } from '../handcraft-exit-warning/handcraft-exit-warning.component';
 
 import { GameRuntimeService } from '../game-runtime.service';
@@ -27,7 +27,7 @@ import { FactoryPanelComponent } from './factory-panel/factory-panel.component';
 import { GameplaySaveService } from '../../save/gameplay-save.service';
 import { BindingLabels } from '../../controls/binding-labels.service';
 import { defaultProfile } from '@contracts/input';
-import { MaterialPlanComponent } from './material-plan/material-plan.component';
+import { ManualPanelComponent } from './manual-panel/manual-panel.component';
 import { catalogueFor, materialPlan, type OpeningDestination } from './opening-plan';
 import { activeResearchStatus } from './research-status';
 import { ITEM_NAMES, personalWorkSeconds } from '@content/opening';
@@ -48,7 +48,7 @@ export type FieldKitTab = (typeof FIELD_KIT_TABS)[number];
     MiniFabPanelComponent,
     ResearchPanelComponent,
     FactoryPanelComponent,
-    MaterialPlanComponent,
+    ManualPanelComponent,
     HandcraftExitWarningComponent,
     PlaceableToolbarComponent,
     NgTemplateOutlet,
@@ -68,6 +68,7 @@ export class FieldKitComponent {
   private readonly labels = inject(BindingLabels);
   public readonly assignments = inject(InventoryAssignments);
   private readonly researchPanel = viewChild(ResearchPanelComponent);
+  private readonly manualPanel = viewChild(ManualPanelComponent);
   private readonly handcraftPanel = viewChild(HandcraftPanelComponent);
   private readonly miniFabPanel = viewChild(MiniFabPanelComponent);
   private readonly toolbar = viewChild(PlaceableToolbarComponent);
@@ -139,7 +140,10 @@ export class FieldKitComponent {
   public readonly guideCollapsed = signal(false);
   public readonly workArea = signal<'inventory' | 'craft'>('inventory');
   public readonly craftDetails = signal(false);
-  public readonly manual = FIELD_MANUAL;
+  public readonly objectiveActionLabel = computed(() => {
+    const action = this.guide().action;
+    return action ? this.actionLabel(action) : '';
+  });
 
   public toggleGuide(): void {
     this.guideCollapsed.update((value) => !value);
@@ -267,12 +271,14 @@ export class FieldKitComponent {
             const target =
               destination.item === 'prybar' ? '[data-tool-slot]' : '[data-suggested-slot]';
             this.highlight([item, element.querySelector(target)]);
-          } else
+          } else {
+            if (destination.kind === 'plan') this.manualPanel()?.selectTopic('objective');
             element
               .querySelector<HTMLElement>(
                 destination.kind === 'factory' ? '#factory-tab' : '#guide-panel',
               )
               ?.focus();
+          }
           this.targeting = false;
         },
         { injector: this.injector },

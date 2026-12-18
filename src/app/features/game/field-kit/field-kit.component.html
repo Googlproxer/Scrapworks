@@ -138,25 +138,12 @@
           aria-labelledby="guide-tab"
           [hidden]="activeTab() !== 'guide'"
         >
-          <h3>{{ guide().title }}</h3>
-          <p class="manual-objective">{{ guide().instruction }} {{ guide().reason }}</p>
-          @if (guide().action; as action) {
-            <button type="button" (click)="navigate(action)">{{ actionLabel(action) }}</button>
-          }
-          @if (guide().goal; as goal) {
-            <app-material-plan
-              [world]="runtime.world()"
-              [goal]="goal"
-              [expanded]="activeTab() === 'guide'"
-              (navigate)="navigate($event)"
-            />
-          }
-          @for (entry of manual; track entry.title) {
-            <section>
-              <h4>{{ entry.title }}</h4>
-              <p>{{ entry.text }}</p>
-            </section>
-          }
+          <app-manual-panel
+            [world]="runtime.world()"
+            [objective]="guide()"
+            [actionLabel]="objectiveActionLabel()"
+            (navigate)="navigate($event)"
+          />
         </div>
         <div
           id="inventory-panel"

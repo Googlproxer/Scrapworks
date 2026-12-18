@@ -1,32 +1,79 @@
+// Two columns when the kit is wide: problems and the environment, then power and equipment.
+// Each sheet is an inset well; long explanations live behind its ? help.
 :host {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
   height: 100%;
   overflow: auto;
   padding-right: 8px;
   color: var(--sw-cream);
   scrollbar-gutter: stable;
 }
-h3 {
-  font-size: 1.1rem;
+// One column reads problems, power, environment, then equipment.
+.column {
+  display: contents;
 }
-h4 {
-  font-size: 1rem;
+.power-sheet {
+  order: 1;
 }
-.power-summary {
+app-environment-panel {
+  order: 2;
+}
+.equipment-sheet {
+  order: 3;
+}
+// Each wide column stacks its own sheets, so a long problems list never stretches power.
+@container field-kit (width >= 56rem) {
+  :host {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .column {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+}
+.sheet {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  align-content: start;
   gap: 6px;
+  min-inline-size: 0;
+  padding: 8px 12px 12px;
 }
-.power-summary > div {
-  padding: 6px 10px;
+h3 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+  line-height: 48px;
 }
-.power-summary dd {
-  margin: 0;
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.meter-note {
+  margin: 0 0 6px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.machine-summary {
+.equipment-tiles,
+.source-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
   padding: 0;
+  list-style: none;
 }
-app-problems-list {
-  max-inline-size: 36rem;
+// The empty message keeps one tile's height so the first placement does not move the sheet.
+.no-equipment {
+  display: flex;
+  align-items: center;
+  min-block-size: 72px;
 }

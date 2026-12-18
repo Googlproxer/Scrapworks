@@ -70,14 +70,18 @@ describe('Environmental inspection', () => {
       providers: [{ provide: GameRuntimeService, useValue: runtime }],
     });
   });
-  it('shows source quality, persistent health, weather and completion without color-only feedback and passes AXE', async () => {
+  it('shows health, restoration and source quality as labelled meters, keeps prose in help and passes AXE', async () => {
     const fixture = TestBed.createComponent(EnvironmentPanelComponent);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).toContain('Health persists');
+    const help = root.querySelector('[aria-label="Environment help"]')!;
+    expect(help.getAttribute('aria-description')).toContain('Health persists');
+    expect(root.textContent).not.toContain('Health persists');
     expect(root.textContent).toContain('1000.0 L in');
     expect(root.textContent).toContain('quality 0.0%');
-    expect(root.querySelectorAll('button, input, select').length).toBe(0);
+    expect(root.textContent).not.toContain('Restore every land and water cell');
+    expect(root.querySelectorAll('button, input, select')).toHaveLength(1);
+    expect(root.querySelectorAll('progress').length).toBeGreaterThanOrEqual(3);
     expect((await axe.run(root)).violations).toEqual([]);
     const view = editableView(world()!);
     view.factory!.environment!.completed = true;
@@ -86,7 +90,7 @@ describe('Environmental inspection', () => {
     view.factory!.environment!.restored = 16;
     world.set(view);
     await fixture.whenStable();
-    expect(root.textContent).toContain('Restoration checkpoint complete');
+    expect(root.querySelector('[data-restored-area]')?.textContent).toContain('16 / 16 cells');
     expect(root.querySelector('.ecology')).toBeNull();
     expect(root.textContent).toContain('quality 100.0%');
     expect((await axe.run(root)).violations).toEqual([]);
@@ -99,7 +103,7 @@ describe('Environmental inspection', () => {
     const view = editableView(world()!);
     const env = view.factory!.environment!;
     env.landscapeHealth = { full: true, chunks: {}, landArea: 48, waterArea: 16, restoredArea: 0 };
-    let weatherTop: number | undefined;
+    let ratesTop: number | undefined;
     for (const [status, text] of [
       ['recovering', '6.0 percentage points'],
       ['polluted', 'emissions paused'],
@@ -107,7 +111,7 @@ describe('Environmental inspection', () => {
       ['ceiling', 'Natural limit'],
       ['industrial', 'equipment to reach'],
       ['seeding', 'can seed'],
-      ['water', 'East Lake · 72.0%'],
+      ['water', 'East Lake'],
       ['unmeasured', 'Land health is unavailable'],
     ] as const) {
       env.localEcology =
@@ -120,11 +124,11 @@ describe('Environmental inspection', () => {
       await fixture.whenStable();
       const section = root.querySelector('.ecology')!;
       expect(section.textContent).toContain(text);
-      expect(section.textContent).toContain('80%');
-      expect(section.textContent).toContain('60%');
-      const y = root.querySelector('[data-weather]')!.getBoundingClientRect().top;
-      weatherTop ??= y;
-      expect(y).toBe(weatherTop);
+      if (status === 'water') expect(section.textContent).toContain('72.0%');
+      // Every local status fits the reserved rows, so the sections below never move.
+      const y = root.querySelector('[data-environment-rates]')!.getBoundingClientRect().top;
+      ratesTop ??= y;
+      expect(y).toBe(ratesTop);
       expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
       if (status === 'unmeasured') {
         expect(section.querySelector('strong')?.textContent).toBe('Shoreline');

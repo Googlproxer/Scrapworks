@@ -1,67 +1,81 @@
-<h3 id="factory-title">Factory statistics</h3>
-<section aria-labelledby="factory-problems-heading" data-factory-problems>
-  <h4 id="factory-problems-heading">Needs attention</h4>
-  <app-problems-list />
-</section>
-<section aria-labelledby="machine-counts-title">
-  <h4 id="machine-counts-title">Placed equipment</h4>
-  <ul>
-    @for (entry of counts(); track entry.kind) {
-      <li class="sw-item-line">
-        <app-item-sprite [item]="entry.kind" [size]="32" />{{ name(entry.kind) }}:
-        {{ entry.quantity }}
-      </li>
-    } @empty {
-      <li>No machines placed.</li>
-    }
-  </ul>
-</section>
-@if (world()?.factory; as power) {
-  <section aria-labelledby="factory-power-title">
-    <h4 id="factory-power-title">Power across wired networks</h4>
-    <dl class="power-summary">
-      <div class="sw-inset">
-        <dt>Generation</dt>
-        <dd>{{ seconds(power.available) }} W</dd>
-      </div>
-      <div class="sw-inset">
-        <dt>Demand</dt>
-        <dd>{{ seconds(power.requested) }} W</dd>
-      </div>
-      <div class="sw-inset">
-        <dt>Used</dt>
-        <dd>{{ seconds(power.used) }} W</dd>
-      </div>
-      <div class="sw-inset">
-        <dt>Curtailed</dt>
-        <dd>{{ seconds(power.curtailed) }} W</dd>
-      </div>
-    </dl>
-    <details>
-      <summary>Renewable supply</summary>
-      <p>
-        Solar {{ seconds(power.daylight * 100) }}% · Wind
-        {{
-          seconds(
-            (settings.windFloorWatts + settings.windVariableWatts * power.wind) *
-              (power.windScale ?? 1)
-          )
-        }}
-        W per turbine.
-      </p>
-      <p>Connect machines to a common wired network to share generation.</p>
-    </details>
-    <ul class="machine-summary">
-      @for (entry of openingMachines(); track entry.kind) {
-        @if (entry.machine; as machine) {
-          <li class="sw-item-line">
-            <app-item-sprite [item]="entry.kind" [size]="28" />
-            {{ name(entry.kind) }} · {{ status[machine.status] }} ·
-            {{ seconds(machine.allocated) }}/{{ seconds(machine.requested) }} W
-          </li>
-        }
+<!-- Problems and the environment on the left, power and placed equipment on the right. Every meter is
+     always drawn, empty when there is nothing to measure, so nothing moves as state changes. -->
+<div class="column">
+  <section
+    class="sheet problems-sheet sw-inset"
+    aria-labelledby="factory-problems-heading"
+    data-factory-problems
+  >
+    <h3 id="factory-problems-heading">Needs attention</h3>
+    <app-problems-list />
+  </section>
+  <app-environment-panel class="sheet environment-sheet sw-inset" />
+</div>
+@let p = power();
+<div class="column">
+  <section
+    class="sheet power-sheet sw-inset"
+    aria-labelledby="factory-power-title"
+    data-factory-power
+  >
+    <div class="sheet-header">
+      <h3 id="factory-power-title">Power</h3>
+      <app-help-hint label="Power help" [text]="powerHelp" />
+    </div>
+    <div class="sw-meter" data-power-load>
+      <app-item-sprite item="power-connection" [size]="32" />
+      <span class="sw-meter-label">Load</span>
+      <span class="sw-meter-value">{{ watts(p.used) }} / {{ watts(p.available) }}</span>
+      <progress
+        aria-label="Power used of generation"
+        [max]="p.available || 1"
+        [value]="p.available ? p.used : 0"
+      ></progress>
+    </div>
+    <p class="meter-note sw-muted" data-power-note>
+      Demand {{ watts(p.requested) }} · Short {{ watts(p.unmet) }} · Spare {{ watts(p.curtailed) }}
+    </p>
+    <div class="sw-meter" data-power-battery>
+      <app-item-sprite item="battery" [size]="32" />
+      <span class="sw-meter-label">Batteries</span>
+      <span class="sw-meter-value"
+        >{{ kilojoules(p.stored) }} / {{ kilojoules(p.capacity) }} kJ</span
+      >
+      <progress
+        aria-label="Stored battery energy"
+        [max]="p.capacity || 1"
+        [value]="p.capacity ? p.stored : 0"
+      ></progress>
+    </div>
+    <p class="meter-note sw-muted">
+      {{ p.batteryRate >= 0 ? 'Charging' : 'Discharging' }} {{ signed(p.batteryRate) }} · Lowest
+      forecast renewable {{ watts(p.forecast) }}
+    </p>
+    <ul class="source-tiles" aria-label="Generation sources">
+      @for (source of p.sources; track source.item) {
+        <li class="sw-stat-tile" [title]="source.label">
+          <app-item-sprite [item]="source.item" [size]="40" />
+          <span
+            ><span class="sw-visually-hidden">{{ source.label }}: </span>{{ source.value }}</span
+          >
+        </li>
       }
     </ul>
   </section>
-}
-<app-environment-panel />
+  <section class="sheet equipment-sheet sw-inset" aria-labelledby="machine-counts-title">
+    <h3 id="machine-counts-title">Placed equipment</h3>
+    <ul class="equipment-tiles" data-equipment>
+      @for (entry of counts(); track entry.kind) {
+        <li class="sw-stat-tile" [title]="name(entry.kind)">
+          <app-item-sprite [item]="entry.kind" [size]="40" />
+          <span
+            ><span class="sw-visually-hidden">{{ name(entry.kind) }}: </span
+            >{{ entry.quantity }}</span
+          >
+        </li>
+      } @empty {
+        <li class="no-equipment sw-muted">No equipment placed yet.</li>
+      }
+    </ul>
+  </section>
+</div>
