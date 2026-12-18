@@ -17,6 +17,7 @@ Stability is a primary metric. Nothing appears, disappears or changes size unles
 - Reserve space for every status, progress and feedback element. Idle states show an empty bar, a dash or "Idle".
 - Show progress as a bar rather than a text percentage. Never place a progress bar inside a collapsible section.
 - Player actions are the exception: opening the Field Kit or an inspector, holding the controls key, pinning the controls list, collapsing the objective or entering build mode may change the layout.
+- Salvage progress is the one bar that is not always shown (the user's decision, 18 December 2026). Salvaging is constant early on and rare once automation runs, so a permanent HUD row would dominate later play. A kit-coloured track appears in the world above the deposit or pile being salvaged, only while a cycle runs (`SalvageProgressView`). It never moves HUD elements.
 - Give changing text fixed widths and tabular numbers.
 
 ## UI kit
@@ -25,12 +26,12 @@ Every HUD element uses the [UI kit](../art/ui-kit.md) pieces and no others: the 
 
 ## HUD regions
 
-| Region         | Content                                                                                                                                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Top left       | Objective card (title, one instruction, reserved progress row, action and help) and the background-work list, each row with a bar. Research and MiniFab (once owned) are steel plate buttons that open their field-kit tab; salvage is a plain row. |
-| Top right      | Status strip: alert icon and count (opens the factory overview), weather icon and name with the next change once forecast, day clock, Menu. Developer tools sit below it. Notifications start below the strip.                                      |
-| Bottom centre  | Placeable toolbar with its caption. Placement refusals appear in the caption's reserved second line.                                                                                                                                                |
-| Bottom corners | Controls (hold H, or click to pin) and Open field kit (Tab).                                                                                                                                                                                        |
+| Region         | Content                                                                                                                                                                                                                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Top left       | Objective card (title, one instruction, reserved progress row, action and help) and the background-work list, each row with a bar. Research and MiniFab (once owned) are steel plate buttons that open their field-kit tab. Salvage progress is shown in the world instead (see Layout stability). |
+| Top right      | Status strip: alert icon and count (opens the factory overview), weather icon and name with the next change once forecast, day clock, Menu. Developer tools sit below it. Notifications start below the strip.                                                                                     |
+| Bottom centre  | Placeable toolbar with its caption. Placement refusals appear in the caption's reserved second line.                                                                                                                                                                                               |
+| Bottom corners | Controls (hold H, or click to pin) and Open field kit (Tab).                                                                                                                                                                                                                                       |
 
 Controls, Graphics and Save & load are in the pause menu during play. Save failures and manual saves raise notifications.
 

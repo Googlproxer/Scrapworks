@@ -64,13 +64,6 @@
           </button>
         </li>
       }
-      @let salvage = salvageProgress();
-      <li data-activity="salvage" class="activity-static">
-        <p class="activity-label">
-          Salvage · <span>{{ salvage === null ? 'Idle' : 'Salvaging' }}</span>
-        </p>
-        <progress [value]="salvage ?? 0" max="1" aria-label="Salvage cycle progress"></progress>
-      </li>
     </ul>
   </aside>
   @if (runtime.fieldKitOpen()) {

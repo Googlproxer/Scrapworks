@@ -30,7 +30,7 @@ import { defaultProfile } from '@contracts/input';
 import { MaterialPlanComponent } from './material-plan/material-plan.component';
 import { catalogueFor, materialPlan, type OpeningDestination } from './opening-plan';
 import { activeResearchStatus } from './research-status';
-import { ITEM_NAMES, OPENING_SETTINGS, personalWorkSeconds } from '@content/opening';
+import { ITEM_NAMES, personalWorkSeconds } from '@content/opening';
 import { minifabStatus } from '../../ui/opening-labels';
 import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
 import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolbar.component';
@@ -95,16 +95,6 @@ export class FieldKitComponent {
     };
   });
   public readonly guide = computed(() => guideStep(this.runtime.world(), this.controls()));
-  public readonly salvageProgress = computed(() => {
-    const opening = this.opening();
-    const job = opening?.state.salvage;
-    if (!job) return null;
-    const seconds =
-      opening.tool === 'prybar'
-        ? OPENING_SETTINGS.prybarSalvageSeconds
-        : OPENING_SETTINGS.handSalvageSeconds;
-    return Math.max(0, 1 - job.remaining / seconds);
-  });
   private readonly spatialCue = computed(
     () => ({ title: this.guide().title, marker: this.guide().marker }),
     {
