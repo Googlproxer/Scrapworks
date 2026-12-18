@@ -1,14 +1,14 @@
 @if (showCategories()) {
-  <div class="categories" role="group" aria-label="Recipe categories">
-    @for (entry of categories; track entry) {
-      <button
-        type="button"
-        [attr.aria-pressed]="category() === entry"
-        (click)="category.set(entry)"
-      >
-        {{ entry }}
-      </button>
-    }
+  <!-- One row whatever the width: a kit dropdown instead of wrapping filter buttons. -->
+  <div class="categories">
+    <label [for]="categoryId">Show</label>
+    <span class="sw-select"
+      ><select #categorySelect [id]="categoryId" (change)="chooseCategory(categorySelect.value)">
+        @for (entry of categories; track entry) {
+          <option [value]="entry" [selected]="category() === entry">{{ entry }}</option>
+        }
+      </select></span
+    >
   </div>
 }
 <ul class="recipes" [attr.aria-label]="label()">

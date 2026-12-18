@@ -20,7 +20,7 @@ import { WindingHandleComponent } from '../../winding-handle/winding-handle.comp
     RecipeBrowser,
   ],
   templateUrl: './minifab-panel.component.html',
-  styleUrls: ['./minifab-panel.component.scss', '../craft-workspace.scss'],
+  styleUrls: ['../panel.scss', '../craft-workspace.scss', './minifab-panel.component.scss'],
   host: {
     role: 'region',
     'aria-label': 'Mini Fabricator',

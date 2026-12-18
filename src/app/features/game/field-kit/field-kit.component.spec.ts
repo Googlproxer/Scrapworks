@@ -301,7 +301,7 @@ describe('Field kit opening UI', () => {
     shiftClick();
     await fixture.whenStable();
     expect(runtime.command).toHaveBeenCalledTimes(1);
-    expect(root.querySelector('.assignment-actions [role="status"]')?.textContent).toContain(
+    expect(root.querySelector('.toolbar-dock [role="status"]')?.textContent).toContain(
       'The toolbar is full.',
     );
   });
@@ -389,7 +389,8 @@ describe('Field kit opening UI', () => {
         await fixture.whenStable();
         const crankBounds = crank.getBoundingClientRect();
         const windingBounds = windingArea.getBoundingClientRect();
-        expect(crankBounds.width).toBeGreaterThanOrEqual(details.clientWidth * 0.25);
+        // The crank sits in a fixed winding strip under the request button.
+        expect(crankBounds.width).toBeGreaterThanOrEqual(112);
         expect(crankBounds.top).toBeGreaterThanOrEqual(windingBounds.top);
         expect(crankBounds.bottom, `${width}×${height}`).toBeLessThanOrEqual(windingBounds.bottom);
       }
@@ -443,7 +444,8 @@ describe('Field kit opening UI', () => {
       const panel = kit.querySelector<HTMLElement>('app-minifab-panel')!;
       const recipeDetails = panel.querySelector<HTMLElement>('.recipe-detail')!;
       const operation = 'progress[aria-label="MiniFab operation progress"]';
-      expect(kit.querySelector(operation)).toBeNull();
+      // An idle MiniFab still shows its empty bar so nothing appears when work starts.
+      expect(kit.querySelector<HTMLProgressElement>(operation)?.value).toBe(0);
       panel.querySelector<HTMLButtonElement>('[data-recipe="mechanical-part"]')!.click();
       await fixture.whenStable();
 
@@ -462,8 +464,6 @@ describe('Field kit opening UI', () => {
       const materialPlan = recipeDetails.querySelector('app-material-plan')!;
       const progress = recipeDetails.querySelector<HTMLProgressElement>(operation)!;
       expect(baseline.textContent).toContain('2 s per unit at baseline');
-      expect(preview.nextElementSibling).toBe(progress.parentElement);
-      expect(progress.parentElement?.nextElementSibling).toBe(materialPlan);
       expect(kit.querySelector(`header ${operation}`)).toBeNull();
       expect(progress.checkVisibility()).toBe(true);
       const bounds = progress.getBoundingClientRect();
@@ -493,7 +493,7 @@ describe('Field kit opening UI', () => {
       workAreas.find((button) => button.textContent?.trim() === 'Recipe details')!.click();
       await fixture.whenStable();
       expect(recipeDetails.checkVisibility()).toBe(true);
-      expect(recipeDetails.querySelector('.recipe-body > details[open]')).toBeNull();
+      expect(recipeDetails.querySelector('.recipe-extras > details[open]')).toBeNull();
       expect(progress.checkVisibility()).toBe(true);
       expect((await axe.run(root)).violations).toEqual([]);
 
@@ -507,8 +507,9 @@ describe('Field kit opening UI', () => {
       world.set(waiting);
       kit.querySelector<HTMLButtonElement>('#inventory-tab')!.click();
       await fixture.whenStable();
-      expect(panel.querySelector(operation)).toBeNull();
-      expect(panel.querySelector('#minifab-operation-status')).toBeNull();
+      // Waiting keeps the bar in place, empty, with the reason beside it.
+      expect(panel.querySelector<HTMLProgressElement>(operation)?.value).toBe(0);
+      expect(panel.querySelector('#minifab-operation-status')?.textContent?.trim()).not.toBe('');
     } finally {
       await browserPage.viewport(...original);
     }

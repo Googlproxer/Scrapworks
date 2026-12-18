@@ -121,3 +121,9 @@
     margin-block: 5px;
   }
 }
+// Short windows cap the bag's sockets so the docked toolbar stays in view.
+@media (max-height: 819px) {
+  .bag.interactive {
+    max-inline-size: calc(6 * 52px + 5 * 5px);
+  }
+}

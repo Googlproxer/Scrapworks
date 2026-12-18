@@ -15,7 +15,10 @@
       @if (opening.tool) {
         <app-item-sprite [item]="opening.tool" [size]="36" />
       }
-      Equipped tool · {{ opening.tool ? name(opening.tool) : 'Bare hands' }}
+      <span class="tool-label"
+        ><small>Equipped tool</small>
+        <span>{{ opening.tool ? name(opening.tool) : 'Bare hands' }}</span></span
+      >
     </button>
     @if (opening.tool) {
       <button type="button" [disabled]="!!opening.state.handcraft" (click)="assignments.unequip()">
@@ -24,6 +27,8 @@
     }
   </div>
   <app-inventory-slots [slots]="opening.bag.slots" label="Bag slots" [interactive]="true" />
+  <!-- The Field Kit docks its toolbar here, between the bag and the rarely used disclosure. -->
+  <ng-content />
   <details>
     <summary>Recover materials</summary>
     <p>Disassembly needs space in your bag for the complete return.</p>

@@ -77,14 +77,6 @@
   min-block-size: 48px;
   gap: 6px;
 }
-.kit-objective .objective-copy h2 {
-  margin-block-start: 0;
-}
-.kit-objective {
-  flex-basis: 100%;
-  padding-block: 4px;
-  border-block-start: 1px solid var(--sw-line);
-}
 // Each row follows the kit's progress pattern: label and value above a full-height track.
 .activity {
   display: grid;
@@ -149,7 +141,7 @@
 }
 .kit-content {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   min-inline-size: 0;
   min-block-size: 0;
 }
@@ -157,24 +149,29 @@
   margin-block: 0;
   font-size: clamp(1.2rem, 2.2vw, 1.7rem);
 }
+// One header row: the title plate, the section tabs and the kit's own actions.
+// Narrower kits move the tabs onto their own row below the title.
 header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'title tabs actions';
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding-block: 4px;
+  gap: 8px 16px;
+  padding-block: 4px 12px;
+}
+header .sw-title {
+  grid-area: title;
 }
 header .actions {
+  grid-area: actions;
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
 }
 .tabs {
+  grid-area: tabs;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  padding-block-end: 10px;
 }
 .tabs button {
   min-inline-size: 0;
@@ -186,22 +183,82 @@ header .actions {
 }
 .workbench {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.15fr);
-  gap: 12px;
+  // The bag column keeps room for eight 48px toolbar sockets.
+  grid-template-columns: minmax(26rem, 0.9fr) minmax(0, 1.8fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 16px;
   align-items: stretch;
   overflow: hidden;
+}
+.inventory-pane {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+// The bag and its toolbar form one column: the toolbar is the bag's extension,
+// docked directly under it rather than floating over the recipes.
+// One scroll region for the whole column, so the bag is never clipped inside it.
+.inventory-pane {
+  padding: 0 8px 0 0;
+}
+.toolbar-dock {
+  border-block-start: 1px solid var(--sw-line);
+  padding-block: 4px 8px;
+}
+// The assignment notice shares the heading row and reserves two lines.
+.toolbar-dock-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 4px;
+}
+.toolbar-dock h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.toolbar-dock-header p {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.6em;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--sw-muted);
+}
+.craft-header h3 {
+  margin: 4px 0;
+  font-size: 1.15rem;
 }
 .work-pane {
   min-inline-size: 0;
   min-block-size: 0;
 }
-.crafting-pane {
+.crafting-pane,
+.craft-header {
+  grid-column: 2;
   border-inline-start: 1px solid var(--sw-line);
+  padding-inline-start: 16px;
+}
+.crafting-pane {
+  grid-row: 2;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+// Handcraft / MiniFab is a two-way switch in the crafting header. MiniFab stays
+// in place, disabled, until one is assembled, so the header never changes shape.
+.craft-header {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding-block-end: 8px;
 }
 .executor {
-  padding-inline-start: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(7.5rem, auto));
+  gap: 6px;
 }
 .work-areas {
   display: none;
@@ -222,6 +279,21 @@ header .actions {
 }
 .manual-panel p {
   max-inline-size: 75ch;
+}
+@container field-kit (width < 66rem) {
+  .tabs button {
+    padding-inline: 8px;
+    font-size: 0.875rem;
+  }
+  .tabs button[aria-selected='true'] {
+    padding-inline-start: 27px;
+  }
+}
+@container field-kit (width < 54rem) {
+  header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title actions' 'tabs tabs';
+  }
 }
 @container (width < 40rem) {
   header .sw-title {
@@ -247,7 +319,33 @@ header .actions {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
+  // The Handcraft / MiniFab switch shares the work-area row. It keeps its
+  // place, hidden, while the bag is shown.
+  .workbench > .craft-header {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: end;
+    border: 0;
+    padding: 0 0 8px;
+  }
+  .workbench > .craft-header-hidden {
+    visibility: hidden;
+  }
+  // The Recipes selector already names this area, so its heading is for
+  // assistive technology only and the switch sits on the first row.
+  .craft-header h3 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .work-areas {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: start;
+    align-self: start;
     display: flex;
     flex-wrap: wrap;
     gap: 3px;
@@ -258,10 +356,19 @@ header .actions {
     font-size: 0.8rem;
     padding-inline: 8px;
   }
+  // Compact work-area selectors use the kit's smaller 20×30 selected cap.
+  .work-areas button[aria-pressed='true'] {
+    padding-inline-start: 22px;
+  }
+  .work-areas button[aria-pressed='true']::after {
+    inline-size: 20px;
+    block-size: 30px;
+  }
   .work-pane {
     grid-row: 2;
     grid-column: 1;
     border: 0;
+    padding: 0;
   }
   .workbench > .work-hidden {
     display: none;
@@ -283,12 +390,8 @@ header .actions {
   .field-kit {
     padding-block: 10px 12px;
   }
-  .tabs {
+  header {
     padding-block-end: 4px;
-  }
-  .kit-objective {
-    max-block-size: 72px;
-    overflow: auto;
   }
 }
 @media (max-height: 540px) {
@@ -311,5 +414,23 @@ header .sw-title {
   header .sw-title {
     --sw-title-flair: 50px;
     font-size: 1.1rem;
+  }
+}
+@container field-kit (width < 40rem) {
+  .workbench {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .workbench > .craft-header {
+    grid-row: 2;
+    justify-self: start;
+  }
+  .workbench > .craft-header-hidden {
+    display: none;
+  }
+  .workbench > .work-pane {
+    grid-row: 2 / span 2;
+  }
+  .workbench > .crafting-pane {
+    grid-row: 3;
   }
 }

@@ -66,7 +66,7 @@ export class FieldKitComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly labels = inject(BindingLabels);
-  private readonly assignments = inject(InventoryAssignments);
+  public readonly assignments = inject(InventoryAssignments);
   private readonly researchPanel = viewChild(ResearchPanelComponent);
   private readonly handcraftPanel = viewChild(HandcraftPanelComponent);
   private readonly miniFabPanel = viewChild(MiniFabPanelComponent);
@@ -137,7 +137,6 @@ export class FieldKitComponent {
     };
   });
   public readonly guideCollapsed = signal(false);
-  public readonly kitGuideExpanded = signal(false);
   public readonly workArea = signal<'inventory' | 'craft'>('inventory');
   public readonly craftDetails = signal(false);
   public readonly manualCrafting = signal(false);
@@ -287,8 +286,9 @@ export class FieldKitComponent {
     });
   }
 
-  public toggleCraftExecutor(): void {
-    this.runtime.requestWorkExit(() => this.manualCrafting.update((manual) => !manual));
+  public setCraftExecutor(manual: boolean): void {
+    if (!this.miniFabAvailable() || manual === this.manualCrafting()) return;
+    this.runtime.requestWorkExit(() => this.manualCrafting.set(manual));
   }
 
   public actionLabel(destination: OpeningDestination): string {

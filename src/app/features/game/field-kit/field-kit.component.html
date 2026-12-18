@@ -71,81 +71,65 @@
       <div class="kit-content">
         <header>
           <h2 class="sw-title" id="field-kit-title" data-kit-heading tabindex="-1">Field kit</h2>
+          <div class="tabs sw-tabs" role="tablist" aria-label="Field kit sections">
+            <button
+              id="inventory-tab"
+              type="button"
+              role="tab"
+              aria-controls="inventory-panel"
+              [attr.aria-selected]="activeTab() === 'inventory'"
+              [tabIndex]="activeTab() === 'inventory' ? 0 : -1"
+              (keydown)="tabKey($event)"
+              (click)="selectTab('inventory')"
+            >
+              Inventory &amp; Crafting
+            </button>
+            <button
+              id="research-tab"
+              type="button"
+              role="tab"
+              aria-controls="research-panel"
+              [attr.aria-selected]="activeTab() === 'research'"
+              [tabIndex]="activeTab() === 'research' ? 0 : -1"
+              (keydown)="tabKey($event)"
+              (click)="selectTab('research')"
+            >
+              Research
+            </button>
+            <button
+              id="factory-tab"
+              type="button"
+              role="tab"
+              aria-controls="factory-panel"
+              [attr.aria-selected]="activeTab() === 'factory'"
+              [tabIndex]="activeTab() === 'factory' ? 0 : -1"
+              (keydown)="tabKey($event)"
+              (click)="selectTab('factory')"
+            >
+              Factory
+            </button>
+            <button
+              id="guide-tab"
+              type="button"
+              role="tab"
+              aria-controls="guide-panel"
+              [attr.aria-selected]="activeTab() === 'guide'"
+              [tabIndex]="activeTab() === 'guide' ? 0 : -1"
+              (keydown)="tabKey($event)"
+              (click)="selectTab('guide')"
+            >
+              Field manual
+            </button>
+          </div>
           <div class="actions">
             @if (saves) {
-              <button
-                class="sw-primary"
-                type="button"
-                (click)="saves.save()"
-                [disabled]="saves.busy()"
-              >
+              <button type="button" (click)="saves.save()" [disabled]="saves.busy()">
                 Save progress
               </button>
             }
-            <button
-              type="button"
-              [attr.aria-expanded]="kitGuideExpanded()"
-              aria-controls="kit-objective"
-              (click)="kitGuideExpanded.set(!kitGuideExpanded())"
-            >
-              {{ kitGuideExpanded() ? 'Hide guide' : 'Show guide' }}
-            </button>
             <button type="button" (click)="runtime.toggleFieldKit()">Close</button>
           </div>
-          <div id="kit-objective" class="kit-objective" [hidden]="!kitGuideExpanded()">
-            <ng-container [ngTemplateOutlet]="objectiveCard" />
-          </div>
         </header>
-        <div class="tabs sw-tabs" role="tablist" aria-label="Field kit sections">
-          <button
-            id="inventory-tab"
-            type="button"
-            role="tab"
-            aria-controls="inventory-panel"
-            [attr.aria-selected]="activeTab() === 'inventory'"
-            [tabIndex]="activeTab() === 'inventory' ? 0 : -1"
-            (keydown)="tabKey($event)"
-            (click)="selectTab('inventory')"
-          >
-            Inventory &amp; Crafting
-          </button>
-          <button
-            id="research-tab"
-            type="button"
-            role="tab"
-            aria-controls="research-panel"
-            [attr.aria-selected]="activeTab() === 'research'"
-            [tabIndex]="activeTab() === 'research' ? 0 : -1"
-            (keydown)="tabKey($event)"
-            (click)="selectTab('research')"
-          >
-            Research
-          </button>
-          <button
-            id="factory-tab"
-            type="button"
-            role="tab"
-            aria-controls="factory-panel"
-            [attr.aria-selected]="activeTab() === 'factory'"
-            [tabIndex]="activeTab() === 'factory' ? 0 : -1"
-            (keydown)="tabKey($event)"
-            (click)="selectTab('factory')"
-          >
-            Factory
-          </button>
-          <button
-            id="guide-tab"
-            type="button"
-            role="tab"
-            aria-controls="guide-panel"
-            [attr.aria-selected]="activeTab() === 'guide'"
-            [tabIndex]="activeTab() === 'guide' ? 0 : -1"
-            (keydown)="tabKey($event)"
-            (click)="selectTab('guide')"
-          >
-            Field manual
-          </button>
-        </div>
         <div
           id="guide-panel"
           tabindex="0"
@@ -208,29 +192,49 @@
               Recipe details
             </button>
           </div>
-          <app-inventory-panel
+          <div
             id="kit-inventory-work"
-            class="work-pane sw-scroll-region"
+            class="work-pane inventory-pane sw-scroll-region"
             [class.work-hidden]="workArea() !== 'inventory'"
             (focusin)="workArea.set('inventory')"
-          />
+          >
+            <app-inventory-panel>
+              <section class="toolbar-dock" aria-labelledby="kit-toolbar-title">
+                <div class="toolbar-dock-header">
+                  <h3 id="kit-toolbar-title">Toolbar</h3>
+                  <p role="status">{{ assignments.notice() }}</p>
+                </div>
+                <app-placeable-toolbar />
+              </section>
+            </app-inventory-panel>
+          </div>
+          <div class="craft-header" [class.craft-header-hidden]="workArea() !== 'craft'">
+            <h3 id="kit-crafting-title">Crafting</h3>
+            <div class="executor sw-tabs" role="group" aria-labelledby="kit-crafting-title">
+              <button
+                type="button"
+                [attr.aria-pressed]="!miniFabAvailable() || manualCrafting()"
+                (click)="setCraftExecutor(true)"
+              >
+                Handcraft
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="miniFabAvailable() && !manualCrafting()"
+                [disabled]="!miniFabAvailable()"
+                [title]="miniFabAvailable() ? '' : 'Assemble a Mini Fabricator to use it'"
+                (click)="setCraftExecutor(false)"
+              >
+                MiniFab
+              </button>
+            </div>
+          </div>
           <div
             id="kit-crafting-work"
             class="work-pane crafting-pane"
             [class.work-hidden]="workArea() !== 'craft'"
             (focusin)="focusCraftArea($event)"
           >
-            <div class="executor">
-              @if (miniFabAvailable()) {
-                <button
-                  type="button"
-                  [attr.aria-pressed]="manualCrafting()"
-                  (click)="toggleCraftExecutor()"
-                >
-                  {{ manualCrafting() ? 'Use MiniFab' : 'Handcraft instead' }}
-                </button>
-              }
-            </div>
             @if (miniFabAvailable() && !manualCrafting()) {
               <app-minifab-panel
                 [operationProgress]="miniActivity()?.progress ?? null"
@@ -267,7 +271,6 @@
             <app-factory-panel class="sw-scroll-region" />
           }
         </div>
-        <app-placeable-toolbar [hidden]="activeTab() !== 'inventory'" />
       </div>
     </section>
   }

@@ -3,13 +3,14 @@
   min-inline-size: 0;
 }
 .categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   margin-block-end: 8px;
 }
-.categories button {
-  padding-inline: 8px;
+.categories label {
+  margin: 0;
 }
 .recipes {
   list-style: none;

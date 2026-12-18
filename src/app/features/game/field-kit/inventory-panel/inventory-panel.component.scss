@@ -1,15 +1,35 @@
+// Tool socket and Unequip share one row at every width.
 .tool-controls {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
   gap: 6px;
   margin-block-end: 6px;
 }
+.tool-controls button {
+  margin: 0;
+}
 .tool-slot {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-inline-size: 0;
   min-block-size: 50px;
   text-align: start;
+}
+.tool-label {
+  display: grid;
+  min-inline-size: 0;
+  line-height: 1.2;
+}
+.tool-label small {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.tool-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .drop-target {
   outline: 2px dashed var(--sw-highlight);
