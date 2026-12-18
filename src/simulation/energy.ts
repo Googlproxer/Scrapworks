@@ -2,6 +2,7 @@ import { ENVIRONMENT_SETTINGS as settings } from '@content/environment';
 import { FACTORY_SETTINGS } from '@content/factory';
 import { LEGACY_OPENING } from '@content/opening';
 import type { SimulationEntity } from './opening-context';
+import { isPowerSourceKind, type PowerNetworkSummary } from '@contracts/factory';
 import type { FactoryContext } from './factory';
 import { EnvironmentSystem } from './environment';
 import { weatherFactors } from './weather';
@@ -16,6 +17,9 @@ interface NetworkPlan {
   batteries: SimulationEntity[];
   discharge: number;
   demand: number;
+  /** Settled watts drawn by consumers and renewable watts left unused. */
+  used: number;
+  curtailed: number;
 }
 
 /** Dispatch plans capacity; final settlement charges fuel/storage against actual performed work. */
@@ -159,7 +163,17 @@ export class EnergySystem {
         (n, e) => n + Math.min(settings.batteryWatts, e.machine!.utility!.charge / delta),
         0,
       );
-      this.plans.push({ id, entities: members, renewable, coal, batteries, discharge, demand });
+      this.plans.push({
+        id,
+        entities: members,
+        renewable,
+        coal,
+        batteries,
+        discharge,
+        demand,
+        used: 0,
+        curtailed: 0,
+      });
       supplies.set(id, renewable + coal.reduce((n, c) => n + c.watts, 0) + discharge);
       this.environment.renewableAvailable += renewable;
       this.environment.forecastRenewable += forecast;
@@ -251,9 +265,39 @@ export class EnergySystem {
         this.environment.pollutionRate += emissions / delta;
         data.generated = joules / delta;
       }
+      plan.used = actual;
+      plan.curtailed = Math.max(0, plan.renewable - renewableUsed);
       this.environment.renewableUsed += renewableUsed;
       this.environment.coalUsed += coalUsed;
       this.environment.batteryRate += surplus - batteryOut;
     }
+  }
+
+  /** Settled per-network figures; wired groups without a power source are left out. */
+  public networks(supplies: ReadonlyMap<string, number>): PowerNetworkSummary[] {
+    const networks: PowerNetworkSummary[] = [];
+    for (const plan of this.plans) {
+      const sources: Partial<Record<string, number>> = {};
+      let id: string | null = null;
+      for (const entity of plan.entities) {
+        const kind = entity.building!.buildingId;
+        if (!isPowerSourceKind(kind)) continue;
+        sources[kind] = (sources[kind] ?? 0) + 1;
+        if (id === null || entity.id < id) id = entity.id;
+      }
+      if (id === null) continue;
+      networks.push({
+        id,
+        members: plan.entities.map((e) => e.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+        sources,
+        available: supplies.get(plan.id) ?? 0,
+        requested: plan.demand,
+        used: plan.used,
+        curtailed: plan.curtailed,
+        stored: plan.batteries.reduce((n, e) => n + e.machine!.utility!.charge, 0),
+        capacity: plan.batteries.length * settings.batteryJoules,
+      });
+    }
+    return networks.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 }
