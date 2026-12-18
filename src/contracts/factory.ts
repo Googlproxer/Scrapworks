@@ -65,6 +65,44 @@ export interface PowerConnection {
   toPort: typeof POWER_TERMINAL_ID;
 }
 
+/** Buildings that put power onto a wired network. Batteries only return stored power. */
+export type PowerSourceKind = 'solar-panel' | 'wind-turbine' | 'coal-generator' | 'battery';
+
+export const POWER_SOURCE_KINDS: readonly PowerSourceKind[] = [
+  'solar-panel',
+  'wind-turbine',
+  'coal-generator',
+  'battery',
+];
+
+export const isPowerSourceKind = (id: unknown): id is PowerSourceKind =>
+  POWER_SOURCE_KINDS.includes(id as PowerSourceKind);
+
+/**
+ * One wire-connected group of machines that holds at least one power source. Groups merge when a
+ * wire joins them and split when a wire or building between them is removed. Derived each tick from
+ * the wire graph, so it is never saved.
+ */
+export interface PowerNetworkSummary {
+  /** The lowest power source ID, so a network keeps its ID while that source stays on it. */
+  readonly id: string;
+  /** Every machine on the network, sorted by ID. */
+  readonly members: readonly string[];
+  /** Count of each power source kind on the network. */
+  readonly sources: Readonly<Partial<Record<PowerSourceKind, number>>>;
+  /** Watts the network could supply this tick, including battery discharge. */
+  readonly available: number;
+  /** Watts its runnable consumers asked for. */
+  readonly requested: number;
+  /** Watts its consumers actually drew. */
+  readonly used: number;
+  /** Renewable watts nobody could use or store. */
+  readonly curtailed: number;
+  /** Joules held in the network's batteries, and the most they can hold. */
+  readonly stored: number;
+  readonly capacity: number;
+}
+
 export interface FactoryResources {
   connections: PowerConnection[];
   transport?: TransportResources;
@@ -90,6 +128,8 @@ export interface FactorySummary {
   readonly requested: number;
   readonly used: number;
   readonly curtailed: number;
+  /** Wired power networks that hold a power source, sorted by ID. Consumers wired to no source count only in the totals above. */
+  readonly networks?: readonly PowerNetworkSummary[];
   /** Placed machines whose current status needs attention, sorted by ID. */
   readonly alerts?: readonly MachineAlert[];
   readonly connections: readonly Readonly<PowerConnection>[];

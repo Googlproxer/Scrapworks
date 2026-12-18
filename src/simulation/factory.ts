@@ -100,6 +100,7 @@ export class FactorySystem {
   private energyUsed = 0;
   private available = 0;
   private requested = 0;
+  private supplies: ReadonlyMap<string, number> = new Map();
   private extractedScrap = false;
   private collectedExtractorOutput = false;
   private deliveredScrap = false;
@@ -514,6 +515,7 @@ export class FactorySystem {
       new Map(machines.map((e) => [e.id, root(e.id)])),
       delta,
     );
+    this.supplies = supplies;
     this.available = [...supplies.values()].reduce((a, b) => a + b, 0);
     this.requested = [...demands.values()].reduce((a, b) => a + b, 0);
     const labs: ResearchSource[] = [];
@@ -681,6 +683,7 @@ export class FactorySystem {
       requested: this.requested,
       used,
       curtailed: Math.max(0, this.environment.renewableAvailable - this.environment.renewableUsed),
+      networks: this.energy.networks(this.supplies),
       alerts: this.alerts(),
       connections: this.state.connections.map((c) => ({ ...c })),
     };
