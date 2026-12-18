@@ -417,7 +417,7 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     }
     await open('Research');
     if ((await read()).opening.state.fieldEnabled)
-      await page.getByRole('button', { name: 'Pause field research', exact: true }).click();
+      await page.locator('button.field-toggle[aria-pressed="true"]').click();
     await until(
       (p) => !p.opening.state.fieldEnabled,
       'field research disabled before factory work',

@@ -291,6 +291,24 @@ html {
       --sw-hud-frame: 30px;
     }
   }
+  // Icon-only plate actions: a 24 px kit icon centred inside the 12 px rim. The name lives in
+  // the accessible name and tooltip; a disabled action keeps its footprint with a faded icon.
+  .sw-icon-button {
+    display: grid;
+    place-items: center;
+    inline-size: 48px;
+    min-inline-size: 48px;
+    block-size: 48px;
+    min-block-size: 48px;
+    padding: 10px 12px 14px;
+  }
+  .sw-icon-button img {
+    display: block;
+  }
+  .sw-icon-button:disabled img {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
   .sw-inset {
     border: 6px solid transparent;
     border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;

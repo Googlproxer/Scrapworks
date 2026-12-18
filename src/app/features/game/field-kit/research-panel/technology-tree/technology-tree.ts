@@ -24,6 +24,9 @@ const positions: Readonly<Record<string, readonly [column: number, row: number]>
   'pollution-mitigation': [7, 6],
 };
 
+/** Top margin that keeps the first row clear of the legend and view tools floating over the tree. */
+const TOP = 64;
+
 export const technologyEdgeKey = (from: string, to: string) => from + ':' + to;
 
 export function outstandingResearch(
@@ -57,7 +60,7 @@ function curatedTree(technologies: readonly OpeningTechnology[]) {
   const rowHeight = 134;
   const nodes = technologies.map((technology) => {
     const [column, row] = positions[technology.id];
-    return { technology, x: 24 + column * columnWidth, y: 24 + row * rowHeight };
+    return { technology, x: 24 + column * columnWidth, y: TOP + row * rowHeight };
   });
   const byId = new Map(nodes.map((node) => [node.technology.id, node]));
   const dependencies = nodes.flatMap((node) =>
@@ -74,7 +77,7 @@ function curatedTree(technologies: readonly OpeningTechnology[]) {
   const rows = Math.max(...technologies.map((tech) => positions[tech.id][1])) + 1;
   const channels = Array.from(
     { length: rows * 9 },
-    (_, index) => 24 + Math.floor(index / 9) * rowHeight + 92 + (index % 9) * 4,
+    (_, index) => TOP + Math.floor(index / 9) * rowHeight + 92 + (index % 9) * 4,
   );
   const usedChannels = new Set<number>();
   const edges = dependencies.map(({ from, to }, index) => {
@@ -98,7 +101,7 @@ function curatedTree(technologies: readonly OpeningTechnology[]) {
       channels
         .filter((y) => !usedChannels.has(y))
         .sort((left, right) => Math.abs(left - midpoint) - Math.abs(right - midpoint))[0] ??
-      24 + rows * rowHeight + index * 4;
+      TOP + rows * rowHeight + index * 4;
     usedChannels.add(channel);
     return { from, to, path: `M ${sx} ${sy} H ${exit} V ${channel} H ${entry} V ${ty} H ${b.x}` };
   });
@@ -106,7 +109,7 @@ function curatedTree(technologies: readonly OpeningTechnology[]) {
     nodes,
     edges,
     width: Math.max(...nodes.map((node) => node.x)) + columnWidth - 24,
-    height: Math.max(24 + rows * rowHeight, ...usedChannels) + 8,
+    height: Math.max(TOP + rows * rowHeight, ...usedChannels) + 8,
   };
 }
 
@@ -188,7 +191,7 @@ export function technologyTree(technologies: readonly OpeningTechnology[]) {
     columns.flatMap((column, x) =>
       column.map(
         (v, y) =>
-          [v.id, { x: 24 + x * 244, y: 24 + (y + (rows - column.length) / 2) * 120 }] as const,
+          [v.id, { x: 24 + x * 244, y: TOP + (y + (rows - column.length) / 2) * 120 }] as const,
       ),
     ),
   );
@@ -196,7 +199,7 @@ export function technologyTree(technologies: readonly OpeningTechnology[]) {
   return {
     nodes,
     width: columns.length * 244,
-    height: rows * 120 + 24,
+    height: rows * 120 + TOP,
     edges: edges.map(({ from, to, chain }) => {
       const start = points.get(from)!;
       let path = `M ${start.x + 184} ${start.y + 44}`;

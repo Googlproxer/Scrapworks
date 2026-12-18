@@ -1,5 +1,7 @@
 import {
+  afterNextRender,
   Component,
+  Injector,
   computed,
   ElementRef,
   inject,
@@ -26,23 +28,44 @@ import type { OpeningDestination } from '../opening-plan';
 import { activeResearchStatus } from '../research-status';
 import { outstandingResearch } from './technology-tree/technology-tree';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
+import { NgOptimizedImage } from '@angular/common';
+import {
+  technologyStateIcon,
+  type TechnologyState,
+} from './technology-tree/technology-tree.component';
 
 @Component({
   selector: 'app-research-panel',
-  imports: [ItemSprite, TechnologyTreeComponent, MaterialPlanComponent, HelpHint],
+  imports: [ItemSprite, TechnologyTreeComponent, MaterialPlanComponent, HelpHint, NgOptimizedImage],
   templateUrl: './research-panel.component.html',
   styleUrl: './research-panel.component.scss',
   host: { role: 'region', 'aria-labelledby': 'research-title' },
 })
 export class ResearchPanelComponent extends OpeningPanel {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly queueHeading = viewChild<ElementRef<HTMLElement>>('queueHeading');
   public readonly navigate = output<OpeningDestination>();
   public readonly removal = signal<readonly string[]>([]);
-  public readonly roadmap = RESEARCH_ROADMAP.filter(
-    (t) => !this.technologies.some((technology) => technology.id === t.id),
-  );
-  public readonly labRate = RESEARCH_LAB_RULES.rate;
+  /** Width of the detail drawer; the tree keeps selected nodes clear of it. */
+  public readonly drawerWidth = 344;
+  public readonly helpText = [
+    'Click a technology to see its costs and queue it. Field research works the first task in the queue whenever its prerequisites are researched.',
+    'Research permanently spends the listed materials. Moving or removing a queued task keeps invested materials and progress.',
+    `A supplied and powered lab works at up to ${RESEARCH_LAB_RULES.rate}× field speed on the same task.`,
+    'Drag queue tiles to reorder them, or use Alt+Left / Alt+Right and Delete on a focused tile.',
+    'Drag the tree to pan and scroll to zoom.',
+    ...(() => {
+      const planned = RESEARCH_ROADMAP.filter(
+        (entry) => !this.technologies.some((technology) => technology.id === entry.id),
+      );
+      return planned.length
+        ? ['Planned later: ' + planned.map((entry) => entry.name).join(', ') + '.']
+        : [];
+    })(),
+  ].join(' ');
+  public readonly dragged = signal<string | null>(null);
+  public readonly dropIndex = signal<number | null>(null);
   public readonly queue = computed(() =>
     (this.opening()?.state.researchQueue ?? []).map((id) =>
       this.technologies.find((technology) => technology.id === id)!,
@@ -55,6 +78,15 @@ export class ResearchPanelComponent extends OpeningPanel {
   });
   public readonly selected = computed(() =>
     this.technologies.find((technology) => technology.id === this.selectedId()),
+  );
+  /** One item sprite per technology: its first recipe output, else blueprint, else cost. */
+  public readonly icons = computed(() =>
+    Object.fromEntries(
+      this.catalogue().technologies.map((technology) => [
+        technology.id,
+        this.researchIcon(technology),
+      ]),
+    ),
   );
   public readonly outstanding = computed(() => {
     const selected = this.selectedId();
@@ -78,13 +110,120 @@ export class ResearchPanelComponent extends OpeningPanel {
     this.queueHeading()?.nativeElement.focus();
   }
 
-  public selectTechnology(id: string): void {
+  public selectTechnology(id: string, focusNode = true): void {
     if (!this.technologies.some((technology) => technology.id === id)) return;
     this.selectedId.set(id);
+    if (!focusNode) return;
     const button = this.element.nativeElement.querySelector<HTMLButtonElement>(
       `[data-technology="${id}"]`,
     );
     button?.focus();
+  }
+
+  public queuePosition(id: string): number {
+    return this.opening()?.state.researchQueue.indexOf(id) ?? -1;
+  }
+
+  public move(id: string, index: number): void {
+    if (!this.canMove(id, index)) return;
+    this.queueCommand({ type: 'research-queue', action: 'move', technology: id, index });
+  }
+
+  public stateIcon(technology: OpeningTechnology): string {
+    const ledgers = this.opening()?.ledgers ?? {},
+      work = this.opening()?.observations?.researchWork;
+    const state: TechnologyState = ledgers[technology.id]?.unlocked
+      ? 'Researched'
+      : work?.technology === technology.id && (work.field || work.lab)
+        ? 'Researching'
+        : researchPrerequisitesMet(technology, ledgers)
+          ? 'Available'
+          : 'Locked';
+    return technologyStateIcon(state);
+  }
+
+  public unlocks(id: string): { id: string; item: string; label: string }[] {
+    return [
+      ...this.unlockedRecipes(id).map((recipe) => ({
+        id: 'recipe:' + recipe.id,
+        item: recipe.outputs[0]?.item ?? 'mini-fabricator',
+        label: `${recipe.name} recipe · ${this.materials(recipe.inputs)}`,
+      })),
+      ...this.equipment(id).map((blueprint) => ({
+        id: 'blueprint:' + blueprint.id,
+        item: blueprint.id,
+        label: `${blueprint.name} blueprint · ${this.materials(blueprint.inputs)}`,
+      })),
+    ];
+  }
+
+  public tileKey(event: KeyboardEvent, id: string, index: number): void {
+    if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault();
+      const destination = index + (event.key === 'ArrowLeft' ? -1 : 1);
+      if (!this.canMove(id, destination)) return;
+      this.runtime.command({
+        type: 'research-queue',
+        action: 'move',
+        technology: id,
+        index: destination,
+      });
+      this.refocusTile(id);
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      this.askRemove(id);
+    }
+  }
+
+  public dragStart(event: DragEvent, id: string): void {
+    event.dataTransfer?.setData('text/plain', id);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    this.dragged.set(id);
+  }
+
+  public dragOver(event: DragEvent, index: number): void {
+    const id = this.dragged();
+    if (!id) return;
+    const current = this.queuePosition(id);
+    const destination = index > current ? index - 1 : index;
+    if (destination !== current && !this.canMove(id, destination)) {
+      this.dropIndex.set(null);
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    this.dropIndex.set(index);
+  }
+
+  public drop(event: DragEvent, index: number): void {
+    const id = this.dragged();
+    this.dragEnd();
+    if (!id) return;
+    event.preventDefault();
+    const current = this.queuePosition(id);
+    const destination = index > current ? index - 1 : index;
+    if (destination === current || !this.canMove(id, destination)) return;
+    this.runtime.command({
+      type: 'research-queue',
+      action: 'move',
+      technology: id,
+      index: destination,
+    });
+  }
+
+  public dragEnd(): void {
+    this.dragged.set(null);
+    this.dropIndex.set(null);
+  }
+
+  private refocusTile(id: string): void {
+    afterNextRender(
+      () =>
+        this.element.nativeElement
+          .querySelector<HTMLButtonElement>(`[data-queue-tile="${id}"]`)
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   public canQueue(id: string): boolean {

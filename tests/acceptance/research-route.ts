@@ -23,7 +23,8 @@ export async function checkResearchRoute(
   await page.locator('[data-technology="improvised-tools"]').click();
   const costs = page.locator('[aria-labelledby="technology-improvised-tools"] .research-costs');
   assert(await costs.isVisible());
-  assert.match(await costs.innerText(), /Mixed scrap.*Invested 2\/4/s);
+  assert.match(await costs.innerText(), /2\/4/);
+  assert.equal(await costs.locator('img[alt="Mixed scrap"]').count(), 1);
   assert.match(
     (await page.locator('.research-queue progress').first().getAttribute('max')) ?? '',
     /^6$/,
@@ -31,8 +32,9 @@ export async function checkResearchRoute(
   await page.locator('[data-technology="material-recovery"]').click();
   await page.getByRole('button', { name: 'Queue Material recovery', exact: true }).click();
   await page
-    .locator('.research-queue')
-    .getByText('Planned 2 · waiting for prerequisites', { exact: true })
+    .locator(
+      '[data-queue-tile="material-recovery"][title$="Planned 2 · waiting for prerequisites"]',
+    )
     .waitFor();
   const planned = await save();
   assert.equal(planned.contentVersion, contentVersion);
@@ -67,7 +69,7 @@ export async function checkResearchRoute(
   await current.filter({ hasText: 'Current: Improvised tools' }).waitFor();
   const resumed = await save();
   assert.equal(resumed.world.resources.research['improvised-tools'].work, 3.5);
-  await page.getByRole('button', { name: 'Enable field research', exact: true }).click();
+  await page.locator('button.field-toggle[aria-pressed="false"]').click();
   await page
     .locator('[aria-labelledby="technology-improvised-tools"]')
     .getByText('Complete', { exact: true })
@@ -91,7 +93,7 @@ export async function checkResearchRoute(
     bag.reduce((sum, slot) => sum + (slot?.item === 'scrap' ? slot.quantity : 0), 0),
     0,
   );
-  await page.getByRole('button', { name: 'Pause field research', exact: true }).click();
+  await page.locator('button.field-toggle[aria-pressed="true"]').click();
   await page.addScriptTag({ path: path.join(root, 'node_modules/axe-core/axe.min.js') });
   assert.deepEqual(await page.evaluate(async () => (await axe.run()).violations), []);
   await page.screenshot({ path: path.join(output, 'research-queue.png'), fullPage: true });

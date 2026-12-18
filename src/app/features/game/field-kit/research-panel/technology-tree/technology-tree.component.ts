@@ -13,14 +13,28 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgOptimizedImage } from '@angular/common';
 import { fromEvent, Subscription } from 'rxjs';
+import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import type { OpeningTechnology } from '@content/opening';
 import type { OpeningView } from '@contracts/opening';
 import { researchPrerequisitesMet } from '@core/research-prerequisites';
 import { outstandingResearch, technologyEdgeKey, technologyTree } from './technology-tree';
 
+export type TechnologyState = 'Researched' | 'Researching' | 'Available' | 'Locked';
+
+const STATE_ICONS: Record<TechnologyState, string> = {
+  Researched: 'assets/ui/kit/v1/hud-clear-ok.svg',
+  Researching: 'assets/ui/kit/v1/research-active.svg',
+  Available: 'assets/ui/kit/v1/research-available.svg',
+  Locked: 'assets/ui/kit/v1/research-locked.svg',
+};
+
+export const technologyStateIcon = (state: TechnologyState) => STATE_ICONS[state];
+
 @Component({
   selector: 'app-technology-tree',
+  imports: [ItemSprite, NgOptimizedImage],
   templateUrl: './technology-tree.component.html',
   styleUrl: './technology-tree.component.scss',
 })
@@ -29,6 +43,14 @@ export class TechnologyTreeComponent {
   public readonly ledgers = input.required<OpeningView['ledgers']>();
   public readonly queue = input.required<readonly string[]>();
   public readonly selectedId = model.required<string | null>();
+  /** Item sprite standing for each technology, keyed by technology ID. */
+  public readonly icons = input<Readonly<Record<string, string>>>({});
+  /** Width covered by an overlay on the viewport's inline end, such as the detail drawer. */
+  public readonly coveredInline = input(0);
+  public readonly legend = (['Researched', 'Available', 'Researching', 'Locked'] as const).map(
+    (state) => ({ state, icon: STATE_ICONS[state] }),
+  );
+  public readonly stateIcon = technologyStateIcon;
   public readonly researchWork =
     input<NonNullable<OpeningView['observations']>['researchWork']>(null);
   public readonly tree = computed(() => technologyTree(this.technologies()));
@@ -86,16 +108,18 @@ export class TechnologyTreeComponent {
     });
     afterRenderEffect(() => {
       const id = this.selectedId(),
-        tree = this.tree();
+        tree = this.tree(),
+        covered = this.coveredInline();
       untracked(() => {
         const viewport = this.viewport().nativeElement,
           node = tree.nodes.find((entry) => entry.technology.id === id);
         if (!node || !viewport.clientHeight) return;
         const x = node.x * this.zoom(),
-          y = node.y * this.zoom();
+          y = node.y * this.zoom(),
+          visibleWidth = Math.max(184 * this.zoom(), viewport.clientWidth - covered);
         if (
           x < viewport.scrollLeft ||
-          x + 184 * this.zoom() > viewport.scrollLeft + viewport.clientWidth ||
+          x + 184 * this.zoom() > viewport.scrollLeft + visibleWidth ||
           y < viewport.scrollTop ||
           y + 88 * this.zoom() > viewport.scrollTop + viewport.clientHeight
         )
@@ -108,9 +132,7 @@ export class TechnologyTreeComponent {
     inject(DestroyRef).onDestroy(() => this.drag?.unsubscribe());
   }
 
-  public state(
-    technology: OpeningTechnology,
-  ): 'Researched' | 'Researching' | 'Available' | 'Locked' {
+  public state(technology: OpeningTechnology): TechnologyState {
     const work = this.researchWork();
     if (this.ledgers()[technology.id]?.unlocked) return 'Researched';
     if (work?.technology === technology.id && (work.field || work.lab)) return 'Researching';
@@ -140,7 +162,8 @@ export class TechnologyTreeComponent {
   public fit(): void {
     const viewport = this.viewport().nativeElement,
       tree = this.tree();
-    this.zoomAt(Math.min(viewport.clientWidth / tree.width, viewport.clientHeight / tree.height));
+    const width = Math.max(1, viewport.clientWidth - this.coveredInline());
+    this.zoomAt(Math.min(width / tree.width, viewport.clientHeight / tree.height));
     this.pendingScroll = { left: 0, top: 0 };
   }
 
