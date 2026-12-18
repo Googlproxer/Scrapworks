@@ -160,6 +160,8 @@ export const OPENING_CONTENT: ContentDefinition = {
     'mechanical-part': { stackLimit: 100, solidValue: 4 },
     'electrical-part': { stackLimit: 100, solidValue: 4 },
     prybar: { stackLimit: 1, solidValue: 4 },
+    // An unequipped Mini Fabricator travels in the bag; equipping it assembles it again.
+    minifab: { stackLimit: 1, solidValue: 14 },
     'research-kit': { stackLimit: 50, solidValue: 8 },
   },
   recipes: Object.fromEntries(OPENING_RECIPES.map((recipe) => [recipe.id, recipe])),
@@ -321,6 +323,7 @@ export const ITEM_NAMES: Readonly<Record<string, string>> = {
   'mechanical-part': 'Mechanical part',
   'electrical-part': 'Electrical part',
   prybar: 'Scrap prybar',
+  minifab: 'Mini Fabricator',
   'research-kit': 'Basic research kit',
 };
 
@@ -370,6 +373,7 @@ export const OPENING_SOURCE_IDS = {
     'mechanical-part': 'item.mechanical',
     'electrical-part': 'item.electrical',
     prybar: 'item.prybar',
+    minifab: 'item.minifab',
     'research-kit': 'item.basic_research_kit',
   },
 } as const;

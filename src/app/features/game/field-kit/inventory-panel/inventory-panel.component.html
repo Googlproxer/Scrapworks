@@ -2,31 +2,42 @@
   <h3 id="bag-title">
     Inventory <span>{{ usedSlots() }}/{{ opening.bag.slots.length }} slots</span>
   </h3>
-  <div class="tool-controls">
-    <button
-      type="button"
-      class="tool-slot"
-      data-tool-slot
-      [class.drop-target]="assignments.targetAvailable({ kind: 'tool' })"
-      (dragover)="assignments.dragOver($event, { kind: 'tool' })"
-      (drop)="assignments.drop($event, { kind: 'tool' })"
-      (click)="assignments.activate({ kind: 'tool' })"
-    >
-      @if (opening.tool) {
-        <app-item-sprite [item]="opening.tool" [size]="36" />
-      }
-      <span class="tool-label"
-        ><small>Equipped tool</small>
-        <span>{{ opening.tool ? name(opening.tool) : 'Bare hands' }}</span></span
+  <app-inventory-slots [slots]="opening.bag.slots" label="Bag slots" [interactive]="true" />
+  <!-- Equipment sits under the bag at low prominence: drag a tool or the MiniFab
+       from the bag onto its socket to equip it, and drag it back to the bag to unequip. -->
+  <section class="equipment" aria-labelledby="equipment-title">
+    <h4 id="equipment-title">Equipped</h4>
+    @for (socket of sockets(); track socket.slot) {
+      <button
+        type="button"
+        class="equip-socket sw-steel"
+        [attr.data-tool-slot]="socket.slot === 'tool' ? '' : null"
+        [attr.data-equip-slot]="socket.slot"
+        [class.filled]="!!socket.item"
+        [class.drop-target]="assignments.targetAvailable({ kind: socket.slot })"
+        [attr.aria-description]="
+          socket.item
+            ? 'Drag to the bag or activate to unequip.'
+            : 'Drag it here from the bag, or select it in the bag and then this slot.'
+        "
+        [title]="socket.item ? name(socket.item) + ' · drag to the bag to unequip' : socket.empty"
+        [draggable]="!!socket.item"
+        (dragstart)="assignments.start($event, { kind: 'equipped', slot: socket.slot })"
+        (dragend)="assignments.endDrag()"
+        (dragover)="assignments.dragOver($event, { kind: socket.slot })"
+        (drop)="assignments.drop($event, { kind: socket.slot })"
+        (click)="activateSocket(socket.slot, !!socket.item)"
       >
-    </button>
-    @if (opening.tool) {
-      <button type="button" [disabled]="!!opening.state.handcraft" (click)="assignments.unequip()">
-        Unequip tool
+        @if (socket.item) {
+          <app-item-sprite [item]="socket.item" [size]="32" />
+        }
+        <span class="socket-label">
+          <small>{{ socket.label }}</small>
+          <span>{{ socket.item ? name(socket.item) : socket.empty }}</span>
+        </span>
       </button>
     }
-  </div>
-  <app-inventory-slots [slots]="opening.bag.slots" label="Bag slots" [interactive]="true" />
+  </section>
   <!-- The Field Kit docks its toolbar here, between the bag and the rarely used disclosure. -->
   <ng-content />
   <details>

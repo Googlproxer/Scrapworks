@@ -208,34 +208,13 @@
               </section>
             </app-inventory-panel>
           </div>
-          <div class="craft-header" [class.craft-header-hidden]="workArea() !== 'craft'">
-            <h3 id="kit-crafting-title">Crafting</h3>
-            <div class="executor sw-tabs" role="group" aria-labelledby="kit-crafting-title">
-              <button
-                type="button"
-                [attr.aria-pressed]="!miniFabAvailable() || manualCrafting()"
-                (click)="setCraftExecutor(true)"
-              >
-                Handcraft
-              </button>
-              <button
-                type="button"
-                [attr.aria-pressed]="miniFabAvailable() && !manualCrafting()"
-                [disabled]="!miniFabAvailable()"
-                [title]="miniFabAvailable() ? '' : 'Assemble a Mini Fabricator to use it'"
-                (click)="setCraftExecutor(false)"
-              >
-                MiniFab
-              </button>
-            </div>
-          </div>
           <div
             id="kit-crafting-work"
             class="work-pane crafting-pane"
             [class.work-hidden]="workArea() !== 'craft'"
             (focusin)="focusCraftArea($event)"
           >
-            @if (miniFabAvailable() && !manualCrafting()) {
+            @if (miniFabAvailable()) {
               <app-minifab-panel
                 [operationProgress]="miniActivity()?.progress ?? null"
                 [showDetails]="craftDetails()"

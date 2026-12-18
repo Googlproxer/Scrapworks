@@ -142,6 +142,7 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
         Math.abs(command['degrees']) <= 120
       );
     case 'dismantle':
+    case 'unequip':
       return id(command['item']);
     default:
       return false;

@@ -15,7 +15,7 @@
       </h3>
       <app-recipe-preview
         [recipe]="miniRecipe()"
-        [quantity]="miniBatch()"
+        [quantity]="1"
         [stock]="runtime.world()?.inventory"
         [duration]="personalSeconds(miniRecipe()) + ' s per unit at baseline'"
       />
@@ -24,7 +24,7 @@
     <div class="recipe-extras">
       <app-material-plan
         [world]="runtime.world()"
-        [goal]="{ kind: 'craft', id: miniRecipeId(), quantity: miniBatch() }"
+        [goal]="{ kind: 'craft', id: miniRecipeId(), quantity: 1 }"
         (navigate)="navigate.emit($event)"
       />
       <details>
@@ -81,27 +81,18 @@
       ></progress>
     </div>
     <div class="recipe-actions">
-      <app-quantity-control
-        fieldId="minifab-batch"
-        label="MiniFab batch size"
-        [limit]="batchLimit()"
-        [maximum]="batchLimit()"
-        maxLabel="Maximum valid MiniFab request"
-        [disabled]="!!opening.state.minifab.request"
-        [(value)]="miniBatch"
-      />
       <button
-        class="sw-primary"
+        class="sw-primary craft-action"
         type="button"
         data-craft-action
-        [attr.aria-describedby]="'minifab-action-note minifab-operation-status'"
+        aria-describedby="minifab-action-note minifab-operation-status minifab-multiplier"
         [disabled]="!recipeUnlocked(miniRecipe()) || !!opening.state.minifab.request"
-        (click)="
-          runtime.command({ type: 'minifab', recipe: miniRecipeId(), quantity: miniBatch() })
-        "
+        (click)="request($event)"
+        (keydown.enter)="requestFromKey($event)"
       >
-        Request {{ miniBatch() }} from MiniFab
+        Request from MiniFab
       </button>
+      <span class="multiplier-hint" id="minifab-multiplier">{{ multiplierHint }}</span>
       <p id="minifab-action-note" role="status">
         @if (!recipeUnlocked(miniRecipe())) {
           Research {{ technologyName(miniRecipe().technology) }} to unlock this recipe.

@@ -1,32 +1,42 @@
-// Tool socket and Unequip share one row at every width.
-.tool-controls {
+// Two small sockets in one row under the bag: quiet inset wells, not buttons
+// that compete with the bag.
+.equipment {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  align-items: center;
   gap: 6px;
-  margin-block-end: 6px;
+  margin-block: 4px 8px;
 }
-.tool-controls button {
-  margin: 0;
+.equipment h4 {
+  margin: 0 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--sw-muted);
 }
-.tool-slot {
+// Quiet steel plates, so equipment reads below the bag in importance.
+.equip-socket {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-inline-size: 0;
-  min-block-size: 50px;
+  margin: 0;
+  padding: 6px 12px 8px;
+  font-weight: 700;
   text-align: start;
 }
-.tool-label {
+.equip-socket.filled {
+  cursor: grab;
+}
+.socket-label {
   display: grid;
   min-inline-size: 0;
   line-height: 1.2;
+  font-size: 0.8125rem;
 }
-.tool-label small {
+.socket-label small {
   font-size: 0.75rem;
-  font-weight: 400;
+  color: var(--sw-muted);
 }
-.tool-label span {
+.socket-label span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -38,11 +48,5 @@
 @media (max-height: 899px) {
   h3 {
     margin-block: 4px 6px;
-  }
-  .tool-controls {
-    margin-block-end: 0;
-  }
-  .tool-slot {
-    min-block-size: 44px;
   }
 }

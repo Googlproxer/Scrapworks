@@ -1,5 +1,4 @@
 import { Component, computed, input, linkedSignal, output, untracked } from '@angular/core';
-import { QuantityControl } from '@app/shared/quantity-control/quantity-control';
 import { RecipeBrowser } from '../recipe-browser/recipe-browser';
 import { handcraftBagOutput } from '@simulation/domain/work';
 import { planTransaction } from '@simulation/domain/inventory';
@@ -8,10 +7,11 @@ import { OpeningPanel } from '../opening-panel';
 import { MaterialPlanComponent } from '../material-plan/material-plan.component';
 import type { OpeningDestination } from '../opening-plan';
 import { personalWorkSeconds } from '@content/opening';
+import { CRAFT_MULTIPLIER_HINT, craftMultiplier } from '../craft-multiplier';
 
 @Component({
   selector: 'app-handcraft-panel',
-  imports: [MaterialPlanComponent, RecipePreview, QuantityControl, RecipeBrowser],
+  imports: [MaterialPlanComponent, RecipePreview, RecipeBrowser],
   templateUrl: './handcraft-panel.component.html',
   styleUrls: ['../panel.scss', '../craft-workspace.scss'],
   host: {
@@ -26,10 +26,7 @@ export class HandcraftPanelComponent extends OpeningPanel {
     computation: () => untracked(() => this.opening()?.state.handcraft?.recipe ?? 'scrap-prybar'),
   });
 
-  public readonly batch = linkedSignal({
-    source: () => this.runtime.restoreRevision?.(),
-    computation: () => untracked(() => this.opening()?.state.handcraft?.unitsLeft ?? 1),
-  });
+  public readonly multiplierHint = CRAFT_MULTIPLIER_HINT;
   public readonly showDetails = input(false);
   public readonly browseSelection = output();
   public readonly handRecipes = computed(() => this.recipes.filter((recipe) => recipe.handcraft));
@@ -65,23 +62,27 @@ export class HandcraftPanelComponent extends OpeningPanel {
   public readonly navigate = output<OpeningDestination>();
   public readonly personalSeconds = personalWorkSeconds;
 
-  public selectRecipe(id: string, quantity: number): void {
-    const recipe = this.recipes.find((entry) => entry.id === id && entry.handcraft);
-    if (!recipe) return;
-    this.recipeId.set(id);
-    const maximum =
-      recipe.outputs[0] && recipe.outputs[0].item !== 'prybar' ? this.batchLimit() : 1;
-    this.batch.set(Math.min(maximum, quantity));
+  public selectRecipe(id: string): void {
+    if (this.recipes.some((entry) => entry.id === id && entry.handcraft)) this.recipeId.set(id);
   }
 
   public chooseRecipe(id: string): void {
-    if (id !== this.recipeId()) this.selectRecipe(id, 1);
+    if (id !== this.recipeId()) this.selectRecipe(id);
     this.browseSelection.emit();
   }
 
-  public craft(): void {
+  /** Click crafts one; Shift, Ctrl and both multiply it, up to one output stack. */
+  public craft(event: Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>): void {
+    const quantity = Math.min(this.batchLimit(), craftMultiplier(event));
     this.runtime.command({ type: 'handcraft-ui', visible: true });
-    this.runtime.command({ type: 'craft', recipe: this.recipeId(), quantity: this.batch() });
+    this.runtime.command({ type: 'craft', recipe: this.recipeId(), quantity });
+  }
+
+  /** Keyboard activation keeps the modifiers a synthesized click would drop. */
+  public craftFromKey(event: Event): void {
+    if (!(event instanceof KeyboardEvent) || event.repeat) return;
+    event.preventDefault();
+    if (event.target instanceof HTMLButtonElement && !event.target.disabled) this.craft(event);
   }
 
   public handcraftProgress(): number {

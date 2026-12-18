@@ -509,6 +509,43 @@ test('full-return dismantling is atomic, includes buffers and preserves research
   assert.equal(roomy.view.research.length, OPENING_TECHNOLOGIES.length);
 });
 
+test('the MiniFab and prybar unequip into the bag and equip back from it', () => {
+  const sim = setup((snapshot) => {
+    unlock(snapshot);
+    const mini = player(snapshot).opening!.minifab;
+    mini.owned = true;
+    mini.charge = 12;
+    mini.input = [{ item: 'scrap', quantity: 2 }];
+    player(snapshot).equipment!.tool = 'prybar';
+  });
+  assert(command(sim, { type: 'unequip', item: 'minifab' }).accepted);
+  assert.equal(state(sim).minifab.owned, false);
+  assert.equal(state(sim).minifab.charge, 12);
+  assert.equal(sim.view.inventory['minifab'], 1);
+  assert.equal(sim.view.inventory['scrap'], 2);
+  assert.equal(command(sim, { type: 'unequip', item: 'minifab' }).reason, 'invalid-request');
+  assert(command(sim, { type: 'equip', item: 'minifab' }).accepted);
+  assert.equal(state(sim).minifab.owned, true);
+  assert.equal(sim.view.inventory['minifab'] ?? 0, 0);
+  assert.equal(command(sim, { type: 'equip', item: 'minifab' }).accepted, true);
+  assert(command(sim, { type: 'unequip', item: 'prybar' }).accepted);
+  assert.equal(sim.view.inventory['prybar'], 1);
+  assert.equal(command(sim, { type: 'unequip', item: 'prybar' }).reason, 'invalid-request');
+  assert(command(sim, { type: 'equip', item: 'prybar' }).accepted);
+  assert.equal(sim.view.inventory['prybar'] ?? 0, 0);
+});
+
+test('an unequipped MiniFab can be dismantled from the bag', () => {
+  const sim = setup((snapshot) => {
+    unlock(snapshot);
+    player(snapshot).opening!.minifab.owned = true;
+  });
+  assert(command(sim, { type: 'unequip', item: 'minifab' }).accepted);
+  assert(command(sim, { type: 'dismantle', item: 'minifab' }).accepted);
+  assert.equal(sim.view.inventory['minifab'] ?? 0, 0);
+  assert.equal(sim.view.inventory['scrap'], 14);
+});
+
 test('detached opening views, active work and rate budget survive capture/rebuild; malformed state is rejected', () => {
   const sim = setup((snapshot) => {
     unlock(snapshot);

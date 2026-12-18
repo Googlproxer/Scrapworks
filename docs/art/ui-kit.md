@@ -56,7 +56,7 @@ The [transparent dialog export](../../art/ui/kit/v1/previews/dialog-transparent.
 
 The hand crank uses three registered 256×256 sources: [housing](../../art/ui/kit/v1/sources/crank-base.svg), [raised arm and axle](../../art/ui/kit/v1/sources/crank-arm.svg), and [cylindrical grip](../../art/ui/kit/v1/sources/crank-grip.svg). The housing has small hex bolts at 12, 3, 6 and 9 o'clock. Its rim uses a single restrained steel bevel and a muted partial highlight; the four bolts and stationary housing shadow remain prominent. The arm retains its bevel, lower side plane and central bearing; the grip has a raised pin, end caps and ribs. Cast-shadow offsets are removed from the moving SVGs. The crank has no repair patch.
 
-In the field kit the crank sits in a fixed winding strip under the MiniFab request button, 112–136 CSS px wide with the charge readout beside it (updated 18 December 2026), maintaining a square aspect ratio. The component board shows a 320 px detail. Arm and grip layers share the 128,128 pivot; the responsive page demonstrates their rotation while the housing and bolts stay fixed.
+In the field kit the crank sits in a fixed winding strip under the MiniFab request button, 152–200 CSS px wide with the charge readout beside it (updated 18 December 2026), maintaining a square aspect ratio. Give the crank a length, not a percentage: its cast shadow offset is computed from that size and drop-shadow offsets cannot use percentages. The component board shows a 320 px detail. Arm and grip layers share the 128,128 pivot; the responsive page demonstrates their rotation while the housing and bolts stay fixed.
 
 Wrap the rotating `.crank-moving` group in a stationary `.crank-caster`. Apply the cast shadow to that outer wrapper, after the inner rotation is rendered. The shadow follows the changing silhouette while its light direction remains fixed in screen space: right by 2.7% of the nominal crank size and down by 3.6%, with a hard edge and the shared deep-shadow colour. Do not bake directional cast shadows into the arm/grip images or apply this filter to the rotating group; either would rotate the offset with the handle. Keep material outlines and bevel planes in the SVGs. The [four-angle preview](../../art/ui/kit/v1/previews/crank-shadow-angles.png) shows the result, and [pixel measurements](../reports/ui-art-2026-11-10/crank-shadow.json) verify the offset at 0°, 90°, 180° and 270°.
 
@@ -99,7 +99,12 @@ Rules:
 
 ## Field Kit layout
 
-Updated 18 December 2026 (UI layout overhaul, phase 3). The title plate, section tabs and Close share one header row; narrower kits move the tabs to a second row. Inventory & Crafting has two regions. The left column holds the bag and the placeable toolbar docked under it, with the assignment notice in a reserved line beside the Toolbar heading and the assignment buttons as quiet steel plates. The right region has a Crafting header with a Handcraft / MiniFab switch (MiniFab stays in place, disabled, until one is assembled), a single-row category dropdown, the recipe grid and the selected recipe. The MiniFab progress bar is always present, empty when idle, so nothing appears when work starts. The material plan and recovery tools come last in the detail column.
+Updated 18 December 2026 (UI layout overhaul, phase 3). The title plate, section tabs and Close share one header row; narrower kits move the tabs to a second row. Inventory & Crafting has two regions.
+
+- Left column: the bag; an Equipped row of two quiet steel sockets (Tool and MiniFab) under it; then the placeable toolbar, with the assignment notice in a reserved line beside the Toolbar heading. Drag the prybar or an unequipped MiniFab from the bag onto its socket to equip it, and drag a socket back onto the bag to unequip. Keyboard users select the bag item and then the socket, or activate a filled socket to unequip.
+- Right region: handcrafting until a MiniFab is equipped, then the MiniFab replaces it; there is no Handcraft / MiniFab switch. A single-row category dropdown sits over a grid of equal 64 CSS px icon tiles whose names live in the tooltip and accessible name.
+- One craft or request button, no batch stepper: a click makes one, Shift 5, Ctrl (or ⌘) 10 and both 50, capped at one output stack. The hint sits beside the button.
+- The MiniFab progress bar is always present, empty when idle. The detail column reads recipe, progress, request, winding strip, then the material plan and recovery tools.
 
 ## Shared visual rules
 

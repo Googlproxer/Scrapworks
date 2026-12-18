@@ -57,3 +57,11 @@
     overflow: visible;
   }
 }
+// One craft button; the modifier hint sits beside it on the same row.
+.craft-action {
+  min-inline-size: 8rem;
+}
+.multiplier-hint {
+  font-size: 0.8125rem;
+  color: var(--sw-muted);
+}

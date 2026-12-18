@@ -185,14 +185,10 @@ header .actions {
   display: grid;
   // The bag column keeps room for eight 48px toolbar sockets.
   grid-template-columns: minmax(26rem, 0.9fr) minmax(0, 1.8fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   column-gap: 16px;
   align-items: stretch;
   overflow: hidden;
-}
-.inventory-pane {
-  grid-column: 1;
-  grid-row: 1 / span 2;
 }
 // The bag and its toolbar form one column: the toolbar is the bag's extension,
 // docked directly under it rather than floating over the recipes.
@@ -225,40 +221,16 @@ header .actions {
   line-height: 1.3;
   color: var(--sw-muted);
 }
-.craft-header h3 {
-  margin: 4px 0;
-  font-size: 1.15rem;
-}
 .work-pane {
   min-inline-size: 0;
   min-block-size: 0;
 }
-.crafting-pane,
-.craft-header {
-  grid-column: 2;
+// Handcrafting until a MiniFab is equipped, then the MiniFab replaces it.
+.crafting-pane {
   border-inline-start: 1px solid var(--sw-line);
   padding-inline-start: 16px;
-}
-.crafting-pane {
-  grid-row: 2;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
-}
-// Handcraft / MiniFab is a two-way switch in the crafting header. MiniFab stays
-// in place, disabled, until one is assembled, so the header never changes shape.
-.craft-header {
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  flex-wrap: wrap;
-  padding-block-end: 8px;
-}
-.executor {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(7.5rem, auto));
-  gap: 6px;
 }
 .work-areas {
   display: none;
@@ -318,28 +290,6 @@ header .actions {
   .workbench {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-  }
-  // The Handcraft / MiniFab switch shares the work-area row. It keeps its
-  // place, hidden, while the bag is shown.
-  .workbench > .craft-header {
-    grid-row: 1;
-    grid-column: 1;
-    justify-self: end;
-    border: 0;
-    padding: 0 0 8px;
-  }
-  .workbench > .craft-header-hidden {
-    visibility: hidden;
-  }
-  // The Recipes selector already names this area, so its heading is for
-  // assistive technology only and the switch sits on the first row.
-  .craft-header h3 {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .work-areas {
     grid-row: 1;
@@ -414,23 +364,5 @@ header .sw-title {
   header .sw-title {
     --sw-title-flair: 50px;
     font-size: 1.1rem;
-  }
-}
-@container field-kit (width < 40rem) {
-  .workbench {
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  .workbench > .craft-header {
-    grid-row: 2;
-    justify-self: start;
-  }
-  .workbench > .craft-header-hidden {
-    display: none;
-  }
-  .workbench > .work-pane {
-    grid-row: 2 / span 2;
-  }
-  .workbench > .crafting-pane {
-    grid-row: 3;
   }
 }

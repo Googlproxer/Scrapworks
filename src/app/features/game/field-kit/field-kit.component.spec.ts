@@ -97,13 +97,17 @@ describe('Field kit opening UI', () => {
     const fixture = TestBed.createComponent(FieldKitComponent);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    [...root.querySelectorAll('button')]
-      .find((button) => button.textContent?.trim() === 'Handcraft 1')!
-      .click();
+    const craft = root.querySelector<HTMLButtonElement>('[data-craft-action]')!;
+    craft.click();
+    // One click crafts one; Shift and Ctrl multiply up to one output stack.
+    craft.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
     expect(runtime.command.mock.calls.map(([command]) => command)).toEqual([
       { type: 'handcraft-ui', visible: true },
       { type: 'craft', recipe: 'scrap-prybar', quantity: 1 },
+      { type: 'handcraft-ui', visible: true },
+      { type: 'craft', recipe: 'scrap-prybar', quantity: 1 },
     ]);
+    runtime.command.mockClear();
     root.querySelector<HTMLButtonElement>('#research-tab')!.click();
     await fixture.whenStable();
     root.querySelector<HTMLButtonElement>('[data-technology="material-recovery"]')!.click();
@@ -195,7 +199,8 @@ describe('Field kit opening UI', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.textContent).toContain('Completed items remain');
     expect(dialog.contains(document.activeElement)).toBe(true);
-    expect((await axe.run(root)).violations).toEqual([]);
+    const violations = (await axe.run(root)).violations;
+    expect(violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
     dialog.querySelector('button')!.click();
     expect(runtime.resolveWorkExit).toHaveBeenCalledWith(false);
     dialog.querySelectorAll('button')[1].click();
@@ -209,10 +214,6 @@ describe('Field kit opening UI', () => {
     const recipe = root.querySelector<HTMLButtonElement>('[data-recipe="mechanical-part"]')!;
     recipe.click();
     await fixture.whenStable();
-    const batch = root.querySelector<HTMLInputElement>('#batch')!;
-    batch.value = '5';
-    batch.dispatchEvent(new Event('input', { bubbles: true }));
-    await fixture.whenStable();
     const before = structuredClone(world());
     for (const area of ['Inventory', 'Recipes']) {
       [...root.querySelectorAll<HTMLButtonElement>('.work-areas button')]
@@ -222,7 +223,6 @@ describe('Field kit opening UI', () => {
     }
     expect(root.querySelector('[data-recipe="mechanical-part"]')).toBe(recipe);
     expect(recipe.getAttribute('aria-pressed')).toBe('true');
-    expect(batch.value).toBe('5');
     expect(runtime.command).not.toHaveBeenCalled();
     expect(world()).toEqual(before);
   });
@@ -306,6 +306,30 @@ describe('Field kit opening UI', () => {
     );
   });
 
+  it('equips by dragging from the bag and unequips by dragging back', async () => {
+    const view = editableView(world()!);
+    view.opening!.bag.slots[0] = { item: 'prybar', quantity: 1 };
+    view.inventory['prybar'] = 1;
+    view.opening!.state.minifab.owned = true;
+    world.set(view);
+    const fixture = TestBed.createComponent(FieldKitComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const prybar = root.querySelector<HTMLButtonElement>('[data-bag-item="prybar"]')!;
+    const tool = root.querySelector<HTMLButtonElement>('[data-equip-slot="tool"]')!;
+    const minifab = root.querySelector<HTMLButtonElement>('[data-equip-slot="minifab"]')!;
+    const bag = root.querySelector<HTMLElement>('.bag.interactive')!;
+    const dataTransfer = new DataTransfer();
+    prybar.dispatchEvent(new DragEvent('dragstart', { dataTransfer, bubbles: true }));
+    tool.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    expect(runtime.command).toHaveBeenLastCalledWith({ type: 'equip', item: 'prybar' });
+    await fixture.whenStable();
+    minifab.dispatchEvent(new DragEvent('dragstart', { dataTransfer, bubbles: true }));
+    bag.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    expect(runtime.command).toHaveBeenLastCalledWith({ type: 'unequip', item: 'minifab' });
+    expect(world()).toEqual(view);
+  });
+
   it('prefills the recipe and keeps the primary actions reachable across viewport changes', async () => {
     const view = editableView(world()!);
     view.opening!.ledgers['material-recovery'] = { consumed: {}, work: 12, unlocked: true };
@@ -323,10 +347,11 @@ describe('Field kit opening UI', () => {
       const close = [...kit.querySelectorAll('button')].find(
         (button) => button.textContent?.trim() === 'Close',
       )!;
-      const batch = root.querySelector<HTMLInputElement>('#batch')!;
       const action = root.querySelector<HTMLButtonElement>('[data-craft-action]')!;
-      expect(batch.valueAsNumber).toBe(5);
-      expect(action.textContent).toContain('Handcraft 5');
+      expect(root.querySelector('[data-recipe="metal-plate"]')?.getAttribute('aria-pressed')).toBe(
+        'true',
+      );
+      expect(action.textContent?.trim()).toBe('Craft');
       const bag = root.querySelector<HTMLElement>('.bag.interactive')!;
       const cells = [...bag.querySelectorAll('li')];
       const toolbarSlot = root.querySelector<HTMLButtonElement>('.toolbar [data-slot]')!;
@@ -370,7 +395,6 @@ describe('Field kit opening UI', () => {
           const tool = toolbarSlot.getBoundingClientRect();
           expect(tool.height).toBeCloseTo(tool.width, 0);
         }
-        expect(batch.valueAsNumber).toBe(5);
       }
       await browserPage.viewport(1920, 1080);
       const equipped = editableView(world()!);
@@ -532,9 +556,7 @@ describe('Field kit opening UI', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     const recipe = root.querySelector<HTMLButtonElement>('[data-recipe="mechanical-part"]')!;
-    const batch = root.querySelector<HTMLInputElement>('#minifab-batch')!;
     expect(recipe.getAttribute('aria-pressed')).toBe('true');
-    expect(batch.value).toBe('7');
     expect(recipe.disabled).toBe(true);
     expect(root.querySelector('.retained-handcraft')?.textContent).toContain(
       'Finishing handcraft: Metal plate',
@@ -546,21 +568,27 @@ describe('Field kit opening UI', () => {
     idle.opening!.ledgers['mechanical-assembly'] = { consumed: {}, work: 15, unlocked: true };
     world.set(idle);
     await fixture.whenStable();
-    batch.value = '5';
-    batch.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.componentInstance.workArea.set('inventory');
     await fixture.whenStable();
     fixture.componentInstance.workArea.set('craft');
     await fixture.whenStable();
     expect(root.querySelector('[data-recipe="mechanical-part"]')).toBe(recipe);
-    expect(batch.value).toBe('5');
-    [...root.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === 'Request 5 from MiniFab')!
-      .click();
+    const request = root.querySelector<HTMLButtonElement>('app-minifab-panel [data-craft-action]')!;
+    expect(request.textContent?.trim()).toBe('Request from MiniFab');
+    // Ctrl+Shift asks for 50, capped at one output stack.
+    request.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, ctrlKey: true, shiftKey: true }),
+    );
     expect(runtime.command).toHaveBeenLastCalledWith({
       type: 'minifab',
       recipe: 'mechanical-part',
-      quantity: 5,
+      quantity: 50,
+    });
+    request.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    expect(runtime.command).toHaveBeenLastCalledWith({
+      type: 'minifab',
+      recipe: 'mechanical-part',
+      quantity: 10,
     });
     root.querySelector<HTMLButtonElement>('.retained-handcraft button')!.click();
     expect(runtime.requestWorkExit).toHaveBeenCalled();

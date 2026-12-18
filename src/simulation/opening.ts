@@ -246,6 +246,14 @@ export class OpeningSystem {
         break;
       }
       case 'equip': {
+        if (command.item === 'minifab') {
+          if (mini.owned) return this.result();
+          if (!transact(this.bag, [{ item: 'minifab', quantity: 1 }], [], this.catalogue.content))
+            return this.result('missing-input');
+          mini.owned = true;
+          this.setMiniStatus('idle');
+          break;
+        }
         if (state.handcraft) return this.result('busy');
         if (command.item !== null && command.item !== 'prybar')
           return this.result('invalid-request');
@@ -262,6 +270,36 @@ export class OpeningSystem {
           return this.result('capacity');
         this.player.equipment!.tool = command.item;
         state.salvage = null;
+        break;
+      }
+      case 'unequip': {
+        if (command.item === 'prybar') {
+          if (state.handcraft) return this.result('busy');
+          if (this.player.equipment!.tool !== 'prybar') return this.result('invalid-request');
+          if (!transact(this.bag, [], [{ item: 'prybar', quantity: 1 }], this.catalogue.content))
+            return this.result('capacity');
+          this.player.equipment!.tool = null;
+          state.salvage = null;
+          break;
+        }
+        if (command.item !== 'minifab' || !mini.owned) return this.result('invalid-request');
+        // The MiniFab returns to the bag with both buffers; its request and job end.
+        if (
+          !transact(
+            this.bag,
+            [],
+            [{ item: 'minifab', quantity: 1 }, ...mini.input, ...mini.output],
+            this.catalogue.content,
+          )
+        )
+          return this.result('capacity');
+        state.minifab = {
+          ...newOpening().minifab,
+          charge: mini.charge,
+          capacityLevel: mini.capacityLevel,
+          gearing: mini.gearing,
+          windBudget: mini.windBudget,
+        };
         break;
       }
       case 'research':
@@ -375,8 +413,7 @@ export class OpeningSystem {
       }
       case 'dismantle': {
         if (state.handcraft) return this.result('busy');
-        if (command.item === 'minifab') {
-          if (!mini.owned) return this.result('invalid-request');
+        if (command.item === 'minifab' && mini.owned) {
           // Preflight before cancelling work or touching either buffer.
           if (
             !transact(
@@ -393,6 +430,7 @@ export class OpeningSystem {
           if (!item || command.item === 'scrap' || command.item === 'coal')
             return this.result('invalid-request');
           const equipped = this.player.equipment!.tool === command.item;
+          if (!equipped && !quantity(this.bag, command.item)) return this.result('invalid-request');
           if (
             !transact(
               this.bag,

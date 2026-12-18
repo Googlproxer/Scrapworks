@@ -1,5 +1,4 @@
 import { Component, computed, input, linkedSignal, output, untracked } from '@angular/core';
-import { QuantityControl } from '@app/shared/quantity-control/quantity-control';
 import { RecipeBrowser } from '../recipe-browser/recipe-browser';
 import { chargeCapacity, personalWorkSeconds } from '@content/opening';
 import { RecipePreview } from '../../recipe-preview/recipe-preview';
@@ -8,17 +7,12 @@ import { MaterialPlanComponent } from '../material-plan/material-plan.component'
 import type { OpeningDestination } from '../opening-plan';
 
 import { minifabStatus } from '../../../ui/opening-labels';
+import { CRAFT_MULTIPLIER_HINT, craftMultiplier } from '../craft-multiplier';
 import { WindingHandleComponent } from '../../winding-handle/winding-handle.component';
 
 @Component({
   selector: 'app-minifab-panel',
-  imports: [
-    MaterialPlanComponent,
-    WindingHandleComponent,
-    RecipePreview,
-    QuantityControl,
-    RecipeBrowser,
-  ],
+  imports: [MaterialPlanComponent, WindingHandleComponent, RecipePreview, RecipeBrowser],
   templateUrl: './minifab-panel.component.html',
   styleUrls: ['../panel.scss', '../craft-workspace.scss', './minifab-panel.component.scss'],
   host: {
@@ -38,11 +32,7 @@ export class MiniFabPanelComponent extends OpeningPanel {
     computation: () =>
       untracked(() => this.opening()?.state.minifab.request?.recipe ?? 'metal-plate'),
   });
-  public readonly miniBatch = linkedSignal({
-    source: () => this.runtime.restoreRevision?.(),
-    computation: () =>
-      untracked(() => Math.max(1, this.opening()?.state.minifab.request?.left ?? 1)),
-  });
+  public readonly multiplierHint = CRAFT_MULTIPLIER_HINT;
 
   public readonly miniRecipe = computed(() =>
     this.recipes.find((recipe) => recipe.id === this.miniRecipeId())!,
@@ -68,17 +58,25 @@ export class MiniFabPanelComponent extends OpeningPanel {
   public readonly navigate = output<OpeningDestination>();
   public readonly personalSeconds = personalWorkSeconds;
 
-  public selectRecipe(id: string, quantity: number): void {
-    const recipe = this.recipes.find((entry) => entry.id === id && entry.minifab);
-    if (!recipe) return;
-    this.miniRecipeId.set(id);
-    const maximum =
-      recipe.outputs[0] && recipe.outputs[0].item !== 'prybar' ? this.batchLimit() : 1;
-    this.miniBatch.set(Math.min(maximum, quantity));
+  public selectRecipe(id: string): void {
+    if (this.recipes.some((entry) => entry.id === id && entry.minifab)) this.miniRecipeId.set(id);
+  }
+
+  /** Click requests one; Shift, Ctrl and both multiply it, up to one output stack. */
+  public request(event: Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>): void {
+    const quantity = Math.min(this.batchLimit(), craftMultiplier(event));
+    this.runtime.command({ type: 'minifab', recipe: this.miniRecipeId(), quantity });
+  }
+
+  /** Keyboard activation keeps the modifiers a synthesized click would drop. */
+  public requestFromKey(event: Event): void {
+    if (!(event instanceof KeyboardEvent) || event.repeat) return;
+    event.preventDefault();
+    if (event.target instanceof HTMLButtonElement && !event.target.disabled) this.request(event);
   }
 
   public chooseMiniRecipe(id: string): void {
-    if (id !== this.miniRecipeId()) this.selectRecipe(id, 1);
+    if (id !== this.miniRecipeId()) this.selectRecipe(id);
     this.browseSelection.emit();
   }
 }

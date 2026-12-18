@@ -16,20 +16,19 @@
   @for (recipe of visible(); track recipe.id) {
     @let locked = research && !research[recipe.technology]?.unlocked;
     <li>
+      <!-- Icon-only tiles of one size; the name lives in the tooltip and accessible name. -->
       <button
         type="button"
         [attr.data-recipe]="recipe.id"
+        [attr.aria-label]="recipe.name"
         [attr.aria-pressed]="recipe.id === selected()"
         [attr.aria-description]="locked ? 'Research required' : null"
+        [title]="locked ? recipe.name + ' · Locked' : recipe.name"
         [disabled]="disabled()"
         [class.locked]="locked"
         (click)="choose.emit(recipe.id)"
       >
-        <app-item-sprite [item]="recipe.outputs[0]?.item ?? 'mini-fabricator'" [size]="36" />
-        <span>{{ recipe.name }}</span>
-        @if (locked) {
-          <small>Locked</small>
-        }
+        <app-item-sprite [item]="recipe.outputs[0]?.item ?? 'mini-fabricator'" [size]="40" />
       </button>
     </li>
   } @empty {

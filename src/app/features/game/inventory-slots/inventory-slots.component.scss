@@ -127,3 +127,7 @@
     max-inline-size: calc(6 * 52px + 5 * 5px);
   }
 }
+.bag.drop-target {
+  outline: 2px dashed var(--sw-highlight);
+  outline-offset: 2px;
+}
