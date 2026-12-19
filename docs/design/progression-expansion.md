@@ -54,7 +54,7 @@ The opening factory stays renewable. After it, coal becomes the main power sourc
 | Coal burned at full output | 1 every 42 s; one extractor feeds about 80 generators | 1 every 4 s; one extractor feeds about 8 |
 | Water at full output | 2.4 L/s | Unchanged |
 | Pollution | Mild, within 6 m | Strong, within about 20 m |
-| Building a power plant | One belt and one pipe per generator | Coal and water pass through each generator to the next, so a row scales off one belt and one pipe |
+| Building a power plant | Possible with sorters and junctions, but coal use is too low to need it | A row runs off one belt and one pipe: a sorter beside each generator sends coal in (coal-filtered lane) and passes the rest on, and pipe junctions split the water |
 
 A large plant scales like a Satisfactory manifold and can reach very high output from a big enough coal field and water source, at the cost of making restoration nearby very difficult. Coal deposits on larger maps should be large but finite.
 
