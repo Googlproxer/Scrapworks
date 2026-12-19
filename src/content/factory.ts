@@ -43,6 +43,7 @@ export const MACHINES: Readonly<
   recycler: { watts: 120, inputSlots: 2, outputSlots: 6 },
   'basic-fabricator': { watts: 80, inputSlots: 4, outputSlots: 4 },
   'medium-fabricator': { watts: 100, inputSlots: 4, outputSlots: 4 },
+  'advanced-fabricator': { watts: 150, inputSlots: 6, outputSlots: 4 },
   smelter: { watts: 1500, inputSlots: 4, outputSlots: 4 },
   extractor: { watts: 120, inputSlots: 0, outputSlots: 4 },
   laboratory: { watts: 100, inputSlots: 4, outputSlots: 0 },

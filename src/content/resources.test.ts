@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { assertWorldDefinition } from '../contracts/world';
 import { worldFixture } from '../../tests/support/world-fixture';
-import { ITEM_NAMES, LEGACY_OPENING, REVISED_OPENING } from './opening';
+import { ITEM_NAMES, LEGACY_OPENING, REGIONAL_OPENING, REVISED_OPENING } from './opening';
 import { machineMaterials } from './machine-materials';
 import { depositSealed, isResourceId, RESOURCE_IDS, RESOURCES, resourceGate } from './resources';
 
 test('every resource is a named item with the catalogue value and stack limit', () => {
-  for (const catalogue of [LEGACY_OPENING, REVISED_OPENING])
+  for (const catalogue of [LEGACY_OPENING, REVISED_OPENING, REGIONAL_OPENING])
     for (const id of RESOURCE_IDS) {
       const item = catalogue.content.items[id];
       assert.equal(item?.solidValue, RESOURCES[id].solidValue, id);

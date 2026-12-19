@@ -128,6 +128,7 @@ export function machineAdvice(
     }
     case 'basic-fabricator':
     case 'medium-fabricator':
+    case 'advanced-fabricator':
     case 'smelter':
       if (!machine.recipe) return MACHINE_ADVICE.recipe;
       break;

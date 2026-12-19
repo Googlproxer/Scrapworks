@@ -16,6 +16,7 @@ export type EquipmentId =
   | 'recycler'
   | 'basic-fabricator'
   | 'medium-fabricator'
+  | 'advanced-fabricator'
   | 'smelter'
   | 'extractor'
   | 'laboratory'

@@ -7,6 +7,7 @@ import {
   REGIONAL_ENERGY_RULES,
 } from '../content/environment';
 import { canFabricate, configurableMachine, machineRunsRecipe } from '../content/first-factory';
+import { RESEARCH_ROADMAP } from '../content/first-factory';
 import {
   LEGACY_OPENING,
   NEW_GAME_OPENING,
@@ -16,7 +17,7 @@ import {
   validateOpeningCatalogue,
 } from '../content/opening';
 import type { MachineKind } from '../contracts/factory';
-import type { SimulationSnapshot } from '../contracts/simulation';
+import type { ItemStack, SimulationSnapshot } from '../contracts/simulation';
 import type { WorldDefinition } from '../contracts/world';
 import type { EnvironmentalWork, LandscapeHealthChunks } from '../contracts/environment';
 import {
@@ -87,14 +88,21 @@ const landAt = (chunks: LandscapeHealthChunks, column: number, row: number) => {
   return chunks[chunk]?.[slot] ?? 0;
 };
 
-/** A researched regional save with a loaded Smelter on two charged batteries. */
-function smelterSave(options: { mitigated?: boolean; ore?: number; coal?: number } = {}) {
+interface Worker {
+  readonly kind: MachineKind;
+  readonly recipe: string;
+  readonly input: readonly ItemStack[];
+  readonly mitigated?: boolean;
+}
+
+/** A researched regional save with one loaded machine on two charged batteries. */
+function machineSave({ kind: worker, recipe, input, mitigated }: Worker) {
   const definition = landscape();
   const initial = own(new Simulation(definition));
   const snapshot = initial.capture();
   assert.equal(snapshot.contentVersion, NEW_GAME_OPENING.content.version);
   for (const technology of catalogue.technologies) {
-    if (technology.id === 'pollution-mitigation' && !options.mitigated) continue;
+    if (technology.id === 'pollution-mitigation' && !mitigated) continue;
     snapshot.resources.research[technology.id] = {
       consumed: Object.fromEntries(technology.costs.map((cost) => [cost.item, cost.quantity])),
       work: technology.seconds,
@@ -104,7 +112,7 @@ function smelterSave(options: { mitigated?: boolean; ore?: number; coal?: number
   snapshot.resources.nextEntityId = 100;
   snapshot.resources.environment!.landscapeHealth = halfHealth(definition);
   const placements: readonly (readonly [MachineKind, number, number])[] = [
-    ['smelter', 10, 10],
+    [worker, 10, 10],
     ['battery', 6, 10],
     ['battery', 6, 12],
   ];
@@ -114,18 +122,8 @@ function smelterSave(options: { mitigated?: boolean; ore?: number; coal?: number
     const machine = newMachine(kind, id, null);
     if (kind === 'battery') machine.utility!.charge = settings.batteryJoules;
     else {
-      machine.recipe = 'smelt-iron-plate';
-      assert(
-        transact(
-          machine.input,
-          [],
-          [
-            { item: 'iron-ore', quantity: options.ore ?? 8 },
-            { item: 'coal', quantity: options.coal ?? 4 },
-          ],
-          content,
-        ),
-      );
+      machine.recipe = recipe;
+      assert(transact(machine.input, [], input, content));
     }
     snapshot.entities.push({
       id,
@@ -146,6 +144,17 @@ function smelterSave(options: { mitigated?: boolean; ore?: number; coal?: number
   rebuildPhysics(snapshot);
   return snapshot;
 }
+
+const smelterSave = (options: { mitigated?: boolean; ore?: number; coal?: number } = {}) =>
+  machineSave({
+    kind: 'smelter',
+    recipe: 'smelt-iron-plate',
+    input: [
+      { item: 'iron-ore', quantity: options.ore ?? 8 },
+      { item: 'coal', quantity: options.coal ?? 4 },
+    ],
+    mitigated: options.mitigated,
+  });
 
 const smelter = (snapshot: SimulationSnapshot) =>
   snapshot.entities.find((entity) => entity.id === 'building-1')!.machine!;
@@ -285,6 +294,97 @@ test('a Smelter’s pending emissions continue identically after a durable save'
   assert.throws(() => assertSnapshot(battery, content), /emissions/);
   const older = structuredClone(saved);
   older.contentVersion = REVISED_OPENING.content.version;
-  delete older.resources.research['ore-smelting'];
+  for (const id of Object.keys(older.resources.research))
+    if (!REVISED_OPENING.content.technologies.includes(id)) delete older.resources.research[id];
   assert.throws(() => assertSnapshot(older, REVISED_OPENING.content), /content version/);
+});
+
+test('the Advanced Fabricator alone assembles Survey kits from parts that need smelted copper', () => {
+  const value = (items: readonly ItemStack[]) =>
+    items.reduce((total, item) => total + content.items[item.item].solidValue * item.quantity, 0);
+
+  const tiers = {
+    'smelt-copper-coil': 'smelter',
+    frame: 'basic-fabricator',
+    gearbox: 'medium-fabricator',
+    'circuit-board': 'medium-fabricator',
+    'survey-research-kit': 'advanced-fabricator',
+  } as const;
+  const machines = ['smelter', 'basic-fabricator', 'medium-fabricator', 'advanced-fabricator'];
+  for (const [id, kind] of Object.entries(tiers)) {
+    const entry = recipe(id);
+    assert.equal(value(entry.inputs), value(entry.outputs), id);
+    for (const other of machines)
+      assert.equal(machineRunsRecipe(other, entry, allResearch), other === kind, `${id} ${other}`);
+  }
+  assert.deepEqual(recipe('smelt-copper-coil').inputs, [
+    { item: 'copper-ore', quantity: 2 },
+    { item: 'coal', quantity: 1 },
+  ]);
+  const survey = recipe('survey-research-kit');
+  assert.deepEqual(survey.outputs, [{ item: 'survey-kit', quantity: 1 }]);
+  assert(!survey.handcraft && !survey.minifab);
+  assert(recipe('frame').handcraft && recipe('circuit-board').minifab);
+  assert(!machineRunsRecipe('advanced-fabricator', survey, ['medium-fabrication']));
+
+  // The roadmap's Advanced fabrication is now a priced technology with its own blueprint.
+  const advanced = catalogue.technologies.find((entry) => entry.id === 'advanced-fabrication')!;
+  const roadmap = RESEARCH_ROADMAP.find((entry) => entry.id === 'advanced-fabrication')!;
+  assert.deepEqual(advanced.requires, roadmap.requires);
+  assert.equal(
+    catalogue.blueprints.find((entry) => entry.id === 'advanced-fabricator')!.technology,
+    'advanced-fabrication',
+  );
+  // Advanced Fabricators also assemble three-input equipment such as the recycler.
+  assert(machineRunsRecipe('advanced-fabricator', recipe('assemble-recycler'), allResearch));
+});
+
+test('tier 1 kit technologies cost more Basic kits, each carrying 10 s of field work', () => {
+  const costs = {
+    'sorting-logistics': 10,
+    storage: 15,
+    'water-treatment': 20,
+    greenhouse: 30,
+    'coal-power': 20,
+    'pollution-mitigation': 25,
+    'ore-smelting': 15,
+    'advanced-fabrication': 20,
+  };
+  for (const [id, kits] of Object.entries(costs)) {
+    const technology = catalogue.technologies.find((entry) => entry.id === id)!;
+    assert.deepEqual(technology.costs, [{ item: 'research-kit', quantity: kits }], id);
+    assert.deepEqual(technology.eligibility, technology.costs);
+    assert.equal(technology.seconds, kits * 10);
+  }
+  // Older saves keep today's prices.
+  const revised = REVISED_OPENING.technologies.find((entry) => entry.id === 'coal-power')!;
+  assert.deepEqual(revised.costs, [{ item: 'research-kit', quantity: 4 }]);
+  assert.equal(
+    catalogue.technologies.find((entry) => entry.id === 'coal-power')!.name,
+    'Coal power',
+  );
+});
+
+test('a powered Advanced Fabricator turns frames, gearboxes and circuit boards into Survey kits', () => {
+  const sim = own(
+    new Simulation(landscape(), {
+      snapshot: machineSave({
+        kind: 'advanced-fabricator',
+        recipe: 'survey-research-kit',
+        input: [
+          { item: 'gearbox', quantity: 2 },
+          { item: 'circuit-board', quantity: 2 },
+          { item: 'frame', quantity: 2 },
+        ],
+      }),
+    }),
+  );
+  run(sim, 30);
+  const saved = sim.capture();
+  const machine = saved.entities.find((entity) => entity.id === 'building-1')!.machine!;
+  assert.equal(quantity(machine.output, 'survey-kit'), 2);
+  assert.equal(saved.resources.productionTotals['survey-kit'], 2);
+  assert.equal(machine.emissions, undefined);
+  assert.equal(sim.view.factory!.environment!.pollutionRate, 0);
+  assert.doesNotThrow(() => assertSnapshot(saved, content));
 });

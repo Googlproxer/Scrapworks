@@ -220,7 +220,13 @@ export function canFabricate(
 
 /** The fabrication tier of a general fabricator, or null for any other machine. */
 export function fabricationTier(kind: string | undefined): FabricationTier | null {
-  return kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
+  return kind === 'basic-fabricator'
+    ? 'basic'
+    : kind === 'medium-fabricator'
+      ? 'medium'
+      : kind === 'advanced-fabricator'
+        ? 'advanced'
+        : null;
 }
 
 /** Whether a machine with a configurable recipe can run this researched recipe. */

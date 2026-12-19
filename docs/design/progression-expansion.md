@@ -60,9 +60,25 @@ The pollution radius is the Manhattan distance over which every polluting source
 
 A large plant scales like a Satisfactory manifold and can reach very high output from a big enough coal field and water source, at the cost of making restoration nearby very difficult. Coal deposits on larger maps should be large but finite.
 
-**Ore smelting** needs Coal power and Extraction and costs 6 Basic kits over 60 seconds. It unlocks the **Smelter**, a 3 × 3 m machine built from 6 plates, 2 mechanical parts and 2 electrical parts, with the Medium Fabricator's belt ports. It draws 1.5 kW and turns 2 iron ore and 1 coal into 2 plates every 2 seconds, about four times the plate rate of a recycler line. Smelting cannot run by hand, in the MiniFab or in a fabricator, and the Smelter runs nothing else. While it works it pollutes like a generator at full output (144 a second, softened by Pollution mitigation); an idle Smelter does not pollute.
+**Ore smelting** needs Coal power and Extraction and costs 15 Basic kits. It unlocks the **Smelter**, a 3 × 3 m machine built from 6 plates, 2 mechanical parts and 2 electrical parts, with the Medium Fabricator's belt ports. It draws 1.5 kW and turns 2 iron ore and 1 coal into 2 plates every 2 seconds, about four times the plate rate of a recycler line. Smelting cannot run by hand, in the MiniFab or in a fabricator, and the Smelter runs nothing else. While it works it pollutes like a generator at full output (144 a second, softened by Pollution mitigation); an idle Smelter does not pollute.
 
 Late in the tree, Clean reduction adds an Electrolyser that makes hydrogen from treated water and power; smelters can then run on hydrogen instead of coal without pollution. That part is not built yet. All values are provisional.
+
+## Advanced fabrication and the Survey kit
+
+The regional catalogue adds the first tiered kit. **Advanced fabrication** (Medium fabrication and Laboratory research, 20 Basic kits) unlocks the **Advanced Fabricator**, a 4 × 3 m machine built from 8 plates, 4 mechanical parts and 4 electrical parts. It draws 150 W, takes belts on four sides like the recycler, and runs recipes with three or four distinct inputs, which also lets it assemble three-input equipment such as recyclers. Its parts chain needs copper from the outskirts:
+
+| Item | Recipe | Made in | Solid value |
+| --- | --- | --- | --- |
+| Copper coil | 2 copper ore + 1 coal, 2 s | Smelter (Ore smelting) | 4 |
+| Frame | 3 plates, 4 s | Basic Fabricator, by hand or MiniFab | 6 |
+| Gearbox | 1 frame + 2 mechanical parts, 6 s | Medium Fabricator, by hand or MiniFab | 14 |
+| Circuit board | 2 electrical parts + 1 copper coil, 6 s | Medium Fabricator, by hand or MiniFab | 12 |
+| Survey research kit | 1 gearbox + 1 circuit board + 1 frame, 12 s | Advanced Fabricator only | 32 |
+
+Copper coil burns coal like iron smelting, because the Smelter is coal-fired; this is the provisional answer to the open question below. No technology costs Survey kits yet: the tier 2 technologies that spend them arrive with the reach tools.
+
+Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15 and Advanced fabrication 20. Older saves keep their prices.
 
 ## Planned research tree
 
@@ -70,7 +86,7 @@ The full proposal grows the tree from 20 to about 56 technologies across four ti
 
 1. **Resources and gated deposits** (done).
 2. **Coal and the Smelter** (done): the `regional-progression-1` content version, regional coal rules and Ore smelting.
-3. **Tiered kits and tree.** An Advanced Fabricator (three or four distinct inputs) and a Nursery (grown seedling trays). Survey, Ecology and Expedition kits sit above the Basic kit, each needing materials from another region. The Research tab gains layout positions for the new tree.
+3. **Tiered kits and tree.** Done so far: the Advanced Fabricator, its parts and the Survey kit, and the higher tier 1 kit prices. Still to come: the Nursery (grown seedling trays), ceramics, and the Ecology and Expedition kits, each needing materials from another region, and planned technologies shown in the Research tab with layout positions for the new tree.
 4. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades.
 5. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
 
@@ -82,6 +98,6 @@ The water ladder runs from pipes, to carried water canisters for early outposts,
 - The 8 m radius and the 50% and 30% thresholds need playtesting on the larger map.
 - Whether water canisters are a tool, an item or a vehicle load.
 - Whether the Ecology kit should need the Nursery, which ties it to clean water.
-- Whether hydrogen or biochar from restored land replaces coal in smelting, and whether copper and ceramics also burn coal.
+- Whether hydrogen or biochar from restored land replaces coal in smelting, and whether copper and ceramics also burn coal (copper coil does for now).
 - Whether power numbers are rescaled so the largest coal plants read in gigawatts.
 - Whether later tree changes ship under another content version, or saves from in-between playtest builds can be dropped.
