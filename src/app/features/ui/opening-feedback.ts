@@ -3,10 +3,12 @@ import type { SessionEvent } from '@contracts/session-event';
 import type { WorldView } from '@contracts/world';
 import type { NotificationCenter } from './notifications';
 import { minifabStatus } from './opening-labels';
+import { isResourceId } from '@content/resources';
 
 const rejections: Readonly<Record<string, string>> = {
   'out-of-reach': 'Move within two metres of the target.',
   depleted: 'This deposit is empty.',
+  'needs-restoration': 'Restore the land around this deposit before salvaging it.',
   capacity:
     'Make room for the complete result or material return. Retained MiniFab buffers may need clearing.',
   'missing-input': 'Collect or craft the required materials first.',
@@ -108,7 +110,7 @@ export class OpeningFeedback {
       technology.requires.every((id) => opening.ledgers[id]?.unlocked) &&
       technology.eligibility.every(
         (cost) =>
-          (cost.item === 'scrap'
+          (isResourceId(cost.item)
             ? (opening.extracted[cost.item] ?? 0)
             : (world.productionTotals[cost.item] ?? 0)) >= cost.quantity,
       ) &&

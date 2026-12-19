@@ -2,6 +2,7 @@ import type {
   BuildingView,
   CommandResult,
   DepositDefinition,
+  ResourceId,
   WorldCommand,
   WorldDefinition,
 } from './world';
@@ -39,7 +40,8 @@ export interface EntityData {
   transform?: TransformData;
   inventory?: InventoryData;
   equipment?: { tool: string | null };
-  deposit?: { kind: 'scrap' | 'coal'; quantity: number };
+  /** `opened` records, once, that restoration opened a gated deposit. */
+  deposit?: { kind: ResourceId; quantity: number; opened?: true };
   pile?: ItemStack;
   building?: EditableData<BuildingView>;
   opening?: OpeningData;
@@ -241,6 +243,9 @@ export type RuntimeReply = Envelope & {
 } & CompleteFields<ResultData, 'packet' | 'watch' | 'details' | 'capture' | 'error'>;
 
 export const PRESENTATION_STRIDE = 8;
+
+/** Bit in a deposit row's flag field (offset 6): the deposit waits for restoration. */
+export const SEALED_DEPOSIT_FLAG = 8;
 
 export const ROTATION_STRIDE = 6;
 

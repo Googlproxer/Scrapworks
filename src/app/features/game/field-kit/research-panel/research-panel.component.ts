@@ -33,6 +33,7 @@ import {
   technologyStateIcon,
   type TechnologyState,
 } from './technology-tree/technology-tree.component';
+import { isResourceId } from '@content/resources';
 
 @Component({
   selector: 'app-research-panel',
@@ -272,7 +273,7 @@ export class ResearchPanelComponent extends OpeningPanel {
   }
 
   public history(item: string): number {
-    return item === 'scrap'
+    return isResourceId(item)
       ? (this.opening()?.extracted[item] ?? 0)
       : (this.runtime.world()?.productionTotals[item] ?? 0);
   }
@@ -305,7 +306,7 @@ export class ResearchPanelComponent extends OpeningPanel {
       this.prerequisitesMet(technology) &&
       technology.eligibility.every(
         (cost) =>
-          (cost.item === 'scrap'
+          (isResourceId(cost.item)
             ? (opening.extracted[cost.item] ?? 0)
             : (this.runtime.world()?.productionTotals[cost.item] ?? 0)) >= cost.quantity,
       )

@@ -36,6 +36,8 @@ export class PlaceableToolbarComponent {
     recycler: 'Recycle',
     'basic-fabricator': 'Basic',
     'medium-fabricator': 'Medium',
+    'advanced-fabricator': 'Advanced',
+    smelter: 'Smelter',
     extractor: 'Extract',
     laboratory: 'Lab',
     conveyor: 'Belt',

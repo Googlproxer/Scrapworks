@@ -10,6 +10,7 @@ import type { SimulationEntity } from './opening-context';
 import type { FactoryContext } from './factory';
 import {
   ENVIRONMENT_SETTINGS as settings,
+  energyRules,
   fluidPortCardinal,
   UTILITIES,
   isUtilityKind,
@@ -88,6 +89,7 @@ export class EnvironmentSystem {
         this.state.landscapeHealth,
         this.state.sources,
         (this.state.suppressedLand ??= {}),
+        energyRules(context.catalogue).pollutionRadius,
       );
       const previous = this.state.epoch;
       if (previous) {
@@ -462,11 +464,31 @@ export class EnvironmentSystem {
     this.equalize();
   }
 
+  /** Smelters and other non-utility machines that polluted since the last update, by ID. */
+  private emitters(): SimulationEntity[] {
+    return [...this.context.machines]
+      .filter((e) => !e.machine?.utility && (e.machine?.emissions ?? 0) > epsilon)
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  private emission(entity: SimulationEntity) {
+    return {
+      id: entity.id,
+      position: { ...entity.building!.position },
+      kind: entity.building!.buildingId,
+      positive: 0,
+      negative: entity.machine!.emissions! * 4,
+    };
+  }
+
   public begin(delta: number): void {
     if (this.landscape)
-      this.pollution = this.list().flatMap((entity) =>
-        entity.machine!.utility!.negative > epsilon ? [entity.building!.position] : [],
-      );
+      this.pollution = [
+        ...this.list().flatMap((entity) =>
+          entity.machine!.utility!.negative > epsilon ? [entity.building!.position] : [],
+        ),
+        ...this.emitters().map((entity) => entity.building!.position),
+      ];
     if (!this.mixed) {
       for (const entity of this.list()) {
         const data = entity.machine!.utility!,
@@ -675,8 +697,26 @@ export class EnvironmentSystem {
     };
   }
 
+  /** Average land health around a position; legacy grids average whole cells by centre. */
+  public landHealthAround(position: WorldPosition, radius: number): number {
+    if (this.landscape) return this.landscape.landHealthAround(position, radius);
+    const { grid } = this.context.definition;
+    let total = 0,
+      count = 0;
+    this.state.health.forEach((health, index) => {
+      const x = grid.origin.x + ((index % grid.columns) + 0.5) * grid.metresPerCell;
+      const z = grid.origin.z + (Math.floor(index / grid.columns) + 0.5) * grid.metresPerCell;
+      if (Math.hypot(x - position.x, z - position.z) > radius) return;
+      total += health;
+      count++;
+    });
+    return count ? total / count : 0;
+  }
+
   public detach(entity: SimulationEntity): void {
     this.landscape?.detach(entity.id);
+    if (this.state.detachedWork && (entity.machine?.emissions ?? 0) > epsilon)
+      this.state.detachedWork.push(this.emission(entity));
     if (this.state.detachedWork && entity.machine?.utility) {
       const work = this.influence(entity);
       if (work.positive || work.negative) this.state.detachedWork.push(work);
@@ -705,10 +745,12 @@ export class EnvironmentSystem {
     const tick = this.context.resources.tick + 1;
     if (tick >= this.state.nextUpdate) {
       const entities = this.list();
+      const emitters = this.emitters();
       if (this.landscape) {
         const work = [
           ...this.state.detachedWork!,
           ...entities.map((e) => this.influence(e)),
+          ...emitters.map((e) => this.emission(e)),
         ].filter((entry) => entry.positive > 0 || entry.negative > 0);
         const returns = this.state.returnedWork!;
         const recovery = tick >= this.state.nextRecovery!;
@@ -724,17 +766,29 @@ export class EnvironmentSystem {
         this.state.detachedWork = [];
         this.state.returnedWork = {};
       } else {
-        const influences = entities.map((e) => ({
-          id: e.id,
-          cell: authoredCellAt(this.context.definition, e.building!.position)!,
-          positive: e.machine!.utility!.positive,
-          negative: e.machine!.utility!.negative,
-        }));
+        const influences = [
+          ...entities.map((e) => ({
+            id: e.id,
+            cell: authoredCellAt(this.context.definition, e.building!.position)!,
+            positive: e.machine!.utility!.positive,
+            negative: e.machine!.utility!.negative,
+          })),
+          ...emitters.map((e) => ({
+            id: e.id,
+            cell: authoredCellAt(this.context.definition, e.building!.position)!,
+            positive: 0,
+            negative: e.machine!.emissions!,
+          })),
+        ];
         restoreCells(this.state.health, this.context.definition.grid.columns, influences);
       }
       for (const e of entities) {
         e.machine!.utility!.positive = 0;
         e.machine!.utility!.negative = 0;
+      }
+      for (const e of emitters) {
+        e.machine!.emissions = 0;
+        this.context.mark(e, true);
       }
       this.state.nextUpdate = tick + settings.cadenceTicks;
       if (

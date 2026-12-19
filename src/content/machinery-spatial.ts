@@ -11,6 +11,8 @@ const layouts = {
   recycler: ['XXX', 'XX.'],
   'basic-fabricator': ['XX', 'XX'],
   'medium-fabricator': ['XXX', 'XXX', 'XX.'],
+  'advanced-fabricator': ['XXXX', 'XXXX', 'XXXX'],
+  smelter: ['XXX', 'XXX', 'XXX'],
   laboratory: ['XXX', 'XXX', '.X.'],
   'coal-generator': ['XXXX', 'XXXX', '.XX.'],
   battery: ['XXX'],

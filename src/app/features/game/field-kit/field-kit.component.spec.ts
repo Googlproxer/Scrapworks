@@ -7,7 +7,7 @@ import { defaultProfile } from '@contracts/input';
 import type { WorldView } from '@contracts/world';
 import type { OpeningCommand } from '@contracts/opening';
 import { Simulation } from '@simulation/simulation';
-import { personalWorkSeconds, REVISED_OPENING } from '@content/opening';
+import { personalWorkSeconds, NEW_GAME_OPENING } from '@content/opening';
 import { GameRuntimeService } from '../game-runtime.service';
 import { FactoryProblemsService } from '../factory-problems/factory-problems.service';
 import { editableView } from '../../../../testing/editable-view';
@@ -130,7 +130,7 @@ describe('Field kit opening UI', () => {
 
   it('exposes one active queue, keyboard reorder/removal controls, retained progress and stable focus', async () => {
     const view = editableView(world()!);
-    for (const technology of REVISED_OPENING.technologies.slice(0, 2))
+    for (const technology of NEW_GAME_OPENING.technologies.slice(0, 2))
       view.opening!.ledgers[technology.id] = {
         consumed: {},
         work: technology.seconds,
@@ -480,7 +480,7 @@ describe('Field kit opening UI', () => {
 
       const working = editableView(world()!);
       const mini = working.opening!.state.minifab;
-      const plate = REVISED_OPENING.recipes.find((recipe) => recipe.id === 'metal-plate')!;
+      const plate = NEW_GAME_OPENING.recipes.find((recipe) => recipe.id === 'metal-plate')!;
       const duration = personalWorkSeconds(plate);
       mini.request = { recipe: 'mechanical-part', left: 7 };
       mini.job = { id: 'plate-run', recipe: plate.id, remaining: duration };
@@ -719,7 +719,7 @@ describe('Field kit opening UI', () => {
     const view = editableView(world()!);
     view.opening!.state.moved = false;
     view.opening!.state.minifab.owned = true;
-    for (const technology of REVISED_OPENING.technologies.filter((entry) =>
+    for (const technology of NEW_GAME_OPENING.technologies.filter((entry) =>
       ['wind-power', 'mixed-recycling', 'basic-logistics', 'mechanical-assembly'].includes(
         entry.id,
       ),
@@ -741,7 +741,7 @@ describe('Field kit opening UI', () => {
     world.set(editableView(view));
     await fixture.whenStable();
     expect(root.querySelector('[data-objective-title]')?.textContent).toContain(
-      REVISED_OPENING.technologies.find((technology) => technology.id === 'sorting-logistics')!
+      NEW_GAME_OPENING.technologies.find((technology) => technology.id === 'sorting-logistics')!
         .name,
     );
     const toggle = root.querySelector<HTMLButtonElement>('.guide-toggle')!;

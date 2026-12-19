@@ -2,6 +2,7 @@ import { saveFixture } from '../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import { FACTORY_SETTINGS, RECYCLER_OUTCOMES } from '../content/factory';
+import { depositSealed, resourceGate } from '../content/resources';
 import {
   OPENING_CONTENT,
   OPENING_RECIPES,
@@ -338,9 +339,17 @@ function fixture(kinds: readonly MachineKind[]) {
       const index = machines.findIndex((e) => e.id === id);
       if (index >= 0) machines.splice(index, 1);
     },
-    deposits: () => [
-      { ...definition.deposits[0], quantity: entities.get('scrap')!.deposit!.quantity },
-    ],
+    deposits: () => {
+      const deposit = entities.get('scrap')!.deposit!;
+      return [
+        {
+          ...definition.deposits[0],
+          kind: deposit.kind,
+          quantity: deposit.quantity,
+          ...(depositSealed(deposit) ? { sealed: true as const } : {}),
+        },
+      ];
+    },
   };
   const factory = new FactorySystem(context);
   // These fixtures isolate original factory rules from the separately tested weather executor.
@@ -929,6 +938,39 @@ test('scrap extraction commits finite deposit/output/history once and prospectiv
     quantity(f.player.inventory!, 'scrap'),
     OPENING_CONTENT.items.extractor.solidValue + 4 + 4,
   );
+});
+
+test('an extractor waits on a sealed deposit until nearby land is restored, then the deposit stays open', () => {
+  const f = fixture(['wind-turbine', 'extractor']);
+  f.connect();
+  const deposit = f.entities.get('scrap')!.deposit!;
+  deposit.kind = 'lithium-salt';
+  const health = f.resources.environment!.health;
+  health.fill(resourceGate('lithium-salt')! - 10);
+  f.tick(41);
+  const extractor = f.machines[1];
+  assert.equal(extractor.machine!.status, 'needs-restoration');
+  assert.equal(deposit.quantity, 100);
+  assert.equal(deposit.opened, undefined);
+  assert.deepEqual(
+    f.factory.summary().alerts?.find((alert) => alert.id === extractor.id),
+    { id: extractor.id, buildingId: 'extractor', status: 'needs-restoration' },
+  );
+
+  health.fill(resourceGate('lithium-salt')! + 10);
+  f.tick(20);
+  assert.equal(deposit.opened, true);
+  f.tick(41);
+  assert(deposit.quantity < 100);
+  assert.equal(f.resources.extractionTotals['lithium-salt'], 100 - deposit.quantity);
+  assert.equal(quantity(extractor.machine!.output, 'lithium-salt'), 100 - deposit.quantity);
+
+  // Later damage does not reseal an opened deposit.
+  health.fill(0);
+  const before = deposit.quantity;
+  f.tick(61);
+  assert.equal(deposit.opened, true);
+  assert(deposit.quantity < before);
 });
 
 test('two physical supplied labs share one ledger, use local bundles and retain work on queue edits', () => {

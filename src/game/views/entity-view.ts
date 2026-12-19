@@ -3,7 +3,12 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
-import type { WorldDefinition, WorldEntityDefinition } from '@contracts/world';
+import type {
+  DepositView,
+  ResourceId,
+  WorldDefinition,
+  WorldEntityDefinition,
+} from '@contracts/world';
 import { entityCollider } from '@core/world-collision';
 import { attachDebugDraw } from '../debug/draw/debug-draw';
 import type { DebugAttachment } from '../debug/draw/types';
@@ -14,10 +19,24 @@ import type { BuildingView } from '@contracts/world';
 import { buildingColliders } from '@content/machinery-spatial';
 import { inclineSegment } from './port-marker';
 
+/** Placeholder deposit tints; scrap keeps the template's own material. */
+const DEPOSIT_COLOURS: Readonly<Partial<Record<ResourceId, string>>> = {
+  coal: '#353831',
+  'iron-ore': '#8a5a44',
+  'copper-ore': '#b87346',
+  'wetland-silt': '#7b7458',
+  'lithium-salt': '#d8d2c0',
+  'rare-crystal': '#5fb8c4',
+};
+/** Sealed deposits read as dull, dead ground until restoration opens them. */
+const SEALED_TINT = Color3.FromHexString('#5d5953');
+const SEALED_MIX = 0.7;
+
 /** A scene resource owner, identified by a detached simulation entity ID. */
 export class EntityView {
   public readonly mesh: AbstractMesh;
   private readonly material?: StandardMaterial;
+  private readonly depositColour?: Color3;
   private readonly debug: DebugAttachment;
   private item: WorldEntityDefinition;
 
@@ -30,6 +49,7 @@ export class EntityView {
   ) {
     this.item = item;
     const kind = (item as Partial<BuildingView>).buildingId;
+    const tint = building ? undefined : DEPOSIT_COLOURS[(item as Partial<DepositView>).kind!];
     if (building) {
       this.material = new StandardMaterial(`building:${item.id}`, scene);
       const colours: Readonly<Record<string, string>> = {
@@ -38,6 +58,8 @@ export class EntityView {
         recycler: '#b9854e',
         'basic-fabricator': '#628a75',
         'medium-fabricator': '#477d91',
+        'advanced-fabricator': '#5b6f96',
+        smelter: '#7d5a48',
         extractor: '#ac9a54',
         laboratory: '#6b9290',
         'water-pump': '#648b9c',
@@ -54,9 +76,10 @@ export class EntityView {
       };
       this.material.diffuseColor = Color3.FromHexString(colours[kind ?? ''] ?? '#384a4d');
       this.material.specularColor = Color3.Black();
-    } else if ('kind' in item && item.kind === 'coal') {
-      this.material = new StandardMaterial(`coal:${item.id}`, scene);
-      this.material.diffuseColor = Color3.FromHexString('#353831');
+    } else if (tint) {
+      this.depositColour = Color3.FromHexString(tint);
+      this.material = new StandardMaterial(`deposit:${item.id}`, scene);
+      this.material.diffuseColor = this.depositColour;
       this.material.specularColor = Color3.Black();
     }
     this.mesh =
@@ -126,7 +149,9 @@ export class EntityView {
     return previous.buildingId === building.buildingId && previous.pipeTurn === building.pipeTurn;
   }
 
-  public sync(item: WorldEntityDefinition & { quantity?: number }): void {
+  public sync(
+    item: WorldEntityDefinition & Partial<Pick<DepositView, 'quantity' | 'sealed'>>,
+  ): void {
     this.item = item;
     this.mesh.setEnabled(item.quantity === undefined || item.quantity > 0);
     this.mesh.rotation.y = (item.rotation * Math.PI) / 2;
@@ -136,6 +161,10 @@ export class EntityView {
       this.mesh.position.set(item.position.x * 100, item.position.y * 100, item.position.z * 100);
       return;
     }
+    if (this.material && this.depositColour)
+      this.material.diffuseColor = item.sealed
+        ? Color3.Lerp(this.depositColour, SEALED_TINT, SEALED_MIX)
+        : this.depositColour;
     const width = item.rotation % 2 ? item.footprint.depth : item.footprint.width;
     const depth = item.rotation % 2 ? item.footprint.width : item.footprint.depth;
     const { metresPerCell } = this.definition.grid;

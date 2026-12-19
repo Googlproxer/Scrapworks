@@ -1,4 +1,4 @@
-import { canFabricate, RESEARCH_LAB_RULES } from '@content/first-factory';
+import { machineRunsRecipe, RESEARCH_LAB_RULES } from '@content/first-factory';
 import {
   FACTORY_SETTINGS as settings,
   MACHINES,
@@ -17,7 +17,7 @@ import type {
 } from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
 import type { ItemStack, WorldResources } from '@contracts/simulation';
-import type { CommandResult, WorldDefinition } from '@contracts/world';
+import type { CommandResult, DepositView, WorldDefinition } from '@contracts/world';
 import {
   emptyInventory,
   planSlotWithdrawal,
@@ -33,17 +33,23 @@ import { acceptsMachineMaterial } from '@content/machine-materials';
 import { validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
 import { emptyTransport, isTransportKind } from '@content/transport';
-import { isUtilityKind } from '@content/environment';
+import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/environment';
 import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
 import { weatherFactors } from './weather';
+import {
+  depositSealed,
+  isResourceId,
+  RESOURCE_GATE_RADIUS,
+  resourceGate,
+} from '@content/resources';
 
 export interface FactoryContext extends OpeningContext {
   readonly definition: WorldDefinition;
   readonly machines: Iterable<SimulationEntity>;
   readonly resources: WorldResources;
-  deposits(): import('@contracts/world').DepositDefinition[];
+  deposits(): DepositView[];
 }
 
 const stacks = (bag: MachineData['input']): ItemStack[] =>
@@ -344,15 +350,12 @@ export class FactorySystem {
         kind = target.building!.buildingId as MachineKind;
       if (command.type === 'factory-configure') {
         const recipe = this.catalogue.recipes.find((r) => r.id === command.recipe);
-        const tier =
-          kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
         if (
           command.recipe !== null &&
-          (!tier ||
-            !recipe ||
-            !canFabricate(
+          (!recipe ||
+            !machineRunsRecipe(
+              kind,
               recipe,
-              tier,
               Object.keys(resources.research).filter((id) => resources.research[id].unlocked),
             ))
         )
@@ -452,7 +455,7 @@ export class FactorySystem {
         technology,
         resources.research,
         (item) =>
-          (item === 'scrap' ? resources.extractionTotals : resources.productionTotals)[item] ?? 0,
+          (isResourceId(item) ? resources.extractionTotals : resources.productionTotals)[item] ?? 0,
       )
     )
       return false;
@@ -465,6 +468,8 @@ export class FactorySystem {
     this.collisionChanged = false;
     this.transport.step();
     this.environment.begin(delta);
+    if (this.context.resources.tick % ENVIRONMENT_SETTINGS.cadenceTicks === 0)
+      this.openRestoredDeposits();
     this.energyUsed = this.available = this.requested = 0;
     const machines = this.list();
     this.openingMachines(machines);
@@ -549,6 +554,7 @@ export class FactorySystem {
           machine.job.remaining = Math.max(0, machine.job.remaining - work);
           this.energyUsed += work * machine.requested;
           this.energy.record(entity, work * machine.requested);
+          if (kind === 'smelter') this.emit(machine, work, delta);
           if (machine.job.remaining < 1e-9) {
             machine.job.remaining = 0;
             if (kind !== 'extractor') this.finishManufacture(entity);
@@ -561,6 +567,36 @@ export class FactorySystem {
     return labs;
   }
 
+  /**
+   * The Smelter is electric; only the coal a recipe consumes as carbon for steel pollutes,
+   * spread evenly over the job's work. Mitigation research softens it.
+   */
+  private emit(machine: MachineData, seconds: number, delta: number): void {
+    const recipe = this.catalogue.recipes.find((entry) => entry.id === machine.job?.recipe);
+    const coal = recipe?.inputs.find((input) => input.item === 'coal')?.quantity ?? 0;
+    if (!recipe || !coal) return;
+    const emissions =
+      (seconds / recipe.seconds) *
+      coal *
+      energyRules(this.catalogue).steelPollutionPerCoal *
+      (this.context.resources.research['pollution-mitigation']?.unlocked ? 0.6 : 1);
+    if (!emissions) return;
+    machine.emissions = (machine.emissions ?? 0) + emissions;
+    this.environment.pollutionRate += emissions / delta;
+  }
+
+  /** Gated deposits open once nearby land is restored; the latch survives later pollution. */
+  private openRestoredDeposits(): void {
+    for (const view of this.context.deposits()) {
+      const gate = resourceGate(view.kind);
+      if (!view.sealed || gate === null) continue;
+      if (this.environment.landHealthAround(view.position, RESOURCE_GATE_RADIUS) < gate) continue;
+      const entity = this.context.get(view.id)!;
+      entity.deposit!.opened = true;
+      this.context.mark(entity);
+    }
+  }
+
   private prepare(entity: SimulationEntity): boolean {
     const machine = entity.machine!,
       kind = entity.building!.buildingId;
@@ -568,6 +604,10 @@ export class FactorySystem {
       const deposit = this.context.get(machine.deposit!)?.deposit;
       if (!deposit?.quantity) {
         machine.status = 'depleted';
+        return false;
+      }
+      if (depositSealed(deposit)) {
+        machine.status = 'needs-restoration';
         return false;
       }
       machine.job = {
@@ -697,7 +737,8 @@ export class FactorySystem {
         status === 'missing-input' ||
         status === 'no-power' ||
         status === 'blocked' ||
-        status === 'depleted'
+        status === 'depleted' ||
+        status === 'needs-restoration'
       )
         alerts.push({ id: entity.id, buildingId: entity.building!.buildingId, status });
     }

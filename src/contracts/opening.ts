@@ -138,4 +138,10 @@ export type OpeningCommand =
   | { type: 'dismantle'; item: string };
 
 export type OpeningRejection =
-  'invalid-request' | 'locked' | 'missing-input' | 'capacity' | 'busy' | 'depleted';
+  | 'invalid-request'
+  | 'locked'
+  | 'missing-input'
+  | 'capacity'
+  | 'busy'
+  | 'depleted'
+  | 'needs-restoration';

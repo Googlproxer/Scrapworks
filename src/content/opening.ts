@@ -1,6 +1,6 @@
 import type { ContentDefinition, ItemStack } from '../contracts/simulation';
-import { equipmentItems, EQUIPMENT_ITEMS, EQUIPMENT_RECIPES } from './factory';
-import { ENVIRONMENT_TECHNOLOGIES } from './environment';
+import { equipmentItems, equipmentRecipe, EQUIPMENT_ITEMS, EQUIPMENT_RECIPES } from './factory';
+import { ENVIRONMENT_TECHNOLOGIES, REGIONAL_ENERGY_RULES, type EnergyRules } from './environment';
 import {
   EQUIPMENT_BLUEPRINTS,
   FIRST_FACTORY_TECHNOLOGIES,
@@ -8,6 +8,7 @@ import {
   RESEARCH_ROADMAP,
   type EquipmentBlueprint,
 } from './first-factory';
+import { RESOURCE_IDS, RESOURCES } from './resources';
 
 export interface OpeningRecipe {
   id: string;
@@ -20,6 +21,8 @@ export interface OpeningRecipe {
   personalSeconds?: number;
   handcraft: boolean;
   minifab: boolean;
+  /** A dedicated process machine. Fabricators never run these recipes. */
+  machine?: 'smelter';
 }
 
 export interface OpeningTechnology {
@@ -32,6 +35,14 @@ export interface OpeningTechnology {
 }
 
 const stack = (item: string, quantity: number): ItemStack => ({ item, quantity });
+
+/** Raw resources travel in the bag and buffers like any other item. */
+const RESOURCE_ITEMS = Object.fromEntries(
+  RESOURCE_IDS.map((id) => [
+    id,
+    { stackLimit: RESOURCES[id].stackLimit, solidValue: RESOURCES[id].solidValue },
+  ]),
+);
 
 /** Stable runtime IDs have an explicit authoring-source mapping below. */
 export const OPENING_RECIPES: readonly OpeningRecipe[] = [
@@ -153,8 +164,7 @@ export const OPENING_CONTENT: ContentDefinition = {
   version: 'modular-grid-1',
   items: {
     ...EQUIPMENT_ITEMS,
-    scrap: { stackLimit: 100, solidValue: 1 },
-    coal: { stackLimit: 100, solidValue: 0 },
+    ...RESOURCE_ITEMS,
     plate: { stackLimit: 100, solidValue: 2 },
     wire: { stackLimit: 100, solidValue: 1 },
     'mechanical-part': { stackLimit: 100, solidValue: 4 },
@@ -173,6 +183,8 @@ export interface OpeningCatalogue {
   readonly recipes: readonly OpeningRecipe[];
   readonly technologies: readonly OpeningTechnology[];
   readonly blueprints: readonly EquipmentBlueprint[];
+  /** Coal and pollution balance; omitted for the prototype rules. */
+  readonly energy?: EnergyRules;
 }
 
 export const LEGACY_OPENING: OpeningCatalogue = {
@@ -275,9 +287,168 @@ export const REVISED_OPENING: OpeningCatalogue = {
   blueprints: revisedBlueprints,
 };
 
+/**
+ * Regional progression: coal powers the mid game and is the carbon in smelted steel, and the
+ * Advanced Fabricator makes the Survey kit from parts that need copper from the outskirts.
+ */
+const SMELTER_BLUEPRINT: EquipmentBlueprint = {
+  id: 'smelter',
+  name: 'Smelter',
+  technology: 'ore-smelting',
+  inputs: [stack('plate', 6), stack('mechanical-part', 2), stack('electrical-part', 2)],
+};
+const ADVANCED_FABRICATOR_BLUEPRINT: EquipmentBlueprint = {
+  id: 'advanced-fabricator',
+  name: 'Advanced Fabricator',
+  technology: 'advanced-fabrication',
+  inputs: [stack('plate', 8), stack('mechanical-part', 4), stack('electrical-part', 4)],
+};
+const REGIONAL_BLUEPRINTS = [SMELTER_BLUEPRINT, ADVANCED_FABRICATOR_BLUEPRINT];
+
+const regionalNames: Readonly<Record<string, string>> = {
+  'coal-power': 'Coal power',
+  'pollution-mitigation': 'Pollution mitigation',
+};
+/** Tier 1 kit technologies cost more Basic kits; each kit carries 10 s of field work. */
+const BASIC_KIT_COSTS: Readonly<Record<string, number>> = {
+  'sorting-logistics': 10,
+  storage: 15,
+  'water-treatment': 20,
+  greenhouse: 30,
+  'coal-power': 20,
+  'pollution-mitigation': 25,
+  'ore-smelting': 15,
+  'advanced-fabrication': 20,
+};
+
+const kitTechnology = (id: string, name: string, requires: readonly string[]) => ({
+  id,
+  name,
+  requires,
+  costs: [stack('research-kit', BASIC_KIT_COSTS[id])],
+  eligibility: [stack('research-kit', BASIC_KIT_COSTS[id])],
+  seconds: BASIC_KIT_COSTS[id] * 10,
+});
+
+const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTechnology[] => {
+  const name = regionalNames[technology.id] ?? technology.name;
+  const balanced = BASIC_KIT_COSTS[technology.id]
+    ? kitTechnology(technology.id, name, technology.requires)
+    : { ...technology, name };
+  if (technology.id === 'coal-power')
+    return [balanced, kitTechnology('ore-smelting', 'Ore smelting', ['coal-power', 'extraction'])];
+  if (technology.id === 'laboratory-research')
+    return [
+      balanced,
+      kitTechnology('advanced-fabrication', 'Advanced fabrication', [
+        'medium-fabrication',
+        'laboratory-research',
+      ]),
+    ];
+  return [balanced];
+});
+const regionalBlueprints = [...revisedBlueprints, ...REGIONAL_BLUEPRINTS];
+
+const smelt = (
+  id: string,
+  name: string,
+  inputs: readonly ItemStack[],
+  outputs: readonly ItemStack[],
+): OpeningRecipe => ({
+  id,
+  name,
+  technology: 'ore-smelting',
+  inputs,
+  outputs,
+  seconds: 2,
+  handcraft: false,
+  minifab: false,
+  machine: 'smelter',
+});
+
+const part = (
+  id: string,
+  name: string,
+  inputs: readonly ItemStack[],
+  output: ItemStack,
+  seconds: number,
+  personal = true,
+): OpeningRecipe => ({
+  id,
+  name,
+  technology: 'advanced-fabrication',
+  inputs,
+  outputs: [output],
+  seconds,
+  handcraft: personal,
+  minifab: personal,
+});
+
+const regionalRecipes: readonly OpeningRecipe[] = [
+  ...revisedRecipes,
+  ...REGIONAL_BLUEPRINTS.map(equipmentRecipe),
+  // Steel needs carbon: the coal is an ingredient, not fuel, because the Smelter is electric.
+  smelt(
+    'smelt-iron-plate',
+    'Steel plate',
+    [stack('iron-ore', 2), stack('coal', 1)],
+    [stack('plate', 2)],
+  ),
+  smelt('smelt-copper-coil', 'Copper coil', [stack('copper-ore', 2)], [stack('copper-coil', 1)]),
+  part('frame', 'Frame', [stack('plate', 3)], stack('frame', 1), 4),
+  part(
+    'gearbox',
+    'Gearbox',
+    [stack('frame', 1), stack('mechanical-part', 2)],
+    stack('gearbox', 1),
+    6,
+  ),
+  part(
+    'circuit-board',
+    'Circuit board',
+    [stack('electrical-part', 2), stack('copper-coil', 1)],
+    stack('circuit-board', 1),
+    6,
+  ),
+  // Survey kits are factory work: only the Advanced Fabricator takes three distinct inputs.
+  part(
+    'survey-research-kit',
+    'Survey research kit',
+    [stack('gearbox', 1), stack('circuit-board', 1), stack('frame', 1)],
+    stack('survey-kit', 1),
+    12,
+    false,
+  ),
+];
+
+export const REGIONAL_OPENING: OpeningCatalogue = {
+  content: {
+    version: 'regional-progression-1',
+    items: {
+      ...REVISED_OPENING.content.items,
+      ...equipmentItems(REGIONAL_BLUEPRINTS),
+      'copper-coil': { stackLimit: 100, solidValue: 4 },
+      frame: { stackLimit: 50, solidValue: 6 },
+      gearbox: { stackLimit: 50, solidValue: 14 },
+      'circuit-board': { stackLimit: 50, solidValue: 12 },
+      'survey-kit': { stackLimit: 50, solidValue: 32 },
+    },
+    recipes: Object.fromEntries(regionalRecipes.map((recipe) => [recipe.id, recipe])),
+    technologies: regionalTechnologies.map((technology) => technology.id),
+  },
+  recipes: regionalRecipes,
+  technologies: regionalTechnologies,
+  blueprints: regionalBlueprints,
+  energy: REGIONAL_ENERGY_RULES,
+};
+
+/** The catalogue that new games start with. */
+export const NEW_GAME_OPENING = REGIONAL_OPENING;
+
 export function openingCatalogue(version: unknown): OpeningCatalogue | undefined {
   if (version === LEGACY_OPENING.content.version) return LEGACY_OPENING;
   if (version === REVISED_OPENING.content.version) return REVISED_OPENING;
+  if (version === REGIONAL_OPENING.content.version) return REGIONAL_OPENING;
   return undefined;
 }
 
@@ -315,9 +486,10 @@ export function salvageProgress(
 }
 
 export const ITEM_NAMES: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(EQUIPMENT_BLUEPRINTS.map((b) => [b.id, b.name])),
-  scrap: 'Mixed scrap',
-  coal: 'Coal',
+  ...Object.fromEntries(
+    [...EQUIPMENT_BLUEPRINTS, ...REGIONAL_BLUEPRINTS].map((b) => [b.id, b.name]),
+  ),
+  ...Object.fromEntries(RESOURCE_IDS.map((id) => [id, RESOURCES[id].name])),
   plate: 'Metal plate',
   wire: 'Recovered wire',
   'mechanical-part': 'Mechanical part',
@@ -325,6 +497,11 @@ export const ITEM_NAMES: Readonly<Record<string, string>> = {
   prybar: 'Scrap prybar',
   minifab: 'Mini Fabricator',
   'research-kit': 'Basic research kit',
+  'copper-coil': 'Copper coil',
+  frame: 'Frame',
+  gearbox: 'Gearbox',
+  'circuit-board': 'Circuit board',
+  'survey-kit': 'Survey research kit',
 };
 
 export const OPENING_SOURCE_IDS = {

@@ -16,6 +16,8 @@ export type EquipmentId =
   | 'recycler'
   | 'basic-fabricator'
   | 'medium-fabricator'
+  | 'advanced-fabricator'
+  | 'smelter'
   | 'extractor'
   | 'laboratory'
   | 'item-storage'
@@ -45,7 +47,17 @@ export interface MachineData {
   random: { state: number; sequence: number[]; cursor: number };
   requested: number;
   allocated: number;
-  status: 'idle' | 'disabled' | 'missing-input' | 'no-power' | 'working' | 'blocked' | 'depleted';
+  /** Smelter pollution since the last environment update; other machines omit it. */
+  emissions?: number;
+  status:
+    | 'idle'
+    | 'disabled'
+    | 'missing-input'
+    | 'no-power'
+    | 'working'
+    | 'blocked'
+    | 'depleted'
+    | 'needs-restoration';
 }
 
 export const POWER_TERMINAL_ID = 'power';
@@ -138,7 +150,7 @@ export interface FactorySummary {
 /** Machine states that need the player's attention; idle and disabled machines are not alerts. */
 export type MachineAlertStatus = Extract<
   MachineData['status'],
-  'missing-input' | 'no-power' | 'blocked' | 'depleted'
+  'missing-input' | 'no-power' | 'blocked' | 'depleted' | 'needs-restoration'
 >;
 
 export interface MachineAlert {
