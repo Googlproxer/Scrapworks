@@ -2,6 +2,7 @@ import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
 import type { MachineData } from '@contracts/factory';
+import { isResourceId } from '@content/resources';
 
 export const MACHINE_STATUS: Readonly<Record<MachineData['status'], string>> = {
   working: 'Running',
@@ -11,6 +12,7 @@ export const MACHINE_STATUS: Readonly<Record<MachineData['status'], string>> = {
   blocked: 'Output blocked',
   disabled: 'Disabled',
   depleted: 'Depleted',
+  'needs-restoration': 'Needs restoration',
 };
 
 /** All possible copy reserves its wrapped height so live inspection controls stay anchored. */
@@ -21,6 +23,8 @@ export const MACHINE_ADVICE = {
   blocked:
     'Collect output or make room in the downstream buffer. Committed work and materials are retained.',
   depleted: 'The assigned deposit is empty. Recover the extractor and build over another deposit.',
+  needsRestoration:
+    'This deposit stays shut until the land around it is restored. Build greenhouses or scrubbers nearby; once it opens it stays open.',
   working:
     'Work advances with available power. Supply inputs and collect output or connect an automatic route.',
   missingInput: 'Load the recipe’s required materials from your bag or connect an upstream output.',
@@ -77,6 +81,7 @@ export function machineAdvice(
   if (!machine.enabled || machine.status === 'disabled') return MACHINE_ADVICE.disabled;
   if (machine.status === 'no-power') return MACHINE_ADVICE.noPower;
   if (machine.status === 'depleted') return MACHINE_ADVICE.depleted;
+  if (machine.status === 'needs-restoration') return MACHINE_ADVICE.needsRestoration;
   if (machine.status === 'blocked')
     return machine.utility ? MACHINE_ADVICE.waterBlocked : MACHINE_ADVICE.blocked;
 
@@ -113,7 +118,7 @@ export function machineAdvice(
       if (
         !technology.eligibility.every(
           (cost) =>
-            (cost.item === 'scrap'
+            (isResourceId(cost.item)
               ? (opening?.extracted[cost.item] ?? 0)
               : (world?.productionTotals[cost.item] ?? 0)) >= cost.quantity,
         )

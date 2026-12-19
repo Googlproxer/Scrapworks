@@ -675,6 +675,22 @@ export class EnvironmentSystem {
     };
   }
 
+  /** Average land health around a position; legacy grids average whole cells by centre. */
+  public landHealthAround(position: WorldPosition, radius: number): number {
+    if (this.landscape) return this.landscape.landHealthAround(position, radius);
+    const { grid } = this.context.definition;
+    let total = 0,
+      count = 0;
+    this.state.health.forEach((health, index) => {
+      const x = grid.origin.x + ((index % grid.columns) + 0.5) * grid.metresPerCell;
+      const z = grid.origin.z + (Math.floor(index / grid.columns) + 0.5) * grid.metresPerCell;
+      if (Math.hypot(x - position.x, z - position.z) > radius) return;
+      total += health;
+      count++;
+    });
+    return count ? total / count : 0;
+  }
+
   public detach(entity: SimulationEntity): void {
     this.landscape?.detach(entity.id);
     if (this.state.detachedWork && entity.machine?.utility) {

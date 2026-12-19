@@ -267,9 +267,22 @@ test('configures a new scene layout with a backup, then keeps edited placement o
       worldId: 'new-basin',
       sizeM: [(width - 1) * 2, (height - 1) * 2],
       spawn: { id: 'painted-spawn', x: 9, z: 3 },
-      deposits: [{ id: 'painted-scrap', resource: 'scrap', x: 9, z: 7, quantity: 421 }],
+      deposits: [
+        { id: 'painted-scrap', resource: 'scrap', x: 9, z: 7, quantity: 421 },
+        { id: 'painted-lithium', resource: 'lithium-salt', x: 15, z: 7, quantity: 60 },
+      ],
     });
     const authoredLayout = await loadAuthoringLayout(layoutFile, source);
+    const unknownFile = path.join(root, 'unknown.layout.json');
+    await writeJson(unknownFile, {
+      format: 'terrain-lab-layout',
+      version: 1,
+      worldId: 'new-basin',
+      sizeM: [(width - 1) * 2, (height - 1) * 2],
+      spawn: { id: 'painted-spawn', x: 9, z: 3 },
+      deposits: [{ id: 'painted-gold', resource: 'gold', x: 9, z: 7, quantity: 5 }],
+    });
+    await assert.rejects(loadAuthoringLayout(unknownFile, source), /supported resource/);
     const painted = await configureImportScene(scene, layout, source, {
       ...options,
       authoredLayout,
@@ -279,6 +292,10 @@ test('configures a new scene layout with a backup, then keeps edited placement o
     assert.equal(
       painted.world.deposits.find((deposit) => deposit.id === 'painted-scrap')?.quantity,
       421,
+    );
+    assert.equal(
+      painted.world.deposits.find((deposit) => deposit.id === 'painted-lithium')?.kind,
+      'lithium-salt',
     );
     assert.equal(await fs.readFile(visual, 'utf8'), visualBytes);
     assert.deepEqual(

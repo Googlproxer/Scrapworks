@@ -23,6 +23,7 @@ import { assertTransportSnapshot } from './transport-capture';
 import { assertEnvironmentSnapshot } from './environment-capture';
 import { sameData } from '@core/data-equality';
 import { openingCatalogue } from '@content/opening';
+import { isResourceId } from '@content/resources';
 import { buildingFoundation } from './construction';
 import { supportsIncline } from './inclined-transport';
 
@@ -289,8 +290,9 @@ export function assertSnapshot(
       );
     }
     if (e['deposit']) {
-      const d = object(e['deposit'], ['kind', 'quantity']);
-      check(['scrap', 'coal'].includes(String(d['kind'])), 'Unknown deposit');
+      const d = object(e['deposit'], ['kind', 'quantity', 'opened']);
+      check(isResourceId(d['kind']), 'Unknown deposit');
+      check(d['opened'] === undefined || d['opened'] === true, 'Invalid deposit opening');
       number(d['quantity'], true);
     }
     if (e['pile']) stack(e['pile'], content);

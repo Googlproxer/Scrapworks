@@ -19,6 +19,7 @@ export const PROBLEM_REASONS: Readonly<Record<FactoryProblemStatus, string>> = {
   'no-power': MACHINE_STATUS['no-power'],
   blocked: MACHINE_STATUS.blocked,
   depleted: MACHINE_STATUS.depleted,
+  'needs-restoration': MACHINE_STATUS['needs-restoration'],
   incompatible: 'Item not accepted',
 };
 

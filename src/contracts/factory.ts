@@ -45,7 +45,15 @@ export interface MachineData {
   random: { state: number; sequence: number[]; cursor: number };
   requested: number;
   allocated: number;
-  status: 'idle' | 'disabled' | 'missing-input' | 'no-power' | 'working' | 'blocked' | 'depleted';
+  status:
+    | 'idle'
+    | 'disabled'
+    | 'missing-input'
+    | 'no-power'
+    | 'working'
+    | 'blocked'
+    | 'depleted'
+    | 'needs-restoration';
 }
 
 export const POWER_TERMINAL_ID = 'power';
@@ -138,7 +146,7 @@ export interface FactorySummary {
 /** Machine states that need the player's attention; idle and disabled machines are not alerts. */
 export type MachineAlertStatus = Extract<
   MachineData['status'],
-  'missing-input' | 'no-power' | 'blocked' | 'depleted'
+  'missing-input' | 'no-power' | 'blocked' | 'depleted' | 'needs-restoration'
 >;
 
 export interface MachineAlert {

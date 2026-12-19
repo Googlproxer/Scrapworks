@@ -17,7 +17,7 @@ import type {
 } from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
 import type { ItemStack, WorldResources } from '@contracts/simulation';
-import type { CommandResult, WorldDefinition } from '@contracts/world';
+import type { CommandResult, DepositView, WorldDefinition } from '@contracts/world';
 import {
   emptyInventory,
   planSlotWithdrawal,
@@ -33,17 +33,23 @@ import { acceptsMachineMaterial } from '@content/machine-materials';
 import { validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
 import { emptyTransport, isTransportKind } from '@content/transport';
-import { isUtilityKind } from '@content/environment';
+import { ENVIRONMENT_SETTINGS, isUtilityKind } from '@content/environment';
 import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
 import { weatherFactors } from './weather';
+import {
+  depositSealed,
+  isResourceId,
+  RESOURCE_GATE_RADIUS,
+  resourceGate,
+} from '@content/resources';
 
 export interface FactoryContext extends OpeningContext {
   readonly definition: WorldDefinition;
   readonly machines: Iterable<SimulationEntity>;
   readonly resources: WorldResources;
-  deposits(): import('@contracts/world').DepositDefinition[];
+  deposits(): DepositView[];
 }
 
 const stacks = (bag: MachineData['input']): ItemStack[] =>
@@ -452,7 +458,7 @@ export class FactorySystem {
         technology,
         resources.research,
         (item) =>
-          (item === 'scrap' ? resources.extractionTotals : resources.productionTotals)[item] ?? 0,
+          (isResourceId(item) ? resources.extractionTotals : resources.productionTotals)[item] ?? 0,
       )
     )
       return false;
@@ -465,6 +471,8 @@ export class FactorySystem {
     this.collisionChanged = false;
     this.transport.step();
     this.environment.begin(delta);
+    if (this.context.resources.tick % ENVIRONMENT_SETTINGS.cadenceTicks === 0)
+      this.openRestoredDeposits();
     this.energyUsed = this.available = this.requested = 0;
     const machines = this.list();
     this.openingMachines(machines);
@@ -561,6 +569,18 @@ export class FactorySystem {
     return labs;
   }
 
+  /** Gated deposits open once nearby land is restored; the latch survives later pollution. */
+  private openRestoredDeposits(): void {
+    for (const view of this.context.deposits()) {
+      const gate = resourceGate(view.kind);
+      if (!view.sealed || gate === null) continue;
+      if (this.environment.landHealthAround(view.position, RESOURCE_GATE_RADIUS) < gate) continue;
+      const entity = this.context.get(view.id)!;
+      entity.deposit!.opened = true;
+      this.context.mark(entity);
+    }
+  }
+
   private prepare(entity: SimulationEntity): boolean {
     const machine = entity.machine!,
       kind = entity.building!.buildingId;
@@ -568,6 +588,10 @@ export class FactorySystem {
       const deposit = this.context.get(machine.deposit!)?.deposit;
       if (!deposit?.quantity) {
         machine.status = 'depleted';
+        return false;
+      }
+      if (depositSealed(deposit)) {
+        machine.status = 'needs-restoration';
         return false;
       }
       machine.job = {
@@ -697,7 +721,8 @@ export class FactorySystem {
         status === 'missing-input' ||
         status === 'no-power' ||
         status === 'blocked' ||
-        status === 'depleted'
+        status === 'depleted' ||
+        status === 'needs-restoration'
       )
         alerts.push({ id: entity.id, buildingId: entity.building!.buildingId, status });
     }

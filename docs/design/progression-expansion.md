@@ -1,0 +1,61 @@
+# Progression expansion
+
+Updated 19 December 2026. This guide records the agreed direction for growing Scrapworks beyond the opening factory, what the first foundation implements, and the planned research tree. The [resource catalogue](../../src/content/resources.ts) owns resource names and balance; the [world contract](../../src/contracts/world.ts) owns the list of resource IDs.
+
+## Direction
+
+The playtest showed that a very small factory unlocks the whole research tree quickly. The agreed direction (19 December 2026) is geography-led progression, in the spirit of Factorio and Satisfactory:
+
+- Starting resources are limited in quantity or speed. Exotic resources lie further afield, in other regions of very large worlds.
+- Materials flow back to the main base. Many outposts exist for restoration rather than endless expansion.
+- Some key resources need restoration before they can be extracted, so restoration becomes part of factory building rather than only "find space, set up a greenhouse".
+- Low-water regions need water logistics before restoration can start there.
+- Trains carry water out to outposts and bring exotic resources back. Small vehicles handle exploration, early low-volume logistics and hard-to-reach places until rail arrives.
+- Research kits come in tiers, and every tier after the first needs materials from another region.
+- Fun matters more than playtime targets; the design sets no time budgets.
+
+Fernwater Basin is a test map and is not a constraint. A larger test map will host the new regions.
+
+## Regional resources
+
+| Resource | ID | Solid value | Region | Opens |
+| --- | --- | --- | --- | --- |
+| Mixed scrap | `scrap` | 1 | Everywhere | From the start |
+| Coal | `coal` | 0 | Coal basin | From the start |
+| Iron ore | `iron-ore` | 2 | Rocky outskirts | From the start |
+| Copper ore | `copper-ore` | 2 | Rocky outskirts | From the start |
+| Wetland silt | `wetland-silt` | 1 | Dead wetland | At 50% land health |
+| Lithium salt | `lithium-salt` | 2 | Dry salt flat | At 30% land health |
+| Rare crystal | `rare-crystal` | 3 | Remote highlands | From the start |
+
+Every resource is an ordinary item: it stacks in the bag and buffers, extractors and salvage produce it, and it counts towards extraction history. Solid values follow the material-conservation rule, so later recipes that consume these resources must preserve value. Values are provisional until the tiered recipes exist.
+
+Map authors place deposits of any resource as `Deposit` markers ([world markers](../../tools/world/README.md)) or with the Terrain Lab layout editor ([standalone authoring](standalone-world-authoring.md)). No current map places the new resources yet.
+
+## Restoration-gated deposits
+
+A deposit of a gated resource starts sealed. It opens once the average land health within 8 m of its centre reaches the resource's threshold. The simulation checks sealed deposits at the environment cadence (every 20 ticks). Opening is recorded once in the deposit's save data (`opened: true`) and later pollution never reseals it, so a player cannot lose access to an outpost they have already restored.
+
+While a deposit is sealed:
+
+- Salvage is refused with "Restore the land around this deposit before salvaging it."
+- An extractor can still be built on it, so players can prepare the site. It waits with the **Needs restoration** status, which appears in the problems list, and the inspector explains that nearby greenhouses or scrubbers will open the deposit.
+- The renderer tints the deposit towards a dull grey; it returns to its resource colour when it opens. Deposit colours are placeholders until the resource art exists, and the new resources have no item sprites yet.
+
+## Planned research tree
+
+The full proposal grows the tree from 20 to about 55 technologies across four tiers. The later slices build it in this order:
+
+1. **Resources and gated deposits** (this foundation).
+2. **Tiered kits and tree.** A Smelter (ore to plates), an Advanced Fabricator (three or four distinct inputs) and a Nursery (grown seedling trays). Survey, Ecology and Expedition kits sit above the Basic kit, each needing materials from another region. The new tree ships under a new content version so existing saves keep their current tree, and the Research tab gains layout positions for it.
+3. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades.
+4. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
+
+The water ladder runs from pipes, to carried water canisters for early outposts, to rail tank wagons for dry regions at scale.
+
+## Open questions
+
+- Resource names and regions are provisional.
+- The 8 m radius and the 50% and 30% thresholds need playtesting on the larger map.
+- Whether water canisters are a tool, an item or a vehicle load.
+- Whether the Ecology kit should need the Nursery, which ties it to clean water.

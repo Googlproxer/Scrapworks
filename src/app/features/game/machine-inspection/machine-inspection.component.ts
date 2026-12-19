@@ -230,7 +230,14 @@ export class MachineInspectionComponent extends OpeningPanel {
         input: ['scrap'],
         output: unique(RECYCLER_OUTCOMES.flatMap((r) => r.map((s) => s.item))),
       };
-    if (kind === 'extractor') return { input: [], output: ['scrap', 'coal'] };
+    if (kind === 'extractor')
+      return {
+        input: [],
+        output: [
+          this.world()?.deposits.find((d) => d.id === this.selected()?.machine?.deposit)?.kind ??
+            'scrap',
+        ],
+      };
     if (kind === 'coal-generator') return { input: ['coal'], output: [] };
     if (kind === 'laboratory')
       return {

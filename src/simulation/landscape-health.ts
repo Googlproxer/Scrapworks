@@ -225,6 +225,17 @@ export class LandscapeHealth {
     this.coverage.delete(id);
   }
 
+  /** Area-weighted land health of the samples whose centres lie within `radius` metres. */
+  public landHealthAround(position: WorldPosition, radius: number): number {
+    let weighted = 0,
+      area = 0;
+    for (const sample of this.candidates(position, radius, false)) {
+      weighted += this.health(sample) * sample.area;
+      area += sample.area;
+    }
+    return area ? weighted / area : 0;
+  }
+
   public quality(id: string): number {
     const quality = (this.sourceTotals.get(id) ?? 0) / (this.sourceAreas.get(id)! * precision);
     return quality >= saturation ? 100 : Math.max(0, quality);

@@ -2,6 +2,7 @@ import type { OpeningTechnology } from '@content/opening';
 import type { WorldView } from '@contracts/world';
 import { researchPrerequisitesMet } from '@core/research-prerequisites';
 import { ITEM_NAMES } from '@content/opening';
+import { isResourceId } from '@content/resources';
 
 export function activeResearchStatus(
   world: WorldView | null,
@@ -19,16 +20,15 @@ export function activeResearchStatus(
   }
   const history = technology.eligibility.find(
     ({ item, quantity }) =>
-      (item === 'scrap'
-        ? (opening.extracted['scrap'] ?? 0)
-        : (world!.productionTotals[item] ?? 0)) < quantity,
+      (isResourceId(item) ? (opening.extracted[item] ?? 0) : (world!.productionTotals[item] ?? 0)) <
+      quantity,
   );
   if (history) {
-    const earned =
-      history.item === 'scrap'
-        ? (opening.extracted['scrap'] ?? 0)
-        : (world!.productionTotals[history.item] ?? 0);
-    return `Needs ${history.quantity - earned} more ${ITEM_NAMES[history.item] ?? history.item} ${history.item === 'scrap' ? 'extracted' : 'produced'}`;
+    const raw = isResourceId(history.item);
+    const earned = raw
+      ? (opening.extracted[history.item] ?? 0)
+      : (world!.productionTotals[history.item] ?? 0);
+    return `Needs ${history.quantity - earned} more ${ITEM_NAMES[history.item] ?? history.item} ${raw ? 'extracted' : 'produced'}`;
   }
   if (!opening.state.fieldEnabled) return 'Field contributions paused';
   const cost = technology.costs.find(

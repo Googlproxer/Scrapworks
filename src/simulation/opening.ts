@@ -21,6 +21,7 @@ import { researchRemovalGroup, validResearchQueue } from '@core/research-prerequ
 import { sameData } from '@core/data-equality';
 import type { OpeningContext, SimulationEntity } from './opening-context';
 import { planTestingCheckpoint } from './testing-checkpoint';
+import { depositSealed, isResourceId } from '@content/resources';
 
 const copy = (items: readonly ItemStack[]): ItemStack[] => items.map((item) => ({ ...item }));
 
@@ -220,6 +221,7 @@ export class OpeningSystem {
         if (state.handcraft) return this.result('busy');
         if (!target?.deposit || !near) return this.result('out-of-reach');
         if (!target.deposit.quantity) return this.result('depleted');
+        if (depositSealed(target.deposit)) return this.result('needs-restoration');
         if (state.salvage?.target !== target.id)
           state.salvage = { target: target.id, remaining: this.salvageDuration() };
         break;
@@ -427,8 +429,7 @@ export class OpeningSystem {
           state.minifab = newOpening().minifab;
         } else {
           const item = this.catalogue.content.items[command.item];
-          if (!item || command.item === 'scrap' || command.item === 'coal')
-            return this.result('invalid-request');
+          if (!item || isResourceId(command.item)) return this.result('invalid-request');
           const equipped = this.player.equipment!.tool === command.item;
           if (!equipped && !quantity(this.bag, command.item)) return this.result('invalid-request');
           if (
@@ -470,7 +471,7 @@ export class OpeningSystem {
 
   private history(item: string): number {
     return (
-      (item === 'scrap'
+      (isResourceId(item)
         ? this.context.resources.extractionTotals
         : this.context.resources.productionTotals)[item] ?? 0
     );

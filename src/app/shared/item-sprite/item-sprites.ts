@@ -1,0 +1,38 @@
+/**
+ * Item IDs with a prepared sprite in `public/assets/ui/items`. An item without one, such as a
+ * newly added resource that has no artwork yet, renders no image instead of a broken one.
+ */
+export const ITEM_SPRITES: ReadonlySet<string> = new Set([
+  'air-scrubber',
+  'basic-fabricator',
+  'battery',
+  'coal',
+  'coal-generator',
+  'conveyor',
+  'electrical-part',
+  'extractor',
+  'greenhouse',
+  'item-storage',
+  'laboratory',
+  'mechanical-part',
+  'medium-fabricator',
+  'mini-fabricator',
+  'pipe',
+  'pipe-junction',
+  'plate',
+  'power-connection',
+  'prybar',
+  'recycler',
+  'research-kit',
+  'scrap',
+  'solar-panel',
+  'sorter',
+  'water-clean',
+  'water-pump',
+  'water-return',
+  'water-tank',
+  'water-treatment',
+  'water-untreated',
+  'wind-turbine',
+  'wire',
+]);

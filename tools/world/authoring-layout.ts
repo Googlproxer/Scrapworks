@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { isResourceId, type ResourceId } from '../../src/contracts/world.ts';
 import type { MarkerData, MarkerNode } from './compile.ts';
 import type { TerrainSource } from './terrain-source.ts';
 
@@ -8,7 +9,7 @@ interface Location {
   z: number;
 }
 interface DepositLocation extends Location {
-  resource: 'scrap' | 'coal';
+  resource: ResourceId;
   quantity: number;
 }
 export interface AuthoredBasin extends Location {
@@ -81,7 +82,7 @@ export async function loadAuthoringLayout(
       const position = location(value);
       const { resource, quantity } = asObject(value);
       if (
-        (resource !== 'scrap' && resource !== 'coal') ||
+        !isResourceId(resource) ||
         typeof quantity !== 'number' ||
         !Number.isSafeInteger(quantity) ||
         quantity < 1 ||

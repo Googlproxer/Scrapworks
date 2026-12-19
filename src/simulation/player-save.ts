@@ -1,6 +1,7 @@
 import type { SimulationSnapshot } from '@contracts/simulation';
 import { CONSTRUCTION_GRID_NEW_GAME, requireInvariant as check } from '@contracts/simulation';
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
+import { isResourceId } from '@content/resources';
 import { assertSnapshot } from './capture';
 import { assertFactoryResearch } from './factory-capture';
 import { emptyToolbar } from '@contracts/toolbar';
@@ -104,7 +105,7 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
       'Unknown production history item.',
     );
   for (const key of Object.keys(save.resources.extractionTotals))
-    check(key === 'scrap' || key === 'coal', 'Unknown extraction history item.');
+    check(isResourceId(key), 'Unknown extraction history item.');
   const research = save.resources.research;
   assertFactoryResearch(save, catalogue);
   for (const [id, ledger] of Object.entries(research)) {

@@ -131,6 +131,7 @@ export function assertFactorySnapshot(
           'working',
           'blocked',
           'depleted',
+          'needs-restoration',
         ].includes(machine.status),
       'Invalid machine power/status',
     );

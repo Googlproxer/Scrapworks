@@ -1,4 +1,5 @@
 import { openingCatalogue, REVISED_OPENING } from '@content/opening';
+import { depositSealed } from '@content/resources';
 import type { EditableData } from '@contracts/readonly-data';
 import type { OpeningEvent } from '@contracts/session-event';
 import type {
@@ -18,10 +19,12 @@ import {
   MODULAR_GRID_SNAPSHOT_VERSION,
   LANDSCAPE_SNAPSHOT_VERSION,
   PRESENTATION_STRIDE,
+  SEALED_DEPOSIT_FLAG,
 } from '@contracts/simulation';
 import type {
   CommandResult,
   DepositDefinition,
+  DepositView,
   WorldCommand,
   WorldDefinition,
   WorldView,
@@ -334,7 +337,7 @@ export class Simulation {
     entity.dirty |= detailsOnly ? 1 : 3;
   }
 
-  private readDeposits(): DepositDefinition[] {
+  private readDeposits(): DepositView[] {
     return Array.from(this.depositsQuery).flatMap((e) => {
       const source = this.authoredDeposits.get(e.id);
       return source
@@ -343,6 +346,7 @@ export class Simulation {
               ...structuredClone(source),
               position: { ...e.transform.position },
               quantity: e.deposit.quantity,
+              ...(depositSealed(e.deposit) ? { sealed: true as const } : {}),
             },
           ]
         : [];
@@ -550,7 +554,11 @@ export class Simulation {
       }
       if (t) {
         rows[at + 5] = t.facing;
-        rows[at + 6] = 1 | (t.moving ? 2 : 0) | (t.sprinting ? 4 : 0);
+        rows[at + 6] =
+          1 |
+          (t.moving ? 2 : 0) |
+          (t.sprinting ? 4 : 0) |
+          (e.deposit && depositSealed(e.deposit) ? SEALED_DEPOSIT_FLAG : 0);
       }
       if (e.deposit) rows[at + 7] = e.deposit.quantity;
       else if (e.pile) rows[at + 7] = e.pile.quantity;

@@ -8,6 +8,7 @@ import {
   RESEARCH_ROADMAP,
   type EquipmentBlueprint,
 } from './first-factory';
+import { RESOURCE_IDS, RESOURCES } from './resources';
 
 export interface OpeningRecipe {
   id: string;
@@ -32,6 +33,14 @@ export interface OpeningTechnology {
 }
 
 const stack = (item: string, quantity: number): ItemStack => ({ item, quantity });
+
+/** Raw resources travel in the bag and buffers like any other item. */
+const RESOURCE_ITEMS = Object.fromEntries(
+  RESOURCE_IDS.map((id) => [
+    id,
+    { stackLimit: RESOURCES[id].stackLimit, solidValue: RESOURCES[id].solidValue },
+  ]),
+);
 
 /** Stable runtime IDs have an explicit authoring-source mapping below. */
 export const OPENING_RECIPES: readonly OpeningRecipe[] = [
@@ -153,8 +162,7 @@ export const OPENING_CONTENT: ContentDefinition = {
   version: 'modular-grid-1',
   items: {
     ...EQUIPMENT_ITEMS,
-    scrap: { stackLimit: 100, solidValue: 1 },
-    coal: { stackLimit: 100, solidValue: 0 },
+    ...RESOURCE_ITEMS,
     plate: { stackLimit: 100, solidValue: 2 },
     wire: { stackLimit: 100, solidValue: 1 },
     'mechanical-part': { stackLimit: 100, solidValue: 4 },
@@ -316,8 +324,7 @@ export function salvageProgress(
 
 export const ITEM_NAMES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(EQUIPMENT_BLUEPRINTS.map((b) => [b.id, b.name])),
-  scrap: 'Mixed scrap',
-  coal: 'Coal',
+  ...Object.fromEntries(RESOURCE_IDS.map((id) => [id, RESOURCES[id].name])),
   plate: 'Metal plate',
   wire: 'Recovered wire',
   'mechanical-part': 'Mechanical part',

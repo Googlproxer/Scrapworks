@@ -1,6 +1,6 @@
 import { freezePresentation } from './freeze-presentation';
 import type { LandscapeHealthUpdate } from '@contracts/environment';
-import type { BuildingView, DepositDefinition, WorldView } from '@contracts/world';
+import type { BuildingView, DepositView, WorldView } from '@contracts/world';
 import type { GroundItemView } from '@contracts/opening';
 import type { PhysicsBodyView } from '@contracts/physics';
 import type { EntityMapping, Inspection, PresentationPacket } from '@contracts/simulation';
@@ -8,6 +8,7 @@ import {
   PRESENTATION_STRIDE as stride,
   MAX_DETAIL_SUBSCRIPTIONS,
   ROTATION_STRIDE,
+  SEALED_DEPOSIT_FLAG,
   requireInvariant as check,
 } from '@contracts/simulation';
 
@@ -24,13 +25,13 @@ export class PresentationCache {
   private rows = new Float64Array(0);
   private mappings: (EntityMapping | undefined)[] = [];
   private readonly ids = new Map<string, EntityMapping>();
-  private readonly deposits = new Map<string, DepositDefinition>();
+  private readonly deposits = new Map<string, DepositView>();
   private readonly buildings = new Map<string, BuildingView>();
   private readonly ground = new Map<string, GroundItemView>();
   private readonly bodies = new Map<string, PhysicsBodyView>();
   private bodyViews: readonly PhysicsBodyView[] = [];
   private groundViews: readonly GroundItemView[] = [];
-  private depositViews: readonly DepositDefinition[] = [];
+  private depositViews: readonly DepositView[] = [];
   private buildingViews: readonly BuildingView[] = [];
   private current?: WorldView;
   private healthChunks: LandscapeHealthUpdate['chunks'] = {};
@@ -190,7 +191,7 @@ export class PresentationCache {
     }
     const upsertedIds: string[] = [];
     const removedIds: string[] = [];
-    const changedDeposits: DepositDefinition[] = [];
+    const changedDeposits: DepositView[] = [];
     const changedBuildings: BuildingView[] = [];
     const changedBodies: PhysicsBodyView[] = [];
     let depositsChanged = packet.full;
@@ -240,6 +241,7 @@ export class PresentationCache {
             ...(mapping.deposit.collision ? { collision: mapping.deposit.collision } : {}),
             kind: mapping.deposit.kind,
             quantity: rows[at + 7],
+            ...(rows[at + 6] & SEALED_DEPOSIT_FLAG ? { sealed: true as const } : {}),
           });
         if (mapping.building) this.buildings.set(mapping.id, { ...mapping.building, position });
         if (mapping.physics) {
