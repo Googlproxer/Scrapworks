@@ -13,6 +13,7 @@ The playtest showed that a very small factory unlocks the whole research tree qu
 - Trains carry water out to outposts and bring exotic resources back. Small vehicles handle exploration, early low-volume logistics and hard-to-reach places until rail arrives.
 - Research kits come in tiers, and every tier after the first needs materials from another region.
 - Fun matters more than playtime targets; the design sets no time budgets.
+- Coal is not optional in the early and mid game (agreed 19 December 2026). It supplies large amounts of power and the fuel for smelting iron ore into plates, at a heavy cost to restoration nearby. Late-game research replaces coal in smelting and removes that pollution.
 
 Fernwater Basin is a test map and is not a constraint. A larger test map will host the new regions.
 
@@ -42,9 +43,26 @@ While a deposit is sealed:
 - An extractor can still be built on it, so players can prepare the site. It waits with the **Needs restoration** status, which appears in the problems list, and the inspector explains that nearby greenhouses or scrubbers will open the deposit.
 - The renderer tints the deposit towards a dull grey; it returns to its resource colour when it opens. Deposit colours are placeholders until the resource art exists, and the new resources have no item sprites yet.
 
+## Coal in the early and mid game
+
+The opening factory stays renewable. After it, coal becomes the main power source and smelting fuel:
+
+| | Prototype today | Planned |
+| --- | --- | --- |
+| Coal power research | Optional side branch | Main line; Ore smelting needs it |
+| One generator | 12 kW, about 100 basic machines | Runs a medium factory, smelters included |
+| Coal burned at full output | 1 every 42 s; one extractor feeds about 80 generators | 1 every 4 s; one extractor feeds about 8 |
+| Water at full output | 2.4 L/s | Unchanged |
+| Pollution | Mild, within 6 m | Strong, within about 20 m |
+| Building a power plant | One belt and one pipe per generator | Coal and water pass through each generator to the next, so a row scales off one belt and one pipe |
+
+A large plant scales like a Satisfactory manifold and can reach very high output from a big enough coal field and water source, at the cost of making restoration nearby very difficult. Coal deposits on larger maps should be large but finite.
+
+The Smelter turns 2 iron ore and 1 coal into 2 plates every 2 seconds, about four times the plate rate of a recycler line, and pollutes like a generator. Late in the tree, Clean reduction adds an Electrolyser that makes hydrogen from treated water and power; smelters can then run on hydrogen instead of coal without pollution. All values are provisional.
+
 ## Planned research tree
 
-The full proposal grows the tree from 20 to about 55 technologies across four tiers. The later slices build it in this order:
+The full proposal grows the tree from 20 to about 56 technologies across four tiers. The later slices build it in this order:
 
 1. **Resources and gated deposits** (this foundation).
 2. **Tiered kits and tree.** A Smelter (ore to plates), an Advanced Fabricator (three or four distinct inputs) and a Nursery (grown seedling trays). Survey, Ecology and Expedition kits sit above the Basic kit, each needing materials from another region. The new tree ships under a new content version so existing saves keep their current tree, and the Research tab gains layout positions for it.
@@ -59,3 +77,5 @@ The water ladder runs from pipes, to carried water canisters for early outposts,
 - The 8 m radius and the 50% and 30% thresholds need playtesting on the larger map.
 - Whether water canisters are a tool, an item or a vehicle load.
 - Whether the Ecology kit should need the Nursery, which ties it to clean water.
+- Whether hydrogen or biochar from restored land replaces coal in smelting, and whether copper and ceramics also burn coal.
+- Whether power numbers are rescaled so the largest coal plants read in gigawatts.
