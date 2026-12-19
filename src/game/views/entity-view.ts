@@ -58,6 +58,7 @@ export class EntityView {
         recycler: '#b9854e',
         'basic-fabricator': '#628a75',
         'medium-fabricator': '#477d91',
+        smelter: '#7d5a48',
         extractor: '#ac9a54',
         laboratory: '#6b9290',
         'water-pump': '#648b9c',

@@ -16,6 +16,7 @@ export type EquipmentId =
   | 'recycler'
   | 'basic-fabricator'
   | 'medium-fabricator'
+  | 'smelter'
   | 'extractor'
   | 'laboratory'
   | 'item-storage'
@@ -45,6 +46,8 @@ export interface MachineData {
   random: { state: number; sequence: number[]; cursor: number };
   requested: number;
   allocated: number;
+  /** Smelter pollution since the last environment update; other machines omit it. */
+  emissions?: number;
   status:
     | 'idle'
     | 'disabled'

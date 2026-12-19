@@ -1,6 +1,6 @@
 import type { ContentDefinition, ItemStack } from '../contracts/simulation';
-import { equipmentItems, EQUIPMENT_ITEMS, EQUIPMENT_RECIPES } from './factory';
-import { ENVIRONMENT_TECHNOLOGIES } from './environment';
+import { equipmentItems, equipmentRecipe, EQUIPMENT_ITEMS, EQUIPMENT_RECIPES } from './factory';
+import { ENVIRONMENT_TECHNOLOGIES, REGIONAL_ENERGY_RULES, type EnergyRules } from './environment';
 import {
   EQUIPMENT_BLUEPRINTS,
   FIRST_FACTORY_TECHNOLOGIES,
@@ -21,6 +21,8 @@ export interface OpeningRecipe {
   personalSeconds?: number;
   handcraft: boolean;
   minifab: boolean;
+  /** A dedicated process machine. Fabricators never run these recipes. */
+  machine?: 'smelter';
 }
 
 export interface OpeningTechnology {
@@ -181,6 +183,8 @@ export interface OpeningCatalogue {
   readonly recipes: readonly OpeningRecipe[];
   readonly technologies: readonly OpeningTechnology[];
   readonly blueprints: readonly EquipmentBlueprint[];
+  /** Coal and pollution balance; omitted for the prototype rules. */
+  readonly energy?: EnergyRules;
 }
 
 export const LEGACY_OPENING: OpeningCatalogue = {
@@ -283,9 +287,68 @@ export const REVISED_OPENING: OpeningCatalogue = {
   blueprints: revisedBlueprints,
 };
 
+/** Regional progression: coal powers the mid game and the Smelter refines ore with it. */
+const SMELTER_BLUEPRINT: EquipmentBlueprint = {
+  id: 'smelter',
+  name: 'Smelter',
+  technology: 'ore-smelting',
+  inputs: [stack('plate', 6), stack('mechanical-part', 2), stack('electrical-part', 2)],
+};
+const regionalNames: Readonly<Record<string, string>> = {
+  'coal-power': 'Coal power',
+  'pollution-mitigation': 'Pollution mitigation',
+};
+const ORE_SMELTING: OpeningTechnology = {
+  id: 'ore-smelting',
+  name: 'Ore smelting',
+  requires: ['coal-power', 'extraction'],
+  costs: [stack('research-kit', 6)],
+  eligibility: [stack('research-kit', 6)],
+  seconds: 60,
+};
+const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTechnology[] => {
+  const renamed = regionalNames[technology.id]
+    ? { ...technology, name: regionalNames[technology.id] }
+    : technology;
+  return technology.id === 'coal-power' ? [renamed, ORE_SMELTING] : [renamed];
+});
+const regionalBlueprints = [...revisedBlueprints, SMELTER_BLUEPRINT];
+const regionalRecipes: readonly OpeningRecipe[] = [
+  ...revisedRecipes,
+  equipmentRecipe(SMELTER_BLUEPRINT),
+  {
+    id: 'smelt-iron-plate',
+    name: 'Smelted plate',
+    technology: 'ore-smelting',
+    inputs: [stack('iron-ore', 2), stack('coal', 1)],
+    outputs: [stack('plate', 2)],
+    seconds: 2,
+    handcraft: false,
+    minifab: false,
+    machine: 'smelter',
+  },
+];
+
+export const REGIONAL_OPENING: OpeningCatalogue = {
+  content: {
+    version: 'regional-progression-1',
+    items: { ...REVISED_OPENING.content.items, ...equipmentItems([SMELTER_BLUEPRINT]) },
+    recipes: Object.fromEntries(regionalRecipes.map((recipe) => [recipe.id, recipe])),
+    technologies: regionalTechnologies.map((technology) => technology.id),
+  },
+  recipes: regionalRecipes,
+  technologies: regionalTechnologies,
+  blueprints: regionalBlueprints,
+  energy: REGIONAL_ENERGY_RULES,
+};
+
+/** The catalogue that new games start with. */
+export const NEW_GAME_OPENING = REGIONAL_OPENING;
+
 export function openingCatalogue(version: unknown): OpeningCatalogue | undefined {
   if (version === LEGACY_OPENING.content.version) return LEGACY_OPENING;
   if (version === REVISED_OPENING.content.version) return REVISED_OPENING;
+  if (version === REGIONAL_OPENING.content.version) return REGIONAL_OPENING;
   return undefined;
 }
 
@@ -323,7 +386,7 @@ export function salvageProgress(
 }
 
 export const ITEM_NAMES: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(EQUIPMENT_BLUEPRINTS.map((b) => [b.id, b.name])),
+  ...Object.fromEntries([...EQUIPMENT_BLUEPRINTS, SMELTER_BLUEPRINT].map((b) => [b.id, b.name])),
   ...Object.fromEntries(RESOURCE_IDS.map((id) => [id, RESOURCES[id].name])),
   plate: 'Metal plate',
   wire: 'Recovered wire',

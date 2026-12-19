@@ -1,4 +1,4 @@
-import { openingCatalogue, REVISED_OPENING } from '@content/opening';
+import { NEW_GAME_OPENING, openingCatalogue } from '@content/opening';
 import { depositSealed } from '@content/resources';
 import type { EditableData } from '@contracts/readonly-data';
 import type { OpeningEvent } from '@contracts/session-event';
@@ -102,7 +102,9 @@ export class Simulation {
 
   constructor(definition: WorldDefinition, options: SimulationOptions = {}) {
     const version =
-      options.snapshot?.contentVersion ?? options.contentVersion ?? REVISED_OPENING.content.version;
+      options.snapshot?.contentVersion ??
+      options.contentVersion ??
+      NEW_GAME_OPENING.content.version;
     const catalogue = openingCatalogue(version);
     check(
       catalogue && (!options.contentVersion || options.contentVersion === version),

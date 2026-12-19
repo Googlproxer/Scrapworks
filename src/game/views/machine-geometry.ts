@@ -245,6 +245,11 @@ export function machineGeometry(
       box('assembly-arm', 20, 70, 20, 35, 110, 0);
       box('cross-arm', 85, 15, 20, 0, 145, 0);
       break;
+    case 'smelter':
+      box('furnace', 110, 95, 110, 0, 55, 0);
+      cylinder('stack', 28, 120, 30, 150, 30);
+      box('hearth', 60, 24, 20, 0, 40, -56);
+      break;
     case 'extractor':
       cylinder('drill', 35, 110, 0, 70, 0);
       box('gantry', 105, 20, 100, 0, 130, 0);

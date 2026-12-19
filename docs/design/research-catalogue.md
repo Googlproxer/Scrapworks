@@ -27,6 +27,8 @@ Basic logistics unlocks conveyors early. Sorting logistics retains its runtime a
 
 M8 adds Energy storage, Water treatment, Greenhouse restoration, optional Coal power and Pollution mitigation with 4/6/8/4/6 Basic-kit costs and 50/60/80/50/60 field seconds. The [restoration catalogue](restoration-catalogue.md) records prerequisites, construction inputs and operating values. Coal retains its existing authoring identity; storage/water/greenhouse/mitigation have deliberate new identities. Research unlocks blueprints and never grants free machines.
 
+New games from 19 December 2026 use the regional catalogue (`regional-progression-1`). There Coal power is on the main line: Ore smelting needs it and Extraction, and unlocks the Smelter. Older saves keep the tree they were made with. The [progression expansion](progression-expansion.md) guide records the regional rules.
+
 ## Construction blueprints
 
 These are separate, provisional construction costs displayed with the unlock. Research grants a blueprint, never a free object. Milestone 6 implements crafting, placement and operation using these costs.

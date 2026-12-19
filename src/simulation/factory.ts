@@ -1,4 +1,4 @@
-import { canFabricate, RESEARCH_LAB_RULES } from '@content/first-factory';
+import { machineRunsRecipe, RESEARCH_LAB_RULES } from '@content/first-factory';
 import {
   FACTORY_SETTINGS as settings,
   MACHINES,
@@ -33,7 +33,7 @@ import { acceptsMachineMaterial } from '@content/machine-materials';
 import { validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
 import { emptyTransport, isTransportKind } from '@content/transport';
-import { ENVIRONMENT_SETTINGS, isUtilityKind } from '@content/environment';
+import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/environment';
 import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
@@ -350,15 +350,12 @@ export class FactorySystem {
         kind = target.building!.buildingId as MachineKind;
       if (command.type === 'factory-configure') {
         const recipe = this.catalogue.recipes.find((r) => r.id === command.recipe);
-        const tier =
-          kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
         if (
           command.recipe !== null &&
-          (!tier ||
-            !recipe ||
-            !canFabricate(
+          (!recipe ||
+            !machineRunsRecipe(
+              kind,
               recipe,
-              tier,
               Object.keys(resources.research).filter((id) => resources.research[id].unlocked),
             ))
         )
@@ -557,6 +554,7 @@ export class FactorySystem {
           machine.job.remaining = Math.max(0, machine.job.remaining - work);
           this.energyUsed += work * machine.requested;
           this.energy.record(entity, work * machine.requested);
+          if (kind === 'smelter') this.emit(machine, work, delta);
           if (machine.job.remaining < 1e-9) {
             machine.job.remaining = 0;
             if (kind !== 'extractor') this.finishManufacture(entity);
@@ -567,6 +565,17 @@ export class FactorySystem {
       this.context.mark(entity, true);
     }
     return labs;
+  }
+
+  /** Smelting pollutes like a coal generator at full output; mitigation research softens it. */
+  private emit(machine: MachineData, seconds: number, delta: number): void {
+    const emissions =
+      seconds *
+      energyRules(this.catalogue).smelterPollutionPerSecond *
+      (this.context.resources.research['pollution-mitigation']?.unlocked ? 0.6 : 1);
+    if (!emissions) return;
+    machine.emissions = (machine.emissions ?? 0) + emissions;
+    this.environment.pollutionRate += emissions / delta;
   }
 
   /** Gated deposits open once nearby land is restored; the latch survives later pollution. */

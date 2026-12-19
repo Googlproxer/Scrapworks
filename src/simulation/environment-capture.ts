@@ -1,6 +1,12 @@
 import type { SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
-import { ENVIRONMENT_SETTINGS as settings, isUtilityKind, isPipe } from '@content/environment';
+import {
+  ENVIRONMENT_SETTINGS as settings,
+  energyRules,
+  isUtilityKind,
+  isPipe,
+} from '@content/environment';
+import { openingCatalogue } from '@content/opening';
 import { lakeSources, waterCapacity, waterVolume } from './water';
 import { FLUID_PORT_HEIGHT, fluidPorts } from '@content/environment';
 import { facingPorts, isMaterialPort, MATERIAL_PORTS } from '@content/transport';
@@ -35,6 +41,7 @@ const close = (a: number, b: number) => Math.abs(a - b) <= 1e-5;
 
 /** Environmental ownership and source conservation are checked before native-world reconstruction. */
 export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
+  const rules = energyRules(openingCatalogue(save.contentVersion));
   const state = save.resources.environment;
   if (!state) {
     check(save.version < 4, 'Missing environmental saved state');
@@ -162,7 +169,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       record(work.position, ['x', 'y', 'z']);
       check(
         typeof work.id === 'string' &&
-          isUtilityKind(work.kind) &&
+          (isUtilityKind(work.kind) || (work.kind === 'smelter' && work.positive === 0)) &&
           finite(work.positive) &&
           finite(work.negative) &&
           [work.position.x, work.position.y, work.position.z].every(Number.isFinite),
@@ -318,7 +325,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
     );
     check(
       finite(data.charge, kind === 'battery' ? settings.batteryJoules : 0) &&
-        finite(data.fuelEnergy, kind === 'coal-generator' ? settings.coalJoules : 0),
+        finite(data.fuelEnergy, kind === 'coal-generator' ? rules.coalJoules : 0),
       'Invalid stored energy/fuel',
     );
     check(
@@ -327,7 +334,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
         finite(data.hold, settings.coalHoldSeconds) &&
         finite(data.generated, settings.coalWatts) &&
         finite(data.positive, settings.greenhouseInfluence) &&
-        finite(data.negative, settings.coalWatts * settings.coalPollutionPerJoule * 2),
+        finite(data.negative, settings.coalWatts * rules.coalPollutionPerJoule * 2),
       'Invalid utility work/transition',
     );
     if (kind !== 'coal-generator')

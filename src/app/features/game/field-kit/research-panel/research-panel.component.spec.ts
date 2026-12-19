@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import axe from 'axe-core';
-import { REVISED_OPENING } from '@content/opening';
+import { NEW_GAME_OPENING } from '@content/opening';
 import { Simulation } from '@simulation/simulation';
 import { editableView } from '../../../../../testing/editable-view';
 import { GameRuntimeService } from '../../game-runtime.service';
@@ -46,7 +46,7 @@ describe('Technology tree', () => {
       .querySelector<HTMLElement>('.research-queue')!
       .getBoundingClientRect().height;
     const queued = editableView(world());
-    queued.opening!.state.researchQueue = REVISED_OPENING.technologies.map(
+    queued.opening!.state.researchQueue = NEW_GAME_OPENING.technologies.map(
       (technology) => technology.id,
     );
     world.set(queued);
@@ -193,12 +193,12 @@ describe('Technology tree', () => {
     const { fixture, root, world, command } = setup();
     await fixture.whenStable();
     expect(root.querySelectorAll('[data-technology]')).toHaveLength(
-      REVISED_OPENING.technologies.length,
+      NEW_GAME_OPENING.technologies.length,
     );
     expect(root.querySelectorAll('[data-prerequisite]')).toHaveLength(
-      REVISED_OPENING.technologies.reduce((n, technology) => n + technology.requires.length, 0),
+      NEW_GAME_OPENING.technologies.reduce((n, technology) => n + technology.requires.length, 0),
     );
-    for (const technology of REVISED_OPENING.technologies)
+    for (const technology of NEW_GAME_OPENING.technologies)
       for (const prerequisite of technology.requires)
         expect(
           root.querySelector(
@@ -296,7 +296,7 @@ describe('Technology tree', () => {
   it('opens the detail drawer only on selection and reorders the queue by drag or keyboard', async () => {
     const { fixture, root, world, command } = setup();
     const view = editableView(world());
-    for (const technology of REVISED_OPENING.technologies.slice(0, 2))
+    for (const technology of NEW_GAME_OPENING.technologies.slice(0, 2))
       view.opening!.ledgers[technology.id] = {
         consumed: {},
         work: technology.seconds,

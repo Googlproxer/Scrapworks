@@ -51,7 +51,7 @@ export function materialPorts(
   if (kind === 'laboratory' || kind === 'coal-generator')
     return { input: MATERIAL_PORTS, output: [] };
   if (kind === 'recycler') return { input: ['back', 'back-2', 'left', 'right'], output: ['front'] };
-  if (kind === 'basic-fabricator' || kind === 'medium-fabricator')
+  if (kind === 'basic-fabricator' || kind === 'medium-fabricator' || kind === 'smelter')
     return { input: ['back', 'left', 'right'], output: ['front'] };
   return { input: [], output: [] };
 }

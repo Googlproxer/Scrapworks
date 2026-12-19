@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { form, FormField } from '@angular/forms/signals';
-import { canFabricate } from '@content/first-factory';
+import { machineRunsRecipe } from '@content/first-factory';
 import { FACTORY_SETTINGS, MACHINES, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
 import { hasPowerTerminal } from '@content/machinery-spatial';
 import { machineMaterials } from '@content/machine-materials';
@@ -244,17 +244,13 @@ export class MachineInspectionComponent extends OpeningPanel {
         input: unique(this.technologies.flatMap((t) => t.costs.map((s) => s.item))),
         output: [],
       };
-    const tier =
-      kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
-    const recipes = tier
-      ? this.recipes.filter((r) =>
-          canFabricate(
-            r,
-            tier,
-            this.technologies.map((t) => t.id),
-          ),
-        )
-      : [];
+    const recipes = this.recipes.filter((r) =>
+      machineRunsRecipe(
+        kind,
+        r,
+        this.technologies.map((t) => t.id),
+      ),
+    );
     return {
       input: unique(recipes.flatMap((r) => r.inputs.map((s) => s.item))),
       output: unique(recipes.flatMap((r) => r.outputs.map((s) => s.item))),
@@ -304,11 +300,7 @@ export class MachineInspectionComponent extends OpeningPanel {
   });
   public readonly eligibleRecipes = computed(() => {
     const kind = this.selected()?.building?.buildingId;
-    const tier =
-      kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
-    return tier
-      ? this.recipes.filter((r) => canFabricate(r, tier, this.world()?.research ?? []))
-      : [];
+    return this.recipes.filter((r) => machineRunsRecipe(kind, r, this.world()?.research ?? []));
   });
   public readonly lastRequest = signal('');
 

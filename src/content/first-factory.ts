@@ -213,6 +213,28 @@ export function canFabricate(
     unlocked.includes(recipe.technology) &&
     recipe.outputs.length > 0 &&
     !['metal-plate', 'recovered-wire'].includes(recipe.id) &&
+    !recipe.machine &&
     supportsFabrication(recipe.inputs, tier)
   );
 }
+
+/** The fabrication tier of a general fabricator, or null for any other machine. */
+export function fabricationTier(kind: string | undefined): FabricationTier | null {
+  return kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
+}
+
+/** Whether a machine with a configurable recipe can run this researched recipe. */
+export function machineRunsRecipe(
+  kind: string | undefined,
+  recipe: OpeningRecipe,
+  unlocked: readonly string[],
+): boolean {
+  if (kind === 'smelter')
+    return recipe.machine === 'smelter' && unlocked.includes(recipe.technology);
+  const tier = fabricationTier(kind);
+  return tier !== null && canFabricate(recipe, tier, unlocked);
+}
+
+/** Machines whose work follows a player-chosen recipe. */
+export const configurableMachine = (kind: string | undefined): boolean =>
+  kind === 'smelter' || fabricationTier(kind) !== null;

@@ -1,7 +1,7 @@
 import type { MachineKind } from '@contracts/factory';
 import { LEGACY_OPENING, type OpeningCatalogue } from './opening';
 import { RECYCLER_OUTCOMES } from './factory';
-import { canFabricate } from './first-factory';
+import { machineRunsRecipe } from './first-factory';
 import { RESOURCE_IDS } from './resources';
 
 /** Actual configured process IO, shared by worker validation and inspection controls. */
@@ -28,10 +28,8 @@ export function machineMaterials(
       input: unique(catalogue.technologies.flatMap((t) => t.costs.map((s) => s.item))),
       output: [],
     };
-  const tier =
-    kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
   const recipe = catalogue.recipes.find((r) => r.id === recipeId);
-  return tier && recipe && canFabricate(recipe, tier, catalogue.content.technologies)
+  return recipe && machineRunsRecipe(kind, recipe, catalogue.content.technologies)
     ? {
         input: unique(recipe.inputs.map((s) => s.item)),
         output: unique(recipe.outputs.map((s) => s.item)),

@@ -1,4 +1,4 @@
-import { ENVIRONMENT_SETTINGS as settings } from '@content/environment';
+import { ENVIRONMENT_SETTINGS as settings, energyRules } from '@content/environment';
 import { FACTORY_SETTINGS } from '@content/factory';
 import { LEGACY_OPENING } from '@content/opening';
 import type { SimulationEntity } from './opening-context';
@@ -28,10 +28,14 @@ export class EnergySystem {
   private readonly used = new Map<string, number>();
   private roots = new Map<string, string>();
 
+  private readonly rules;
+
   public constructor(
     private readonly context: FactoryContext,
     private readonly environment: EnvironmentSystem,
-  ) {}
+  ) {
+    this.rules = energyRules(context.catalogue);
+  }
 
   private renewables(entities: SimulationEntity[], tick: number): number {
     const factors = weatherFactors(
@@ -153,7 +157,7 @@ export class EnergySystem {
                 : 0;
         const watts = Math.min(
           settings.coalWatts * ramp,
-          (data.fuelEnergy + quantity(machine.input, 'coal') * settings.coalJoules) / delta,
+          (data.fuelEnergy + quantity(machine.input, 'coal') * this.rules.coalJoules) / delta,
           waterVolume(data.water) / settings.coalWaterPerJoule / delta,
         );
         coal.push({ entity, watts });
@@ -237,7 +241,7 @@ export class EnergySystem {
         const data = coal.entity.machine!.utility!,
           joules = coalCapacity ? ((coalUsed * coal.watts) / coalCapacity) * delta : 0;
         if (joules > data.fuelEnergy + 1e-8) {
-          const count = Math.ceil((joules - data.fuelEnergy) / settings.coalJoules);
+          const count = Math.ceil((joules - data.fuelEnergy) / this.rules.coalJoules);
           if (
             !transact(
               coal.entity.machine!.input,
@@ -247,7 +251,7 @@ export class EnergySystem {
             )
           )
             throw new Error('Coal dispatch exceeded reserved fuel');
-          data.fuelEnergy += count * settings.coalJoules;
+          data.fuelEnergy += count * this.rules.coalJoules;
         }
         data.fuelEnergy = Math.max(0, data.fuelEnergy - joules);
         const water = consumeWater(
@@ -258,7 +262,7 @@ export class EnergySystem {
         const quality = waterQuality(water);
         const emissions =
           joules *
-          settings.coalPollutionPerJoule *
+          this.rules.coalPollutionPerJoule *
           (2 - quality / 100) *
           (this.context.resources.research['pollution-mitigation']?.unlocked ? 0.6 : 1);
         data.negative += emissions;

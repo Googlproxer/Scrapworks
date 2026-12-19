@@ -62,6 +62,8 @@ export class LandscapeHealth {
     private readonly chunks: LandscapeHealthChunks,
     sources: readonly WaterSource[],
     suppressed: Record<string, true> = {},
+    /** Manhattan metres over which a polluting source spreads its emissions. */
+    private readonly pollutionRadius = 6,
   ) {
     const { columns, rows, metresPerCell } = definition.grid;
     this.totalArea = columns * rows * metresPerCell ** 2;
@@ -206,9 +208,13 @@ export class LandscapeHealth {
     }
     if (coverage.available) return true;
     for (const source of pollution) {
-      if (Math.hypot(source.x - position.x, source.z - position.z) > range(kind) + 6) continue;
       if (
-        this.candidates(source, 6, true).some(
+        Math.hypot(source.x - position.x, source.z - position.z) >
+        range(kind) + this.pollutionRadius
+      )
+        continue;
+      if (
+        this.candidates(source, this.pollutionRadius, true).some(
           (sample) =>
             !sample.source &&
             coverage.samples.some(
@@ -262,7 +268,7 @@ export class LandscapeHealth {
     for (const influence of influences) {
       yield;
       if (influence.negative <= epsilon) continue;
-      const affected = this.candidates(influence.position, 6, true);
+      const affected = this.candidates(influence.position, this.pollutionRadius, true);
       const area = affected.reduce((sum, sample) => sum + sample.area, 0);
       for (const sample of affected) {
         yield;

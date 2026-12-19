@@ -1,6 +1,6 @@
 # Progression expansion
 
-Updated 19 December 2026. This guide records the agreed direction for growing Scrapworks beyond the opening factory, what the first foundation implements, and the planned research tree. The [resource catalogue](../../src/content/resources.ts) owns resource names and balance; the [world contract](../../src/contracts/world.ts) owns the list of resource IDs.
+Updated 19 December 2026. This guide records the agreed direction for growing Scrapworks beyond the opening factory, what is built so far, and the planned research tree. The [resource catalogue](../../src/content/resources.ts) owns resource names and balance; the [world contract](../../src/contracts/world.ts) owns the list of resource IDs.
 
 ## Direction
 
@@ -45,29 +45,34 @@ While a deposit is sealed:
 
 ## Coal in the early and mid game
 
-The opening factory stays renewable. After it, coal becomes the main power source and smelting fuel:
+The opening factory stays renewable. After it, coal becomes the main power source and smelting fuel. New games use the `regional-progression-1` content version, which carries these rules in `REGIONAL_ENERGY_RULES` ([environment catalogue](../../src/content/environment.ts)). Saves made before it keep `opening-progression-1` and the prototype rules, so their generators, pollution and research tree do not change under them.
 
-| | Prototype today | Planned |
+| | Prototype rules (older saves) | Regional rules (new games) |
 | --- | --- | --- |
 | Coal power research | Optional side branch | Main line; Ore smelting needs it |
-| One generator | 12 kW, about 100 basic machines | Runs a medium factory, smelters included |
+| One generator | 12 kW, about 100 basic machines | Unchanged: runs a medium factory, smelters included |
 | Coal burned at full output | 1 every 42 s; one extractor feeds about 80 generators | 1 every 4 s; one extractor feeds about 8 |
 | Water at full output | 2.4 L/s | Unchanged |
-| Pollution | Mild, within 6 m | Strong, within about 20 m |
+| Pollution at full output | 7.2 a second, within 6 m | 144 a second, within 20 m |
 | Building a power plant | Possible with sorters and junctions, but coal use is too low to need it | A row runs off one belt and one pipe: a sorter beside each generator sends coal in (coal-filtered lane) and passes the rest on, and pipe junctions split the water |
+
+The pollution radius is the Manhattan distance over which every polluting source spreads its emissions on landscape maps, so in new games it also widens the reach of any other emitter. Raw water still doubles a generator's emissions and Pollution mitigation still cuts them by 40%.
 
 A large plant scales like a Satisfactory manifold and can reach very high output from a big enough coal field and water source, at the cost of making restoration nearby very difficult. Coal deposits on larger maps should be large but finite.
 
-The Smelter turns 2 iron ore and 1 coal into 2 plates every 2 seconds, about four times the plate rate of a recycler line, and pollutes like a generator. Late in the tree, Clean reduction adds an Electrolyser that makes hydrogen from treated water and power; smelters can then run on hydrogen instead of coal without pollution. All values are provisional.
+**Ore smelting** needs Coal power and Extraction and costs 6 Basic kits over 60 seconds. It unlocks the **Smelter**, a 3 × 3 m machine built from 6 plates, 2 mechanical parts and 2 electrical parts, with the Medium Fabricator's belt ports. It draws 1.5 kW and turns 2 iron ore and 1 coal into 2 plates every 2 seconds, about four times the plate rate of a recycler line. Smelting cannot run by hand, in the MiniFab or in a fabricator, and the Smelter runs nothing else. While it works it pollutes like a generator at full output (144 a second, softened by Pollution mitigation); an idle Smelter does not pollute.
+
+Late in the tree, Clean reduction adds an Electrolyser that makes hydrogen from treated water and power; smelters can then run on hydrogen instead of coal without pollution. That part is not built yet. All values are provisional.
 
 ## Planned research tree
 
 The full proposal grows the tree from 20 to about 56 technologies across four tiers. The later slices build it in this order:
 
-1. **Resources and gated deposits** (this foundation).
-2. **Tiered kits and tree.** A Smelter (ore to plates), an Advanced Fabricator (three or four distinct inputs) and a Nursery (grown seedling trays). Survey, Ecology and Expedition kits sit above the Basic kit, each needing materials from another region. The new tree ships under a new content version so existing saves keep their current tree, and the Research tab gains layout positions for it.
-3. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades.
-4. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
+1. **Resources and gated deposits** (done).
+2. **Coal and the Smelter** (done): the `regional-progression-1` content version, regional coal rules and Ore smelting.
+3. **Tiered kits and tree.** An Advanced Fabricator (three or four distinct inputs) and a Nursery (grown seedling trays). Survey, Ecology and Expedition kits sit above the Basic kit, each needing materials from another region. The Research tab gains layout positions for the new tree.
+4. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades.
+5. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
 
 The water ladder runs from pipes, to carried water canisters for early outposts, to rail tank wagons for dry regions at scale.
 
@@ -79,3 +84,4 @@ The water ladder runs from pipes, to carried water canisters for early outposts,
 - Whether the Ecology kit should need the Nursery, which ties it to clean water.
 - Whether hydrogen or biochar from restored land replaces coal in smelting, and whether copper and ceramics also burn coal.
 - Whether power numbers are rescaled so the largest coal plants read in gigawatts.
+- Whether later tree changes ship under another content version, or saves from in-between playtest builds can be dropped.
