@@ -161,7 +161,7 @@ describe('Transport inspection', () => {
       turn: 'straight',
       filters: ['plate', 'wire', ANY_TRANSPORT_FILTER],
     });
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('blocked');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Blocked');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('1/4');
     expect((await axe.run(fixture.nativeElement as HTMLElement)).violations).toEqual([]);
   });

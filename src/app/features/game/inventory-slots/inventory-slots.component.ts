@@ -16,8 +16,7 @@ export class InventorySlotsComponent {
   public readonly interactive = input(false);
   public readonly transferSource = input(false);
   public readonly acceptedTransferItems = input<readonly string[] | null>(null);
-  public readonly selectedTransferSlot = input<number | null>(null);
-  public readonly transferSelect = output<number>();
+  /** Moves a stack: Shift-click, or Enter / Space from the keyboard, which cannot drag. */
   public readonly transferQuick = output<number>();
   public readonly transferStart = output<{ event: DragEvent; index: number }>();
   public readonly transferEnd = output<void>();
@@ -30,8 +29,8 @@ export class InventorySlotsComponent {
   }
 
   public clickTransfer(event: MouseEvent, index: number): void {
-    if (event.shiftKey) this.transferQuick.emit(index);
-    else this.transferSelect.emit(index);
+    // A keyboard activation reports no pointer clicks (detail 0); a plain mouse click does nothing.
+    if (event.shiftKey || event.detail === 0) this.transferQuick.emit(index);
   }
 
   public selected(item: string): boolean {
