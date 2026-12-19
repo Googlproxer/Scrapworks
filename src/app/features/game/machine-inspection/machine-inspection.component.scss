@@ -93,10 +93,18 @@ button:disabled {
   justify-content: space-between;
   flex-wrap: wrap;
 }
+/* One row above the stacks: heading and help, the cycle meter, then ingredients → result. */
 .machine-work {
   display: grid;
-  gap: 8px;
-  padding: 6px 4px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 20px;
+  padding: 4px 10px;
+}
+@container machine-inspection (width >= 44rem) {
+  .machine-work {
+    grid-template-columns: 11rem minmax(14rem, 1fr) minmax(12rem, auto);
+  }
 }
 .stable-summary {
   display: grid;
@@ -132,38 +140,10 @@ button:disabled {
   transform: rotate(-90deg);
 }
 .fabrication-recipes,
-.exact-transfer,
 .wiring,
 .recovery {
   min-inline-size: 0;
   padding: 6px 10px 10px;
-}
-.exact-transfer-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px 12px;
-}
-.transfer-target {
-  flex: 1 1 16rem;
-  min-inline-size: 0;
-}
-.transfer-target label {
-  display: block;
-  margin-block-end: 4px;
-}
-.transfer-target select {
-  display: block;
-  inline-size: 100%;
-  box-sizing: border-box;
-}
-.transfer-button {
-  flex: 0 0 auto;
-  min-inline-size: 12em;
-}
-.transfer-limit {
-  min-block-size: 1.5em;
-  margin: 6px 0 0;
 }
 .inspection-footer {
   display: grid;

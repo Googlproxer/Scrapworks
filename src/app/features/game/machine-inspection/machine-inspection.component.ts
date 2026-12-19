@@ -9,26 +9,15 @@ import type { ItemStack } from '@contracts/simulation';
 import { OpeningPanel } from '../field-kit/opening-panel';
 import { TransportPanelComponent } from '../field-kit/transport-panel/transport-panel.component';
 import { UtilityInspectionComponent } from './utility-inspection/utility-inspection.component';
-import { inventorySpace } from '../inventory-slots/inventory-slot-capacity';
 import { MachineBufferTransferComponent } from './machine-buffer-transfer/machine-buffer-transfer.component';
 import { HandcraftExitWarningComponent } from '../handcraft-exit-warning/handcraft-exit-warning.component';
 import { InspectionStatusComponent } from './inspection-status/inspection-status.component';
 import { inspectorLayout } from './inspector-layout';
-import { QuantityControl } from '@app/shared/quantity-control/quantity-control';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
 import { RecipePreview } from '../recipe-preview/recipe-preview';
 import { RecipeBrowser } from '../field-kit/recipe-browser/recipe-browser';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
-
-interface TransferTarget {
-  readonly value: string;
-  readonly label: string;
-  readonly action: string;
-  readonly buffer: 'input' | 'output';
-  readonly direction: 'load' | 'unload';
-  readonly item: string;
-}
 
 @Component({
   host: {
@@ -44,7 +33,6 @@ interface TransferTarget {
     UtilityInspectionComponent,
     MachineBufferTransferComponent,
     HandcraftExitWarningComponent,
-    QuantityControl,
     HelpHint,
     RecipePreview,
     RecipeBrowser,
@@ -55,9 +43,6 @@ interface TransferTarget {
 })
 export class MachineInspectionComponent extends OpeningPanel {
   public readonly settings = FACTORY_SETTINGS;
-  public readonly count = signal(1);
-  public readonly requestLimit = Number.MAX_SAFE_INTEGER;
-  public readonly quantityValid = signal(true);
   public readonly world = this.runtime.world;
   public readonly selected = computed(() => {
     const detail = this.runtime.inspection();
@@ -78,7 +63,6 @@ export class MachineInspectionComponent extends OpeningPanel {
     this.runtime.closeMachineInspection();
   }
 
-  public readonly bagMaterials = computed(() => this.buffer(this.opening()?.bag.slots ?? []));
   public readonly hasBuffers = computed(() => {
     const machine = this.selected()?.machine;
     return !!(machine?.input.slots.length || machine?.output.slots.length);
@@ -87,30 +71,6 @@ export class MachineInspectionComponent extends OpeningPanel {
     const kind = this.machineKind();
     return !!kind && hasPowerTerminal(kind);
   });
-  public readonly loadMaterials = computed(() => {
-    if (this.isStorage()) return this.bagMaterials();
-    const stock = new Map(this.bagMaterials().map((entry) => [entry.item, entry.quantity]));
-    return this.acceptedMaterials().input.map((item) => ({ item, quantity: stock.get(item) ?? 0 }));
-  });
-  public readonly hasValidTransferQuantity = computed(() => {
-    const requested = this.count();
-    return this.quantityValid() && Number.isSafeInteger(requested) && requested > 0;
-  });
-  public readonly canLoadMaterials = computed(
-    () =>
-      !!this.selected()?.machine?.input.slots.length &&
-      (this.isStorage() || this.loadMaterials().length > 0),
-  );
-  public readonly selectedTarget = computed(
-    () => this.transferTargets().find((target) => target.value === this.maxFor()) ?? null,
-  );
-  public readonly selectedMaximum = computed(() => {
-    const target = this.selectedTarget();
-    return target ? this.transferMaximum(target.buffer, target.direction, target.item) : 0;
-  });
-  public readonly canTransfer = computed(
-    () => this.hasValidTransferQuantity() && this.count() <= this.selectedMaximum(),
-  );
   private readonly machineKind = computed(() => this.selected()?.building?.buildingId);
   public readonly isStorage = computed(() => this.machineKind() === 'item-storage');
   public readonly isLaboratory = computed(() => this.machineKind() === 'laboratory');
@@ -148,15 +108,16 @@ export class MachineInspectionComponent extends OpeningPanel {
         };
       });
   });
+  public readonly cycleState = computed(() => {
+    const job = this.selected()?.machine?.job;
+    if (!job) return 'Waiting for materials';
+    return job.remaining > 0 ? 'Working' : 'Finished, waiting to unload';
+  });
   public readonly cycleLabel = computed(() => {
     const job = this.selected()?.machine?.job;
     if (!job) return 'Idle';
-    return job.remaining > 0 ? `${this.seconds(job.remaining)} s left` : 'Done';
+    return job.remaining > 0 ? `${this.seconds(job.remaining)} s left` : '';
   });
-
-  public bufferLabel(buffer: string): string {
-    return this.isStorage() && buffer === 'input' ? 'storage' : buffer;
-  }
 
   public readonly selectedRecipe = computed(() =>
     this.recipes.find((r) => r.id === this.selected()?.machine?.recipe),
@@ -238,56 +199,6 @@ export class MachineInspectionComponent extends OpeningPanel {
     const recipe = this.selectedRecipe();
     return recipe ? [{ inputs: recipe.inputs, outputs: recipe.outputs }] : [];
   });
-  public readonly bufferItems = computed(() => {
-    const machine = this.selected()?.machine;
-
-    const unique = (items: readonly string[]) => [...new Set(items)].sort();
-
-    return {
-      input: unique([
-        ...(this.isStorage() ? [] : this.acceptedMaterials().input),
-        ...this.buffer(machine?.input.slots ?? []).map((s) => s.item),
-      ]),
-      output: unique([
-        ...this.acceptedMaterials().output,
-        ...this.buffer(machine?.output.slots ?? []).map((s) => s.item),
-      ]),
-    };
-  });
-  /** Every exact transfer this machine allows: load each accepted material, collect each stack. */
-  public readonly transferTargets = computed(() => {
-    const machine = this.selected()?.machine;
-    const targets: TransferTarget[] = this.canLoadMaterials()
-      ? this.loadMaterials().map(({ item, quantity }) => ({
-          value: `load:${item}`,
-          label: `${this.isStorage() ? 'Store' : 'Load'} ${this.name(item)} · ${quantity} in bag`,
-          action: `${this.isStorage() ? 'Store' : 'Load'} ${this.name(item)}`,
-          buffer: 'input' as const,
-          direction: 'load' as const,
-          item,
-        }))
-      : [];
-    for (const buffer of ['input', 'output'] as const) {
-      if (!machine?.[buffer].slots.length) continue;
-      for (const item of this.bufferItems()[buffer]) {
-        const action = `Collect ${this.name(item)} from ${this.bufferLabel(buffer)}`;
-        targets.push({
-          value: `${buffer}:${item}`,
-          label: action,
-          action,
-          buffer,
-          direction: 'unload',
-          item,
-        });
-      }
-    }
-    return targets;
-  });
-  public readonly maxFor = linkedSignal<readonly TransferTarget[], string>({
-    source: this.transferTargets,
-    computation: (targets, previous) =>
-      targets.find((target) => target.value === previous?.value)?.value ?? targets[0]?.value ?? '',
-  });
   public readonly eligibleRecipes = computed(() => {
     const kind = this.selected()?.building?.buildingId;
     const tier =
@@ -318,30 +229,6 @@ export class MachineInspectionComponent extends OpeningPanel {
       .map(([item, quantity]) => ({ item, quantity }));
   }
 
-  public stock(slots: readonly (Readonly<ItemStack> | null)[], item: string): number {
-    return slots.reduce((sum, slot) => sum + (slot?.item === item ? slot.quantity : 0), 0);
-  }
-
-  public transferMaximum(
-    buffer: 'input' | 'output',
-    direction: 'load' | 'unload',
-    item: string,
-  ): number {
-    const machine = this.selected()?.machine;
-    const bag = this.opening()?.bag.slots;
-    const definition = this.catalogue().content.items[item];
-    if (!machine || !bag || !definition) return 0;
-    if (
-      direction === 'load' &&
-      (buffer !== 'input' || !this.acceptedMaterials().input.includes(item))
-    )
-      return 0;
-    const source = direction === 'load' ? bag : machine[buffer].slots;
-    const destination = direction === 'load' ? machine[buffer].slots : bag;
-    const space = inventorySpace(destination, item, definition.stackLimit);
-    return Math.min(this.stock(source, item), space);
-  }
-
   public configure(enabled: boolean, recipe: string | null): void {
     const target = this.selectedId();
     if (target) this.send({ type: 'factory-configure', target, enabled, recipe });
@@ -354,19 +241,5 @@ export class MachineInspectionComponent extends OpeningPanel {
     this.recipeHeading()?.nativeElement.focus();
     if (machine.recipe === id) this.recipePickerOpen.set(false);
     else this.configure(machine.enabled, id);
-  }
-
-  public transferSelected(): void {
-    const target = this.selectedTarget();
-    const id = this.selectedId();
-    if (!target || !id || !this.canTransfer()) return;
-    this.send({
-      type: 'factory-transfer',
-      target: id,
-      buffer: target.buffer,
-      direction: target.direction,
-      item: target.item,
-      quantity: this.count(),
-    });
   }
 }

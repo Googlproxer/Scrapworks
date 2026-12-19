@@ -21,7 +21,7 @@
           (requestStatus)="lastRequest.set($event)"
         >
           @if (workExamples().length) {
-            <div class="machine-work">
+            <div class="machine-work sw-inset">
               <div class="work-heading">
                 <h3>Cycle</h3>
                 @if (kindHelp(); as help) {
@@ -32,7 +32,7 @@
                 }
               </div>
               <div class="sw-meter">
-                <span class="sw-meter-label">{{ machine.job ? 'Working' : 'Waiting' }}</span>
+                <span class="sw-meter-label">{{ cycleState() }}</span>
                 <span class="sw-meter-value">{{ cycleLabel() }}</span>
                 <progress
                   max="1"
@@ -91,7 +91,7 @@
           }
           @if (isLaboratory()) {
             @let research = labResearch();
-            <div class="machine-work lab-work">
+            <div class="machine-work lab-work sw-inset">
               <div class="work-heading">
                 <h3>Shared research</h3>
                 @if (kindHelp(); as help) {
@@ -153,49 +153,6 @@
       }
       @if (entity.machine?.utility) {
         <app-utility-inspection />
-      }
-      @if (hasBuffers() && transferTargets().length) {
-        <section class="exact-transfer sw-inset" aria-labelledby="exact-transfer-title">
-          <h3 id="exact-transfer-title">Move an exact amount</h3>
-          <div class="exact-transfer-row">
-            <div class="transfer-target">
-              <label for="transfer-max-target">Move</label>
-              <span class="sw-select">
-                <select id="transfer-max-target" #maxTarget (change)="maxFor.set(maxTarget.value)">
-                  @for (option of transferTargets(); track option.value) {
-                    <option [value]="option.value" [selected]="option.value === maxFor()">
-                      {{ option.label }}
-                    </option>
-                  }
-                </select>
-              </span>
-            </div>
-            <app-quantity-control
-              fieldId="factory-count"
-              label="Quantity"
-              [limit]="requestLimit"
-              [maximum]="selectedMaximum()"
-              maxLabel="Maximum transferable for this selection"
-              [(value)]="count"
-              (validChange)="quantityValid.set($event)"
-            />
-            <button
-              type="button"
-              class="transfer-button"
-              [disabled]="!canTransfer()"
-              (click)="transferSelected()"
-            >
-              {{ selectedTarget()?.action ?? 'Move' }}
-            </button>
-          </div>
-          <p class="transfer-limit sw-muted">
-            @if (selectedMaximum(); as maximum) {
-              {{ maximum }} can move for this selection.
-            } @else {
-              No stock or destination space for this selection.
-            }
-          </p>
-        </section>
       }
       <div class="inspection-footer">
         @if (showsWiring()) {

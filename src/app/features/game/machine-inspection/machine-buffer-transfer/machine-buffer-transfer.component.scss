@@ -4,79 +4,43 @@
   container: machine-buffer-workspace / inline-size;
 }
 
-.machine-side {
+/* The machine's work runs full width above the stacks, so input and output sit side by side. */
+.work-row {
   display: grid;
-  gap: 12px;
-  align-content: start;
-  min-inline-size: 0;
-}
-
-/* Under the machine's buffers, where the column has room: the stack-move hint and button. */
-.move-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  min-block-size: 3lh;
+  min-inline-size: 0;
+  margin-block-end: 12px;
 }
 
-.move-controls p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.move-controls button {
-  flex: 0 0 auto;
-  min-inline-size: 9em;
-}
-
-button[aria-disabled='true'] {
-  cursor: default;
-  color: var(--sw-muted);
+.work-row:empty {
+  display: none;
 }
 
 .transfer-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  align-content: start;
-}
-
-/* Input → work → output, read left to right on wide panes and top to bottom on narrow ones. */
-.buffer-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'input' 'work' 'output';
-  gap: 8px;
-  align-content: start;
-}
-
-.buffer-grid[data-layout='output'] {
-  grid-template-areas: 'work' 'output';
-}
-
-.buffer-grid[data-layout='input'] {
-  grid-template-areas: 'input' 'work';
-}
-
-[data-buffer='input'] {
-  grid-area: input;
-}
-
-[data-buffer='output'] {
-  grid-area: output;
-}
-
-.work-column {
-  grid-area: work;
-  display: grid;
   gap: 12px;
+  align-content: start;
+}
+
+.machine-side {
+  display: grid;
+  gap: 8px;
   align-content: start;
   min-inline-size: 0;
 }
 
-.work-column:empty {
-  display: none;
+.buffer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+
+.move-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .transfer-area {
@@ -95,17 +59,24 @@ button[aria-disabled='true'] {
   outline-offset: -2px;
 }
 
-.transfer-area h3 {
+.area-heading {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-block-size: 48px;
+}
+
+.transfer-area h3 {
   margin: 0;
   font-size: 1rem;
 }
 
-.slot-count {
-  font-size: 0.875rem;
-  font-weight: 400;
+.area-heading button {
+  margin: 0;
+  padding-inline: 12px;
+  white-space: nowrap;
 }
 
 .transfer-area app-inventory-slots {
@@ -118,8 +89,8 @@ button[aria-disabled='true'] {
   max-inline-size: 17rem;
 }
 
-.transfer-area[data-buffer='input']:only-of-type app-inventory-slots,
-.buffer-grid[data-layout='input'] .transfer-area app-inventory-slots {
+/* Storage and laboratories have only an input: give it a wider grid. */
+.buffer-grid:not(:has([data-buffer='output'])) .transfer-area app-inventory-slots {
   --sw-transfer-columns: 4;
   max-inline-size: 22rem;
 }
@@ -138,19 +109,17 @@ button[aria-disabled='true'] {
   }
 
   .buffer-grid {
-    grid-template-columns: 9.5rem minmax(11rem, 1fr) 13.5rem;
-    grid-template-areas: 'input work output';
-    align-items: start;
+    grid-template-columns: 11rem 17rem;
+    justify-content: start;
+    gap: 16px;
   }
 
-  .buffer-grid[data-layout='output'] {
-    grid-template-columns: minmax(11rem, 1fr) 13.5rem;
-    grid-template-areas: 'work output';
+  .buffer-grid:not(:has([data-buffer='output'])) {
+    grid-template-columns: 22rem;
   }
 
-  .buffer-grid[data-layout='input'] {
-    grid-template-columns: 20rem minmax(11rem, 1fr);
-    grid-template-areas: 'input work';
+  .buffer-grid:not(:has([data-buffer='input'])) {
+    grid-template-columns: 17rem;
   }
 }
 
@@ -176,22 +145,8 @@ button[aria-disabled='true'] {
 }
 
 @container machine-buffer-workspace (width < 24rem) {
-  .move-controls {
-    min-block-size: 4lh;
-  }
-
   .bag-area app-inventory-slots {
     --sw-transfer-columns: 4;
     --sw-transfer-slot-size: 54px;
-  }
-}
-
-@container machine-buffer-workspace (width < 52rem) {
-  .move-controls {
-    position: sticky;
-    inset-block-end: -8px;
-    z-index: 2;
-    padding-block: 4px;
-    background: var(--sw-navy);
   }
 }
