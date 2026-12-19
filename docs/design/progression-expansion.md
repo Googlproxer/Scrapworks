@@ -58,7 +58,7 @@ The opening factory stays renewable. After it, coal becomes the main power sourc
 
 The pollution radius is the Manhattan distance over which every polluting source spreads its emissions on landscape maps, so in new games it also widens the reach of any other emitter. Raw water still doubles a generator's emissions and Pollution mitigation still cuts them by 40%.
 
-A large plant scales like a Satisfactory manifold and can reach very high output from a big enough coal field and water source, at the cost of making restoration nearby very difficult. Coal deposits on larger maps should be large but finite.
+A large plant scales like a Satisfactory manifold and can reach very high output from a big enough coal field and water source, at the cost of making restoration nearby very difficult. Power keeps today's units (decided 19 December 2026): a big plant grows by adding generators, not by rescaling the numbers towards gigawatts. Coal deposits on larger maps should be large but finite.
 
 **Ore smelting** needs Coal power and Extraction and costs 15 Basic kits. It unlocks the **Smelter**, a 3 × 3 m machine built from 6 plates, 2 mechanical parts and 2 electrical parts, with the Medium Fabricator's belt ports. It draws 1.5 kW and turns 2 iron ore and 1 coal into 2 plates every 2 seconds, about four times the plate rate of a recycler line. Smelting cannot run by hand, in the MiniFab or in a fabricator, and the Smelter runs nothing else. While it works it pollutes like a generator at full output (144 a second, softened by Pollution mitigation); an idle Smelter does not pollute.
 
@@ -99,5 +99,4 @@ The water ladder runs from pipes, to carried water canisters for early outposts,
 - Whether water canisters are a tool, an item or a vehicle load.
 - Whether the Ecology kit should need the Nursery, which ties it to clean water.
 - Whether hydrogen or biochar from restored land replaces coal in smelting, and whether copper and ceramics also burn coal (copper coil does for now).
-- Whether power numbers are rescaled so the largest coal plants read in gigawatts.
 - Whether later tree changes ship under another content version, or saves from in-between playtest builds can be dropped.
