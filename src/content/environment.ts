@@ -108,26 +108,26 @@ export interface EnergyRules {
   readonly coalPollutionPerJoule: number;
   /** Manhattan metres over which a polluting source spreads its emissions. */
   readonly pollutionRadius: number;
-  /** Emissions per second of smelter work at full power. */
-  readonly smelterPollutionPerSecond: number;
+  /** Emissions from each coal a smelting recipe consumes as carbon, spread over the job. */
+  readonly steelPollutionPerCoal: number;
 }
 
 export const PROTOTYPE_ENERGY_RULES: EnergyRules = Object.freeze({
   coalJoules: ENVIRONMENT_SETTINGS.coalJoules,
   coalPollutionPerJoule: ENVIRONMENT_SETTINGS.coalPollutionPerJoule,
   pollutionRadius: 6,
-  smelterPollutionPerSecond: 0,
+  steelPollutionPerCoal: 0,
 });
 
 /**
  * Coal as the early and mid-game backbone (agreed 19 December 2026): one generator burns a coal
- * every 4 s at full output, and coal plants and smelters pollute strongly over a wide area.
+ * every 4 s at full output, and coal plants and steel smelting pollute strongly over a wide area.
  */
 export const REGIONAL_ENERGY_RULES: EnergyRules = Object.freeze({
   coalJoules: 48_000,
   coalPollutionPerJoule: 0.012,
   pollutionRadius: 20,
-  smelterPollutionPerSecond: 144,
+  steelPollutionPerCoal: 288,
 });
 
 export const energyRules = (catalogue?: { readonly energy?: EnergyRules }): EnergyRules =>

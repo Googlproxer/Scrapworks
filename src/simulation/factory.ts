@@ -567,11 +567,18 @@ export class FactorySystem {
     return labs;
   }
 
-  /** Smelting pollutes like a coal generator at full output; mitigation research softens it. */
+  /**
+   * The Smelter is electric; only the coal a recipe consumes as carbon for steel pollutes,
+   * spread evenly over the job's work. Mitigation research softens it.
+   */
   private emit(machine: MachineData, seconds: number, delta: number): void {
+    const recipe = this.catalogue.recipes.find((entry) => entry.id === machine.job?.recipe);
+    const coal = recipe?.inputs.find((input) => input.item === 'coal')?.quantity ?? 0;
+    if (!recipe || !coal) return;
     const emissions =
-      seconds *
-      energyRules(this.catalogue).smelterPollutionPerSecond *
+      (seconds / recipe.seconds) *
+      coal *
+      energyRules(this.catalogue).steelPollutionPerCoal *
       (this.context.resources.research['pollution-mitigation']?.unlocked ? 0.6 : 1);
     if (!emissions) return;
     machine.emissions = (machine.emissions ?? 0) + emissions;

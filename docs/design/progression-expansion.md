@@ -13,7 +13,7 @@ The playtest showed that a very small factory unlocks the whole research tree qu
 - Trains carry water out to outposts and bring exotic resources back. Small vehicles handle exploration, early low-volume logistics and hard-to-reach places until rail arrives.
 - Research kits come in tiers, and every tier after the first needs materials from another region.
 - Fun matters more than playtime targets; the design sets no time budgets.
-- Coal is not optional in the early and mid game (agreed 19 December 2026). It supplies large amounts of power and the fuel for smelting iron ore into plates, at a heavy cost to restoration nearby. Late-game research replaces coal in smelting and removes that pollution.
+- Coal is not optional in the early and mid game (agreed 19 December 2026). It supplies large amounts of power and the carbon that turns iron ore into steel plates, at a heavy cost to restoration nearby. The Smelter itself is electric. Late-game research replaces coal as the carbon source and removes that pollution.
 
 Fernwater Basin is a test map and is not a constraint. A larger test map will host the new regions.
 
@@ -45,7 +45,7 @@ While a deposit is sealed:
 
 ## Coal in the early and mid game
 
-The opening factory stays renewable. After it, coal becomes the main power source and smelting fuel. New games use the `regional-progression-1` content version, which carries these rules in `REGIONAL_ENERGY_RULES` ([environment catalogue](../../src/content/environment.ts)). Saves made before it keep `opening-progression-1` and the prototype rules, so their generators, pollution and research tree do not change under them.
+The opening factory stays renewable. After it, coal becomes the main power source and the carbon for steel. New games use the `regional-progression-1` content version, which carries these rules in `REGIONAL_ENERGY_RULES` ([environment catalogue](../../src/content/environment.ts)). Saves made before it keep `opening-progression-1` and the prototype rules, so their generators, pollution and research tree do not change under them.
 
 | | Prototype rules (older saves) | Regional rules (new games) |
 | --- | --- | --- |
@@ -60,9 +60,11 @@ The pollution radius is the Manhattan distance over which every polluting source
 
 A large plant scales like a Satisfactory manifold and can reach very high output from a big enough coal field and water source, at the cost of making restoration nearby very difficult. Power keeps today's units (decided 19 December 2026): a big plant grows by adding generators, not by rescaling the numbers towards gigawatts. Coal deposits on larger maps should be large but finite.
 
-**Ore smelting** needs Coal power and Extraction and costs 15 Basic kits. It unlocks the **Smelter**, a 3 × 3 m machine built from 6 plates, 2 mechanical parts and 2 electrical parts, with the Medium Fabricator's belt ports. It draws 1.5 kW and turns 2 iron ore and 1 coal into 2 plates every 2 seconds, about four times the plate rate of a recycler line. Smelting cannot run by hand, in the MiniFab or in a fabricator, and the Smelter runs nothing else. While it works it pollutes like a generator at full output (144 a second, softened by Pollution mitigation); an idle Smelter does not pollute.
+**Ore smelting** needs Coal power and Extraction and costs 15 Basic kits. It unlocks the **Smelter**, a 3 × 3 m machine built from 6 plates, 2 mechanical parts and 2 electrical parts, with the Medium Fabricator's belt ports. It is electric, drawing 1.5 kW, and turns 2 iron ore and 1 coal into 2 steel plates every 2 seconds, about four times the plate rate of a recycler line. The coal is the carbon in the steel, not fuel. Smelting cannot run by hand, in the MiniFab or in a fabricator, and the Smelter runs nothing else.
 
-Late in the tree, Clean reduction adds an Electrolyser that makes hydrogen from treated water and power; smelters can then run on hydrogen instead of coal without pollution. That part is not built yet. All values are provisional.
+Only the coal a recipe consumes pollutes: 288 for each coal, spread over the job (`steelPollutionPerCoal`). A steel Smelter at full speed therefore pollutes like a generator at full output, 144 a second, softened by Pollution mitigation. Recipes without coal, such as copper coil, leave the land clean, and an idle Smelter does not pollute.
+
+Late in the tree, a clean replacement for coal as the steel's carbon removes that pollution. Which replacement (biochar from restored land, or hydrogen from an Electrolyser) is still open, and it is not built yet. All values are provisional.
 
 ## Advanced fabrication and the Survey kit
 
@@ -70,13 +72,13 @@ The regional catalogue adds the first tiered kit. **Advanced fabrication** (Medi
 
 | Item | Recipe | Made in | Solid value |
 | --- | --- | --- | --- |
-| Copper coil | 2 copper ore + 1 coal, 2 s | Smelter (Ore smelting) | 4 |
+| Copper coil | 2 copper ore, 2 s | Smelter (Ore smelting) | 4 |
 | Frame | 3 plates, 4 s | Basic Fabricator, by hand or MiniFab | 6 |
 | Gearbox | 1 frame + 2 mechanical parts, 6 s | Medium Fabricator, by hand or MiniFab | 14 |
 | Circuit board | 2 electrical parts + 1 copper coil, 6 s | Medium Fabricator, by hand or MiniFab | 12 |
 | Survey research kit | 1 gearbox + 1 circuit board + 1 frame, 12 s | Advanced Fabricator only | 32 |
 
-Copper coil burns coal like iron smelting, because the Smelter is coal-fired; this is the provisional answer to the open question below. No technology costs Survey kits yet: the tier 2 technologies that spend them arrive with the reach tools.
+Copper coil needs no coal and does not pollute (decided 19 December 2026). No technology costs Survey kits yet: the tier 2 technologies that spend them arrive with the reach tools.
 
 Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15 and Advanced fabrication 20. Older saves keep their prices.
 
@@ -98,5 +100,5 @@ The water ladder runs from pipes, to carried water canisters for early outposts,
 - The 8 m radius and the 50% and 30% thresholds need playtesting on the larger map.
 - Whether water canisters are a tool, an item or a vehicle load.
 - Whether the Ecology kit should need the Nursery, which ties it to clean water.
-- Whether hydrogen or biochar from restored land replaces coal in smelting, and whether copper and ceramics also burn coal (copper coil does for now).
+- Whether biochar from restored land or another clean carbon source replaces coal in steel. Simon's carbon framing (19 December 2026) suits biochar better than the earlier hydrogen idea. Copper uses no coal; ceramics are assumed not to either.
 - Whether later tree changes ship under another content version, or saves from in-between playtest builds can be dropped.

@@ -204,11 +204,13 @@ test('new games use the regional catalogue, where only the Smelter refines ore w
   assert.equal(PROTOTYPE_ENERGY_RULES.coalJoules, settings.coalJoules);
 });
 
-test('regional coal burns a coal every 4 s and a smelter pollutes like a generator at full output', () => {
+test('regional coal burns a coal every 4 s and steel smelting pollutes like a generator at full output', () => {
   assert.equal(energyRules(catalogue), REGIONAL_ENERGY_RULES);
   assert.equal(REGIONAL_ENERGY_RULES.coalJoules / settings.coalWatts, 4);
+  const steel = recipe('smelt-iron-plate');
+  const coal = steel.inputs.find((input) => input.item === 'coal')!.quantity;
   assert.equal(
-    REGIONAL_ENERGY_RULES.smelterPollutionPerSecond,
+    (coal * REGIONAL_ENERGY_RULES.steelPollutionPerCoal) / steel.seconds,
     settings.coalWatts * REGIONAL_ENERGY_RULES.coalPollutionPerJoule,
   );
 });
@@ -269,8 +271,8 @@ test('a powered Smelter turns ore and coal into plates and pollutes only while i
   };
 
   const raw = measure(false);
-  // Four 2 s cycles at full power, each second polluting like a full-output coal generator.
-  expect(raw.emitted).toBeCloseTo(4 * 2 * REGIONAL_ENERGY_RULES.smelterPollutionPerSecond, 6);
+  // Four 2 s cycles each consume one coal as carbon.
+  expect(raw.emitted).toBeCloseTo(4 * REGIONAL_ENERGY_RULES.steelPollutionPerCoal, 6);
   expect(raw.land).toBeLessThan(50);
   expect(measure(true).emitted).toBeCloseTo(raw.emitted * 0.6, 6);
 });
@@ -317,10 +319,8 @@ test('the Advanced Fabricator alone assembles Survey kits from parts that need s
     for (const other of machines)
       assert.equal(machineRunsRecipe(other, entry, allResearch), other === kind, `${id} ${other}`);
   }
-  assert.deepEqual(recipe('smelt-copper-coil').inputs, [
-    { item: 'copper-ore', quantity: 2 },
-    { item: 'coal', quantity: 1 },
-  ]);
+  // Only steel needs carbon; copper smelts on electricity alone.
+  assert.deepEqual(recipe('smelt-copper-coil').inputs, [{ item: 'copper-ore', quantity: 2 }]);
   const survey = recipe('survey-research-kit');
   assert.deepEqual(survey.outputs, [{ item: 'survey-kit', quantity: 1 }]);
   assert(!survey.handcraft && !survey.minifab);
@@ -387,4 +387,27 @@ test('a powered Advanced Fabricator turns frames, gearboxes and circuit boards i
   assert.equal(machine.emissions, undefined);
   assert.equal(sim.view.factory!.environment!.pollutionRate, 0);
   assert.doesNotThrow(() => assertSnapshot(saved, content));
+});
+
+test('copper smelting is electric and leaves the land clean', () => {
+  const sim = own(
+    new Simulation(landscape(), {
+      snapshot: machineSave({
+        kind: 'smelter',
+        recipe: 'smelt-copper-coil',
+        input: [{ item: 'copper-ore', quantity: 8 }],
+      }),
+    }),
+  );
+  let emitted = 0;
+  for (let n = 0; n < 240; n++) {
+    sim.step(still);
+    emitted += sim.view.factory!.environment!.pollutionRate * 0.05;
+  }
+  const saved = sim.capture();
+  const machine = saved.entities.find((entity) => entity.id === 'building-1')!.machine!;
+  assert.equal(quantity(machine.output, 'copper-coil'), 4);
+  assert.equal(quantity(machine.input, 'copper-ore'), 0);
+  assert.equal(emitted, 0);
+  assert.equal(machine.emissions, undefined);
 });

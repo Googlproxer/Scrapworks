@@ -288,7 +288,7 @@ export const REVISED_OPENING: OpeningCatalogue = {
 };
 
 /**
- * Regional progression: coal powers the mid game, the Smelter refines ore with it, and the
+ * Regional progression: coal powers the mid game and is the carbon in smelted steel, and the
  * Advanced Fabricator makes the Survey kit from parts that need copper from the outskirts.
  */
 const SMELTER_BLUEPRINT: EquipmentBlueprint = {
@@ -387,18 +387,14 @@ const part = (
 const regionalRecipes: readonly OpeningRecipe[] = [
   ...revisedRecipes,
   ...REGIONAL_BLUEPRINTS.map(equipmentRecipe),
+  // Steel needs carbon: the coal is an ingredient, not fuel, because the Smelter is electric.
   smelt(
     'smelt-iron-plate',
-    'Smelted plate',
+    'Steel plate',
     [stack('iron-ore', 2), stack('coal', 1)],
     [stack('plate', 2)],
   ),
-  smelt(
-    'smelt-copper-coil',
-    'Copper coil',
-    [stack('copper-ore', 2), stack('coal', 1)],
-    [stack('copper-coil', 1)],
-  ),
+  smelt('smelt-copper-coil', 'Copper coil', [stack('copper-ore', 2)], [stack('copper-coil', 1)]),
   part('frame', 'Frame', [stack('plate', 3)], stack('frame', 1), 4),
   part(
     'gearbox',
