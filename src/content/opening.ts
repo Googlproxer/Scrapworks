@@ -31,7 +31,6 @@ export interface OpeningTechnology {
   name: string;
   requires: readonly string[];
   costs: readonly ItemStack[];
-  eligibility: readonly ItemStack[];
   seconds: number;
 }
 
@@ -122,7 +121,6 @@ export const OPENING_TECHNOLOGIES: readonly OpeningTechnology[] = [
     name: 'Improvised tools',
     requires: [],
     costs: [stack('scrap', 4)],
-    eligibility: [stack('scrap', 4)],
     seconds: 6,
   },
   {
@@ -130,7 +128,6 @@ export const OPENING_TECHNOLOGIES: readonly OpeningTechnology[] = [
     name: 'Material recovery',
     requires: ['improvised-tools'],
     costs: [stack('scrap', 8)],
-    eligibility: [stack('scrap', 8)],
     seconds: 12,
   },
   {
@@ -138,7 +135,6 @@ export const OPENING_TECHNOLOGIES: readonly OpeningTechnology[] = [
     name: 'Mechanical assembly',
     requires: ['material-recovery'],
     costs: [stack('plate', 4)],
-    eligibility: [stack('plate', 4)],
     seconds: 15,
   },
   {
@@ -146,7 +142,6 @@ export const OPENING_TECHNOLOGIES: readonly OpeningTechnology[] = [
     name: 'Electrical assembly',
     requires: ['material-recovery'],
     costs: [stack('plate', 4), stack('wire', 6)],
-    eligibility: [stack('plate', 4), stack('wire', 6)],
     seconds: 20,
   },
   {
@@ -154,7 +149,6 @@ export const OPENING_TECHNOLOGIES: readonly OpeningTechnology[] = [
     name: 'Mini fabrication',
     requires: ['mechanical-assembly', 'electrical-assembly'],
     costs: [stack('mechanical-part', 1), stack('electrical-part', 1)],
-    eligibility: [stack('mechanical-part', 1), stack('electrical-part', 1)],
     seconds: 12,
   },
   ...FIRST_FACTORY_TECHNOLOGIES,
@@ -233,7 +227,6 @@ const revisedTechnologies = OPENING_TECHNOLOGIES.flatMap((technology): OpeningTe
         name: 'Basic logistics',
         requires: ['mechanical-assembly'],
         costs: beltResearchCosts,
-        eligibility: beltResearchCosts,
         seconds: 10,
       },
       {
@@ -243,7 +236,7 @@ const revisedTechnologies = OPENING_TECHNOLOGIES.flatMap((technology): OpeningTe
       },
     ];
   const balance = researchBalance[technology.id];
-  return [balance ? { ...technology, ...balance, eligibility: balance.costs } : technology];
+  return [balance ? { ...technology, ...balance } : technology];
 });
 
 const assemblyBalance: Readonly<Record<string, readonly ItemStack[]>> = {
@@ -345,7 +338,6 @@ const kitTechnology = (id: string, name: string, requires: readonly string[]) =>
   name,
   requires,
   costs: [stack('research-kit', BASIC_KIT_COSTS[id])],
-  eligibility: [stack('research-kit', BASIC_KIT_COSTS[id])],
   seconds: BASIC_KIT_COSTS[id] * 10,
 });
 
@@ -355,7 +347,6 @@ const ELECTRIC_SMELTING: OpeningTechnology = {
   name: 'Electric smelting',
   requires: ['ore-smelting', 'advanced-fabrication'],
   costs: [stack('research-kit', 20), stack('survey-kit', 20)],
-  eligibility: [stack('research-kit', 20), stack('survey-kit', 20)],
   seconds: 20 * 30,
 };
 const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTechnology[] => {
@@ -637,18 +628,17 @@ export function validateOpeningCatalogue(
   for (const technology of technologies) {
     if (!Number.isFinite(technology.seconds) || technology.seconds <= 0 || !technology.costs.length)
       throw new Error('Unpriced technology');
-    for (const costs of [technology.costs, technology.eligibility]) {
-      if (
-        new Set(costs.map((cost) => cost.item)).size !== costs.length ||
-        costs.some(
-          (cost) =>
-            !Object.hasOwn(content.items, cost.item) ||
-            !Number.isSafeInteger(cost.quantity) ||
-            cost.quantity <= 0,
-        )
+    const costs = technology.costs;
+    if (
+      new Set(costs.map((cost) => cost.item)).size !== costs.length ||
+      costs.some(
+        (cost) =>
+          !Object.hasOwn(content.items, cost.item) ||
+          !Number.isSafeInteger(cost.quantity) ||
+          cost.quantity <= 0,
       )
-        throw new Error('Invalid research costs');
-    }
+    )
+      throw new Error('Invalid research costs');
   }
   const visited = new Set<string>(),
     visiting = new Set<string>();
@@ -707,7 +697,7 @@ export function validateOpeningCatalogue(
       if (
         !unlocked.has(technology.id) &&
         technology.requires.every((id) => unlocked.has(id)) &&
-        [...technology.costs, ...technology.eligibility].every((cost) => materials.has(cost.item))
+        technology.costs.every((cost) => materials.has(cost.item))
       ) {
         unlocked.add(technology.id);
         changed = true;

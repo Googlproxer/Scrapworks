@@ -33,7 +33,6 @@ import {
   technologyStateIcon,
   type TechnologyState,
 } from './technology-tree/technology-tree.component';
-import { isResourceId } from '@content/resources';
 
 @Component({
   selector: 'app-research-panel',
@@ -272,16 +271,6 @@ export class ResearchPanelComponent extends OpeningPanel {
     return this.opening()?.state.researchQueue.includes(id) ?? false;
   }
 
-  public history(item: string): number {
-    return isResourceId(item)
-      ? (this.opening()?.extracted[item] ?? 0)
-      : (this.runtime.world()?.productionTotals[item] ?? 0);
-  }
-
-  public eligibility(technology: OpeningTechnology, item: string): number {
-    return technology.eligibility.find((cost) => cost.item === item)?.quantity ?? 0;
-  }
-
   public equipment(id: string) {
     return this.catalogue().blueprints.filter((equipment) => equipment.technology === id);
   }
@@ -296,20 +285,6 @@ export class ResearchPanelComponent extends OpeningPanel {
       this.equipment(technology.id)[0]?.id ??
       technology.costs[0]?.item ??
       ''
-    );
-  }
-
-  public technologyReady(technology: OpeningTechnology): boolean {
-    const opening = this.opening();
-    return (
-      !!opening &&
-      this.prerequisitesMet(technology) &&
-      technology.eligibility.every(
-        (cost) =>
-          (isResourceId(cost.item)
-            ? (opening.extracted[cost.item] ?? 0)
-            : (this.runtime.world()?.productionTotals[cost.item] ?? 0)) >= cost.quantity,
-      )
     );
   }
 
@@ -328,9 +303,7 @@ export class ResearchPanelComponent extends OpeningPanel {
         return this.canQueue(technology.id)
           ? 'Can plan behind queued prerequisites'
           : 'Blocked until prerequisites are researched or queued first';
-      return this.technologyReady(technology)
-        ? 'Available; not queued'
-        : 'Needs cumulative extraction / production; may be queued';
+      return 'Available; not queued';
     }
     return activeResearchStatus(this.runtime.world(), technology);
   }

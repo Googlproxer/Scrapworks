@@ -469,14 +469,6 @@ export class OpeningSystem {
     });
   }
 
-  private history(item: string): number {
-    return (
-      (isResourceId(item)
-        ? this.context.resources.extractionTotals
-        : this.context.resources.productionTotals)[item] ?? 0
-    );
-  }
-
   private fitting(item: string, count: number): number {
     const limit = this.catalogue.content.items[item].stackLimit;
     return Math.min(
@@ -797,7 +789,6 @@ export class OpeningSystem {
           source.onWork?.(seconds);
         },
       })),
-      (item) => this.history(item),
       delta,
       this.catalogue.technologies,
       this.catalogue.content,

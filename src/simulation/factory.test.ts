@@ -373,13 +373,7 @@ function fixture(kinds: readonly MachineKind[]) {
   const tick = (n = 1) => {
     for (let i = 0; i < n; i++) {
       const labs = factory.step(0.05);
-      advanceResearch(
-        player.opening!.researchQueue,
-        resources.research,
-        labs,
-        (item) => resources.productionTotals[item] ?? 0,
-        0.05,
-      );
+      advanceResearch(player.opening!.researchQueue, resources.research, labs, 0.05);
       factory.finishStep(0.05);
       resources.tick++;
     }

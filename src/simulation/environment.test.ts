@@ -133,7 +133,6 @@ function researchedWaterSnapshot() {
       work: t.seconds,
       consumed: Object.fromEntries(t.costs.map((s) => [s.item, s.quantity])),
     };
-    for (const s of t.eligibility) snapshot.resources.productionTotals[s.item] = 1000;
   }
   return snapshot;
 }
@@ -1149,7 +1148,6 @@ test('native same-map saves retain attributed water, partial weather, batteries,
       work: t.seconds,
       consumed: Object.fromEntries(t.costs.map((s) => [s.item, s.quantity])),
     };
-    for (const s of t.eligibility) snapshot.resources.productionTotals[s.item] = 1000;
   }
   const player = snapshot.entities.find((e) => e.kind === 'player')!;
   player.inventory!.slots[0] = { item: 'coal-generator', quantity: 1 };

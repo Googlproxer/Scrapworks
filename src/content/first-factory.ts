@@ -10,7 +10,7 @@ const technology = (
   requires: string[],
   costs: ItemStack[],
   seconds: number,
-): OpeningTechnology => ({ id, name, requires, costs, eligibility: costs, seconds });
+): OpeningTechnology => ({ id, name, requires, costs, seconds });
 
 /** Provisional playtest balance. Research unlocks a capability, never free equipment. */
 export const FIRST_FACTORY_TECHNOLOGIES: readonly OpeningTechnology[] = [

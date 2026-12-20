@@ -52,7 +52,6 @@ try {
       work: tech.seconds,
       consumed: Object.fromEntries(tech.costs.map((c) => [c.item, c.quantity])),
     };
-    for (const stock of tech.eligibility) layout.resources.productionTotals[stock.item] = 1000;
   }
   const player = layout.entities.find((e) => e.kind === 'player')!;
   player.transform!.position = { x: 3.5, y: 6, z: 5.5 };

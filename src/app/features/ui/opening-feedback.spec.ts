@@ -42,10 +42,7 @@ describe('Opening notifications', () => {
       feedback.update(view);
       expect(center.visible().some((n) => n.key === 'research-wait')).toBe(false);
       view.opening!.state.researchQueue = ['improvised-tools'];
-      feedback.update(view);
-      expect(center.visible().some((n) => n.key === 'research-wait')).toBe(false);
-      view.opening!.extracted = { scrap: 4 };
-      feedback.update(view);
+      feedback.update(view); // No lifetime extraction is needed before payment.
       expect(center.visible().some((n) => n.key === 'research-wait')).toBe(true);
       view.opening!.state.fieldEnabled = false;
       feedback.update(view);

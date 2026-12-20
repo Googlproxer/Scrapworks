@@ -222,7 +222,6 @@ const tech = (
   name,
   requires,
   costs: [part('research-kit', kits)],
-  eligibility: [part('research-kit', kits)],
   seconds,
 });
 
