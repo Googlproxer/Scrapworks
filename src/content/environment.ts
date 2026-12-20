@@ -108,15 +108,15 @@ export interface EnergyRules {
   readonly coalPollutionPerJoule: number;
   /** Manhattan metres over which a polluting source spreads its emissions. */
   readonly pollutionRadius: number;
-  /** Emissions from each coal a smelting recipe consumes as carbon, spread over the job. */
-  readonly steelPollutionPerCoal: number;
+  /** Emissions from each coal a smelting recipe consumes, as carbon or fuel, spread over the job. */
+  readonly smeltingPollutionPerCoal: number;
 }
 
 export const PROTOTYPE_ENERGY_RULES: EnergyRules = Object.freeze({
   coalJoules: ENVIRONMENT_SETTINGS.coalJoules,
   coalPollutionPerJoule: ENVIRONMENT_SETTINGS.coalPollutionPerJoule,
   pollutionRadius: 6,
-  steelPollutionPerCoal: 0,
+  smeltingPollutionPerCoal: 0,
 });
 
 /**
@@ -127,7 +127,7 @@ export const REGIONAL_ENERGY_RULES: EnergyRules = Object.freeze({
   coalJoules: 48_000,
   coalPollutionPerJoule: 0.012,
   pollutionRadius: 20,
-  steelPollutionPerCoal: 288,
+  smeltingPollutionPerCoal: 288,
 });
 
 export const energyRules = (catalogue?: { readonly energy?: EnergyRules }): EnergyRules =>

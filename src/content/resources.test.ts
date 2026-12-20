@@ -21,7 +21,7 @@ test('every resource is a named item with the catalogue value and stack limit', 
 
 test('gated resources open between empty and fully restored land', () => {
   const gated = RESOURCE_IDS.filter((id) => resourceGate(id) !== null);
-  assert.deepEqual(gated, ['wetland-silt', 'lithium-salt']);
+  assert.deepEqual(gated, ['silica', 'lithium-salt']);
   for (const id of gated) {
     const gate = resourceGate(id)!;
     assert(gate > 0 && gate < 100, id);
@@ -31,9 +31,9 @@ test('gated resources open between empty and fully restored land', () => {
 
 test('only an unopened deposit of a gated resource is sealed', () => {
   assert.equal(depositSealed({ kind: 'scrap' }), false);
-  assert.equal(depositSealed({ kind: 'rare-crystal' }), false);
-  assert.equal(depositSealed({ kind: 'wetland-silt' }), true);
-  assert.equal(depositSealed({ kind: 'wetland-silt', opened: true }), false);
+  assert.equal(depositSealed({ kind: 'tourmaline' }), false);
+  assert.equal(depositSealed({ kind: 'silica' }), true);
+  assert.equal(depositSealed({ kind: 'silica', opened: true }), false);
 });
 
 test('world definitions accept every resource and refuse unknown deposit kinds', () => {

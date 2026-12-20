@@ -26,8 +26,8 @@ export const RESOURCES = {
   coal: { name: 'Coal', solidValue: 0, stackLimit: 100, region: 'Coal basin' },
   'iron-ore': { name: 'Iron ore', solidValue: 2, stackLimit: 100, region: 'Rocky outskirts' },
   'copper-ore': { name: 'Copper ore', solidValue: 2, stackLimit: 100, region: 'Rocky outskirts' },
-  'wetland-silt': {
-    name: 'Wetland silt',
+  silica: {
+    name: 'Silica',
     solidValue: 1,
     stackLimit: 100,
     region: 'Dead wetland',
@@ -40,8 +40,8 @@ export const RESOURCES = {
     region: 'Dry salt flat',
     opensAtHealth: 30,
   },
-  'rare-crystal': {
-    name: 'Rare crystal',
+  tourmaline: {
+    name: 'Tourmaline',
     solidValue: 3,
     stackLimit: 50,
     region: 'Remote highlands',
@@ -50,6 +50,9 @@ export const RESOURCES = {
 
 /** Metres from a deposit's centre over which land health is averaged to open it. */
 export const RESOURCE_GATE_RADIUS = 8;
+
+/** The trickle an opened gated deposit still yields once the land around it is dead. */
+export const MIN_DEPOSIT_FLOW = 0.1;
 
 export function resourceDefinition(id: ResourceId): ResourceDefinition {
   return RESOURCES[id];
@@ -63,4 +66,15 @@ export function resourceGate(id: ResourceId): number | null {
 /** A deposit stays sealed until restoration opens it; opening is recorded once and kept. */
 export function depositSealed(deposit: { readonly kind: ResourceId; readonly opened?: boolean }) {
   return resourceGate(deposit.kind) !== null && !deposit.opened;
+}
+
+/**
+ * Extraction rate, from the minimum trickle to 1, for an opened deposit given the land health
+ * around it. An opened deposit stays open, but its flow falls in step with the land below the
+ * resource's opening threshold. Resources without a gate always flow at the full rate.
+ */
+export function depositFlow(id: ResourceId, health: number): number {
+  const gate = resourceGate(id);
+  if (gate === null) return 1;
+  return Math.min(1, Math.max(MIN_DEPOSIT_FLOW, health / gate));
 }

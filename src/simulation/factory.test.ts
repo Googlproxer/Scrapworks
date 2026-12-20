@@ -2,7 +2,7 @@ import { saveFixture } from '../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import { FACTORY_SETTINGS, RECYCLER_OUTCOMES } from '../content/factory';
-import { depositSealed, resourceGate } from '../content/resources';
+import { depositFlow, depositSealed, MIN_DEPOSIT_FLOW, resourceGate } from '../content/resources';
 import {
   OPENING_CONTENT,
   OPENING_RECIPES,
@@ -965,12 +965,40 @@ test('an extractor waits on a sealed deposit until nearby land is restored, then
   assert.equal(f.resources.extractionTotals['lithium-salt'], 100 - deposit.quantity);
   assert.equal(quantity(extractor.machine!.output, 'lithium-salt'), 100 - deposit.quantity);
 
-  // Later damage does not reseal an opened deposit.
+  // Later damage does not reseal an opened deposit, but dead land slows it to a trickle.
   health.fill(0);
   const before = deposit.quantity;
   f.tick(61);
   assert.equal(deposit.opened, true);
   assert(deposit.quantity < before);
+  assert.equal(extractor.machine!.job!.flow, MIN_DEPOSIT_FLOW);
+  assert.equal(extractor.machine!.status, 'restricted');
+  assert.deepEqual(
+    f.factory.summary().alerts?.find((alert) => alert.id === extractor.id),
+    { id: extractor.id, buildingId: 'extractor', status: 'restricted' },
+  );
+  const slowed = f.resources.extractionTotals['lithium-salt'];
+  f.tick(400);
+  const trickle = f.resources.extractionTotals['lithium-salt'] - slowed;
+  assert(trickle > 0 && trickle <= Math.ceil(4 * 20 * MIN_DEPOSIT_FLOW) + 4, String(trickle));
+
+  // Land at half the threshold gives half the flow; restored land returns to the full rate.
+  health.fill(resourceGate('lithium-salt')! / 2);
+  f.tick(400);
+  assert.equal(extractor.machine!.job!.flow, 0.5);
+  health.fill(100);
+  f.tick(400);
+  assert.equal(extractor.machine!.job?.flow, undefined);
+  assert.equal(extractor.machine!.status, 'working');
+});
+
+test('extraction flow follows land health below the gate and never stops an opened deposit', () => {
+  const gate = resourceGate('lithium-salt')!;
+  assert.equal(depositFlow('lithium-salt', 0), MIN_DEPOSIT_FLOW);
+  assert.equal(depositFlow('lithium-salt', gate / 2), 0.5);
+  assert.equal(depositFlow('lithium-salt', gate), 1);
+  assert.equal(depositFlow('lithium-salt', 100), 1);
+  assert.equal(depositFlow('scrap', 0), 1);
 });
 
 test('two physical supplied labs share one ledger, use local bundles and retain work on queue edits', () => {
@@ -1430,4 +1458,63 @@ test('manual salvage wins the final scrap unit before an extractor commits in th
   assert.equal(after.resources.extractionTotals['scrap'], 1);
   assert.equal(quantity(after.entities.find((e) => e.inventory)!.inventory!, 'scrap'), 1);
   assert.equal(quantity(after.entities.find((e) => e.machine)!.machine!.output, 'scrap'), 0);
+});
+
+test('a slowed extraction job keeps its flow through a durable save and rejects altered flow', async () => {
+  const { rebuildPhysics } = await import('../../tools/testing/rebuild-physics');
+  const base = worldFixture();
+  const definition = {
+    ...base,
+    deposits: [{ ...base.deposits[0], kind: 'lithium-salt' as const }],
+  };
+  const initial = own(new Simulation(definition, { contentVersion: OPENING_CONTENT.version }));
+  const snapshot = initial.capture();
+  for (const t of OPENING_TECHNOLOGIES)
+    snapshot.resources.research[t.id] = {
+      consumed: Object.fromEntries(t.costs.map((c) => [c.item, c.quantity])),
+      work: t.seconds,
+      unlocked: true,
+    };
+  snapshot.resources.nextEntityId = 100;
+  snapshot.resources.environment!.health.fill(0);
+  snapshot.entities.find((e) => e.id === 'scrap')!.deposit!.opened = true;
+  for (const [id, kind, cell] of [
+    ['building-1', 'extractor', { column: 5, row: 9 }],
+    ['building-2', 'battery', { column: 8, row: 7 }],
+  ] as const) {
+    const building = makeBuilding(snapshot.definition, id, kind, cell, 0);
+    const machine = newMachine(kind, id, kind === 'extractor' ? 'scrap' : null);
+    if (machine.utility) machine.utility.charge = 120000;
+    snapshot.entities.push({
+      id,
+      kind: 'building',
+      transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+      building,
+      machine,
+    });
+  }
+  snapshot.resources.factory!.connections.push({
+    id: 'connection-20',
+    from: 'building-1',
+    fromPort: 'power',
+    to: 'building-2',
+    toPort: 'power',
+  });
+  rebuildPhysics(snapshot);
+  const a = own(new Simulation(snapshot.definition, { snapshot }));
+  run(a, 1.5);
+  const saved = preparePlayerSave(a.capture());
+  const extractor = saved.entities.find((e) => e.id === 'building-1')!.machine!;
+  assert.equal(extractor.job!.flow, MIN_DEPOSIT_FLOW);
+  assert.equal(extractor.status, 'restricted');
+  const b = own(new Simulation(saved.definition, { snapshot: saved }));
+  for (let i = 0; i < 400; i++) {
+    a.step(still);
+    b.step(still);
+  }
+  assert.deepEqual(a.capture(), b.capture());
+
+  const altered = structuredClone(saved);
+  altered.entities.find((e) => e.id === 'building-1')!.machine!.job!.flow = 0.01;
+  assert.throws(() => new Simulation(altered.definition, { snapshot: altered }), /extraction flow/);
 });

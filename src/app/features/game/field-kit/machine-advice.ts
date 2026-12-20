@@ -13,6 +13,7 @@ export const MACHINE_STATUS: Readonly<Record<MachineData['status'], string>> = {
   disabled: 'Disabled',
   depleted: 'Depleted',
   'needs-restoration': 'Needs restoration',
+  restricted: 'Land damaged',
 };
 
 /** All possible copy reserves its wrapped height so live inspection controls stay anchored. */
@@ -25,6 +26,8 @@ export const MACHINE_ADVICE = {
   depleted: 'The assigned deposit is empty. Recover the extractor and build over another deposit.',
   needsRestoration:
     'This deposit stays shut until the land around it is restored. Build greenhouses or scrubbers nearby; once it opens it stays open.',
+  restricted:
+    'Pollution has damaged the land around this deposit, so extraction is slowed, down to a trickle on dead land. Restore the land nearby to bring it back to full rate.',
   working:
     'Work advances with available power. Supply inputs and collect output or connect an automatic route.',
   missingInput: 'Load the recipe’s required materials from your bag or connect an upstream output.',
@@ -82,6 +85,7 @@ export function machineAdvice(
   if (machine.status === 'no-power') return MACHINE_ADVICE.noPower;
   if (machine.status === 'depleted') return MACHINE_ADVICE.depleted;
   if (machine.status === 'needs-restoration') return MACHINE_ADVICE.needsRestoration;
+  if (machine.status === 'restricted') return MACHINE_ADVICE.restricted;
   if (machine.status === 'blocked')
     return machine.utility ? MACHINE_ADVICE.waterBlocked : MACHINE_ADVICE.blocked;
 
@@ -129,6 +133,7 @@ export function machineAdvice(
     case 'basic-fabricator':
     case 'medium-fabricator':
     case 'advanced-fabricator':
+    case 'coal-smelter':
     case 'smelter':
       if (!machine.recipe) return MACHINE_ADVICE.recipe;
       break;

@@ -159,7 +159,7 @@ const smelterSave = (options: { mitigated?: boolean; ore?: number; coal?: number
 const smelter = (snapshot: SimulationSnapshot) =>
   snapshot.entities.find((entity) => entity.id === 'building-1')!.machine!;
 
-test('new games use the regional catalogue, where only the Smelter refines ore with coal', () => {
+test('new games use the regional catalogue, where only smelters refine ore', () => {
   assert.equal(NEW_GAME_OPENING, REGIONAL_OPENING);
   assert.equal(openingCatalogue('regional-progression-1'), REGIONAL_OPENING);
   assert.doesNotThrow(() =>
@@ -173,33 +173,64 @@ test('new games use the regional catalogue, where only the Smelter refines ore w
   ]);
   assert.deepEqual(smelt.outputs, [{ item: 'plate', quantity: 2 }]);
   assert(!smelt.handcraft && !smelt.minifab);
-  assert(machineRunsRecipe('smelter', smelt, allResearch));
-  assert(
-    !machineRunsRecipe(
-      'smelter',
-      smelt,
-      allResearch.filter((id) => id !== 'ore-smelting'),
-    ),
-  );
-  for (const tier of ['basic', 'medium'] as const) assert(!canFabricate(smelt, tier, allResearch));
-  for (const kind of ['basic-fabricator', 'medium-fabricator', 'recycler'])
-    assert(!machineRunsRecipe(kind, smelt, allResearch));
+  // Each smelting recipe runs only in its own smelter, and only once its technology is researched.
+  const smelters = {
+    'fire-iron-plate': ['coal-smelter', 'ore-smelting'],
+    'fire-copper-coil': ['coal-smelter', 'ore-smelting'],
+    'smelt-iron-plate': ['smelter', 'electric-smelting'],
+    'smelt-copper-coil': ['smelter', 'electric-smelting'],
+  } as const;
+  for (const [id, [machine, technology]] of Object.entries(smelters)) {
+    const entry = recipe(id);
+    assert.equal(entry.technology, technology, id);
+    assert(!entry.handcraft && !entry.minifab, id);
+    for (const kind of ['coal-smelter', 'smelter', 'basic-fabricator', 'medium-fabricator'])
+      assert.equal(machineRunsRecipe(kind, entry, allResearch), kind === machine, `${id} ${kind}`);
+    assert(
+      !machineRunsRecipe(
+        machine,
+        entry,
+        allResearch.filter((other) => other !== technology),
+      ),
+    );
+    for (const tier of ['basic', 'medium', 'advanced'] as const)
+      assert(!canFabricate(entry, tier, allResearch));
+  }
   assert(!machineRunsRecipe('smelter', recipe('mechanical-part'), allResearch));
-  assert(configurableMachine('smelter') && !configurableMachine('recycler'));
+  assert(configurableMachine('coal-smelter') && configurableMachine('smelter'));
+  assert(!configurableMachine('recycler'));
+  // The coal-fired Smelter makes twice as much per batch, for a coal of fuel on top of the carbon.
+  assert.deepEqual(recipe('fire-iron-plate').inputs, [
+    { item: 'iron-ore', quantity: 4 },
+    { item: 'coal', quantity: 4 },
+  ]);
+  assert.deepEqual(recipe('fire-iron-plate').outputs, [{ item: 'plate', quantity: 4 }]);
 
-  const ore = catalogue.technologies.find((technology) => technology.id === 'ore-smelting')!;
-  assert.deepEqual(ore.requires, ['coal-power', 'extraction']);
-  assert.equal(
-    catalogue.blueprints.find((blueprint) => blueprint.id === 'smelter')!.technology,
+  const technology = (id: string) => catalogue.technologies.find((entry) => entry.id === id)!;
+
+  assert.deepEqual(technology('ore-smelting').requires, ['coal-power', 'extraction']);
+  assert.deepEqual(technology('electric-smelting').requires, [
     'ore-smelting',
-  );
-  assert(recipe('assemble-smelter').handcraft);
+    'advanced-fabrication',
+  ]);
+  assert.deepEqual(technology('electric-smelting').costs, [
+    { item: 'research-kit', quantity: 20 },
+    { item: 'survey-kit', quantity: 20 },
+  ]);
+
+  const blueprint = (id: string) => catalogue.blueprints.find((entry) => entry.id === id)!;
+
+  assert.equal(blueprint('coal-smelter').technology, 'ore-smelting');
+  assert.equal(blueprint('smelter').technology, 'electric-smelting');
+  assert(blueprint('smelter').inputs.some((input) => input.item === 'circuit-board'));
+  assert(recipe('assemble-coal-smelter').handcraft && recipe('assemble-smelter').handcraft);
 
   // Saves made before this version keep the prototype coal and pollution rules and no Smelter.
   for (const older of [LEGACY_OPENING, REVISED_OPENING]) {
     assert.equal(energyRules(older), PROTOTYPE_ENERGY_RULES);
     assert(!older.recipes.some((entry) => entry.machine));
     assert(!Object.hasOwn(older.content.items, 'smelter'));
+    assert(!Object.hasOwn(older.content.items, 'coal-smelter'));
   }
   assert.equal(PROTOTYPE_ENERGY_RULES.coalJoules, settings.coalJoules);
 });
@@ -210,7 +241,7 @@ test('regional coal burns a coal every 4 s and steel smelting pollutes like a ge
   const steel = recipe('smelt-iron-plate');
   const coal = steel.inputs.find((input) => input.item === 'coal')!.quantity;
   assert.equal(
-    (coal * REGIONAL_ENERGY_RULES.steelPollutionPerCoal) / steel.seconds,
+    (coal * REGIONAL_ENERGY_RULES.smeltingPollutionPerCoal) / steel.seconds,
     settings.coalWatts * REGIONAL_ENERGY_RULES.coalPollutionPerJoule,
   );
 });
@@ -272,7 +303,7 @@ test('a powered Smelter turns ore and coal into plates and pollutes only while i
 
   const raw = measure(false);
   // Four 2 s cycles each consume one coal as carbon.
-  expect(raw.emitted).toBeCloseTo(4 * REGIONAL_ENERGY_RULES.steelPollutionPerCoal, 6);
+  expect(raw.emitted).toBeCloseTo(4 * REGIONAL_ENERGY_RULES.smeltingPollutionPerCoal, 6);
   expect(raw.land).toBeLessThan(50);
   expect(measure(true).emitted).toBeCloseTo(raw.emitted * 0.6, 6);
 });
@@ -410,4 +441,31 @@ test('copper smelting is electric and leaves the land clean', () => {
   assert.equal(quantity(machine.input, 'copper-ore'), 0);
   assert.equal(emitted, 0);
   assert.equal(machine.emissions, undefined);
+});
+
+test('a coal-fired Smelter doubles steel output and every coal it burns pollutes', () => {
+  const sim = own(
+    new Simulation(landscape(), {
+      snapshot: machineSave({
+        kind: 'coal-smelter',
+        recipe: 'fire-iron-plate',
+        input: [
+          { item: 'iron-ore', quantity: 8 },
+          { item: 'coal', quantity: 8 },
+        ],
+      }),
+    }),
+  );
+  let emitted = 0;
+  for (let n = 0; n < 120; n++) {
+    sim.step(still);
+    emitted += sim.view.factory!.environment!.pollutionRate * 0.05;
+  }
+  const saved = sim.capture();
+  const machine = saved.entities.find((entity) => entity.id === 'building-1')!.machine!;
+  // Two 2 s batches: 8 plates, twice an Electric Smelter's rate, from 8 coal of carbon and fuel.
+  assert.equal(quantity(machine.output, 'plate'), 8);
+  assert.equal(quantity(machine.input, 'coal'), 0);
+  expect(emitted).toBeCloseTo(8 * REGIONAL_ENERGY_RULES.smeltingPollutionPerCoal, 6);
+  assert.doesNotThrow(() => assertSnapshot(saved, content));
 });

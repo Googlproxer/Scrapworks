@@ -25,9 +25,9 @@ Fernwater Basin is a test map and is not a constraint. A larger test map will ho
 | Coal | `coal` | 0 | Coal basin | From the start |
 | Iron ore | `iron-ore` | 2 | Rocky outskirts | From the start |
 | Copper ore | `copper-ore` | 2 | Rocky outskirts | From the start |
-| Wetland silt | `wetland-silt` | 1 | Dead wetland | At 50% land health |
+| Silica | `silica` | 1 | Dead wetland | At 50% land health |
 | Lithium salt | `lithium-salt` | 2 | Dry salt flat | At 30% land health |
-| Rare crystal | `rare-crystal` | 3 | Remote highlands | From the start |
+| Tourmaline | `tourmaline` | 3 | Remote highlands | From the start |
 
 Every resource is an ordinary item: it stacks in the bag and buffers, extractors and salvage produce it, and it counts towards extraction history. Solid values follow the material-conservation rule, so later recipes that consume these resources must preserve value. Values are provisional until the tiered recipes exist.
 
@@ -36,6 +36,8 @@ Map authors place deposits of any resource as `Deposit` markers ([world markers]
 ## Restoration-gated deposits
 
 A deposit of a gated resource starts sealed. It opens once the average land health within 8 m of its centre reaches the resource's threshold. The simulation checks sealed deposits at the environment cadence (every 20 ticks). Opening is recorded once in the deposit's save data (`opened: true`) and later pollution never reseals it, so a player cannot lose access to an outpost they have already restored.
+
+An opened deposit's flow still follows the land (decided 20 December 2026). Each extraction job measures the land health around the deposit when it starts. Below the opening threshold, the job runs at health ÷ threshold of the normal rate, down to a 10% trickle on dead land (`depositFlow` and `MIN_DEPOSIT_FLOW` in the resource catalogue). The extractor shows the **Land damaged** status, which appears in the problems list, and the inspector suggests restoring the land nearby. The job saves its flow, so a save continues at the same rate. Hand salvage keeps its normal pace, which is already slow.
 
 While a deposit is sealed:
 
@@ -50,7 +52,7 @@ The opening factory stays renewable. After it, coal becomes the main power sourc
 | | Prototype rules (older saves) | Regional rules (new games) |
 | --- | --- | --- |
 | Coal power research | Optional side branch | Main line; Ore smelting needs it |
-| One generator | 12 kW, about 100 basic machines | Unchanged: runs a medium factory, smelters included |
+| One generator | 12 kW, about 100 basic machines | Unchanged: runs a medium factory, Electric Smelters included |
 | Coal burned at full output | 1 every 42 s; one extractor feeds about 80 generators | 1 every 4 s; one extractor feeds about 8 |
 | Water at full output | 2.4 L/s | Unchanged |
 | Pollution at full output | 7.2 a second, within 6 m | 144 a second, within 20 m |
@@ -60,9 +62,20 @@ The pollution radius is the Manhattan distance over which every polluting source
 
 A large plant scales like a Satisfactory manifold and can reach very high output from a big enough coal field and water source, at the cost of making restoration nearby very difficult. Power keeps today's units (decided 19 December 2026): a big plant grows by adding generators, not by rescaling the numbers towards gigawatts. Coal deposits on larger maps should be large but finite.
 
-**Ore smelting** needs Coal power and Extraction and costs 15 Basic kits. It unlocks the **Smelter**, a 3 × 3 m machine built from 6 plates, 2 mechanical parts and 2 electrical parts, with the Medium Fabricator's belt ports. It is electric, drawing 1.5 kW, and turns 2 iron ore and 1 coal into 2 steel plates every 2 seconds, about four times the plate rate of a recycler line. The coal is the carbon in the steel, not fuel. Smelting cannot run by hand, in the MiniFab or in a fabricator, and the Smelter runs nothing else.
+Smelting comes in two stages (agreed 20 December 2026). Both smelters are 3 × 3 m with the Medium Fabricator's belt ports, and smelting cannot run by hand, in the MiniFab or in a fabricator.
 
-Only the coal a recipe consumes pollutes: 288 for each coal, spread over the job (`steelPollutionPerCoal`). A steel Smelter at full speed therefore pollutes like a generator at full output, 144 a second, softened by Pollution mitigation. Recipes without coal, such as copper coil, leave the land clean, and an idle Smelter does not pollute.
+| | Coal-fired Smelter | Electric Smelter |
+| --- | --- | --- |
+| Technology | Ore smelting: Coal power and Extraction, 15 Basic kits | Electric smelting: Ore smelting and Advanced fabrication, 20 Basic and 20 Survey kits |
+| Built from | 8 plates, 2 mechanical parts | 6 plates, 2 mechanical parts, 2 electrical parts, 2 circuit boards |
+| Power | 60 W for its blower; the heat comes from coal | 1.5 kW |
+| Steel plate, every 2 s | 4 iron ore + 4 coal → 4 plates | 2 iron ore + 1 coal → 2 plates |
+| Copper coil, every 2 s | 4 copper ore + 2 coal → 2 coils | 2 copper ore → 1 coil |
+| Pollution at full speed | 576 a second making steel, 288 making copper | 144 a second making steel; copper is clean |
+
+The coal-fired Smelter makes twice as much per machine, about eight times the plate rate of a recycler line, but burns a coal of fuel per batch on top of steel's carbon. The Electric Smelter replaces it to cut pollution: steel still needs 1 coal of carbon per 2 plates, and copper needs none.
+
+Only the coal a recipe consumes pollutes: 288 for each coal, whether carbon or fuel, spread over the job (`smeltingPollutionPerCoal`). An Electric Smelter making steel at full speed pollutes like a generator at full output, softened by Pollution mitigation. An idle smelter does not pollute.
 
 Late in the tree, biochar replaces coal as the steel's carbon and removes that pollution (decided 20 December 2026). Biochar comes from restored land, so clean steel depends on restoration. The biochar recipe and the machine that makes it are not designed or built yet. All values are provisional.
 
@@ -72,13 +85,13 @@ The regional catalogue adds the first tiered kit. **Advanced fabrication** (Medi
 
 | Item | Recipe | Made in | Solid value |
 | --- | --- | --- | --- |
-| Copper coil | 2 copper ore, 2 s | Smelter (Ore smelting) | 4 |
+| Copper coil | 4 copper ore + 2 coal → 2, or 2 copper ore → 1, 2 s | Coal-fired or Electric Smelter | 4 |
 | Frame | 3 plates, 4 s | Basic Fabricator, by hand or MiniFab | 6 |
 | Gearbox | 1 frame + 2 mechanical parts, 6 s | Medium Fabricator, by hand or MiniFab | 14 |
 | Circuit board | 2 electrical parts + 1 copper coil, 6 s | Medium Fabricator, by hand or MiniFab | 12 |
 | Survey research kit | 1 gearbox + 1 circuit board + 1 frame, 12 s | Advanced Fabricator only | 32 |
 
-Copper coil needs no coal and does not pollute (decided 19 December 2026). No technology costs Survey kits yet: the tier 2 technologies that spend them arrive with the reach tools.
+Copper itself needs no coal (decided 19 December 2026); only the coal-fired Smelter burns coal to make it faster. Electric smelting is the first technology that spends Survey kits; more tier 2 technologies arrive with the reach tools.
 
 Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15 and Advanced fabrication 20. Older saves keep their prices.
 
@@ -87,21 +100,30 @@ Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field wo
 The full proposal grows the tree from 20 to about 56 technologies across four tiers. The later slices build it in this order:
 
 1. **Resources and gated deposits** (done).
-2. **Coal and the Smelter** (done): the `regional-progression-1` content version, regional coal rules and Ore smelting.
+2. **Coal and smelting** (done): the `regional-progression-1` content version, regional coal rules, the coal-fired and Electric Smelters, and restricted flow from damaged deposits.
 3. **Tiered kits and tree.** Done so far: the Advanced Fabricator, its parts and the Survey kit, and the higher tier 1 kit prices. Still to come: the Nursery (grown seedling trays), ceramics, and the Ecology and Expedition kits, each needing materials from another region, and planned technologies shown in the Research tab with layout positions for the new tree.
 4. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades.
 5. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
 
-The water ladder runs from pipes, to carried water canisters for early outposts, to rail tank wagons for dry regions at scale.
+The water ladder runs from pipes, to carried canisters for early outposts, to rail tank wagons for dry regions at scale.
+
+## Decisions on the open questions
+
+Simon answered the proposal's open questions on 20 December 2026:
+
+- **Names.** Iron ore, copper ore, lithium salt and coal stay. Wetland silt is now **Silica** (`silica`). Rare crystals are now **Tourmaline** (`tourmaline`), chosen the same day. The resource list will grow as the game matures.
+- **Opened deposits stay open,** with their flow restricted on damaged land, as described above.
+- **Canisters** are the low-volume link before rail. Canning stays fluid-agnostic: a canister holds whichever fluid it was filled with, so fluids other than water can be added later.
+- **Dual-purpose restoration infrastructure** is wanted, but not from the start. Restoration machines first only restore; a researched upgrade later lets them also feed research, for example a Nursery that grows seedling trays for Ecology kits.
+- **Saves.** Changing the regional tree in place and invalidating playtest saves is acceptable. Clearer feedback on whether a save works with the current version is separate work in its own thread.
+- **Biochar** replaces coal in steel; copper needs no coal.
 
 ## Open questions
 
-- Resource names and regions are provisional.
-- The 8 m radius and the 50% and 30% thresholds need playtesting on the larger map.
-- Whether water canisters are a tool, an item or a vehicle load.
-- Whether the Ecology kit should need the Nursery, which ties it to clean water.
-- How biochar is made: which restored-land material feeds it, and in which machine. Copper uses no coal; ceramics are assumed not to either.
-- Whether later tree changes ship under another content version, or saves from in-between playtest builds can be dropped.
+- Regions are provisional.
+- The 8 m radius, the 50% and 30% thresholds and the 10% trickle need playtesting on the larger map.
+- Whether a canister is carried as an item, fitted as a tool or loaded only into vehicles.
+- How biochar is made: which restored-land material feeds it, and in which machine. Ceramics are assumed to need no coal.
 
 ## Future design exploration
 

@@ -251,6 +251,11 @@ export function machineGeometry(
       box('assembly-arm', 20, 60, 20, -40, 110, 0);
       box('second-arm', 20, 60, 20, 40, 110, 0);
       break;
+    case 'coal-smelter':
+      box('furnace', 110, 95, 110, 0, 55, 0);
+      cylinder('stack', 34, 150, 30, 165, 30);
+      box('coal-hopper', 50, 40, 40, -30, 115, -30);
+      break;
     case 'smelter':
       box('furnace', 110, 95, 110, 0, 55, 0);
       cylinder('stack', 28, 120, 30, 150, 30);

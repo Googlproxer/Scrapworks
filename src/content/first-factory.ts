@@ -235,12 +235,12 @@ export function machineRunsRecipe(
   recipe: OpeningRecipe,
   unlocked: readonly string[],
 ): boolean {
-  if (kind === 'smelter')
-    return recipe.machine === 'smelter' && unlocked.includes(recipe.technology);
+  if (kind === 'coal-smelter' || kind === 'smelter')
+    return recipe.machine === kind && unlocked.includes(recipe.technology);
   const tier = fabricationTier(kind);
   return tier !== null && canFabricate(recipe, tier, unlocked);
 }
 
 /** Machines whose work follows a player-chosen recipe. */
 export const configurableMachine = (kind: string | undefined): boolean =>
-  kind === 'smelter' || fabricationTier(kind) !== null;
+  kind === 'coal-smelter' || kind === 'smelter' || fabricationTier(kind) !== null;

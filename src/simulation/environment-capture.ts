@@ -169,7 +169,8 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       record(work.position, ['x', 'y', 'z']);
       check(
         typeof work.id === 'string' &&
-          (isUtilityKind(work.kind) || (work.kind === 'smelter' && work.positive === 0)) &&
+          (isUtilityKind(work.kind) ||
+            ((work.kind === 'coal-smelter' || work.kind === 'smelter') && work.positive === 0)) &&
           finite(work.positive) &&
           finite(work.negative) &&
           [work.position.x, work.position.y, work.position.z].every(Number.isFinite),

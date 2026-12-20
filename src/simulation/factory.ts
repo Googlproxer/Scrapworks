@@ -39,6 +39,7 @@ import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
 import { weatherFactors } from './weather';
 import {
+  depositFlow,
   depositSealed,
   isResourceId,
   RESOURCE_GATE_RADIUS,
@@ -531,7 +532,7 @@ export class FactorySystem {
         const network = root(entity.id),
           fraction = Math.min(1, (supplies.get(network) ?? 0) / demands.get(network)!);
         machine.allocated = machine.requested * fraction;
-        machine.status = fraction ? 'working' : 'no-power';
+        machine.status = !fraction ? 'no-power' : machine.job?.flow ? 'restricted' : 'working';
         if (kind === 'laboratory' && fraction)
           labs.push({
             id: entity.id,
@@ -550,11 +551,14 @@ export class FactorySystem {
           this.energyUsed += joules;
           this.energy.record(entity, joules);
         } else if (machine.job && fraction) {
-          const work = Math.min(machine.job.remaining, delta * fraction);
+          // Damaged land slows extraction: the machine runs, but its work advances less.
+          const flow = machine.job.flow ?? 1;
+          const time = Math.min(machine.job.remaining / flow, delta * fraction);
+          const work = Math.min(machine.job.remaining, time * flow);
           machine.job.remaining = Math.max(0, machine.job.remaining - work);
-          this.energyUsed += work * machine.requested;
-          this.energy.record(entity, work * machine.requested);
-          if (kind === 'smelter') this.emit(machine, work, delta);
+          this.energyUsed += time * machine.requested;
+          this.energy.record(entity, time * machine.requested);
+          if (kind === 'coal-smelter' || kind === 'smelter') this.emit(machine, work, delta);
           if (machine.job.remaining < 1e-9) {
             machine.job.remaining = 0;
             if (kind !== 'extractor') this.finishManufacture(entity);
@@ -568,8 +572,8 @@ export class FactorySystem {
   }
 
   /**
-   * The Smelter is electric; only the coal a recipe consumes as carbon for steel pollutes,
-   * spread evenly over the job's work. Mitigation research softens it.
+   * Only the coal a smelting recipe consumes pollutes, whether it is carbon for steel or fuel in
+   * the coal-fired Smelter, spread evenly over the job's work. Mitigation research softens it.
    */
   private emit(machine: MachineData, seconds: number, delta: number): void {
     const recipe = this.catalogue.recipes.find((entry) => entry.id === machine.job?.recipe);
@@ -578,7 +582,7 @@ export class FactorySystem {
     const emissions =
       (seconds / recipe.seconds) *
       coal *
-      energyRules(this.catalogue).steelPollutionPerCoal *
+      energyRules(this.catalogue).smeltingPollutionPerCoal *
       (this.context.resources.research['pollution-mitigation']?.unlocked ? 0.6 : 1);
     if (!emissions) return;
     machine.emissions = (machine.emissions ?? 0) + emissions;
@@ -610,6 +614,13 @@ export class FactorySystem {
         machine.status = 'needs-restoration';
         return false;
       }
+      const site = this.context.get(machine.deposit!)!.transform!.position;
+      const flow = depositFlow(
+        deposit.kind,
+        resourceGate(deposit.kind) === null
+          ? 100
+          : this.environment.landHealthAround(site, RESOURCE_GATE_RADIUS),
+      );
       machine.job = {
         recipe: 'extract-scrap',
         remaining: settings.extractionSeconds,
@@ -618,6 +629,7 @@ export class FactorySystem {
         outputs: [
           { item: deposit.kind, quantity: Math.min(settings.extractionQuantity, deposit.quantity) },
         ],
+        ...(flow < 1 ? { flow } : {}),
       };
       return true;
     }
@@ -738,7 +750,8 @@ export class FactorySystem {
         status === 'no-power' ||
         status === 'blocked' ||
         status === 'depleted' ||
-        status === 'needs-restoration'
+        status === 'needs-restoration' ||
+        status === 'restricted'
       )
         alerts.push({ id: entity.id, buildingId: entity.building!.buildingId, status });
     }

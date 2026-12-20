@@ -13,9 +13,9 @@ export const RESOURCE_IDS = [
   'coal',
   'iron-ore',
   'copper-ore',
-  'wetland-silt',
+  'silica',
   'lithium-salt',
-  'rare-crystal',
+  'tourmaline',
 ] as const;
 
 export type ResourceId = (typeof RESOURCE_IDS)[number];

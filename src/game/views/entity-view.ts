@@ -24,9 +24,9 @@ const DEPOSIT_COLOURS: Readonly<Partial<Record<ResourceId, string>>> = {
   coal: '#353831',
   'iron-ore': '#8a5a44',
   'copper-ore': '#b87346',
-  'wetland-silt': '#7b7458',
+  silica: '#7b7458',
   'lithium-salt': '#d8d2c0',
-  'rare-crystal': '#5fb8c4',
+  tourmaline: '#5fb8c4',
 };
 /** Sealed deposits read as dull, dead ground until restoration opens them. */
 const SEALED_TINT = Color3.FromHexString('#5d5953');
@@ -59,6 +59,7 @@ export class EntityView {
         'basic-fabricator': '#628a75',
         'medium-fabricator': '#477d91',
         'advanced-fabricator': '#5b6f96',
+        'coal-smelter': '#5e4a3f',
         smelter: '#7d5a48',
         extractor: '#ac9a54',
         laboratory: '#6b9290',

@@ -4,6 +4,7 @@ import type { OpeningCatalogue } from '@content/opening';
 import type { ContentDefinition, ItemStack, SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
 import { isTransportKind } from '@content/transport';
+import { MIN_DEPOSIT_FLOW, resourceGate } from '@content/resources';
 import { sameData } from '@core/data-equality';
 import { ConstructionIndex } from './construction';
 import { checkConstructionSite } from './factory-placement';
@@ -118,7 +119,8 @@ export function assertFactorySnapshot(
       'Invalid machine configuration',
     );
     check(
-      machine.emissions === undefined || (kind === 'smelter' && finite(machine.emissions)),
+      machine.emissions === undefined ||
+        ((kind === 'coal-smelter' || kind === 'smelter') && finite(machine.emissions)),
       'Invalid machine emissions',
     );
     check(sameData(entity.transform?.position, building.position), 'Invalid machine geometry');
@@ -138,6 +140,7 @@ export function assertFactorySnapshot(
           'blocked',
           'depleted',
           'needs-restoration',
+          'restricted',
         ].includes(machine.status),
       'Invalid machine power/status',
     );
@@ -172,7 +175,17 @@ export function assertFactorySnapshot(
     );
     if (!machine.job) continue;
     const job = machine.job;
-    record(job, ['recipe', 'remaining', 'inputs', 'outputs', 'outputCommitted']);
+    record(job, ['recipe', 'remaining', 'inputs', 'outputs', 'outputCommitted', 'flow']);
+    check(
+      job.flow === undefined ||
+        (kind === 'extractor' &&
+          finite(job.flow) &&
+          job.flow >= MIN_DEPOSIT_FLOW &&
+          job.flow < 1 &&
+          resourceGate(save.entities.find((e) => e.id === machine.deposit)!.deposit!.kind) !==
+            null),
+      'Invalid extraction flow',
+    );
     stock(content, job.inputs);
     stock(content, job.outputs);
     check(finite(job.remaining), 'Invalid machine work');

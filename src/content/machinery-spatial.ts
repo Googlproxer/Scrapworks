@@ -12,6 +12,7 @@ const layouts = {
   'basic-fabricator': ['XX', 'XX'],
   'medium-fabricator': ['XXX', 'XXX', 'XX.'],
   'advanced-fabricator': ['XXXX', 'XXXX', 'XXXX'],
+  'coal-smelter': ['XXX', 'XXX', 'XXX'],
   smelter: ['XXX', 'XXX', 'XXX'],
   laboratory: ['XXX', 'XXX', '.X.'],
   'coal-generator': ['XXXX', 'XXXX', '.XX.'],

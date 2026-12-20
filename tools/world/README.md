@@ -20,7 +20,7 @@ The active Game scene contains world/spawn/resource markers and six physics test
 | --- | --- | --- |
 | `WorldSettings` | `version: 1`, stable `id`, `columns`, `rows`, `cellSizeCm`, `terrainId` | Minimum X/Z grid corner, ground elevation zero, no final rotation. |
 | `PlayerSpawn` | `version: 1`, stable `id` | Player ground position. |
-| `Deposit` | `version: 1`, stable `id`, `resource` (one of the [resource IDs](../../src/contracts/world.ts): `scrap`, `coal`, `iron-ore`, `copper-ore`, `wetland-silt`, `lithium-salt`, `rare-crystal`), positive `quantity`, `footprint: {width, depth}` | Centre of the footprint's minimum X/Z cell; yaw in quarter turns. |
+| `Deposit` | `version: 1`, stable `id`, `resource` (one of the [resource IDs](../../src/contracts/world.ts): `scrap`, `coal`, `iron-ore`, `copper-ore`, `silica`, `lithium-salt`, `tourmaline`), positive `quantity`, `footprint: {width, depth}` | Centre of the footprint's minimum X/Z cell; yaw in quarter turns. |
 | `Blocker` | `version: 1`, stable `id`, `footprint: {width, depth}` | Same footprint anchor and rotation convention. |
 | `PhysicsBody` | `version: 1`, stable `id`, `collision`, `motion: "dynamic"` or `"kinematic"`, positive `mass` in kg | Body centre in centimetres, including elevation; quarter-turn yaw. No grid footprint. |
 

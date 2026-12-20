@@ -52,7 +52,12 @@ export function materialPorts(
     return { input: MATERIAL_PORTS, output: [] };
   if (kind === 'recycler' || kind === 'advanced-fabricator')
     return { input: ['back', 'back-2', 'left', 'right'], output: ['front'] };
-  if (kind === 'basic-fabricator' || kind === 'medium-fabricator' || kind === 'smelter')
+  if (
+    kind === 'basic-fabricator' ||
+    kind === 'medium-fabricator' ||
+    kind === 'coal-smelter' ||
+    kind === 'smelter'
+  )
     return { input: ['back', 'left', 'right'], output: ['front'] };
   return { input: [], output: [] };
 }
