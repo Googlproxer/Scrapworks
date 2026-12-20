@@ -2,7 +2,12 @@ import { Subscription, type Observable } from 'rxjs';
 import type { GameClient, GameClientOptions } from '@game/client-api';
 import type { GameClientFactory } from './game-client-factory';
 import type { GameState } from '@contracts/game-state';
-import type { WorldSelection, PlacementFeedback, InspectorState } from '@contracts/game-client';
+import type {
+  DeconstructionFeedback,
+  WorldSelection,
+  PlacementFeedback,
+  InspectorState,
+} from '@contracts/game-client';
 import type { DebugDrawSettings, DebugDrawStatus } from '@contracts/debug-draw';
 import type { LoadingStatus } from '@contracts/loading';
 import type { GraphicsSettings, GraphicsStatus } from '@contracts/graphics';
@@ -12,6 +17,7 @@ interface RendererNotifications {
   loading(value: LoadingStatus | null): void;
   selection(value: WorldSelection): void;
   placementFeedback(value: PlacementFeedback | null): void;
+  deconstructionFeedback(value: DeconstructionFeedback | null): void;
   inspectorState(value: InspectorState): void;
   debugDrawStatus(value: DebugDrawStatus): void;
   freeCamActive(value: boolean): void;
@@ -79,6 +85,7 @@ export class RendererConnection {
     listen(client.debugDrawStatus$, handlers.debugDrawStatus);
     listen(client.freeCamActive$, handlers.freeCamActive);
     listen(client.placementFeedback$, handlers.placementFeedback);
+    listen(client.deconstructionFeedback$, handlers.deconstructionFeedback);
     return () => subscriptions.unsubscribe();
   }
 

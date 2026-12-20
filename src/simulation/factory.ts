@@ -302,10 +302,8 @@ export class FactorySystem {
           this.bag,
           [],
           [
-            {
-              item: 'scrap',
-              quantity: this.catalogue.content.items['power-connection'].solidValue,
-            },
+            // Removal hands back the cable itself, never its scrap value.
+            { item: 'power-connection', quantity: 1 },
           ],
           this.catalogue.content,
         )
@@ -321,10 +319,7 @@ export class FactorySystem {
             this.bag,
             [],
             [
-              {
-                item: 'scrap',
-                quantity: this.catalogue.content.items[target.building!.buildingId].solidValue,
-              },
+              { item: target.building!.buildingId, quantity: 1 },
               ...target.transport.units.map((u) => ({ item: u.item, quantity: 1 })),
             ],
             this.catalogue.content,
@@ -405,9 +400,9 @@ export class FactorySystem {
         const edges = this.state.connections.filter(
           (c) => c.from === target.id || c.to === target.id,
         );
-        const material =
-          this.catalogue.content.items[kind].solidValue +
-          edges.length * this.catalogue.content.items['power-connection'].solidValue;
+        // A working machine is removed only after the player confirms, so a stray click in
+        // deconstruct mode cannot tear down a running line.
+        if (machine.status === 'working' && !command.confirmed) return result('busy');
         // Extraction's prospective result still belongs to its deposit until the output commit.
         const contents = [
           ...stacks(machine.input),
@@ -422,7 +417,12 @@ export class FactorySystem {
           !transact(
             this.bag,
             [],
-            [{ item: 'scrap', quantity: material }, ...contents],
+            [
+              // Deconstruction returns the building and its cables, not their scrap value.
+              { item: kind, quantity: 1 },
+              ...(edges.length ? [{ item: 'power-connection', quantity: edges.length }] : []),
+              ...contents,
+            ],
             this.catalogue.content,
           )
         )

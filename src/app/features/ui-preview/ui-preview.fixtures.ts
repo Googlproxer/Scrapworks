@@ -3,7 +3,8 @@ import { REVISED_OPENING } from '@content/opening';
 import type { EnvironmentSummary } from '@contracts/environment';
 import type { FactorySummary, MachineKind } from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
-import type { PlacementFeedback } from '@contracts/game-client';
+import type { DeconstructionFeedback, PlacementFeedback } from '@contracts/game-client';
+import type { DeconstructionWarning } from '../game/deconstruction-ui-controller';
 import type { OpeningView } from '@contracts/opening';
 import type { Inspection } from '@contracts/simulation';
 import { emptyToolbar } from '@contracts/toolbar';
@@ -15,6 +16,7 @@ import { newOpening } from '@simulation/opening';
 const playerFixtures = [
   { id: 'opening', label: 'Opening' },
   { id: 'workshop', label: 'Workshop' },
+  { id: 'deconstruct', label: 'Deconstruct warning' },
 ] as const;
 const inspectionFixtures = [
   { id: 'recycler-working', label: 'Recycler working' },
@@ -38,6 +40,8 @@ export interface PreviewFixture {
   readonly selectionLabel?: string;
   readonly placementLabel?: string;
   readonly placementFeedback?: PlacementFeedback;
+  readonly deconstructionFeedback?: DeconstructionFeedback;
+  readonly deconstructionWarning?: DeconstructionWarning;
 }
 
 const scrap = { item: 'scrap', quantity: FACTORY_SETTINGS.recyclerInput };
@@ -262,6 +266,12 @@ function world(fixture: PreviewFixtureId): WorldView {
 export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture {
   const view = world(fixture);
   if (fixture === 'opening') return { world: view };
+  if (fixture === 'deconstruct')
+    return {
+      world: view,
+      deconstructionFeedback: { target: 'recycler', buildingId: 'recycler', reachable: true },
+      deconstructionWarning: { target: 'recycler', buildingId: 'recycler' },
+    };
   if (fixture === 'workshop') {
     return {
       world: view,

@@ -18,7 +18,8 @@ const ROWS: readonly { readonly label: string; readonly actions: readonly Gamepl
   { label: 'Select placeable', actions: ['slot1', 'slot8'] },
   { label: 'Build', actions: ['build'] },
   { label: 'Rotate', actions: ['rotatePlacement'] },
-  { label: 'Place', actions: ['confirm'] },
+  { label: 'Place or remove', actions: ['confirm'] },
+  { label: 'Deconstruct', actions: ['deconstruct'] },
   { label: 'Menu', actions: ['menu'] },
 ];
 

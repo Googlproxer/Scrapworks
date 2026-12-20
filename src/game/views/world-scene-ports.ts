@@ -1,6 +1,8 @@
 import type { Subject } from 'rxjs';
 import type { GraphicsSettings } from '@contracts/graphics';
 import type {
+  DeconstructionFeedback,
+  DeconstructionPort,
   PlacementPort,
   PlacementFeedback,
   WorldSelection,
@@ -12,6 +14,7 @@ import type {
 export interface WorldScenePorts {
   readonly session: WorldSessionBridge;
   readonly placement?: PlacementPort;
+  readonly deconstruction?: DeconstructionPort;
   readonly guidance?: () => WorldGuidance | null;
   /** Building the player asked to find from the problems list, or null. */
   readonly located?: () => string | null;
@@ -19,4 +22,5 @@ export interface WorldScenePorts {
   readonly graphicsSettings?: GraphicsSettings;
   readonly selection: Subject<WorldSelection>;
   readonly placementFeedback: Subject<PlacementFeedback | null>;
+  readonly deconstructionFeedback: Subject<DeconstructionFeedback | null>;
 }

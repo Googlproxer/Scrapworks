@@ -64,6 +64,20 @@ export interface PlacementPort {
   preview(cell: GridCell, rotation: 0 | 1 | 2 | 3, anchor?: string): PlacementResult;
 }
 
+/** Deconstruct mode hands the clicked building to the application, which owns the warning. */
+export interface DeconstructionPort {
+  remove(target: string): void;
+}
+
+/** Deconstruct mode state for the HUD; null while the mode is off. */
+export interface DeconstructionFeedback {
+  /** Building under the pointer, or null when the pointer is not over one. */
+  readonly target: string | null;
+  readonly buildingId: string | null;
+  /** Whether the player stands close enough to remove the target. */
+  readonly reachable: boolean;
+}
+
 export interface ActionFrameSink {
   dispatch(frame: ActionFrame): void;
 }

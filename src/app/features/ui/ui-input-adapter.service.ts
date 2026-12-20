@@ -186,6 +186,7 @@ export class UiInputAdapterService {
           ? root?.querySelector<HTMLButtonElement>('[data-assignment-cancel]:enabled')
           : null;
       if (this.runtime.workExitWarning()) this.runtime.resolveWorkExit(false);
+      else if (this.runtime.deconstructionWarning()) this.runtime.resolveDeconstruction(false);
       else if (active?.hasAttribute('data-help-open'))
         active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
       else if (cancelAssignment) cancelAssignment.click();

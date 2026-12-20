@@ -59,7 +59,11 @@ export class SelectionController extends PresentationBehavior {
       return;
     }
     this.pick(this.frame.pointer.x, this.frame.pointer.y);
-    if (!this.frame.placing && actionPressed(this.frame.input, 'interact'))
+    if (
+      !this.frame.placing &&
+      !this.frame.deconstructing &&
+      actionPressed(this.frame.input, 'interact')
+    )
       this.frame.options.selection.next(
         this.entity
           ? { kind: 'entity', id: this.entity }

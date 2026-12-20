@@ -81,7 +81,8 @@ export class PlacementController extends PresentationBehavior {
     if (!this.frame.options.placement) return;
     if (!this.frame.active) this.building = false;
     else if (actionPressed(this.frame.input, 'build')) this.building = !this.building;
-    if (actionPressed(this.frame.input, 'cancel')) this.building = false;
+    if (actionPressed(this.frame.input, 'cancel') || actionPressed(this.frame.input, 'deconstruct'))
+      this.building = false;
     if (!this.building) this.clearAnchor();
     this.frame.placing = this.building && this.frame.active;
   }

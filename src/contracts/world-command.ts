@@ -91,8 +91,12 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
     case 'factory-disconnect':
       return id(command['connection']);
     case 'factory-collect-output':
-    case 'factory-dismantle':
       return id(command['target']);
+    case 'factory-dismantle':
+      return (
+        id(command['target']) &&
+        (command['confirmed'] === undefined || typeof command['confirmed'] === 'boolean')
+      );
     case 'place': {
       const cell = command['cell'] as { column?: unknown; row?: unknown } | null;
       return (
