@@ -16,6 +16,7 @@ import type {
   OpeningMachineSummary,
 } from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
+import { isVehicleModel } from '@contracts/vehicle';
 import type { ItemStack, WorldResources } from '@contracts/simulation';
 import type { CommandResult, DepositView, WorldDefinition } from '@contracts/world';
 import {
@@ -218,6 +219,8 @@ export class FactorySystem {
       });
     }
     if (command.type === 'factory-place') {
+      // Vehicles deploy through the vehicle system; they never become buildings.
+      if (isVehicleModel(command.equipment)) return result('invalid-request');
       const blueprint = this.catalogue.blueprints.find((b) => b.id === command.equipment)!;
       if (!resources.research[blueprint.technology]?.unlocked) return result('locked');
       const liveDeposits = new Set(

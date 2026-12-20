@@ -4,6 +4,7 @@ import type {
   DeconstructionFeedback,
   DeconstructionPort,
   PlacementPort,
+  VehiclePort,
   PlacementFeedback,
   WorldSelection,
   WorldSessionBridge,
@@ -15,6 +16,7 @@ export interface WorldScenePorts {
   readonly session: WorldSessionBridge;
   readonly placement?: PlacementPort;
   readonly deconstruction?: DeconstructionPort;
+  readonly vehicles?: VehiclePort;
   readonly guidance?: () => WorldGuidance | null;
   /** Building the player asked to find from the problems list, or null. */
   readonly located?: () => string | null;

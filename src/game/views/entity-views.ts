@@ -9,6 +9,7 @@ import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import { EntityView } from './entity-view';
 import type { WorldFrame } from './world-frame';
 import { PhysicsBodyViews } from './physics-body-views';
+import { VehicleViews } from './vehicle-views';
 import { powerTerminal, powerWirePoints } from './power-wire';
 import { TransportViews } from './transport-views';
 import { syncJunctionDirections } from './machine-geometry';
@@ -23,6 +24,7 @@ export class EntityViews extends PresentationBehavior {
   private groundMaterial?: StandardMaterial;
   private groundViews: WorldView['ground'];
   private readonly physics: PhysicsBodyViews;
+  private readonly vehicles: VehicleViews;
   private readonly transport: TransportViews;
   private wireKey = '';
   private readonly wires = new Map<string, Mesh>();
@@ -36,6 +38,7 @@ export class EntityViews extends PresentationBehavior {
   ) {
     super(node, node.getScene(), frame.scriptOptions, 'EntityViews');
     this.physics = new PhysicsBodyViews(this.scene);
+    this.vehicles = new VehicleViews(this.scene);
     this.transport = new TransportViews(this.scene);
     for (const name of ['obstacle', 'player-placeholder'])
       this.scene.getMeshByName(name)?.setEnabled(false);
@@ -61,6 +64,10 @@ export class EntityViews extends PresentationBehavior {
         this.frame.presentationActive ? this.frame.seconds : 0,
         view.stepSeconds,
       );
+      this.vehicles.present(
+        this.frame.presentationActive ? this.frame.seconds : 0,
+        view.stepSeconds,
+      );
       return;
     }
     // Several worker replies can update the cache before the next render frame.
@@ -75,6 +82,8 @@ export class EntityViews extends PresentationBehavior {
     this.syncGround(view);
     this.physics.sync(view, reset || !view.changes || view.changes.full);
     this.physics.present(this.frame.presentationActive ? this.frame.seconds : 0, view.stepSeconds);
+    this.vehicles.sync(view, reset || !view.changes || view.changes.full);
+    this.vehicles.present(this.frame.presentationActive ? this.frame.seconds : 0, view.stepSeconds);
     if (reset || !view.changes || view.changes.full) {
       this.sync(view);
       this.syncWater(view);
@@ -138,6 +147,7 @@ export class EntityViews extends PresentationBehavior {
     this.waterCouplers.clear();
     this.waterCouplerMaterial?.dispose();
     this.physics.dispose();
+    this.vehicles.dispose();
     this.transport.dispose();
     for (const entity of this.entities.values()) entity.dispose();
     this.entities.clear();

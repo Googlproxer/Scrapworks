@@ -157,6 +157,8 @@ export const englishControlLabels = {
   'action.rotatePlacement': 'Rotate building',
   'action.build': 'Build mode',
   'action.deconstruct': 'Deconstruct mode',
+  'action.drive': 'Enter or leave buggy',
+  'action.recoverVehicle': 'Set buggy upright',
   'action.slot1': 'Toolbar slot 1',
   'action.slot2': 'Toolbar slot 2',
   'action.slot3': 'Toolbar slot 3',

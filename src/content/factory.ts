@@ -2,6 +2,7 @@ import type { EquipmentId, MachineKind } from '../contracts/factory';
 import type { OpeningRecipe } from './opening';
 import { EQUIPMENT_BLUEPRINTS, type EquipmentBlueprint } from './first-factory';
 import { isTransportKind } from './transport';
+import { isVehicleModel } from '../contracts/vehicle';
 import { UTILITIES } from './environment';
 import type { UtilityKind } from '../contracts/environment';
 
@@ -56,7 +57,7 @@ export const isMachineKind = (id: unknown): id is MachineKind =>
   typeof id === 'string' && Object.hasOwn(MACHINES, id);
 
 export const isPlaceable = (id: unknown): id is EquipmentId =>
-  id === 'power-connection' || isMachineKind(id) || isTransportKind(id);
+  id === 'power-connection' || isMachineKind(id) || isTransportKind(id) || isVehicleModel(id);
 
 const values: Readonly<Record<string, number>> = {
   plate: 2,

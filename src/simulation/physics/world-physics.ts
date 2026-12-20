@@ -6,7 +6,17 @@ import { FIXED_STEP_SECONDS, PLAYER_RADIUS } from '../world-rules';
 import { PHYSICS_ENGINE_VERSION, RAPIER } from './rapier';
 import { assertFixedPose, assertRestoredBody } from './snapshot-validation';
 import { wadingBarrier } from './wading-barrier';
-import { chunkAt, chunkSurface, worldChunkKey, WORLD_CHUNK_METRES } from '@core/world-terrain';
+import {
+  chunkAt,
+  chunkSurface,
+  MAX_WADING_DEPTH,
+  terrainHeight,
+  terrainWaterAt,
+  worldChunkKey,
+  WORLD_CHUNK_METRES,
+} from '@core/world-terrain';
+import type { DriveInput, VehicleModel } from '@contracts/vehicle';
+import { chassisBody, chassisCollider, VehicleRig } from './vehicle-rig';
 
 export const PHYSICS_SUBSTEPS = 3;
 
@@ -23,6 +33,25 @@ export type NamedCollider = WorldCollider & {
   readonly source: 'entity' | 'terrain';
   readonly id: string;
 };
+
+/** A vehicle's authoritative pose, as the ECS stores it between structural boundaries. */
+export interface VehicleSource {
+  readonly id: string;
+  readonly model: VehicleModel;
+  readonly position: WorldPosition;
+  readonly rotation: WorldRotation;
+}
+
+export interface VehiclePose {
+  readonly position: WorldPosition;
+  readonly rotation: WorldRotation;
+  readonly steer: number;
+  readonly speed: number;
+  readonly sleeping: boolean;
+}
+
+/** Where a seated player's feet sit, relative to the chassis centre. */
+const SEAT_DROP = 0.25;
 
 /** One simulation-owned physics backend. Native handles never leave this module. */
 export class WorldPhysics {
@@ -43,12 +72,16 @@ export class WorldPhysics {
   private restoring = false;
   private restoringActors = false;
   private readonly playerKey: string;
+  private readonly vehicles = new Map<string, VehicleRig>();
+  private driving: string | null = null;
 
   public constructor(
     private readonly definition: WorldDefinition,
     playerId: string,
     position: WorldPosition,
     snapshot?: PhysicsSnapshot,
+    /** The vehicle a restored player sits in; their collider is then disabled. */
+    driving?: string,
   ) {
     this.playerKey = `player:${playerId}`;
     this.restoring = !!snapshot;
@@ -120,11 +153,14 @@ export class WorldPhysics {
       check(player && player.numColliders() === 1, 'Missing physics player');
       this.player = player;
       this.playerCollider = player.collider(0);
+      this.driving = driving ?? null;
       if (snapshot) {
         assertRestoredBody(
           player,
           RAPIER.RigidBodyType.KinematicPositionBased,
           RAPIER.ColliderDesc.capsule(PLAYER_HEIGHT / 2 - PLAYER_RADIUS, PLAYER_RADIUS),
+          false,
+          !!driving,
         );
         const rotation = player.rotation();
         check(
@@ -153,6 +189,10 @@ export class WorldPhysics {
     const coordinates = [chunkAt(position.x, position.z, origin)];
     for (const id of this.terrainActors) {
       const actor = this.bodies.get(id)!.translation();
+      coordinates.push(chunkAt(actor.x, actor.z, origin));
+    }
+    for (const rig of this.vehicles.values()) {
+      const actor = rig.body.translation();
       coordinates.push(chunkAt(actor.x, actor.z, origin));
     }
     const signature = [...new Set(coordinates.map(worldChunkKey))].sort().join(';');
@@ -324,6 +364,7 @@ export class WorldPhysics {
       ...this.terrainKeys,
       ...this.fixedKeys.keys(),
       ...poses.map((pose) => `entity:${pose.id}`),
+      ...Array.from(this.vehicles.keys(), (id) => `vehicle:${id}`),
     ]);
     check(
       this.bodies.size === expected.size &&
@@ -368,28 +409,9 @@ export class WorldPhysics {
 
   public movePlayer(x: number, z: number, tick: number): WorldPosition {
     check(!this.disposed, 'Disposed physics world');
+    check(!this.driving, 'The seated player cannot walk');
     for (let substep = 0; substep < PHYSICS_SUBSTEPS; substep++) {
-      for (const source of this.kinematics.values()) {
-        if (!source.travel) continue;
-        const body = this.bodies.get(`entity:${source.id}`)!;
-        const phase =
-          ((tick + (substep + 1) / PHYSICS_SUBSTEPS) % source.travel.periodTicks) /
-          source.travel.periodTicks;
-        const offset = (1 - Math.abs(phase * 2 - 1)) * source.travel.distance;
-        const target = {
-          ...source.position,
-          [source.travel.axis]: source.position[source.travel.axis] + offset,
-        };
-        const position = body.translation();
-        body.setLinvel(
-          {
-            x: (target.x - position.x) / STEP,
-            y: (target.y - position.y) / STEP,
-            z: (target.z - position.z) / STEP,
-          },
-          false,
-        );
-      }
+      this.moveKinematics(tick, substep);
       this.verticalVelocity -= 9.81 * STEP;
       this.computePlayerMovement({
         x: x / PHYSICS_SUBSTEPS,
@@ -404,12 +426,268 @@ export class WorldPhysics {
         z: previous.z + movement.z,
       });
       if (this.controller.computedGrounded()) this.verticalVelocity = 0;
+      this.stepVehicles(null);
       this.world.step();
     }
+    this.settleVehicles();
     const position = this.player.translation();
     this.syncTerrain(position);
     const feet = position.y - PLAYER_HEIGHT / 2 - COLLISION_SKIN;
     return { x: position.x, y: Math.abs(feet) < 0.02 ? 0 : feet, z: position.z };
+  }
+
+  /** Steer the vehicle the player sits in for one fixed step; returns the seated player's feet. */
+  public drive(input: DriveInput, tick: number): WorldPosition {
+    check(!this.disposed && this.driving, 'Disposed physics world or empty seat');
+    const rig = this.vehicles.get(this.driving)!;
+    for (let substep = 0; substep < PHYSICS_SUBSTEPS; substep++) {
+      this.moveKinematics(tick, substep);
+      this.stepVehicles(input);
+      this.world.step();
+      this.seatPlayer(rig);
+    }
+    this.settleVehicles();
+    const position = this.player.translation();
+    this.syncTerrain(position);
+    return this.seatedFeet(rig);
+  }
+
+  private seatedFeet(rig: VehicleRig): WorldPosition {
+    const p = rig.body.translation();
+    return { x: p.x, y: Math.max(0, p.y - SEAT_DROP), z: p.z };
+  }
+
+  /** Carry the disabled player capsule with the seat, so chunk residency follows the driver. */
+  private seatPlayer(rig: VehicleRig): void {
+    const feet = this.seatedFeet(rig);
+    this.player.setTranslation(
+      { x: feet.x, y: feet.y + PLAYER_HEIGHT / 2 + COLLISION_SKIN, z: feet.z },
+      false,
+    );
+    this.verticalVelocity = 0;
+  }
+
+  private moveKinematics(tick: number, substep: number): void {
+    for (const source of this.kinematics.values()) {
+      if (!source.travel) continue;
+      const body = this.bodies.get(`entity:${source.id}`)!;
+      const phase =
+        ((tick + (substep + 1) / PHYSICS_SUBSTEPS) % source.travel.periodTicks) /
+        source.travel.periodTicks;
+      const offset = (1 - Math.abs(phase * 2 - 1)) * source.travel.distance;
+      const target = {
+        ...source.position,
+        [source.travel.axis]: source.position[source.travel.axis] + offset,
+      };
+      const position = body.translation();
+      body.setLinvel(
+        {
+          x: (target.x - position.x) / STEP,
+          y: (target.y - position.y) / STEP,
+          z: (target.z - position.z) / STEP,
+        },
+        false,
+      );
+    }
+  }
+
+  /** Suspension, drive and parking brakes; a parked vehicle that fell asleep costs nothing. */
+  private stepVehicles(input: DriveInput | null): void {
+    for (const [id, rig] of this.vehicles) {
+      const driven = id === this.driving;
+      if (!driven && rig.body.isSleeping()) continue;
+      rig.control(driven ? input : null, STEP);
+      rig.update(STEP, this.playerCollider);
+    }
+  }
+
+  /** Let an empty vehicle that has come to rest on its wheels sleep instead of jittering. */
+  private settleVehicles(): void {
+    for (const [id, rig] of this.vehicles) {
+      if (id === this.driving || rig.body.isSleeping() || !rig.grounded) continue;
+      const v = rig.body.linvel(),
+        w = rig.body.angvel();
+      // Rapier's wheel brakes do not grip terrain meshes, so a slow parked buggy is put to sleep
+      // to hold it on a slope. Any contact wakes it again.
+      if (Math.hypot(v.x, v.y, v.z) < 0.3 && Math.hypot(w.x, w.y, w.z) < 0.3) rig.body.sleep();
+    }
+  }
+
+  /** Reconcile vehicle chassis bodies with the ECS at a structural boundary. */
+  public syncVehicles(sources: Iterable<VehicleSource>): void {
+    check(!this.disposed, 'Disposed physics world');
+    const retained = new Set<string>();
+    for (const source of sources) {
+      const key = `vehicle:${source.id}`;
+      retained.add(source.id);
+      if (this.vehicles.has(source.id)) continue;
+      let body = this.bodies.get(key);
+      if (body)
+        assertRestoredBody(body, RAPIER.RigidBodyType.Dynamic, chassisCollider(source.model), true);
+      else {
+        body = this.world.createRigidBody(
+          chassisBody(source.model, source.position, source.rotation),
+        );
+        this.world.createCollider(chassisCollider(source.model), body);
+        this.bodies.set(key, body);
+        this.bodyKeys.set(body.handle, key);
+      }
+      this.vehicles.set(source.id, new VehicleRig(this.world, body, source.model));
+    }
+    for (const [id, rig] of this.vehicles) {
+      if (retained.has(id)) continue;
+      check(id !== this.driving, 'Cannot remove an occupied vehicle');
+      rig.free(this.world);
+      this.bodyKeys.delete(rig.body.handle);
+      this.world.removeRigidBody(rig.body);
+      this.bodies.delete(`vehicle:${id}`);
+      this.vehicles.delete(id);
+    }
+    for (const key of this.bodies.keys())
+      if (key.startsWith('vehicle:'))
+        check(this.vehicles.has(key.slice('vehicle:'.length)), 'Unexpected physics vehicle');
+    this.syncTerrain(this.player.translation());
+    this.world.propagateModifiedBodyPositionsToColliders();
+  }
+
+  /** A new chassis at this pose would not intersect anything but the ground. */
+  public vehicleClearance(
+    model: VehicleModel,
+    position: WorldPosition,
+    rotation: WorldRotation,
+  ): boolean {
+    check(!this.disposed, 'Disposed physics world');
+    return !this.world.intersectionWithShape(
+      position,
+      rotation,
+      chassisCollider(model).shape,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined,
+      undefined,
+      undefined,
+      (collider) => {
+        const key = this.bodyKeys.get(collider.parent()?.handle ?? -1);
+        return !key?.startsWith('ground:') && key !== 'floor';
+      },
+    );
+  }
+
+  public vehiclePose(id: string): VehiclePose {
+    const rig = this.vehicles.get(id);
+    check(rig, 'Missing physics vehicle');
+    return {
+      position: rig.body.translation(),
+      rotation: rig.body.rotation(),
+      steer: rig.steer,
+      speed: rig.body.isSleeping() ? 0 : rig.speed,
+      sleeping: rig.body.isSleeping(),
+    };
+  }
+
+  public get occupied(): string | null {
+    return this.driving;
+  }
+
+  /** Seat the player: their capsule stops colliding and follows the chassis. */
+  public enterVehicle(id: string): WorldPosition {
+    const rig = this.vehicles.get(id);
+    check(rig && !this.driving, 'Missing vehicle or occupied seat');
+    this.driving = id;
+    this.playerCollider.setEnabled(false);
+    rig.body.wakeUp();
+    this.seatPlayer(rig);
+    this.world.propagateModifiedBodyPositionsToColliders();
+    return this.seatedFeet(rig);
+  }
+
+  /** A clear standing spot beside the occupied vehicle, or null when every side is blocked. */
+  public exitSpot(): WorldPosition | null {
+    check(this.driving, 'Empty seat');
+    const rig = this.vehicles.get(this.driving)!;
+    const centre = rig.body.translation();
+    const q = rig.body.rotation();
+    // The chassis' own right and forward directions, flattened onto the ground.
+    const right = { x: 1 - 2 * (q.y * q.y + q.z * q.z), z: 2 * (q.x * q.z - q.w * q.y) };
+    const forward = { x: 2 * (q.x * q.z + q.w * q.y), z: 1 - 2 * (q.x * q.x + q.y * q.y) };
+
+    const flat = (v: { x: number; z: number }) => {
+      const length = Math.hypot(v.x, v.z) || 1;
+      return { x: v.x / length, z: v.z / length };
+    };
+
+    const r = flat(right),
+      f = flat(forward);
+    const side = rig.settings.width / 2 + PLAYER_RADIUS + 0.35;
+    const end = rig.settings.length / 2 + PLAYER_RADIUS + 0.35;
+    const capsule = new RAPIER.Capsule(PLAYER_HEIGHT / 2 - PLAYER_RADIUS, PLAYER_RADIUS);
+    const { origin, columns, rows, metresPerCell } = this.definition.grid;
+    for (const [dx, dz] of [
+      [-r.x * side, -r.z * side],
+      [r.x * side, r.z * side],
+      [-f.x * end, -f.z * end],
+      [f.x * end, f.z * end],
+    ]) {
+      const x = centre.x + dx,
+        z = centre.z + dz;
+      if (
+        x < origin.x + PLAYER_RADIUS ||
+        z < origin.z + PLAYER_RADIUS ||
+        x > origin.x + columns * metresPerCell - PLAYER_RADIUS ||
+        z > origin.z + rows * metresPerCell - PLAYER_RADIUS ||
+        (terrainWaterAt(this.definition, x, z)?.depth ?? 0) > MAX_WADING_DEPTH
+      )
+        continue;
+      const ground = terrainHeight(this.definition, x, z);
+      // Stand slightly above the ground; gravity settles the player on the next step.
+      const feet = Math.max(ground, centre.y - rig.settings.height) + 0.12;
+      const blocked = this.world.intersectionWithShape(
+        { x, y: feet + PLAYER_HEIGHT / 2, z },
+        identity,
+        capsule,
+        RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+        undefined,
+        this.playerCollider,
+        undefined,
+        (collider) => {
+          const key = this.bodyKeys.get(collider.parent()?.handle ?? -1);
+          return !key?.startsWith('ground:') && key !== 'floor';
+        },
+      );
+      if (!blocked) return { x, y: feet, z };
+    }
+    return null;
+  }
+
+  /** Stand the player at a spot from {@link exitSpot} and restore their collision. */
+  public exitVehicle(feet: WorldPosition): WorldPosition {
+    check(this.driving, 'Empty seat');
+    this.driving = null;
+    const position = { x: feet.x, y: feet.y + PLAYER_HEIGHT / 2 + COLLISION_SKIN, z: feet.z };
+    this.player.setTranslation(position, false);
+    this.player.setNextKinematicTranslation(position);
+    this.playerCollider.setEnabled(true);
+    this.verticalVelocity = 0;
+    this.world.propagateModifiedBodyPositionsToColliders();
+    this.syncTerrain(position);
+    return feet;
+  }
+
+  /** Set a stuck or overturned vehicle back on its wheels, keeping its heading. */
+  public recoverVehicle(id: string): void {
+    const rig = this.vehicles.get(id);
+    check(rig, 'Missing physics vehicle');
+    const p = rig.body.translation();
+    const q = rig.body.rotation();
+    const forward = { x: 2 * (q.x * q.z + q.w * q.y), z: 1 - 2 * (q.x * q.x + q.y * q.y) };
+    const heading = Math.hypot(forward.x, forward.z) > 1e-6 ? Math.atan2(forward.x, forward.z) : 0;
+    const ground = terrainHeight(this.definition, p.x, p.z);
+    rig.body.setRotation({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) }, true);
+    rig.body.setTranslation({ x: p.x, y: Math.max(p.y, ground) + 1.2, z: p.z }, true);
+    rig.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    rig.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    rig.steer = 0;
+    if (id === this.driving) this.seatPlayer(rig);
+    this.world.propagateModifiedBodyPositionsToColliders();
   }
 
   /** Rapier resolves collisions; this adapter limits automatic carrying to walkable support. */
@@ -546,6 +824,8 @@ export class WorldPhysics {
     this.kinematics.clear();
     this.previousActive.clear();
     this.fixedKeys.clear();
+    for (const rig of this.vehicles.values()) rig.free(this.world);
+    this.vehicles.clear();
     this.world.free();
   }
 }

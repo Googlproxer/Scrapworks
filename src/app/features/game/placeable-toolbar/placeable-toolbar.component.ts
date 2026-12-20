@@ -44,6 +44,7 @@ export class PlaceableToolbarComponent {
     conveyor: 'Belt',
     sorter: 'Sorter',
     'item-storage': 'Storage',
+    'scrap-buggy': 'Buggy',
     'water-pump': 'Pump',
     pipe: 'Pipe',
     'pipe-junction': 'Junction',

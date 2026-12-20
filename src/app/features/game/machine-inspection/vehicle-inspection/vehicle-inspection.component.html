@@ -1,0 +1,27 @@
+<section class="vehicle-seat" aria-labelledby="vehicle-seat-title">
+  <h3 id="vehicle-seat-title">Seat</h3>
+  <p class="seat-state">{{ vehicle().driven ? 'You are driving.' : 'Parked.' }}</p>
+  <div class="seat-actions">
+    <button type="button" (click)="toggleSeat()">
+      {{ vehicle().driven ? 'Get out' : 'Drive' }}
+    </button>
+    <button type="button" (click)="recover()">Set upright</button>
+  </div>
+</section>
+<app-machine-buffer-transfer
+  [target]="target()"
+  [machine]="cargo()"
+  [acceptedItems]="acceptedItems()"
+  inputLabel="Cargo"
+  (requestStatus)="requestStatus.emit($event)"
+>
+  <div class="sw-meter">
+    <span class="sw-meter-label">Cargo hold</span>
+    <span class="sw-meter-value">{{ used() }} / {{ vehicle().cargo.slots.length }} slots</span>
+    <progress
+      [max]="vehicle().cargo.slots.length || 1"
+      [value]="used()"
+      aria-label="Cargo hold slots in use"
+    ></progress>
+  </div>
+</app-machine-buffer-transfer>

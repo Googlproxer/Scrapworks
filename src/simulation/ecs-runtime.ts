@@ -20,7 +20,9 @@ import {
   LANDSCAPE_SNAPSHOT_VERSION,
   PRESENTATION_STRIDE,
   SEALED_DEPOSIT_FLAG,
+  VEHICLE_DRIVEN_FLAG,
 } from '@contracts/simulation';
+import type { SimulationInput } from '@contracts/simulation';
 import type {
   CommandResult,
   DepositDefinition,
@@ -46,6 +48,8 @@ import { PlayerMotor, type MovementIntent } from './player-motor';
 import { FIXED_STEP_SECONDS } from './world-rules';
 import { FactorySystem } from './factory';
 import { isFactoryCommand } from '@contracts/factory';
+import { VehicleSystem } from './vehicles';
+import { isVehicleCommand } from '@contracts/vehicle';
 
 export type { MovementIntent } from './player-motor';
 
@@ -76,8 +80,10 @@ export class Simulation {
   private readonly depositsQuery = this.world.with('deposit', 'transform');
   private readonly pilesQuery = this.world.with('pile', 'transform');
   private readonly bodiesQuery = this.world.with('physics', 'transform');
+  private readonly vehiclesQuery = this.world.with('vehicle', 'transform');
   private readonly opening: OpeningSystem;
   private readonly factory: FactorySystem;
+  private readonly vehicles: VehicleSystem;
   private readonly ids = new Map<string, SimulationEntity>();
   private readonly slots: (SimulationEntity | undefined)[] = [];
   private readonly generations: number[] = [];
@@ -204,6 +210,7 @@ export class Simulation {
       player.id,
       player.transform.position,
       options.snapshot?.physics,
+      Array.from(this.vehiclesQuery).find((entity) => entity.vehicle.driven)?.id,
     );
     try {
       if (!options.snapshot?.physics) this.alignDeposits();
@@ -250,6 +257,21 @@ export class Simulation {
       },
     };
     this.opening = new OpeningSystem(this.context);
+    this.vehicles = new VehicleSystem({
+      definition: this.definition,
+      catalogue,
+      player,
+      physics: this.physics,
+      construction: () => this.factory.construction,
+      research: this.resources.research,
+      vehicles: () => this.vehiclesQuery.entities,
+      liveDeposit: (id) => (this.ids.get(id)?.deposit?.quantity ?? 0) > 0,
+      get: (id) => this.ids.get(id),
+      insert: (data) => this.insert(data),
+      remove: (id) => this.remove(id),
+      mark: (entity, detailsOnly) => this.mark(entity, detailsOnly),
+      allocateId: (prefix) => this.allocateId(prefix),
+    });
     this.factory = new FactorySystem({
       ...this.context,
       definition: this.definition,
@@ -274,6 +296,7 @@ export class Simulation {
       ...(e.pile ? { pile: { item: e.pile.item } } : {}),
       ...(e.building ? { building: structuredClone(e.building) } : {}),
       ...(e.physics ? { physics: structuredClone(e.physics) } : {}),
+      ...(e.vehicle ? { vehicle: { model: e.vehicle.model } } : {}),
       ...(authored
         ? {
             deposit: {
@@ -309,6 +332,7 @@ export class Simulation {
       physics: data.physics,
       machine: data.machine,
       transport: data.transport,
+      vehicle: data.vehicle,
     };
     this.world.add(entity);
     this.ids.set(entity.id, entity);
@@ -373,6 +397,14 @@ export class Simulation {
     const buildings = Array.from(this.buildingsQuery, (e) => e.building);
     this.physics.syncStatic(staticColliders(this.definition, buildings, this.readDeposits()));
     this.physics.syncBodies(Array.from(this.bodiesQuery, (entity) => entity.physics));
+    this.physics.syncVehicles(
+      Array.from(this.vehiclesQuery, (entity) => ({
+        id: entity.id,
+        model: entity.vehicle.model,
+        position: entity.transform.position,
+        rotation: entity.transform.rotation!,
+      })),
+    );
   }
 
   private rememberPlayer(): void {
@@ -392,7 +424,7 @@ export class Simulation {
   }
 
   public step(
-    movement: MovementIntent,
+    movement: MovementIntent & Pick<SimulationInput, 'drive'>,
     commands: readonly WorldCommand[] = [],
   ): SimulationStepResult {
     check(!this.disposed && !this.stepping, 'Disposed or recursive simulation');
@@ -409,6 +441,11 @@ export class Simulation {
               ? this.opening.applyTestingCheckpoint(command.checkpoint)
               : { accepted: false, reason: 'unavailable' },
           );
+          continue;
+        }
+        const vehicleResult = this.vehicles.command(command);
+        if (vehicleResult || isVehicleCommand(command)) {
+          commandResults.push(vehicleResult ?? { accepted: false, reason: 'unknown-command' });
           continue;
         }
         if (isFactoryCommand(command)) {
@@ -450,7 +487,9 @@ export class Simulation {
         }
       }
       if (constructionChanged) this.rebuildCollision();
-      this.playerMotor.step(movement, this.resources.tick);
+      if (!this.vehicles.step(movement, this.resources.tick))
+        this.playerMotor.step(movement, this.resources.tick);
+      this.vehicles.publish();
       for (const id of this.physics.changedBodies()) {
         const entity = this.ids.get(id);
         check(entity?.physics && entity.transform, 'Missing physical ECS entity');
@@ -480,7 +519,12 @@ export class Simulation {
       let physicalChange = false;
       for (const change of this.structural) {
         const record = change.data ?? (change.id ? this.ids.get(change.id) : undefined);
-        physicalChange ||= !!(record?.physics || record?.building || record?.deposit);
+        physicalChange ||= !!(
+          record?.physics ||
+          record?.building ||
+          record?.deposit ||
+          record?.vehicle
+        );
         if (change.id) this.remove(change.id);
         if (change.data) this.insert(change.data);
       }
@@ -518,6 +562,7 @@ export class Simulation {
       'physics',
       'machine',
       'transport',
+      'vehicle',
     ] as const)
       if (e[key] !== undefined) Object.assign(data, { [key]: e[key] });
     return structuredClone(data);
@@ -555,16 +600,18 @@ export class Simulation {
         rows[at + 4] = p.z;
       }
       if (t) {
-        rows[at + 5] = t.facing;
+        rows[at + 5] = e.vehicle ? this.vehicles.steer(e.id) : t.facing;
         rows[at + 6] =
           1 |
           (t.moving ? 2 : 0) |
           (t.sprinting ? 4 : 0) |
-          (e.deposit && depositSealed(e.deposit) ? SEALED_DEPOSIT_FLAG : 0);
+          (e.deposit && depositSealed(e.deposit) ? SEALED_DEPOSIT_FLAG : 0) |
+          (e.vehicle?.driven ? VEHICLE_DRIVEN_FLAG : 0);
       }
       if (e.deposit) rows[at + 7] = e.deposit.quantity;
       else if (e.pile) rows[at + 7] = e.pile.quantity;
-      if (e.physics && t?.rotation)
+      else if (e.vehicle) rows[at + 7] = this.vehicles.speed(e.id);
+      if ((e.physics || e.vehicle) && t?.rotation)
         rotations.push(
           e.slot,
           e.generation,
@@ -659,6 +706,15 @@ export class Simulation {
         collision: { ...e.physics.collision },
         motion: e.physics.motion,
       })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+      vehicles: Array.from(this.vehiclesQuery, (e) => ({
+        id: e.id,
+        model: e.vehicle.model,
+        position: { ...e.transform.position },
+        rotation: { ...e.transform.rotation! },
+        steer: this.vehicles.steer(e.id),
+        speed: this.vehicles.speed(e.id),
+        driven: e.vehicle.driven,
+      })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     };
   }
 
@@ -669,6 +725,7 @@ export class Simulation {
     this.depositsQuery.disconnect();
     this.pilesQuery.disconnect();
     this.bodiesQuery.disconnect();
+    this.vehiclesQuery.disconnect();
     this.physics.dispose();
     this.world.clear();
     this.ids.clear();

@@ -4,6 +4,7 @@ import type {
   ActionFrameSink,
   DeconstructionFeedback,
   DeconstructionPort,
+  VehiclePort,
   GameInputPort,
   InspectorState,
   PlacementFeedback,
@@ -30,6 +31,7 @@ export interface GameClientOptions {
   readonly actions: ActionFrameSink;
   readonly placement?: PlacementPort;
   readonly deconstruction?: DeconstructionPort;
+  readonly vehicles?: VehiclePort;
   readonly guidance?: () => WorldGuidance | null;
   readonly located?: () => string | null;
   readonly bindings?: BindingProfile;

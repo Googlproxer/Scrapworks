@@ -13,6 +13,7 @@ const positions: Readonly<Record<string, readonly [column: number, row: number]>
   'basic-logistics': [3, 4],
   'electrical-engineering': [3, 5],
   'medium-fabrication': [4, 1],
+  'personal-transport': [4, 2],
   'wind-power': [4, 5],
   'solar-power': [4, 6],
   'laboratory-research': [5, 1],

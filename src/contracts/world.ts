@@ -3,6 +3,7 @@ import type { TestingCheckpointId } from './testing-checkpoint';
 import type { PhysicsBodyDefinition, PhysicsBodyView } from './physics';
 import type { FactoryCommand, FactorySummary, PlaceableKind } from './factory';
 import type { ConveyorTurn } from './transport';
+import type { VehicleCommand, VehicleView } from './vehicle';
 
 /**
  * Raw resources an authored deposit can hold. `@content/resources` owns their names and balance.
@@ -164,6 +165,7 @@ export interface PlacementResult {
 export type WorldCommand =
   | OpeningCommand
   | FactoryCommand
+  | VehicleCommand
   | { readonly type: 'apply-testing-checkpoint'; readonly checkpoint: TestingCheckpointId }
   | {
       readonly type: 'place';
@@ -188,6 +190,7 @@ export interface WorldView {
     readonly deposits?: readonly DepositView[];
     readonly buildings?: readonly BuildingView[];
     readonly bodies?: readonly PhysicsBodyView[];
+    readonly vehicles?: readonly VehicleView[];
   };
   readonly endpoints?: readonly {
     readonly tick: number;
@@ -218,6 +221,8 @@ export interface WorldView {
   readonly deposits: readonly DepositView[];
   readonly buildings: readonly BuildingView[];
   readonly bodies?: readonly PhysicsBodyView[];
+  /** Placed vehicles. The one with `driven` set carries the player. */
+  readonly vehicles?: readonly VehicleView[];
 }
 
 /** Validate the versioned JSON boundary before constructing a session. */

@@ -19,6 +19,25 @@ type Destination = Exclude<Inventory, 'output'>;
 type StackSource = Readonly<ItemStack> & { inventory: Inventory; index: number };
 
 const dragType = 'application/x-scrapworks-machine-stack';
+const noSlots: readonly null[] = [];
+
+type Slots = readonly (Readonly<ItemStack> | null)[];
+
+/** The input and output stacks a transfer works on; a vehicle's cargo hold is its input. */
+export interface TransferBuffers {
+  readonly input: { readonly slots: Slots };
+  readonly output: { readonly slots: Slots };
+  readonly recipe: string | null;
+}
+
+/** An inspected entity's transferable stacks: a machine's buffers or a vehicle's cargo. */
+export function transferBuffers(entity: Inspection['entity'] | undefined): TransferBuffers | null {
+  if (entity?.machine) return entity.machine;
+  if (entity?.vehicle)
+    return { input: entity.vehicle.cargo, output: { slots: noSlots }, recipe: null };
+  return null;
+}
+
 const emptySlots: readonly null[] = [];
 
 @Component({
@@ -30,7 +49,7 @@ const emptySlots: readonly null[] = [];
 })
 export class MachineBufferTransferComponent extends OpeningPanel {
   public readonly target = input.required<string>();
-  public readonly machine = input.required<NonNullable<Inspection['entity']['machine']>>();
+  public readonly machine = input.required<TransferBuffers>();
   public readonly acceptedItems = input.required<readonly string[]>();
   public readonly inputLabel = input('Input');
   public readonly requestStatus = output<string>();
@@ -178,7 +197,7 @@ export class MachineBufferTransferComponent extends OpeningPanel {
         return;
       // Inspect the runtime snapshots here. Child inputs may still hold the previous render.
       const detail = this.runtime.inspection();
-      const live = detail?.id === context.target ? detail.entity.machine : undefined;
+      const live = detail?.id === context.target ? transferBuffers(detail.entity) : null;
       const bag = this.bag();
       const loading = source.inventory === 'bag';
       const buffer = source.inventory === 'bag' ? 'input' : source.inventory;

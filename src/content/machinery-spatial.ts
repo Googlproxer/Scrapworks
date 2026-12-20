@@ -30,6 +30,8 @@ const layouts = {
   sorter: ['X'],
   pipe: ['X'],
   'pipe-junction': ['X'],
+  // Deployment footprint only: once placed, a vehicle is a free physics body, not a building.
+  'scrap-buggy': ['XX', 'XX', 'XX'],
 } satisfies Record<PlaceableKind | 'test-building', readonly string[]>;
 
 type BuildingKind = keyof typeof layouts;
@@ -246,6 +248,7 @@ export function hasPowerTerminal(kind: BuildingKind): boolean {
     kind !== 'conveyor' &&
     kind !== 'sorter' &&
     kind !== 'item-storage' &&
+    kind !== 'scrap-buggy' &&
     kind !== 'pipe' &&
     kind !== 'pipe-junction'
   );

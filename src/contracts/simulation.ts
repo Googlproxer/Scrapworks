@@ -13,8 +13,9 @@ import type { PhysicsBodyDefinition, PhysicsSnapshot, WorldRotation } from './ph
 import type { FactoryResources, FactorySummary, MachineData } from './factory';
 import type { TransportData } from './transport';
 import type { EnvironmentResources } from './environment';
+import type { DriveInput, VehicleData, VehicleModel } from './vehicle';
 
-export type EntityKind = 'player' | 'deposit' | 'pile' | 'building' | 'body';
+export type EntityKind = 'player' | 'deposit' | 'pile' | 'building' | 'body' | 'vehicle';
 
 export interface ItemStack {
   item: string;
@@ -48,6 +49,7 @@ export interface EntityData {
   physics?: EditableData<PhysicsBodyDefinition>;
   machine?: MachineData;
   transport?: TransportData;
+  vehicle?: VehicleData;
 }
 
 export interface WorldResources {
@@ -97,6 +99,7 @@ export interface EntityMapping {
   building?: BuildingView;
   deposit?: Pick<DepositDefinition, 'kind' | 'footprint' | 'rotation' | 'collision'>;
   physics?: PhysicsBodyDefinition;
+  vehicle?: { model: VehicleModel };
 }
 
 export interface Inspection {
@@ -128,7 +131,7 @@ export interface PresentationPacket {
   productionTotals: Record<string, number>;
   opening?: OpeningView;
   factory?: FactorySummary;
-  /** Slot/generation/quaternion for changed physics bodies only. Base entity rows stay lean. */
+  /** Slot/generation/quaternion for changed physics bodies and vehicles only. Base entity rows stay lean. */
   rotations?: ArrayBuffer;
 }
 
@@ -161,6 +164,8 @@ export interface SimulationInput {
   x: number;
   z: number;
   sprint: boolean;
+  /** Raw driving controls, used instead of x/z while the player sits in a vehicle. */
+  drive?: DriveInput;
 }
 
 export interface SimulationStepResult {
@@ -246,6 +251,12 @@ export const PRESENTATION_STRIDE = 8;
 
 /** Bit in a deposit row's flag field (offset 6): the deposit waits for restoration. */
 export const SEALED_DEPOSIT_FLAG = 8;
+
+/**
+ * Bit in a vehicle row's flag field: the player sits in it. Vehicle rows also carry the front wheel
+ * steering angle in the facing field (offset 5) and signed forward speed in the quantity field (7).
+ */
+export const VEHICLE_DRIVEN_FLAG = 16;
 
 export const ROTATION_STRIDE = 6;
 

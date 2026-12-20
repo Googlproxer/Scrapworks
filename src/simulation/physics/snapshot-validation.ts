@@ -40,6 +40,8 @@ export function assertRestoredBody(
   type: RAPIER.RigidBodyType,
   expected: RAPIER.ColliderDesc,
   ccd = false,
+  /** The seated player's capsule is disabled until they leave their vehicle. */
+  disabled = false,
 ): asserts body is RAPIER.RigidBody {
   check(body && body.numColliders() === 1, 'Physics snapshot/body collider mismatch');
   check(
@@ -53,7 +55,7 @@ export function assertRestoredBody(
   check(shapeMatches(collider.shape, expected.shape), 'Physics snapshot/collider shape mismatch');
   const rotation = collider.rotationWrtParent();
   check(
-    collider.isEnabled() &&
+    collider.isEnabled() === !disabled &&
       !collider.isSensor() &&
       vectorMatches(collider.translationWrtParent(), expected.translation) &&
       rotation &&

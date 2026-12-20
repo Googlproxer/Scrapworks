@@ -45,8 +45,8 @@
           <app-inventory-slots
             [slots]="machine()[buffer].slots"
             [label]="
-              buffer === 'input' && inputLabel() === 'Storage'
-                ? 'Storage slots'
+              buffer === 'input' && inputLabel() !== 'Input'
+                ? inputLabel() + ' slots'
                 : 'Machine ' + buffer + ' slots'
             "
             [transferSource]="true"

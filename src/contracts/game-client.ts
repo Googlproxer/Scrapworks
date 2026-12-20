@@ -1,3 +1,4 @@
+import type { DriveInput } from './vehicle';
 import type { GameTickHandler } from './game-tick';
 import type { ActionFrame, BindingProfile, ButtonControl, Context, ControllerInfo } from './input';
 import type {
@@ -33,7 +34,7 @@ export interface WorldSessionBridge {
   registerCompletedTickHandler(handler: GameTickHandler, order?: number): () => void;
   frame(
     seconds: number,
-    movement: { x: number; z: number },
+    movement: { x: number; z: number; drive?: DriveInput },
     sprint: boolean,
     active: boolean,
     simulationActive?: boolean,
@@ -67,6 +68,13 @@ export interface PlacementPort {
 /** Deconstruct mode hands the clicked building to the application, which owns the warning. */
 export interface DeconstructionPort {
   remove(target: string): void;
+}
+
+/** The drive key hands vehicle requests to the application, which submits them as commands. */
+export interface VehiclePort {
+  enter(target: string): void;
+  exit(): void;
+  recover(target: string): void;
 }
 
 /** Deconstruct mode state for the HUD; null while the mode is off. */

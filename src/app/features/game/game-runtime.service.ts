@@ -26,6 +26,7 @@ import { POWER_TERMINAL_ID } from '@contracts/factory';
 import { validateFactoryPlacement } from '@simulation/factory-placement';
 import { machineAtCell, validatePowerConnection } from '@simulation/power-connection';
 import { buildingDistance, ConstructionIndex } from '@simulation/construction';
+import { VEHICLE_REACH, vehicleDistance, vehicleHeading } from '@content/vehicles';
 import { OPENING_SETTINGS } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import { environment } from '@environments/environment';
@@ -263,14 +264,11 @@ export class GameRuntimeService {
     effect(() => {
       const id = this.machineInspectionId();
       if (!id) return;
-      const world = this.world();
-      const building = world?.buildings.find((entry) => entry.id === id);
+      this.world();
+      const distance = this.machineDistance(id);
       if (
-        !building ||
-        !world ||
-        !this.definition ||
-        buildingDistance(this.definition, world.player.position, building) >
-          OPENING_SETTINGS.reach + 1e-9 ||
+        distance === null ||
+        distance > this.inspectionReach(id) + 1e-9 ||
         this.currentSceneKey() !== 'Game' ||
         !!this.errorMessage()
       )
@@ -467,6 +465,20 @@ export class GameRuntimeService {
           },
           isSimulationActive: () => !this.saveHolds && this.simulationAllowed(),
         },
+        vehicles: {
+          enter: (target) => {
+            if (generation === this.generation && this.gameplayAllowed())
+              this.command({ type: 'vehicle-enter', target });
+          },
+          exit: () => {
+            if (generation === this.generation && this.gameplayAllowed())
+              this.command({ type: 'vehicle-exit' });
+          },
+          recover: (target) => {
+            if (generation === this.generation && this.gameplayAllowed())
+              this.command({ type: 'vehicle-recover', target });
+          },
+        },
         deconstruction: {
           remove: (target) => {
             if (generation === this.generation && this.gameplayAllowed())
@@ -559,9 +571,10 @@ export class GameRuntimeService {
         this.selectionValue.set(selection);
         if (
           entityId &&
-          this.world()?.buildings.some(
+          (this.world()?.buildings.some(
             (building) => building.id === entityId && building.buildingId !== 'test-building',
-          )
+          ) ||
+            this.vehicleView(entityId))
         ) {
           this.openMachineInspection(entityId);
           return;
@@ -935,14 +948,14 @@ export class GameRuntimeService {
   }
 
   public openMachineInspection(id: string): void {
-    const world = this.world(),
-      building = world?.buildings.find((entry) => entry.id === id);
-    if (!this.gameplayAllowed() || !world || !building || !this.definition) return;
-    if (
-      buildingDistance(this.definition, world.player.position, building) >
-      OPENING_SETTINGS.reach + 1e-9
-    ) {
-      this.interactionMessages.next('Move within two metres to inspect this machine.');
+    const distance = this.machineDistance(id);
+    if (!this.gameplayAllowed() || distance === null) return;
+    if (distance > this.inspectionReach(id) + 1e-9) {
+      this.interactionMessages.next(
+        this.vehicleView(id)
+          ? 'Move next to the buggy to open its cargo hold.'
+          : 'Move within two metres to inspect this machine.',
+      );
       return;
     }
     this.setUiFocused(true);
@@ -966,12 +979,34 @@ export class GameRuntimeService {
       });
   }
 
-  /** Metres from the player to the nearest cell of a placed building, or null if unknown. */
+  /**
+   * Metres from the player to the nearest cell of a placed building, or to the chassis edge of a
+   * vehicle (zero for the one being driven), or null if unknown.
+   */
   public machineDistance(id: string): number | null {
-    const world = this.world(),
-      building = world?.buildings.find((entry) => entry.id === id);
-    if (!world || !building || !this.definition) return null;
+    const world = this.world();
+    if (!world) return null;
+    const vehicle = this.vehicleView(id);
+    if (vehicle)
+      return vehicle.driven
+        ? 0
+        : vehicleDistance(
+            vehicle.model,
+            vehicle.position,
+            vehicleHeading(vehicle.rotation),
+            world.player.position,
+          );
+    const building = world.buildings.find((entry) => entry.id === id);
+    if (!building || !this.definition) return null;
     return buildingDistance(this.definition, world.player.position, building);
+  }
+
+  private vehicleView(id: string) {
+    return this.world()?.vehicles?.find((vehicle) => vehicle.id === id);
+  }
+
+  private inspectionReach(id: string): number {
+    return this.vehicleView(id) ? VEHICLE_REACH : OPENING_SETTINGS.reach;
   }
 
   /** Mark a building in the world until the player reaches it; null or the same ID clears it. */

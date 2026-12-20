@@ -1,7 +1,6 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { QuarterTurn, WorldDefinition, WorldView } from '@contracts/world';
 import {
@@ -28,6 +27,22 @@ import {
   syncJunctionDirections,
 } from './machine-geometry';
 import type { GridCell } from '@contracts/world';
+import { isVehicleModel } from '@contracts/vehicle';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+import { BUGGY_REST_HEIGHT, buggyGeometry } from './buggy-geometry';
+
+/** The buggy resting on its 2 × 3 m deployment footprint, measured from the anchor cell. */
+function vehiclePreview(scene: Scene, material: Material): Mesh {
+  const root = new Mesh('placement-preview', scene);
+  const { root: buggy } = buggyGeometry(scene, 'placement-preview', material);
+  buggy.parent = root;
+  buggy.position.set(50, BUGGY_REST_HEIGHT, 100);
+  for (const mesh of root.getChildMeshes(false)) mesh.isPickable = false;
+  return root;
+}
+
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import { powerTerminal, powerWirePoints } from './power-wire';
@@ -128,19 +143,21 @@ export class PlacementController extends PresentationBehavior {
       this.preview =
         isMachineKind(geometryKey) || isTransportKind(geometryKey)
           ? machineGeometry(this.scene, geometryKey, 'placement-preview', this.material!, false)
-          : geometryKey === 'power-connection'
-            ? MeshBuilder.CreateSphere(
-                'placement-preview',
-                { diameter: 30, segments: 8 },
-                this.scene,
-              )
-            : machineGeometry(
-                this.scene,
-                'test-building',
-                'placement-preview',
-                this.material!,
-                false,
-              );
+          : isVehicleModel(geometryKey)
+            ? vehiclePreview(this.scene, this.material!)
+            : geometryKey === 'power-connection'
+              ? MeshBuilder.CreateSphere(
+                  'placement-preview',
+                  { diameter: 30, segments: 8 },
+                  this.scene,
+                )
+              : machineGeometry(
+                  this.scene,
+                  'test-building',
+                  'placement-preview',
+                  this.material!,
+                  false,
+                );
       this.preview.name = 'placement-preview';
       this.preview.material = this.material!;
       this.preview.isPickable = false;

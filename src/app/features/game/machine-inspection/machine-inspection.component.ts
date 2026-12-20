@@ -11,6 +11,7 @@ import { UtilityInspectionComponent } from './utility-inspection/utility-inspect
 import { MachineBufferTransferComponent } from './machine-buffer-transfer/machine-buffer-transfer.component';
 import { HandcraftExitWarningComponent } from '../handcraft-exit-warning/handcraft-exit-warning.component';
 import { InspectionStatusComponent } from './inspection-status/inspection-status.component';
+import { VehicleInspectionComponent } from './vehicle-inspection/vehicle-inspection.component';
 import { inspectorLayout } from './inspector-layout';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
 import { RecipePreview } from '../recipe-preview/recipe-preview';
@@ -27,6 +28,7 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
   imports: [
     ItemSprite,
     InspectionStatusComponent,
+    VehicleInspectionComponent,
     NgTemplateOutlet,
     TransportPanelComponent,
     UtilityInspectionComponent,
@@ -45,7 +47,8 @@ export class MachineInspectionComponent extends OpeningPanel {
   public readonly world = this.runtime.world;
   public readonly selected = computed(() => {
     const detail = this.runtime.inspection();
-    return detail?.id === this.selectedId() && (detail.entity.machine || detail.entity.transport)
+    return detail?.id === this.selectedId() &&
+      (detail.entity.machine || detail.entity.transport || detail.entity.vehicle)
       ? detail.entity
       : null;
   });
@@ -62,7 +65,14 @@ export class MachineInspectionComponent extends OpeningPanel {
     this.runtime.closeMachineInspection();
   }
 
+  /** Item shown in the header: the building, or the vehicle model. */
+  public readonly titleItem = computed(() => {
+    const entity = this.selected();
+    return entity?.building?.buildingId ?? entity?.vehicle?.model ?? null;
+  });
+
   public readonly hasBuffers = computed(() => {
+    if (this.selected()?.vehicle) return true;
     const machine = this.selected()?.machine;
     return !!(machine?.input.slots.length || machine?.output.slots.length);
   });

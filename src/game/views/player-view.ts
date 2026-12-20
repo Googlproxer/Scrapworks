@@ -21,6 +21,7 @@ export class PlayerView extends PresentationBehavior {
   private interpolation = 1;
   private lastTick = -1;
   private generation = -1;
+  private seated = false;
 
   public constructor(
     public readonly root: TransformNode,
@@ -57,6 +58,12 @@ export class PlayerView extends PresentationBehavior {
     if (this.generation !== (view.worldGeneration ?? 0)) {
       this.generation = view.worldGeneration ?? 0;
       this.lastTick = -1;
+    }
+    // A seated driver has no sitting pose yet; the buggy's own seat reads as occupied.
+    const seated = !!view.vehicles?.some((vehicle) => vehicle.driven);
+    if (seated !== this.seated) {
+      this.seated = seated;
+      for (const mesh of this.character.meshes) mesh.isVisible = !seated;
     }
     const position = new Vector3(
       view.player.position.x * 100,

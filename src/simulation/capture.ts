@@ -26,6 +26,8 @@ import { openingCatalogue } from '@content/opening';
 import { isResourceId } from '@content/resources';
 import { buildingFoundation } from './construction';
 import { supportsIncline } from './inclined-transport';
+import { isVehicleModel, type VehicleModel } from '@contracts/vehicle';
+import { VEHICLE_SETTINGS } from '@content/vehicles';
 
 const object = (v: unknown, keys?: readonly string[]): Record<string, unknown> => {
   check(!!v && typeof v === 'object' && !Array.isArray(v), 'Expected snapshot object');
@@ -206,6 +208,7 @@ export function assertSnapshot(
           'physics',
           'machine',
           'transport',
+          'vehicle',
         ].includes(key),
       ),
       'Unknown component',
@@ -214,7 +217,7 @@ export function assertSnapshot(
     check(!ids.has(id), 'Duplicate entity ID');
     ids.add(id);
     check(
-      ['player', 'deposit', 'pile', 'building', 'body'].includes(String(e['kind'])),
+      ['player', 'deposit', 'pile', 'building', 'body', 'vehicle'].includes(String(e['kind'])),
       'Unknown entity kind',
     );
     const required: Record<string, string> = {
@@ -223,6 +226,7 @@ export function assertSnapshot(
       deposit: 'deposit',
       building: 'building',
       body: 'physics',
+      vehicle: 'vehicle',
     };
     check(e[required[String(e['kind'])]], 'Missing required component');
     if (e['transform']) {
@@ -233,6 +237,7 @@ export function assertSnapshot(
       check(
         (definition.landscape ||
           e['kind'] === 'body' ||
+          e['kind'] === 'vehicle' ||
           e['kind'] === 'player' ||
           e['kind'] === 'pile' ||
           p['y'] === 0) &&
@@ -263,6 +268,23 @@ export function assertSnapshot(
       );
       const source = s['definition'].bodies?.find((body) => body.id === id);
       check(source && sameData(source, e['physics']), 'Physics definition mismatch');
+    }
+    if (e['vehicle']) {
+      const v = object(e['vehicle'], ['model', 'cargo', 'driven']);
+      check(
+        e['kind'] === 'vehicle' &&
+          isVehicleModel(v['model']) &&
+          typeof v['driven'] === 'boolean' &&
+          e['transform'] &&
+          object(e['transform'])['rotation'],
+        'Invalid vehicle',
+      );
+      inventory(v['cargo'], content);
+      check(
+        (v['cargo'] as InventoryData).slots.length ===
+          VEHICLE_SETTINGS[v['model'] as VehicleModel].cargoSlots,
+        'Invalid vehicle cargo',
+      );
     }
     if (e['inventory']) inventory(e['inventory'], content);
     if (e['equipment']) {
@@ -362,6 +384,10 @@ export function assertSnapshot(
   assertFactorySnapshot(value as SimulationSnapshot, catalogue);
   assertEnvironmentSnapshot(value as SimulationSnapshot);
   assertTransportSnapshot(value as SimulationSnapshot, content);
+  check(
+    entities.filter((entity) => entity.vehicle?.driven).length <= 1,
+    'More than one occupied vehicle',
+  );
   const bodies = entities.filter((entity) => entity.kind === 'body');
   check(
     bodies.length === (definition.bodies?.length ?? 0) &&
