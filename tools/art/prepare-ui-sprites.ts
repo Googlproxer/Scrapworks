@@ -21,7 +21,10 @@ const generation = JSON.parse(
 const assets = generation.assets;
 if (new Set(assets.map((a) => a.id)).size !== assets.length) throw new Error('Duplicate sprite ID');
 for (const asset of assets) {
-  if (!/^[a-z][a-z0-9-]*$/.test(asset.id) || asset.source !== 'sources/' + asset.id + '.png')
+  if (
+    !/^[a-z][a-z0-9-]*$/.test(asset.id) ||
+    !['.png', '.svg'].some((extension) => asset.source === 'sources/' + asset.id + extension)
+  )
     throw new Error('Invalid sprite path: ' + asset.id);
 }
 
@@ -59,29 +62,62 @@ function property(object: ts.Expression, name: string): ts.Expression {
   return entry.initializer;
 }
 
-function blueprintIds(array: ts.Expression): string[] {
+async function blueprintIds(file: string, array: ts.Expression): Promise<string[]> {
   if (!ts.isArrayLiteralExpression(array)) throw new Error('Expected blueprint array');
-  return array.elements
-    .filter((entry) => !ts.isSpreadElement(entry))
-    .map((entry) => {
-      const id = property(entry, 'id');
-      if (!ts.isStringLiteral(id)) throw new Error('Expected literal blueprint ID');
-      return id.text;
-    });
+  const ids: string[] = [];
+  for (const entry of array.elements) {
+    if (ts.isSpreadElement(entry)) continue;
+    // Regional blueprints are named constants collected into an array.
+    const blueprint = ts.isIdentifier(entry) ? await initializer(file, entry.text) : entry;
+    const id = property(blueprint, 'id');
+    if (!ts.isStringLiteral(id)) throw new Error('Expected literal blueprint ID');
+    ids.push(id.text);
+  }
+  return ids;
 }
 
-const itemObject = property(
-  await initializer('src/content/opening.ts', 'OPENING_CONTENT'),
-  'items',
-);
-if (!ts.isObjectLiteralExpression(itemObject)) throw new Error('Missing item catalogue');
+function literalItems(object: ts.Expression): string[] {
+  if (!ts.isObjectLiteralExpression(object)) throw new Error('Missing item catalogue');
+  return object.properties.filter(ts.isPropertyAssignment).map((p) => key(p.name));
+}
+
+function stringList(expression: ts.Expression): string[] {
+  const array = ts.isAsExpression(expression) ? expression.expression : expression;
+  if (!ts.isArrayLiteralExpression(array)) throw new Error('Expected string list');
+  return array.elements.map((entry) => {
+    if (!ts.isStringLiteral(entry)) throw new Error('Expected literal string');
+    return entry.text;
+  });
+}
+
+/** Rasterise vector sources at their own pixel size; PNG sources are read as they are. */
+async function sourceImage(file: string): Promise<string | Buffer> {
+  return file.endsWith('.svg') ? sharp(file, { density: 72 }).png().toBuffer() : file;
+}
+
+const opening = 'src/content/opening.ts';
 const currentIds = [
-  ...itemObject.properties.filter(ts.isPropertyAssignment).map((p) => key(p.name)),
-  ...blueprintIds(await initializer('src/content/first-factory.ts', 'EQUIPMENT_BLUEPRINTS')),
-  ...blueprintIds(await initializer('src/content/environment.ts', 'ENVIRONMENT_BLUEPRINTS')),
+  ...new Set([
+    ...literalItems(property(await initializer(opening, 'OPENING_CONTENT'), 'items')),
+    ...literalItems(
+      property(property(await initializer(opening, 'REGIONAL_OPENING'), 'content'), 'items'),
+    ),
+    ...stringList(await initializer('src/contracts/world.ts', 'RESOURCE_IDS')),
+    ...(await blueprintIds(
+      'src/content/first-factory.ts',
+      await initializer('src/content/first-factory.ts', 'EQUIPMENT_BLUEPRINTS'),
+    )),
+    ...(await blueprintIds(
+      'src/content/environment.ts',
+      await initializer('src/content/environment.ts', 'ENVIRONMENT_BLUEPRINTS'),
+    )),
+    ...(await blueprintIds(opening, await initializer(opening, 'REGIONAL_BLUEPRINTS'))),
+  ]),
 ];
 const extras = ['mini-fabricator', 'water-clean', 'water-untreated'];
-const expected = new Set([...currentIds, ...extras]);
+// The unequipped MiniFab item shares the MiniFab illustration (see ItemSprite).
+const aliases: Readonly<Record<string, string>> = { minifab: 'mini-fabricator' };
+const expected = new Set([...currentIds.map((id) => aliases[id] ?? id), ...extras]);
 const missing = [...expected].filter((id) => !assets.some((a) => a.id === id));
 const unexpected = assets.filter((a) => !expected.has(a.id)).map((a) => a.id);
 if (missing.length || unexpected.length) throw new Error(JSON.stringify({ missing, unexpected }));
@@ -119,7 +155,8 @@ const sheetMarkup = [
 ];
 
 for (const [index, asset] of assets.entries()) {
-  const source = path.join(directory, asset.source);
+  const sourcePath = path.join(directory, asset.source);
+  const source = await sourceImage(sourcePath);
   const metadata = await sharp(source).metadata();
   if (!metadata.hasAlpha) throw new Error('Source has no alpha: ' + asset.id);
   const { data, info } = await sharp(source)
@@ -190,7 +227,7 @@ for (const [index, asset] of assets.entries()) {
     group: asset.group,
     source: asset.source,
     sourceSha256: createHash('sha256')
-      .update(await fs.readFile(source))
+      .update(await fs.readFile(sourcePath))
       .digest('hex'),
     sourceSize: { width: info.width, height: info.height },
     sourceBounds: bounds,

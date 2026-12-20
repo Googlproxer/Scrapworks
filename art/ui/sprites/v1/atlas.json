@@ -2,17 +2,13 @@
   "image": "atlas.png",
   "size": {
     "width": 2048,
-    "height": 1024
+    "height": 1536
   },
   "cellSize": 256,
   "columns": 8,
   "normalizedOccupancy": 0.84,
-  "catalogueCount": 29,
-  "supplementalIds": [
-    "mini-fabricator",
-    "water-clean",
-    "water-untreated"
-  ],
+  "catalogueCount": 43,
+  "supplementalIds": ["mini-fabricator", "water-clean", "water-untreated"],
   "preparation": "Ignore generator alpha=1 padding noise when finding bounds; crop padding, proportionally resize into 84% of each square and center with real alpha. Pixel colors and in-bound alpha are retained. Generated sources are unchanged.",
   "sprites": [
     {
@@ -939,6 +935,383 @@
       "frame": {
         "x": 1792,
         "y": 768,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "iron-ore",
+      "name": "Iron ore",
+      "group": "materials",
+      "source": "sources/iron-ore.svg",
+      "sourceSha256": "94d1a6057c9897d626993cb3562aa8e576a0e348da66c76c25ccf12662e7e867",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 157,
+        "width": 883,
+        "height": 719
+      },
+      "transparentFraction": 0.5954,
+      "png": {
+        "64": "png/64/iron-ore.png",
+        "128": "png/128/iron-ore.png",
+        "256": "png/256/iron-ore.png"
+      },
+      "frame": {
+        "x": 0,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "copper-ore",
+      "name": "Copper ore",
+      "group": "materials",
+      "source": "sources/copper-ore.svg",
+      "sourceSha256": "26a5d655124323936c86b98bb73f6d7a28d1cbdd13c518551e9766950581ae53",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 212,
+        "width": 883,
+        "height": 609
+      },
+      "transparentFraction": 0.6368,
+      "png": {
+        "64": "png/64/copper-ore.png",
+        "128": "png/128/copper-ore.png",
+        "256": "png/256/copper-ore.png"
+      },
+      "frame": {
+        "x": 256,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "silica",
+      "name": "Silica",
+      "group": "materials",
+      "source": "sources/silica.svg",
+      "sourceSha256": "06964d341fcbabefccfcff98d8b84e53b420c84ad1e31158ab9ca953768170b7",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 137,
+        "width": 883,
+        "height": 759
+      },
+      "transparentFraction": 0.6187,
+      "png": {
+        "64": "png/64/silica.png",
+        "128": "png/128/silica.png",
+        "256": "png/256/silica.png"
+      },
+      "frame": {
+        "x": 512,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "lithium-salt",
+      "name": "Lithium salt",
+      "group": "materials",
+      "source": "sources/lithium-salt.svg",
+      "sourceSha256": "00535355b8dd5f83c390aee1b5a8d1e8d52ed046ca2a05025f8d3f3c74a9dd00",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 193,
+        "width": 883,
+        "height": 647
+      },
+      "transparentFraction": 0.6354,
+      "png": {
+        "64": "png/64/lithium-salt.png",
+        "128": "png/128/lithium-salt.png",
+        "256": "png/256/lithium-salt.png"
+      },
+      "frame": {
+        "x": 768,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "tourmaline",
+      "name": "Tourmaline",
+      "group": "materials",
+      "source": "sources/tourmaline.svg",
+      "sourceSha256": "f84027ba1038260ecddbac217ecbf330c1c202577eb3b1ae823d0a96ec0c1547",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 119,
+        "width": 883,
+        "height": 795
+      },
+      "transparentFraction": 0.5778,
+      "png": {
+        "64": "png/64/tourmaline.png",
+        "128": "png/128/tourmaline.png",
+        "256": "png/256/tourmaline.png"
+      },
+      "frame": {
+        "x": 1024,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "copper-coil",
+      "name": "Copper coil",
+      "group": "components",
+      "source": "sources/copper-coil.svg",
+      "sourceSha256": "f31246723cf4d5602f378894ae1daf26e13a948c98730659bd0e9ea7c26ba200",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 198,
+        "width": 883,
+        "height": 637
+      },
+      "transparentFraction": 0.5526,
+      "png": {
+        "64": "png/64/copper-coil.png",
+        "128": "png/128/copper-coil.png",
+        "256": "png/256/copper-coil.png"
+      },
+      "frame": {
+        "x": 1280,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "frame",
+      "name": "Frame",
+      "group": "components",
+      "source": "sources/frame.svg",
+      "sourceSha256": "9e9749853444bc5adb916e6a47b21c3a2aa03642a90ab72953cd3f4c035d0f33",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 190,
+        "width": 883,
+        "height": 653
+      },
+      "transparentFraction": 0.5096,
+      "png": {
+        "64": "png/64/frame.png",
+        "128": "png/128/frame.png",
+        "256": "png/256/frame.png"
+      },
+      "frame": {
+        "x": 1536,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "gearbox",
+      "name": "Gearbox",
+      "group": "components",
+      "source": "sources/gearbox.svg",
+      "sourceSha256": "18ef2473c7046cfa9d4fa10eb3aaf4d65d68b5410432da11bc6e8354990dca29",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 120,
+        "width": 883,
+        "height": 793
+      },
+      "transparentFraction": 0.4312,
+      "png": {
+        "64": "png/64/gearbox.png",
+        "128": "png/128/gearbox.png",
+        "256": "png/256/gearbox.png"
+      },
+      "frame": {
+        "x": 1792,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "circuit-board",
+      "name": "Circuit board",
+      "group": "components",
+      "source": "sources/circuit-board.svg",
+      "sourceSha256": "d8007fd326d137daf29294120ea76cefc341027d50430228dc6ef7aba38cb495",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 275,
+        "width": 883,
+        "height": 483
+      },
+      "transparentFraction": 0.7146,
+      "png": {
+        "64": "png/64/circuit-board.png",
+        "128": "png/128/circuit-board.png",
+        "256": "png/256/circuit-board.png"
+      },
+      "frame": {
+        "x": 0,
+        "y": 1280,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "survey-kit",
+      "name": "Survey research kit",
+      "group": "components",
+      "source": "sources/survey-kit.svg",
+      "sourceSha256": "07677afdc9ae75e716edada2347a4f1656de631e634434d68c0b5d82171e4935",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 93,
+        "width": 883,
+        "height": 835
+      },
+      "transparentFraction": 0.3691,
+      "png": {
+        "64": "png/64/survey-kit.png",
+        "128": "png/128/survey-kit.png",
+        "256": "png/256/survey-kit.png"
+      },
+      "frame": {
+        "x": 256,
+        "y": 1280,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "coal-smelter",
+      "name": "Coal-fired Smelter",
+      "group": "fabrication",
+      "source": "sources/coal-smelter.svg",
+      "sourceSha256": "db57c7cd9682077d9462ee747bef0fd0e09f97859ea334c69208775a2d7227de",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 171,
+        "top": 74,
+        "width": 689,
+        "height": 885
+      },
+      "transparentFraction": 0.6256,
+      "png": {
+        "64": "png/64/coal-smelter.png",
+        "128": "png/128/coal-smelter.png",
+        "256": "png/256/coal-smelter.png"
+      },
+      "frame": {
+        "x": 512,
+        "y": 1280,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "smelter",
+      "name": "Electric Smelter",
+      "group": "fabrication",
+      "source": "sources/smelter.svg",
+      "sourceSha256": "b17df2f18bb8fec5d578cfad547305bba1ce11a2ef1f090106916692799a1984",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 97,
+        "top": 74,
+        "width": 848,
+        "height": 885
+      },
+      "transparentFraction": 0.4618,
+      "png": {
+        "64": "png/64/smelter.png",
+        "128": "png/128/smelter.png",
+        "256": "png/256/smelter.png"
+      },
+      "frame": {
+        "x": 768,
+        "y": 1280,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "advanced-fabricator",
+      "name": "Advanced Fabricator",
+      "group": "fabrication",
+      "source": "sources/advanced-fabricator.svg",
+      "sourceSha256": "0378bf92454f56506c3a785c5d5c399b520d75677845692a963ce2f11cfc8583",
+      "sourceSize": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sourceBounds": {
+        "left": 74,
+        "top": 70,
+        "width": 883,
+        "height": 872
+      },
+      "transparentFraction": 0.4764,
+      "png": {
+        "64": "png/64/advanced-fabricator.png",
+        "128": "png/128/advanced-fabricator.png",
+        "256": "png/256/advanced-fabricator.png"
+      },
+      "frame": {
+        "x": 1024,
+        "y": 1280,
         "w": 256,
         "h": 256
       }
