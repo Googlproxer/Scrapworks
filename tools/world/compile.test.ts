@@ -8,32 +8,45 @@ import { cellCenter, constructionGrid, depositCell } from '../../src/core/world-
 import {
   chunkSurface,
   terrainHeight,
+  terrainWaterAt,
   waterAtTile,
   waterSurfaceAtTile,
 } from '../../src/core/world-terrain.ts';
 
-test('compiles the 256 m Fernwater Basin with a grounded spawn and deposits', async () => {
+test('compiles the 1,024 m Terrain Lab basin with a grounded spawn and deposits', async () => {
   const definition = await compileWorld(new URL('../../assets/game.scene', import.meta.url));
   assert.deepEqual(definition.grid, {
-    origin: { x: -128, z: -128 },
-    columns: 128,
-    rows: 128,
+    origin: { x: -512, z: -512 },
+    columns: 512,
+    rows: 512,
     metresPerCell: 2,
   });
-  assert.equal(definition.id, 'fernwater-basin-v1');
+  assert.equal(definition.id, 'release-basin');
   assert.equal(definition.version, 2);
   const { x, y, z } = definition.spawn;
-  assert.equal(x, -27);
-  assert.equal(z, -95);
+  assert.equal(x, -230);
+  assert.equal(z, -300);
   assert.equal(y, terrainHeight(definition, x, z));
+  assert.equal(terrainWaterAt(definition, x, z), undefined);
   assert.deepEqual(definition.terrain, []);
-  assert.ok(terrainHeight(definition, 85, -8) > 30);
+  assert.ok(terrainHeight(definition, -400, -400) > 50);
   assert.equal(definition.bodies, undefined);
   assert.deepEqual(
     definition.deposits.map(({ id, kind, position }) => [id, kind, position.x, position.z]),
     [
-      ['fernwater-meadow-coal', 'coal', 21, -89],
-      ['fernwater-meadow-scrap', 'scrap', -39, -83],
+      ['coal-1', 'coal', -83, -381],
+      ['copper-ore-1', 'copper-ore', -25, 21],
+      ['copper-ore-2', 'copper-ore', -57, 111],
+      ['iron-ore-1', 'iron-ore', -423, 83],
+      ['iron-ore-2', 'iron-ore', -405, -17],
+      ['lithium-salt-1', 'lithium-salt', 407, 43],
+      ['lithium-salt-2', 'lithium-salt', 393, -21],
+      ['scrap-1', 'scrap', -199, -331],
+      ['scrap-2', 'scrap', -211, -173],
+      ['silica-1', 'silica', 325, 341],
+      ['silica-2', 'silica', 367, 233],
+      ['tourmaline-1', 'tourmaline', -149, 355],
+      ['tourmaline-2', 'tourmaline', -211, 457],
     ],
   );
   for (const deposit of definition.deposits) {
@@ -108,61 +121,73 @@ test('deposit clearance must stay inside the map and off slopes and water even b
   assert.throws(() => compileMarkers(nodes), /Deposit scrap .*clearance inside the world/);
 });
 
-test('Fernwater Lake fills its depression with the outer water mesh hidden under the bank', async () => {
+test('Terrain Lab lakes fill their basins with the outer water meshes hidden under the banks', async () => {
   const definition = await compileWorld(new URL('../../assets/game.scene', import.meta.url));
   const lakes = definition.landscape?.water;
   assert.ok(lakes);
+  const expectedLakes = [
+    { id: 'lake-1', elevation: 12.2, basin: { x: -95, z: -301 }, minimumDepth: 2 },
+    { id: 'lake-2', elevation: 8.2, basin: { x: 297, z: -347 }, minimumDepth: 3 },
+    { id: 'lake-3', elevation: 44, basin: { x: -333, z: 361 }, minimumDepth: 1 },
+  ];
   assert.deepEqual(
     lakes.map(({ id, elevation }) => [id, elevation]),
-    [['fernwater-lake', 8.8]],
+    expectedLakes.map(({ id, elevation }) => [id, elevation]),
   );
-  const [lake] = lakes;
   const { origin, metresPerCell: size } = definition.grid;
+
   const ground = (column: number, row: number) =>
     terrainHeight(definition, origin.x + column * size, origin.z + row * size);
-  assert.equal(lake.terrainShore, true);
-  let surfaceCrossesGameplayEdge = false;
-  const minColumn = Math.min(...lake.runs.map(({ column }) => column));
-  const maxColumn = Math.max(...lake.runs.map(({ column, length }) => column + length));
-  const minRow = Math.min(...lake.runs.map(({ row }) => row));
-  const maxRow = Math.max(...lake.runs.map(({ row }) => row + 1));
-  for (let row = minRow - 1; row <= maxRow; row++) {
-    for (let column = minColumn - 1; column <= maxColumn; column++) {
-      if (waterSurfaceAtTile(definition, { column, row })?.source !== lake) continue;
-      for (const [dx, dz] of [
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ]) {
-        const neighbour = { column: column + dx, row: row + dz };
-        const edgeColumn = column + Math.max(0, dx),
-          edgeRow = row + Math.max(0, dz);
-        const a = ground(edgeColumn, edgeRow);
-        const b = ground(edgeColumn + Math.abs(dz), edgeRow + Math.abs(dx));
-        if (waterSurfaceAtTile(definition, neighbour)?.source !== lake) {
-          assert.ok(
-            Math.min(a, b) > lake.elevation,
-            'the actual end of the water mesh must remain below the bank',
-          );
+
+  const neighbourOffsets = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ];
+  for (const [index, lake] of lakes.entries()) {
+    assert.equal(lake.terrainShore, true);
+    const { basin, minimumDepth } = expectedLakes[index];
+    const water = terrainWaterAt(definition, basin.x, basin.z);
+    assert.ok(water, `${lake.id} should fill its basin`);
+    assert.equal(water.source, lake);
+    assert.ok(water.depth > minimumDepth, `${lake.id} should have a deep basin`);
+
+    let surfaceCrossesGameplayEdge = false;
+    const minColumn = Math.min(...lake.runs.map(({ column }) => column));
+    const maxColumn = Math.max(...lake.runs.map(({ column, length }) => column + length));
+    const minRow = Math.min(...lake.runs.map(({ row }) => row));
+    const maxRow = Math.max(...lake.runs.map(({ row }) => row + 1));
+    for (let row = minRow - 1; row <= maxRow; row++) {
+      for (let column = minColumn - 1; column <= maxColumn; column++) {
+        if (waterSurfaceAtTile(definition, { column, row })?.source !== lake) continue;
+        for (const [dx, dz] of neighbourOffsets) {
+          const neighbour = { column: column + dx, row: row + dz };
+          const edgeColumn = column + Math.max(0, dx);
+          const edgeRow = row + Math.max(0, dz);
+          const a = ground(edgeColumn, edgeRow);
+          const b = ground(edgeColumn + Math.abs(dz), edgeRow + Math.abs(dx));
+          if (waterSurfaceAtTile(definition, neighbour)?.source !== lake) {
+            assert.ok(
+              Math.min(a, b) > lake.elevation,
+              `${lake.id}'s water mesh must end below the bank`,
+            );
+          }
+          if (
+            waterAtTile(definition, { column, row }) === lake &&
+            !waterAtTile(definition, neighbour) &&
+            Math.min(a, b) < lake.elevation &&
+            Math.max(a, b) > lake.elevation
+          )
+            surfaceCrossesGameplayEdge = true;
         }
-        if (
-          waterAtTile(definition, { column, row }) === lake &&
-          !waterAtTile(definition, neighbour) &&
-          Math.min(a, b) < lake.elevation &&
-          Math.max(a, b) > lake.elevation
-        )
-          surfaceCrossesGameplayEdge = true;
       }
     }
+    assert.ok(
+      surfaceCrossesGameplayEdge,
+      `${lake.id}'s visible shoreline should cross tile edges diagonally`,
+    );
   }
-  assert.ok(surfaceCrossesGameplayEdge, 'the visible shoreline should cross tile edges diagonally');
-  assert.ok(terrainHeight(definition, -23, 23) < lake.elevation - 4, 'the lake has a deep basin');
-  assert.ok(terrainHeight(definition, 16, 4) < lake.elevation, 'the east side is submerged');
-  assert.ok(
-    terrainHeight(definition, 42, -20) > lake.elevation,
-    'the southeast bank rises above the lake',
-  );
 });
 
 test('composes parent translations and quarter-turns once, including rotated footprints', () => {
