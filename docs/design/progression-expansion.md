@@ -64,7 +64,7 @@ A large plant scales like a Satisfactory manifold and can reach very high output
 
 Only the coal a recipe consumes pollutes: 288 for each coal, spread over the job (`steelPollutionPerCoal`). A steel Smelter at full speed therefore pollutes like a generator at full output, 144 a second, softened by Pollution mitigation. Recipes without coal, such as copper coil, leave the land clean, and an idle Smelter does not pollute.
 
-Late in the tree, a clean replacement for coal as the steel's carbon removes that pollution. Which replacement (biochar from restored land, or hydrogen from an Electrolyser) is still open, and it is not built yet. All values are provisional.
+Late in the tree, biochar replaces coal as the steel's carbon and removes that pollution (decided 20 December 2026). Biochar comes from restored land, so clean steel depends on restoration. The biochar recipe and the machine that makes it are not designed or built yet. All values are provisional.
 
 ## Advanced fabrication and the Survey kit
 
@@ -100,5 +100,9 @@ The water ladder runs from pipes, to carried water canisters for early outposts,
 - The 8 m radius and the 50% and 30% thresholds need playtesting on the larger map.
 - Whether water canisters are a tool, an item or a vehicle load.
 - Whether the Ecology kit should need the Nursery, which ties it to clean water.
-- Whether biochar from restored land or another clean carbon source replaces coal in steel. Simon's carbon framing (19 December 2026) suits biochar better than the earlier hydrogen idea. Copper uses no coal; ceramics are assumed not to either.
+- How biochar is made: which restored-land material feeds it, and in which machine. Copper uses no coal; ceramics are assumed not to either.
 - Whether later tree changes ship under another content version, or saves from in-between playtest builds can be dropped.
+
+## Future design exploration
+
+- **Gases.** Handling gases could become part of very advanced manufacture, and possibly of restoration (Simon, 20 December 2026). Hydrogen from an Electrolyser is one example raised earlier. This needs its own design work before it enters the tree.
