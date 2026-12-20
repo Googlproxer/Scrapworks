@@ -1,3 +1,4 @@
+import type { DriveInput } from '@contracts/vehicle';
 import type { WorldScenePorts } from './world-scene-ports';
 import type { WorldSessionBridge } from '@contracts/game-client';
 import type { ActionFrame } from '@contracts/input';
@@ -15,7 +16,7 @@ export class WorldFrame {
   public presentationActive = false;
   public view?: WorldView;
   public pointer = { x: 0, y: 0 };
-  public movement = { x: 0, z: 0 };
+  public movement: { x: number; z: number; drive?: DriveInput } = { x: 0, z: 0 };
   public sprint = false;
   public isCurrent: () => boolean = () => false;
 

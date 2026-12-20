@@ -1,3 +1,4 @@
+import type { DriveInput } from './vehicle';
 import type { GameTickHandler } from './game-tick';
 import type { ActionFrame, BindingProfile, ButtonControl, Context, ControllerInfo } from './input';
 import type {
@@ -33,7 +34,7 @@ export interface WorldSessionBridge {
   registerCompletedTickHandler(handler: GameTickHandler, order?: number): () => void;
   frame(
     seconds: number,
-    movement: { x: number; z: number },
+    movement: { x: number; z: number; drive?: DriveInput },
     sprint: boolean,
     active: boolean,
     simulationActive?: boolean,

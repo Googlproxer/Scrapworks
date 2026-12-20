@@ -25,6 +25,20 @@ export function rebuildPhysics(snapshot: SimulationSnapshot): void {
     physics.syncBodies(
       snapshot.entities.flatMap((entity) => (entity.physics ? [entity.physics] : [])),
     );
+    physics.syncVehicles(
+      snapshot.entities.flatMap((entity) =>
+        entity.vehicle && entity.transform?.rotation
+          ? [
+              {
+                id: entity.id,
+                model: entity.vehicle.model,
+                position: entity.transform.position,
+                rotation: entity.transform.rotation,
+              },
+            ]
+          : [],
+      ),
+    );
     snapshot.physics = physics.capture();
   } finally {
     physics.dispose();

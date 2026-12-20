@@ -1,5 +1,6 @@
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { ActionFrame } from '@contracts/input';
+import type { DriveInput } from '@contracts/vehicle';
 import { actionHeld } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import type { CameraController } from './camera-controller';
@@ -14,13 +15,28 @@ export class PlayerController extends PresentationBehavior {
     super(node, node.getScene(), frame.scriptOptions, 'PlayerController');
   }
 
-  public movement(input: ActionFrame): { x: number; z: number } {
+  private axis(input: ActionFrame): { x: number; y: number } {
     const action = input.states['move'];
-    return this.camera.projectMovement(action?.kind === 'vector2' ? action.value : { x: 0, y: 0 });
+    return action?.kind === 'vector2' ? action.value : { x: 0, y: 0 };
+  }
+
+  public movement(input: ActionFrame): { x: number; z: number } {
+    return this.camera.projectMovement(this.axis(input));
+  }
+
+  /** While seated, the move keys drive in the vehicle's own frame: W/S throttle, A/D steer. */
+  public drive(input: ActionFrame): DriveInput {
+    const { x, y } = this.axis(input);
+    return { throttle: Math.max(-1, Math.min(1, y)), steer: Math.max(-1, Math.min(1, x)) };
   }
 
   protected override onUpdate(): void {
-    this.frame.movement = this.frame.active ? this.movement(this.frame.input) : { x: 0, z: 0 };
-    this.frame.sprint = this.frame.active && actionHeld(this.frame.input, 'sprint');
+    const driving = !!this.frame.view?.vehicles?.some((vehicle) => vehicle.driven);
+    this.frame.movement = !this.frame.active
+      ? { x: 0, z: 0 }
+      : driving
+        ? { x: 0, z: 0, drive: this.drive(this.frame.input) }
+        : this.movement(this.frame.input);
+    this.frame.sprint = !driving && this.frame.active && actionHeld(this.frame.input, 'sprint');
   }
 }

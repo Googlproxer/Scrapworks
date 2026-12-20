@@ -9,8 +9,10 @@ import {
   MAX_DETAIL_SUBSCRIPTIONS,
   ROTATION_STRIDE,
   SEALED_DEPOSIT_FLAG,
+  VEHICLE_DRIVEN_FLAG,
   requireInvariant as check,
 } from '@contracts/simulation';
+import type { VehicleView } from '@contracts/vehicle';
 
 export class PublicationGapError extends Error {}
 
@@ -30,6 +32,8 @@ export class PresentationCache {
   private readonly ground = new Map<string, GroundItemView>();
   private readonly bodies = new Map<string, PhysicsBodyView>();
   private bodyViews: readonly PhysicsBodyView[] = [];
+  private readonly vehicles = new Map<string, VehicleView>();
+  private vehicleViews: readonly VehicleView[] = [];
   private groundViews: readonly GroundItemView[] = [];
   private depositViews: readonly DepositView[] = [];
   private buildingViews: readonly BuildingView[] = [];
@@ -152,7 +156,7 @@ export class PresentationCache {
         Number.isInteger(slot) &&
           slot >= 0 &&
           lookup(slot)?.generation === rotations[at + 1] &&
-          lookup(slot)?.physics &&
+          (lookup(slot)?.physics || lookup(slot)?.vehicle) &&
           !orientation.has(slot),
         'Missing/stale physics mapping',
       );
@@ -164,7 +168,7 @@ export class PresentationCache {
       orientation.set(slot, { x: values[0], y: values[1], z: values[2], w: values[3] });
     }
     for (let at = 0; at < rows.length; at += stride)
-      if (lookup(rows[at])?.physics)
+      if (lookup(rows[at])?.physics || lookup(rows[at])?.vehicle)
         check(orientation.has(rows[at]), 'Missing physics orientation');
     const playerMapping =
       packet.mappings.find((m) => m.id === packet.playerId) ??
@@ -180,6 +184,7 @@ export class PresentationCache {
       this.buildings.clear();
       this.ground.clear();
       this.bodies.clear();
+      this.vehicles.clear();
       this.details.clear();
     }
     if (maximum * stride > this.rows.length) {
@@ -194,10 +199,12 @@ export class PresentationCache {
     const changedDeposits: DepositView[] = [];
     const changedBuildings: BuildingView[] = [];
     const changedBodies: PhysicsBodyView[] = [];
+    const changedVehicles: VehicleView[] = [];
     let depositsChanged = packet.full;
     let buildingsChanged = packet.full;
     let groundChanged = packet.full;
     let bodiesChanged = packet.full;
+    let vehiclesChanged = packet.full;
     for (let at = 0; at < removed.length; at += 2) {
       const mapping = this.mappings[removed[at]];
       if (mapping?.generation !== removed[at + 1]) continue;
@@ -208,11 +215,13 @@ export class PresentationCache {
       const buildingRemoved = this.buildings.delete(mapping.id);
       const groundRemoved = this.ground.delete(mapping.id);
       const bodyRemoved = this.bodies.delete(mapping.id);
+      const vehicleRemoved = this.vehicles.delete(mapping.id);
       depositsChanged ||= depositRemoved;
       buildingsChanged ||= buildingRemoved;
       groundChanged ||= groundRemoved;
       bodiesChanged ||= bodyRemoved;
-      if (depositRemoved || buildingRemoved || groundRemoved || bodyRemoved) {
+      vehiclesChanged ||= vehicleRemoved;
+      if (depositRemoved || buildingRemoved || groundRemoved || bodyRemoved || vehicleRemoved) {
         removedIds.push(mapping.id);
       }
     }
@@ -230,7 +239,13 @@ export class PresentationCache {
       check(mapping && mapping.generation === rows[at + 1], 'Missing/stale row mapping');
       const offset = mapping.slot * stride;
       for (let field = 0; field < stride; field++) this.rows[offset + field] = rows[at + field];
-      if (mapping.deposit || mapping.building || mapping.pile || mapping.physics) {
+      if (
+        mapping.deposit ||
+        mapping.building ||
+        mapping.pile ||
+        mapping.physics ||
+        mapping.vehicle
+      ) {
         const position = { x: rows[at + 2], y: rows[at + 3], z: rows[at + 4] };
         if (mapping.deposit)
           this.deposits.set(mapping.id, {
@@ -255,6 +270,19 @@ export class PresentationCache {
           this.bodies.set(mapping.id, body);
           changedBodies.push(body);
         }
+        if (mapping.vehicle) {
+          const vehicle: VehicleView = {
+            id: mapping.id,
+            model: mapping.vehicle.model,
+            position,
+            rotation: orientation.get(mapping.slot)!,
+            steer: rows[at + 5],
+            speed: rows[at + 7],
+            driven: !!(rows[at + 6] & VEHICLE_DRIVEN_FLAG),
+          };
+          this.vehicles.set(mapping.id, vehicle);
+          changedVehicles.push(vehicle);
+        }
         if (mapping.pile)
           this.ground.set(mapping.id, {
             id: mapping.id,
@@ -269,6 +297,7 @@ export class PresentationCache {
         buildingsChanged ||= !!mapping.building;
         groundChanged ||= !!mapping.pile;
         bodiesChanged ||= !!mapping.physics;
+        vehiclesChanged ||= !!mapping.vehicle;
       }
     }
     for (const detail of packet.details) this.details.set(detail.id, detail);
@@ -281,6 +310,7 @@ export class PresentationCache {
     if (buildingsChanged) this.buildingViews = Array.from(this.buildings.values());
     if (groundChanged) this.groundViews = Array.from(this.ground.values());
     if (bodiesChanged) this.bodyViews = Array.from(this.bodies.values());
+    if (vehiclesChanged) this.vehicleViews = Array.from(this.vehicles.values());
     const inventory: Record<string, number> = {};
     const opening = packet.opening;
     const factory = packet.factory ? structuredClone(packet.factory) : undefined;
@@ -331,6 +361,7 @@ export class PresentationCache {
       buildings: this.buildingViews,
       ground: this.groundViews,
       bodies: this.bodyViews,
+      vehicles: this.vehicleViews,
       changes: {
         full: packet.full,
         upsertedIds,
@@ -338,6 +369,7 @@ export class PresentationCache {
         deposits: changedDeposits,
         buildings: changedBuildings,
         bodies: changedBodies,
+        vehicles: changedVehicles,
       },
     };
     if (this.freezeViews) freezePresentation(this.current);
@@ -361,6 +393,8 @@ export class PresentationCache {
     this.ground.clear();
     this.details.clear();
     this.bodies.clear();
+    this.vehicles.clear();
+    this.vehicleViews = [];
     this.current = undefined;
     this.depositViews = [];
     this.buildingViews = [];

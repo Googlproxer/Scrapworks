@@ -87,7 +87,12 @@ export function assertRequest(value: unknown): asserts value is RuntimeRequest {
     check(
       Number.isFinite(r.input.x) &&
         Number.isFinite(r.input.z) &&
-        typeof r.input.sprint === 'boolean',
+        typeof r.input.sprint === 'boolean' &&
+        (r.input.drive === undefined ||
+          (Number.isFinite(r.input.drive.throttle) &&
+            Number.isFinite(r.input.drive.steer) &&
+            Math.abs(r.input.drive.throttle) <= 1 &&
+            Math.abs(r.input.drive.steer) <= 1)),
       'Invalid input',
     );
   if (r.inputSequence !== undefined)

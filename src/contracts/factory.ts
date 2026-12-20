@@ -1,6 +1,7 @@
 import type { InventoryData, ItemStack } from './simulation';
 import type { UtilityKind, UtilityData, FluidCommand, EnvironmentSummary } from './environment';
 import type { GridCell, QuarterTurn } from './world';
+import type { VehicleModel } from './vehicle';
 import type {
   TransportCommand,
   TransportKind,
@@ -22,11 +23,12 @@ export type EquipmentId =
   | 'extractor'
   | 'laboratory'
   | 'item-storage'
+  | VehicleModel
   | TransportKind;
 
 export type PlaceableKind = Exclude<EquipmentId, 'power-connection'>;
 
-export type MachineKind = Exclude<EquipmentId, 'power-connection' | TransportKind>;
+export type MachineKind = Exclude<EquipmentId, 'power-connection' | TransportKind | VehicleModel>;
 
 export interface FactoryJob {
   recipe: string;

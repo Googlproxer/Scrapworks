@@ -9,7 +9,9 @@ import type {
   RuntimeRequestBody,
   SequencedCommand,
   SimulationCapture,
+  SimulationInput,
 } from '@contracts/simulation';
+import type { DriveInput } from '@contracts/vehicle';
 import {
   MAX_DETAIL_SUBSCRIPTIONS,
   MAX_PENDING_COMMANDS,
@@ -80,7 +82,7 @@ export class GameSession {
   private revision = 0;
   private nextCommand = 0;
   private commands: SequencedCommand[] = [];
-  private movement = { x: 0, z: 0, sprint: false };
+  private movement: SimulationInput = { x: 0, z: 0, sprint: false };
   private inputSerial = 0;
   private runtimePending = 0;
   private elapsed = 0;
@@ -427,12 +429,19 @@ export class GameSession {
     }
   }
 
-  public setMovement(direction: { readonly x: number; readonly z: number }, sprint = false): void {
+  public setMovement(
+    direction: { readonly x: number; readonly z: number; readonly drive?: DriveInput },
+    sprint = false,
+  ): void {
     if (this.paused || this.failed || this.disposed) return;
+    const axis = (value: number) => (Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
     this.movement = {
       x: Number.isFinite(direction.x) ? direction.x : 0,
       z: Number.isFinite(direction.z) ? direction.z : 0,
       sprint,
+      ...(direction.drive
+        ? { drive: { throttle: axis(direction.drive.throttle), steer: axis(direction.drive.steer) } }
+        : {}),
     };
   }
 

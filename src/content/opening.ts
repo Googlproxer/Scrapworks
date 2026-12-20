@@ -9,6 +9,7 @@ import {
   type EquipmentBlueprint,
 } from './first-factory';
 import { RESOURCE_IDS, RESOURCES } from './resources';
+import { SCRAP_BUGGY_BLUEPRINT, SCRAP_BUGGY_TECHNOLOGY } from './vehicles';
 
 export interface OpeningRecipe {
   id: string;
@@ -320,6 +321,7 @@ const REGIONAL_BLUEPRINTS = [
   COAL_SMELTER_BLUEPRINT,
   ADVANCED_FABRICATOR_BLUEPRINT,
   SMELTER_BLUEPRINT,
+  SCRAP_BUGGY_BLUEPRINT,
 ];
 
 const regionalNames: Readonly<Record<string, string>> = {
@@ -363,6 +365,8 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
     : { ...technology, name };
   if (technology.id === 'coal-power')
     return [balanced, kitTechnology('ore-smelting', 'Ore smelting', ['coal-power', 'extraction'])];
+  // The first vehicle comes early: the larger regional maps are slow to cross on foot.
+  if (technology.id === 'basic-fabrication') return [balanced, SCRAP_BUGGY_TECHNOLOGY];
   if (technology.id === 'laboratory-research')
     return [
       balanced,
