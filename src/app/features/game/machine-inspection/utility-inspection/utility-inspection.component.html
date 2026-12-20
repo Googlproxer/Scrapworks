@@ -2,7 +2,7 @@
   @if (entity.machine?.utility; as utility) {
     @let kind = entity.building!.buildingId;
     @if (water().capacity) {
-      <section class="utility-sheet sw-inset" aria-labelledby="water-title" data-fluid-buffer>
+      <section class="utility-sheet" aria-labelledby="water-title" data-fluid-buffer>
         <div class="sheet-heading">
           <h3 id="water-title" class="sw-item-line">
             <app-item-sprite
@@ -35,7 +35,7 @@
       </section>
     }
     @if (kind === 'battery') {
-      <section class="utility-sheet sw-inset" aria-labelledby="battery-title">
+      <section class="utility-sheet" aria-labelledby="battery-title">
         <h3 id="battery-title">Battery charge</h3>
         <div class="sw-meter" data-battery-charge>
           <span class="sw-meter-label">Stored energy</span>
@@ -51,7 +51,7 @@
       </section>
     }
     @if (kind === 'coal-generator') {
-      <section class="utility-sheet sw-inset" aria-labelledby="coal-title">
+      <section class="utility-sheet" aria-labelledby="coal-title">
         <div class="sheet-heading">
           <h3 id="coal-title">Coal generation</h3>
           <app-help-hint
@@ -75,7 +75,7 @@
       </section>
     }
     @if (ports().input.length || ports().output.length) {
-      <section class="utility-sheet sw-inset" aria-labelledby="water-connections-title">
+      <section class="utility-sheet" aria-labelledby="water-connections-title">
         <div class="sheet-heading">
           <h3 id="water-connections-title">Water connections</h3>
           <app-help-hint
@@ -96,7 +96,7 @@
       </section>
     }
     @if (kind === 'pipe-junction') {
-      <section class="utility-sheet sw-inset" aria-labelledby="overflow-title">
+      <section class="utility-sheet" aria-labelledby="overflow-title">
         <div class="sheet-heading">
           <h3 id="overflow-title">Overflow</h3>
           <app-help-hint

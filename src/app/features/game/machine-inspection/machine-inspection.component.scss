@@ -62,7 +62,7 @@ h3 {
 .inspection-content {
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: 16px;
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -99,7 +99,6 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 8px 20px;
-  padding: 4px 10px;
 }
 @container machine-inspection (width >= 44rem) {
   .machine-work {
@@ -141,5 +140,4 @@ button:disabled {
 }
 .fabrication-recipes {
   min-inline-size: 0;
-  padding: 6px 10px 10px;
 }

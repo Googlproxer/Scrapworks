@@ -10,7 +10,7 @@
 <div class="inspection-content" [attr.inert]="warningOpen() ? '' : null">
   @if (selected(); as entity) {
     @if (entity.machine; as machine) {
-      <app-inspection-status class="sw-inset" (enabledChange)="configure($event, machine.recipe)" />
+      <app-inspection-status (enabledChange)="configure($event, machine.recipe)" />
       @if (hasBuffers()) {
         <app-machine-buffer-transfer
           [target]="entity.id"
@@ -21,7 +21,7 @@
           (requestStatus)="lastRequest.set($event)"
         >
           @if (workExamples().length) {
-            <div class="machine-work sw-inset">
+            <div class="machine-work">
               <div class="work-heading">
                 <h3>Cycle</h3>
                 @if (kindHelp(); as help) {
@@ -91,7 +91,7 @@
           }
           @if (isLaboratory()) {
             @let research = labResearch();
-            <div class="machine-work lab-work sw-inset">
+            <div class="machine-work lab-work">
               <div class="work-heading">
                 <h3>Shared research</h3>
                 @if (kindHelp(); as help) {
@@ -114,7 +114,7 @@
         </app-machine-buffer-transfer>
       }
       @if (eligibleRecipes().length) {
-        <section class="fabrication-recipes sw-inset" aria-labelledby="fabrication-title">
+        <section class="fabrication-recipes" aria-labelledby="fabrication-title">
           <div class="recipe-toolbar">
             <h3 id="fabrication-title" #recipeHeading tabindex="-1">Fabrication recipe</h3>
             @if (machine.recipe) {

@@ -9,7 +9,7 @@
   display: grid;
   gap: 8px;
   min-inline-size: 0;
-  margin-block-end: 12px;
+  margin-block-end: 16px;
 }
 
 .work-row:empty {
@@ -45,18 +45,16 @@
 
 .transfer-area {
   min-inline-size: 0;
-  padding: 6px;
-  outline: 1px solid var(--sw-line);
-  outline-offset: -1px;
 }
 
 .bag-area {
   align-self: start;
 }
 
+/* Only a drag in progress outlines the area it can drop on. */
 .transfer-area.drop-ready {
   outline: 2px dashed var(--sw-highlight);
-  outline-offset: -2px;
+  outline-offset: 4px;
 }
 
 .area-heading {
