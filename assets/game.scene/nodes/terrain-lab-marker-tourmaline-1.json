@@ -1,12 +1,13 @@
 {
-  "name": "Fernwater meadow coal fixture",
-  "id": "fernwater-meadow-coal",
-  "uniqueId": 910001003,
+  "id": "tourmaline-1",
+  "name": "tourmaline-1",
+  "uniqueId": 910002011,
   "type": "TransformNode",
+  "isEnabled": true,
   "position": [
-    2100,
+    -14900,
     0,
-    -8900
+    35500
   ],
   "rotation": [
     0,
@@ -18,14 +19,13 @@
     1,
     1
   ],
-  "isEnabled": true,
   "metadata": {
     "scrapworks": {
       "version": 1,
-      "id": "fernwater-meadow-coal",
+      "id": "tourmaline-1",
       "kind": "Deposit",
-      "resource": "coal",
-      "quantity": 6000,
+      "resource": "tourmaline",
+      "quantity": 10000,
       "footprint": {
         "width": 2,
         "depth": 2

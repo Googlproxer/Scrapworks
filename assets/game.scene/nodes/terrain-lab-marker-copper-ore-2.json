@@ -1,0 +1,40 @@
+{
+  "id": "copper-ore-2",
+  "name": "copper-ore-2",
+  "uniqueId": 910002014,
+  "type": "TransformNode",
+  "isEnabled": true,
+  "position": [
+    -5700,
+    0,
+    11100
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "copper-ore-2",
+      "kind": "Deposit",
+      "resource": "copper-ore",
+      "quantity": 10000,
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "collision": {
+        "shape": "cylinder",
+        "radius": 25,
+        "height": 170
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "release-basin",
+  "name": "release-basin",
+  "uniqueId": 910002000,
+  "type": "TransformNode",
+  "isEnabled": true,
+  "position": [
+    -51200,
+    0,
+    -51200
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "kind": "WorldSettings",
+      "id": "release-basin",
+      "columns": 512,
+      "rows": 512,
+      "cellSizeCm": 200,
+      "elevationSpacingCm": 200,
+      "terrainSource": "terrain/landscape.json"
+    }
+  }
+}
