@@ -48,10 +48,6 @@ export class MachineBufferTransferComponent extends OpeningPanel {
         a.target === b.target && a.generation === b.generation && a.restore === b.restore,
     },
   );
-  private readonly selected = linkedSignal({
-    source: this.context,
-    computation: (): StackSource | null => null,
-  });
   private readonly dragged = linkedSignal({
     source: this.context,
     computation: (): StackSource | null => null,
@@ -63,9 +59,9 @@ export class MachineBufferTransferComponent extends OpeningPanel {
     (['input', 'output'] as const).filter((buffer) => this.machine()[buffer].slots.length > 0),
   );
   public readonly hasOutput = computed(() => this.machine().output.slots.some(Boolean));
-  public readonly active = computed(() => this.dragged() ?? this.selected());
+  /** The stack being dragged and where it can go, which lights up the drop target. */
   public readonly move = computed(() => {
-    const source = this.active();
+    const source = this.dragged();
     return source ? this.offer(source) : null;
   });
 
@@ -92,20 +88,6 @@ export class MachineBufferTransferComponent extends OpeningPanel {
       });
   }
 
-  public select(inventory: Inventory, index: number): void {
-    const selected = this.selected();
-    this.selected.set(
-      selected?.inventory === inventory && selected.index === index
-        ? null
-        : this.readSource(inventory, index),
-    );
-  }
-
-  public selectedSlot(inventory: Inventory): number | null {
-    const source = this.active();
-    return source?.inventory === inventory && this.liveQuantity(source) ? source.index : null;
-  }
-
   public startDrag(
     { event, index }: { event: DragEvent; index: number },
     inventory: Inventory,
@@ -115,7 +97,6 @@ export class MachineBufferTransferComponent extends OpeningPanel {
       event.preventDefault();
       return;
     }
-    this.selected.set(null);
     this.dragged.set(source);
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData(dragType, '');
@@ -147,17 +128,9 @@ export class MachineBufferTransferComponent extends OpeningPanel {
     if (this.offer(source).destination === destination) this.submit(source);
   }
 
-  public moveSelected(): void {
-    const source = this.selected();
-    if (!source) return;
-    this.selected.set(null);
-    this.submit(source);
-  }
-
   public quickTransfer(inventory: Inventory, index: number): void {
     const source = this.readSource(inventory, index);
     if (!source) return;
-    this.selected.set(null);
     this.submit(source);
   }
 
@@ -221,9 +194,7 @@ export class MachineBufferTransferComponent extends OpeningPanel {
         inventorySpace(to, source.item, limit) < quantity ||
         (loading && live.recipe !== recipe)
       ) {
-        this.requestStatus.emit(
-          'The stack or destination changed. Select the stack and try again.',
-        );
+        this.requestStatus.emit('The stack or destination changed. Try the move again.');
         return;
       }
       const result = this.runtime.command({

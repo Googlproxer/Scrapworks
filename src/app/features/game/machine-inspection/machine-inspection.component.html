@@ -10,30 +10,7 @@
 <div class="inspection-content" [attr.inert]="warningOpen() ? '' : null">
   @if (selected(); as entity) {
     @if (entity.machine; as machine) {
-      <div class="machine-summary">
-        <span class="machine-state" [attr.data-status]="machine.status">{{
-          isStorage()
-            ? machine.enabled
-              ? 'Transfers enabled'
-              : 'Transfers paused'
-            : machineStatus[machine.status]
-        }}</span>
-        <div class="power-controls">
-          @if (showsPowerDemand()) {
-            <span class="power-readout">
-              <span class="power-label">Power</span>
-              {{ seconds(machine.allocated) }}/{{ seconds(machine.requested) }} W
-            </span>
-          }
-          <button type="button" (click)="configure(!machine.enabled, machine.recipe)">
-            @if (isStorage()) {
-              {{ machine.enabled ? 'Pause transfers' : 'Resume transfers' }}
-            } @else {
-              {{ machine.enabled ? 'Disable machine' : 'Enable machine' }}
-            }
-          </button>
-        </div>
-      </div>
+      <app-inspection-status (enabledChange)="configure($event, machine.recipe)" />
       @if (hasBuffers()) {
         <app-machine-buffer-transfer
           [target]="entity.id"
@@ -42,50 +19,99 @@
           [inputLabel]="isStorage() ? 'Storage' : 'Input'"
           (collectOutput)="send({ type: 'factory-collect-output', target: entity.id })"
           (requestStatus)="lastRequest.set($event)"
-        />
-      }
-      @if (workExamples().length) {
-        <div class="machine-work">
-          <progress
-            max="1"
-            [value]="workProgress()"
-            aria-label="Current cycle progress"
-            [style.visibility]="machine.job ? 'visible' : 'hidden'"
-            [attr.aria-hidden]="!machine.job"
-          ></progress>
-          <ng-template #workText let-job>
-            Committed ingredients: {{ materials(job.inputs) }}. Pending result:
-            {{ materials(job.outputs) }}.
-          </ng-template>
-          <div class="stable-summary">
-            @for (example of workExamples(); track $index) {
-              <p class="layout-reservation" aria-hidden="true">
-                <ng-container
-                  [ngTemplateOutlet]="workText"
-                  [ngTemplateOutletContext]="{ $implicit: example }"
+        >
+          @if (workExamples().length) {
+            <div class="machine-work">
+              <div class="work-heading">
+                <h3>Cycle</h3>
+                @if (kindHelp(); as help) {
+                  <app-help-hint
+                    [label]="name(entity.building!.buildingId) + ' help'"
+                    [text]="help"
+                  />
+                }
+              </div>
+              <div class="sw-meter">
+                <span class="sw-meter-label">{{ cycleState() }}</span>
+                <span class="sw-meter-value">{{ cycleLabel() }}</span>
+                <progress
+                  max="1"
+                  [value]="workProgress()"
+                  aria-label="Current cycle progress"
+                ></progress>
+              </div>
+              <ng-template #workText let-job>
+                <span class="work-stacks">
+                  @for (stack of job.inputs; track $index) {
+                    <span class="work-stack" [title]="name(stack.item)">
+                      <app-item-sprite [item]="stack.item" [size]="32" />{{ stack.quantity }}
+                    </span>
+                  }
+                </span>
+                <img
+                  class="work-arrow"
+                  src="/assets/ui/kit/v1/select-arrow.svg"
+                  alt=""
+                  width="16"
+                  height="12"
                 />
-              </p>
-            }
-            <p
-              data-machine-work
-              [style.visibility]="machine.job ? 'visible' : 'hidden'"
-              [attr.aria-hidden]="!machine.job"
-            >
-              <ng-container
-                [ngTemplateOutlet]="workText"
-                [ngTemplateOutletContext]="{ $implicit: machine.job ?? emptyWork }"
-              />
-            </p>
-          </div>
-        </div>
-      }
-      @if (labResearch(); as research) {
-        <p>{{ research.name }}</p>
-        <progress
-          [value]="research.work"
-          [max]="research.total"
-          aria-label="Shared laboratory research progress"
-        ></progress>
+                <span class="work-stacks">
+                  @for (stack of job.outputs; track $index) {
+                    <span class="work-stack" [title]="name(stack.item)">
+                      <app-item-sprite [item]="stack.item" [size]="32" />{{ stack.quantity }}
+                    </span>
+                  }
+                </span>
+                <span class="sw-visually-hidden"
+                  >Committed ingredients: {{ materials(job.inputs) }}. Pending result:
+                  {{ materials(job.outputs) }}.</span
+                >
+              </ng-template>
+              <div class="stable-summary work-flow">
+                @for (example of workExamples(); track $index) {
+                  <p class="layout-reservation" aria-hidden="true">
+                    <ng-container
+                      [ngTemplateOutlet]="workText"
+                      [ngTemplateOutletContext]="{ $implicit: example }"
+                    />
+                  </p>
+                }
+                <p
+                  data-machine-work
+                  [style.visibility]="machine.job ? 'visible' : 'hidden'"
+                  [attr.aria-hidden]="!machine.job"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="workText"
+                    [ngTemplateOutletContext]="{ $implicit: machine.job ?? emptyWork }"
+                  />
+                </p>
+              </div>
+            </div>
+          }
+          @if (isLaboratory()) {
+            @let research = labResearch();
+            <div class="machine-work lab-work">
+              <div class="work-heading">
+                <h3>Shared research</h3>
+                @if (kindHelp(); as help) {
+                  <app-help-hint label="Laboratory help" [text]="help" />
+                }
+              </div>
+              <div class="sw-meter" data-lab-research>
+                <span class="sw-meter-label">{{ research?.name ?? 'Nothing queued' }}</span>
+                <span class="sw-meter-value">{{
+                  research ? seconds(research.work) + ' / ' + research.total + ' s' : ''
+                }}</span>
+                <progress
+                  [value]="research?.work ?? 0"
+                  [max]="research?.total || 1"
+                  aria-label="Shared laboratory research progress"
+                ></progress>
+              </div>
+            </div>
+          }
+        </app-machine-buffer-transfer>
       }
       @if (eligibleRecipes().length) {
         <section class="fabrication-recipes" aria-labelledby="fabrication-title">
@@ -128,149 +154,10 @@
       @if (entity.machine?.utility) {
         <app-utility-inspection />
       }
-      <div class="stable-summary machine-advice">
-        @for (text of adviceExamples; track text) {
-          <p class="layout-reservation" aria-hidden="true">{{ text }}</p>
-        }
-        <p data-machine-advice>{{ nextAction() }}</p>
-      </div>
-      @if (entity.building!.buildingId === 'recycler') {
-        <p>
-          Eight scrap per batch. Random plates/wire with scrap remainder; both refined materials
-          within three batches. Returned scrap is not new production.
-        </p>
-      }
-      @if (entity.building!.buildingId === 'laboratory') {
-        <p>
-          One shared research queue. This lab uses its own complete bundles at up to 4× field speed.
-          Inputs: four slots. Queue edits retain technology progress.
-        </p>
-      }
-
-      @if (hasBuffers() && transferTargets().length) {
-        @if (canLoadMaterials()) {
-          <label for="factory-item">Material</label>
-          <span class="sw-select">
-            <select id="factory-item" [formField]="fields.item">
-              @for (entry of loadMaterials(); track entry.item) {
-                <option [value]="entry.item">
-                  {{ name(entry.item) }} · {{ entry.quantity }} available
-                </option>
-              } @empty {
-                <option value="">Bag is empty</option>
-              }
-            </select>
-          </span>
-        }
-        <label for="transfer-max-target">Apply Max to</label>
-        <span class="sw-select">
-          <select id="transfer-max-target" #maxTarget (change)="maxFor.set(maxTarget.value)">
-            @for (option of transferTargets(); track option.value) {
-              <option [value]="option.value" [selected]="option.value === maxFor()">
-                {{ option.label }}
-              </option>
-            }
-          </select>
-        </span>
-        <app-quantity-control
-          fieldId="factory-count"
-          label="Transfer quantity"
-          [limit]="requestLimit"
-          [maximum]="selectedMaximum()"
-          maxLabel="Maximum transferable for this selection"
-          [(value)]="count"
-          (validChange)="quantityValid.set($event)"
-        />
-        <p class="transfer-limit">
-          @if (selectedMaximum(); as maximum) {
-            {{ maximum }} transferable for this selection.
-          } @else {
-            No transferable stock or destination space for this selection.
-          }
-        </p>
-        <div class="transfer-controls" [class.storage-transfers]="isStorage()">
-          <div>
-            @if (canLoadMaterials()) {
-              <button
-                type="button"
-                [disabled]="!canLoadInput()"
-                (click)="transfer('input', 'load')"
-              >
-                {{ loadLabel() }}
-              </button>
-            }
-            @for (bufferName of ['input', 'output']; track bufferName) {
-              @for (
-                item of bufferName === 'input' ? bufferItems().input : bufferItems().output;
-                track 'material:' + item
-              ) {
-                <button
-                  type="button"
-                  [disabled]="
-                    !hasValidTransferQuantity() ||
-                    transferMaximum(bufferName === 'input' ? 'input' : 'output', 'unload', item) <
-                      count()
-                  "
-                  (click)="transfer(bufferName === 'input' ? 'input' : 'output', 'unload', item)"
-                >
-                  Collect {{ name(item) }} from {{ bufferLabel(bufferName) }}
-                </button>
-              }
-            }
-          </div>
-          <div class="layout-reservation" aria-hidden="true">
-            @if (canLoadMaterials()) {
-              <button type="button" disabled>{{ loadLabel() }}</button>
-            }
-            @for (bufferName of ['input', 'output']; track bufferName) {
-              @for (
-                item of bufferName === 'input'
-                  ? bufferLayoutItems().input
-                  : bufferLayoutItems().output;
-                track 'material:' + item
-              ) {
-                <button type="button" disabled>
-                  Collect {{ name(item) }} from {{ bufferLabel(bufferName) }}
-                </button>
-              }
-            }
-          </div>
-        </div>
-      }
-      @if (showsWiring()) {
-        <h3 id="factory-wiring">Wired power</h3>
-        <app-help-hint
-          label="Wired power help"
-          text="Assign a power connection from the bag. In build mode, select two machine power terminals. Select the first terminal again to cancel."
-        />
-        @for (c of world()?.factory?.connections ?? []; track c.id) {
-          @if (c.from === entity.id || c.to === entity.id) {
-            <p>
-              {{ c.from }} ↔ {{ c.to }}
-              <button
-                type="button"
-                (click)="send({ type: 'factory-disconnect', connection: c.id })"
-              >
-                Disconnect {{ c.id }}
-              </button>
-            </p>
-          }
-        }
-      }
-      <h3>Full recovery</h3>
-      @if (hasBuffers()) {
-        <p>
-          Recovers embodied scrap and intact contents. All returns must fit your bag; otherwise the
-          machine, work and wires stay in place.
-        </p>
-      } @else {
-        <p>Recovers embodied scrap if it fits in your bag.</p>
-      }
-      <button type="button" (click)="send({ type: 'factory-dismantle', target: entity.id })">
-        {{ isStorage() ? 'Dismantle storage' : 'Dismantle machine' }}
-      </button>
     }
-    <app-transport-panel />
+    @if (entity.transport) {
+      <app-transport-panel />
+    }
   } @else {
     <p>Loading machine details…</p>
   }

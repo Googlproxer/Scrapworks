@@ -7,6 +7,8 @@ import type { DeconstructionFeedback, PlacementFeedback } from '@contracts/game-
 import type { DeconstructionWarning } from '../game/deconstruction-ui-controller';
 import type { OpeningView } from '@contracts/opening';
 import type { Inspection } from '@contracts/simulation';
+import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
+import { emptyTransport } from '@content/transport';
 import { emptyToolbar } from '@contracts/toolbar';
 import type { BuildingView, WorldView } from '@contracts/world';
 import { emptyInventory } from '@simulation/domain/inventory';
@@ -23,6 +25,7 @@ const inspectionFixtures = [
   { id: 'recycler-blocked', label: 'Recycler blocked' },
   { id: 'storage', label: 'Item storage' },
   { id: 'pipe-junction', label: 'Pipe junction' },
+  { id: 'sorter', label: 'Sorter' },
 ] as const;
 
 export const PREVIEW_SURFACES = [
@@ -48,7 +51,11 @@ const scrap = { item: 'scrap', quantity: FACTORY_SETTINGS.recyclerInput };
 const plate = { item: 'plate', quantity: 2 };
 const wire = { item: 'wire', quantity: 3 };
 
-function building(kind: MachineKind | 'conveyor', column: number, row = 4): BuildingView {
+function building(
+  kind: MachineKind | 'conveyor' | 'sorter',
+  column: number,
+  row = 4,
+): BuildingView {
   return {
     id: kind,
     buildingId: kind,
@@ -278,6 +285,32 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
       selectionLabel: 'Cell 5, 5',
       placementLabel: 'This space is occupied.',
       placementFeedback: { valid: false, reason: 'occupied' },
+    };
+  }
+
+  if (fixture === 'sorter') {
+    const sorter = building('sorter', 6);
+    return {
+      world: { ...view, buildings: [...view.buildings, sorter] },
+      inspection: {
+        id: sorter.id,
+        tick: view.tick,
+        entity: {
+          id: sorter.id,
+          kind: 'building',
+          building: sorter,
+          transport: {
+            ...emptyTransport(),
+            filters: ['plate', 'wire', ANY_TRANSPORT_FILTER],
+            units: [
+              { item: 'plate', lane: 0, progress: 40 },
+              { item: 'plate', lane: 0, progress: 10 },
+              { item: 'scrap', lane: 2, progress: 60 },
+            ],
+            status: 'moving',
+          },
+        },
+      },
     };
   }
 
