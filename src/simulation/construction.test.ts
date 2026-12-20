@@ -111,7 +111,8 @@ test('same-tick placement and recovery release and reclaim cells without spendin
       results.commandResults.map((r) => r.reason),
       [null, 'occupied', null, null, null],
     );
-    assert.equal(sim.view.inventory['recycler'] ?? 0, 0);
+    // Recovery returns the first recycler itself, so one of the two stays in the bag.
+    assert.equal(sim.view.inventory['recycler'] ?? 0, 1);
     const restored = new Simulation(world, { snapshot: preparePlayerSave(sim.capture()) });
     try {
       assert.deepEqual(sim.capture(), restored.capture());

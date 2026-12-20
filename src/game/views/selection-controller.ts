@@ -15,6 +15,9 @@ import type { WorldFrame } from './world-frame';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { powerTerminal } from './power-wire';
 
+const SELECTION_CURSOR = new Color3(0.1, 0.75, 0.8);
+const REMOVAL_CURSOR = Color3.FromHexString('#e8574a');
+
 export class SelectionController extends PresentationBehavior {
   public cell: GridCell | null = null;
   public entity: string | null = null;
@@ -23,6 +26,7 @@ export class SelectionController extends PresentationBehavior {
   private readonly guideRings: Mesh[] = [];
   private index: ConstructionIndex;
   private buildings?: WorldView['buildings'];
+  private deconstructing = false;
 
   public constructor(
     node: TransformNode,
@@ -43,11 +47,9 @@ export class SelectionController extends PresentationBehavior {
     );
     this.selector.isPickable = false;
     this.material = new StandardMaterial('selection', this.scene);
-    this.material.diffuseColor = new Color3(0.1, 0.75, 0.8);
     this.material.specularColor = Color3.Black();
-    this.material.alpha = 0.3;
     this.material.disableLighting = true;
-    this.material.emissiveColor = this.material.diffuseColor;
+    this.showMode(false);
     this.selector.material = this.material;
     this.selector.setEnabled(false);
   }
@@ -59,7 +61,11 @@ export class SelectionController extends PresentationBehavior {
       return;
     }
     this.pick(this.frame.pointer.x, this.frame.pointer.y);
-    if (!this.frame.placing && actionPressed(this.frame.input, 'interact'))
+    if (
+      !this.frame.placing &&
+      !this.frame.deconstructing &&
+      actionPressed(this.frame.input, 'interact')
+    )
       this.frame.options.selection.next(
         this.entity
           ? { kind: 'entity', id: this.entity }
@@ -151,6 +157,7 @@ export class SelectionController extends PresentationBehavior {
       if (machine && isMachineKind(machine.buildingId)) this.cell = machine.cell;
     }
     this.selector.setEnabled(!!this.cell);
+    if (this.frame.deconstructing !== this.deconstructing) this.showMode(this.frame.deconstructing);
     if (this.cell) {
       const centre = cellCenter(grid, this.cell);
       this.selector.position.set(
@@ -159,6 +166,14 @@ export class SelectionController extends PresentationBehavior {
         centre.z * 100,
       );
     }
+  }
+
+  /** The cursor cell turns red in deconstruct mode so the mode reads even away from buildings. */
+  private showMode(deconstructing: boolean): void {
+    this.deconstructing = deconstructing;
+    this.material.diffuseColor = deconstructing ? REMOVAL_CURSOR.clone() : SELECTION_CURSOR.clone();
+    this.material.emissiveColor = this.material.diffuseColor;
+    this.material.alpha = deconstructing ? 0.5 : 0.3;
   }
 
   public buildingAt(cell: GridCell) {

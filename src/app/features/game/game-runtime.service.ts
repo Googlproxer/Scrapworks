@@ -3,6 +3,7 @@ import { GameStartupResources } from './game-startup-resources';
 import { RendererConnection } from './renderer-connection';
 import { GameInputCoordinator } from './game-input-coordinator';
 import { OpeningUiController } from './opening-ui-controller';
+import { DeconstructionUiController } from './deconstruction-ui-controller';
 import type { GameClientOptions } from '@game/client-api';
 import type { WorldSelection, PlacementFeedback, WorldGuidance } from '@contracts/game-client';
 import {
@@ -193,6 +194,18 @@ export class GameRuntimeService {
     setUiFocused: (focused) => this.setUiFocused(focused),
     focusViewport: () => this.focusViewportNow(),
   });
+  private readonly deconstruction = new DeconstructionUiController({
+    world: this.world,
+    events$: this.events$,
+    submit: (command) => this.command(command),
+    message: (text) => this.interactionMessages.next(text),
+    setUiFocused: (focused) => this.setUiFocused(focused),
+    focusViewport: () => this.focusViewportNow(),
+  });
+  /** Deconstruct mode state from the world, or null while the mode is off. */
+  public readonly deconstructionFeedback = this.deconstruction.feedback;
+  /** A working machine waiting for the player to confirm its removal. */
+  public readonly deconstructionWarning = this.deconstruction.warning;
   public readonly fieldKitOpen = this.openingUi.fieldKitOpen;
   public readonly workExitWarning = this.openingUi.workExitWarning;
   private readonly debugDrawSettingsValue = signal<DebugDrawSettings>({
@@ -289,6 +302,7 @@ export class GameRuntimeService {
       this.disposed = true;
       this.unmount();
       failures.unsubscribe();
+      this.deconstruction.dispose();
       this.interactionMessages.complete();
       this.sessions.destroy();
       this.resources.dispose();
@@ -449,6 +463,12 @@ export class GameRuntimeService {
             this.frameSeconds = 0;
           },
           isSimulationActive: () => !this.saveHolds && this.simulationAllowed(),
+        },
+        deconstruction: {
+          remove: (target) => {
+            if (generation === this.generation && this.gameplayAllowed())
+              this.deconstruction.remove(target);
+          },
         },
         placement: {
           current: () => {
@@ -628,6 +648,7 @@ export class GameRuntimeService {
           if (generation === this.generation) this.freeCamActiveValue.set(active);
         },
         placementFeedback: (feedback) => this.placementValue.set(feedback),
+        deconstructionFeedback: (feedback) => this.deconstruction.setFeedback(feedback),
       });
 
       if (generation === this.generation && this.client === client) this.unsubscribe = unsubscribe;
@@ -676,6 +697,7 @@ export class GameRuntimeService {
     this.selectionValue.set(null);
     this.locatedValue.set(null);
     this.placementValue.set(null);
+    this.deconstruction.reset();
     const unsubscribe = this.unsubscribe;
     this.unsubscribe = undefined;
     this.inputCoordinator.detach();
@@ -978,6 +1000,11 @@ export class GameRuntimeService {
     this.openingUi.resolveWorkExit(cancel);
   }
 
+  /** Answer the working-machine warning: remove it, or keep it running. */
+  public resolveDeconstruction(remove: boolean): void {
+    this.deconstruction.resolve(remove);
+  }
+
   public selectController(id: string | null): void {
     this.inputCoordinator.selectController(id);
   }
@@ -1155,6 +1182,7 @@ export class GameRuntimeService {
       this.inspectionValue.set(null);
       this.selectionValue.set(null);
       this.placementValue.set(null);
+      this.deconstruction.reset();
       this.sessions.commit(staged, save?.runId ?? crypto.randomUUID());
       this.savePreview.set(null);
       this.inputCoordinator.setUiFocused(craft);

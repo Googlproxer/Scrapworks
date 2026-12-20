@@ -20,3 +20,12 @@ test('overflow commands accept only cardinal string directions or null', () => {
     assert(!validWorldCommand({ ...command, direction }));
   assert(!validWorldCommand({ ...command, target: ['junction'], direction: 'east' }));
 });
+
+test('dismantle commands accept an optional boolean confirmation', () => {
+  const command = { type: 'factory-dismantle', target: 'building-1' };
+  assert(validWorldCommand(command));
+  assert(validWorldCommand({ ...command, confirmed: true }));
+  assert(validWorldCommand({ ...command, confirmed: false }));
+  for (const confirmed of ['yes', 1, null, {}])
+    assert(!validWorldCommand({ ...command, confirmed }));
+});

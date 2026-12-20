@@ -5,6 +5,7 @@ import type { DebugDrawStatus } from '@contracts/debug-draw';
 import type {
   GameInputPort,
   InspectorState,
+  DeconstructionFeedback,
   PlacementFeedback,
   WorldSelection,
   WorldSessionBridge,
@@ -40,6 +41,7 @@ export function clientNotifications() {
     }),
     selection$: new BehaviorSubject<WorldSelection>(null),
     placementFeedback$: new BehaviorSubject<PlacementFeedback | null>(null),
+    deconstructionFeedback$: new BehaviorSubject<DeconstructionFeedback | null>(null),
     inspectorState$: new BehaviorSubject<InspectorState>({ phase: 'closed', errorMessage: null }),
     debugDrawStatus$: new BehaviorSubject<DebugDrawStatus>({ available: false, categories: [] }),
     freeCamActive$: new BehaviorSubject(false),
@@ -52,6 +54,7 @@ export function testScenePorts(session: WorldSessionBridge = menuClientOptions()
     session,
     selection: new BehaviorSubject<WorldSelection>(null),
     placementFeedback: new BehaviorSubject<PlacementFeedback | null>(null),
+    deconstructionFeedback: new BehaviorSubject<DeconstructionFeedback | null>(null),
   };
 }
 

@@ -102,6 +102,6 @@ Later directions include pure ore chains, trains with loading/unloading stations
 - The player understands why pollution changes restoration progress.
 - Variable solar/wind, storage and optional coal create meaningful decisions with visible consequences.
 - Sorting mixed recycler output and the restricted fabrication tiers create useful logistics choices.
-- Dismantling recovers full embodied material as scrap without duplication.
+- Deconstructing a placed building returns the building itself (and its power connections and contents) without duplication; disassembling a carried item recovers its embodied material as scrap.
 - The player can improve the system and see researched greenhouses spread restoration without a fail state or irreversible research lockout.
 - Character movement makes exploring and building enjoyable on the small map.

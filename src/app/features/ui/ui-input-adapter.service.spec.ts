@@ -26,6 +26,8 @@ describe('UiInputAdapterService', () => {
     workExitWarning: ReturnType<typeof signal<boolean>>;
     fieldKitOpen: ReturnType<typeof signal<boolean>>;
     resolveWorkExit: ReturnType<typeof vi.fn>;
+    deconstructionWarning: ReturnType<typeof signal<unknown>>;
+    resolveDeconstruction: ReturnType<typeof vi.fn>;
     toggleFieldKit: ReturnType<typeof vi.fn>;
   };
   let ui: {
@@ -62,6 +64,8 @@ describe('UiInputAdapterService', () => {
       workExitWarning: signal(false),
       fieldKitOpen: signal(false),
       resolveWorkExit: vi.fn(),
+      deconstructionWarning: signal<unknown>(null),
+      resolveDeconstruction: vi.fn(),
       toggleFieldKit: vi.fn(),
     };
     ui = { activeElement: null, openUIDialog: vi.fn(), closeTopDialog: vi.fn(() => false) };
@@ -425,6 +429,11 @@ describe('UiInputAdapterService', () => {
     press('cancel');
     expect(runtime.focusViewport).not.toHaveBeenCalled();
     press('cancel');
+    expect(runtime.focusViewport).toHaveBeenCalledOnce();
+    // Cancel keeps a working machine that deconstruct mode asked about.
+    runtime.deconstructionWarning.set({ target: 'building-1', buildingId: 'recycler' });
+    press('cancel');
+    expect(runtime.resolveDeconstruction).toHaveBeenCalledWith(false);
     expect(runtime.focusViewport).toHaveBeenCalledOnce();
   });
 

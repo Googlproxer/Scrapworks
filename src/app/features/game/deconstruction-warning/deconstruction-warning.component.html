@@ -1,0 +1,34 @@
+<section
+  class="sw-shell"
+  role="alertdialog"
+  aria-modal="true"
+  aria-labelledby="deconstruction-title"
+  aria-describedby="deconstruction-description"
+  cdkTrapFocus
+  [cdkTrapFocusAutoCapture]="true"
+>
+  <div class="warning-content sw-scroll-region">
+    <h2 class="sw-title" id="deconstruction-title">Remove the working {{ name() }}?</h2>
+    <p id="deconstruction-description">
+      It is running now. The {{ name() }}, its power cables and everything it holds return to your
+      bag. The current cycle stops and its ingredients come back; its progress is lost.
+    </p>
+    <div class="sw-dialog-actions">
+      <button
+        type="button"
+        #keepButton
+        cdkFocusInitial
+        (click)="runtime.resolveDeconstruction(false)"
+      >
+        Keep it running
+      </button>
+      <button
+        type="button"
+        data-confirm-deconstruction
+        (click)="runtime.resolveDeconstruction(true)"
+      >
+        Remove {{ name() }}
+      </button>
+    </div>
+  </div>
+</section>

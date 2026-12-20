@@ -135,7 +135,7 @@ test('an original run retains a partially paid old ledger and a committed old ha
   }
 });
 
-test('both profiles save direct material connections before belt research and refund their own body value', () => {
+test('both profiles save direct material connections before belt research and return their own building', () => {
   const world = { ...worldFixture(), spawn: { x: -1.15, y: 0, z: -0.8 } };
   for (const catalogue of [LEGACY_OPENING, REVISED_OPENING]) {
     const initial = new Simulation(world, { contentVersion: catalogue.content.version });
@@ -182,7 +182,8 @@ test('both profiles save direct material connections before belt research and re
         sim.step(still, [{ type: 'factory-dismantle', target: recycler.id }]).commandResults[0]
           .accepted,
       );
-      assert.equal(sim.view.inventory['scrap'], catalogue.content.items.recycler.solidValue);
+      assert.equal(sim.view.inventory['recycler'], 1);
+      assert.equal(sim.view.inventory['scrap'] ?? 0, 0);
     } finally {
       sim.dispose();
     }

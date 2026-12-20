@@ -10,6 +10,7 @@ export class WorldFrame {
   public seconds = 0;
   public active = false;
   public placing = false;
+  public deconstructing = false;
   public simulationActive = false;
   public presentationActive = false;
   public view?: WorldView;

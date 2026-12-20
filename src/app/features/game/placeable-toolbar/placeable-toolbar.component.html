@@ -95,7 +95,20 @@
   } @else {
     <div class="toolbar-help">
       <p class="toolbar-caption" aria-live="polite">
-        @if (runtime.activePlaceable(); as item) {
+        @if (runtime.deconstructionFeedback(); as removal) {
+          <strong>Deconstruct mode</strong> ·
+          @if (removal.buildingId) {
+            {{ label('confirm') }} removes {{ names[removal.buildingId] }}
+          } @else {
+            Point at a building to remove it
+          }
+          · {{ label('deconstruct') }} exits
+          @if (removal.buildingId && !removal.reachable) {
+            <span class="rejection" data-deconstruction-rejection
+              >✕ Move within two metres to remove it.</span
+            >
+          }
+        } @else if (runtime.activePlaceable(); as item) {
           <strong>{{ names[item] }}</strong> ·
           @if (runtime.placementFeedback()) {
             @if (item === 'power-connection') {
@@ -104,7 +117,7 @@
               {{ label('rotatePlacement') }} rotates · {{ label('confirm') }} places
             }
           } @else {
-            {{ label('build') }} to build
+            {{ label('build') }} to build · {{ label('deconstruct') }} to deconstruct
           }
         } @else {
           Assign placeables from Inventory &amp; Crafting.

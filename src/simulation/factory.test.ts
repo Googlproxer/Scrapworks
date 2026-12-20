@@ -570,7 +570,9 @@ test('wired groups report as separate networks that merge when joined and split 
   const bridge = f.machines[2];
   f.player.transform!.position = { ...bridge.building!.position };
   f.player.inventory!.slots = f.player.inventory!.slots.map(() => null);
-  assert(f.factory.command({ type: 'factory-dismantle', target: bridge.id }).accepted);
+  assert(
+    f.factory.command({ type: 'factory-dismantle', target: bridge.id, confirmed: true }).accepted,
+  );
   f.tick();
   assert.deepEqual(
     networks().map((n) => n.id),
@@ -878,32 +880,34 @@ test('stack transfers debit the chosen slot and leave both inventories intact on
   assert.equal(quantity(bag, 'plate'), 2);
 });
 
-test('whole dismantling rejects full bags without cancelling work or wires, then recovers value once', () => {
+test('whole dismantling asks before removing working machines and rejects full bags atomically', () => {
   const f = fixture(['wind-turbine', 'recycler']);
   f.connect();
   f.feed(1, 'scrap', 8);
   f.tick(4);
   const target = f.machines[1];
+  assert.equal(target.machine!.status, 'working');
   f.player.transform!.position = { ...target.building!.position };
+  const before = structuredClone(target.machine),
+    edges = structuredClone(f.resources.factory!.connections);
+  // A working machine needs confirmation; the refusal changes nothing.
+  assert.equal(f.factory.command({ type: 'factory-dismantle', target: target.id }).reason, 'busy');
+  assert.deepEqual(target.machine, before);
+  const confirmed = { type: 'factory-dismantle', target: target.id, confirmed: true } as const;
   f.player.inventory!.slots = f.player.inventory!.slots.map(() => ({
     item: 'prybar',
     quantity: 1,
   }));
-  const before = structuredClone(target.machine),
-    edges = structuredClone(f.resources.factory!.connections);
-  assert.equal(
-    f.factory.command({ type: 'factory-dismantle', target: target.id }).reason,
-    'capacity',
-  );
+  assert.equal(f.factory.command(confirmed).reason, 'capacity');
   assert.deepEqual(target.machine, before);
   assert.deepEqual(f.resources.factory!.connections, edges);
   f.player.inventory!.slots = f.player.inventory!.slots.map(() => null);
-  assert(f.factory.command({ type: 'factory-dismantle', target: target.id }).accepted);
-  assert.equal(
-    quantity(f.player.inventory!, 'scrap'),
-    OPENING_CONTENT.items.recycler.solidValue + 4 + 8,
-  );
-  assert.equal(f.factory.command({ type: 'factory-dismantle', target: target.id }).accepted, false);
+  assert(f.factory.command(confirmed).accepted);
+  // The building and its cable come back as items; only the buffered contents are scrap.
+  assert.equal(quantity(f.player.inventory!, 'recycler'), 1);
+  assert.equal(quantity(f.player.inventory!, 'power-connection'), 1);
+  assert.equal(quantity(f.player.inventory!, 'scrap'), 8);
+  assert.equal(f.factory.command(confirmed).accepted, false);
   assert.equal(f.resources.factory!.connections.length, 0);
 });
 
@@ -923,12 +927,12 @@ test('scrap extraction commits finite deposit/output/history once and prospectiv
     outputs: [{ item: 'scrap', quantity: 4 }],
   };
   f.player.transform!.position = { ...machine.building!.position };
-  assert(f.factory.command({ type: 'factory-dismantle', target: machine.id }).accepted);
-  assert.equal(f.entities.get('scrap')!.deposit!.quantity, 96);
-  assert.equal(
-    quantity(f.player.inventory!, 'scrap'),
-    OPENING_CONTENT.items.extractor.solidValue + 4 + 4,
+  assert(
+    f.factory.command({ type: 'factory-dismantle', target: machine.id, confirmed: true }).accepted,
   );
+  assert.equal(f.entities.get('scrap')!.deposit!.quantity, 96);
+  assert.equal(quantity(f.player.inventory!, 'extractor'), 1);
+  assert.equal(quantity(f.player.inventory!, 'scrap'), 4);
 });
 
 test('two physical supplied labs share one ledger, use local bundles and retain work on queue edits', () => {
@@ -1192,10 +1196,11 @@ test('wire validation and full-bag disconnection preserve the graph and spend on
   assert.equal(f.resources.factory!.connections.length, 1);
   f.player.inventory!.slots = f.player.inventory!.slots.map(() => null);
   assert(f.factory.command({ type: 'factory-disconnect', connection }).accepted);
-  assert.equal(quantity(f.player.inventory!, 'scrap'), 4);
+  assert.equal(quantity(f.player.inventory!, 'power-connection'), 1);
+  assert.equal(quantity(f.player.inventory!, 'scrap'), 0);
 });
 
-test('every machine recovers its complete paid solid value once, including space freed by placement', () => {
+test('every machine returns itself once on recovery, including into space freed by placement', () => {
   const kinds: readonly MachineKind[] = [
     'solar-panel',
     'wind-turbine',
@@ -1218,10 +1223,8 @@ test('every machine recovers its complete paid solid value once, including space
     assert.equal(f.player.inventory!.slots[0], null);
     const target = f.machines[0].id;
     assert(f.factory.command({ type: 'factory-dismantle', target }).accepted);
-    assert.equal(
-      quantity(f.player.inventory!, 'scrap'),
-      OPENING_CONTENT.items[equipment].solidValue,
-    );
+    assert.deepEqual(f.player.inventory!.slots[0], { item: equipment, quantity: 1 });
+    assert.equal(quantity(f.player.inventory!, 'scrap'), 0);
     assert.equal(f.factory.command({ type: 'factory-dismantle', target }).accepted, false);
     assert.deepEqual(f.resources.productionTotals, {});
   }
@@ -1245,12 +1248,10 @@ test('finished blocked output is credited in its bounded pending buffer once, su
   f.player.transform!.position = { ...f.machines[1].building!.position };
   assert(f.factory.command({ type: 'factory-dismantle', target: f.machines[1].id }).accepted);
   assert.deepEqual(f.resources.productionTotals, history);
+  assert.equal(quantity(f.player.inventory!, 'recycler'), 1);
+  assert.equal(quantity(f.player.inventory!, 'power-connection'), 1);
   for (const s of output)
-    if (s.item !== 'wire')
-      assert.equal(
-        quantity(f.player.inventory!, s.item),
-        s.quantity + (s.item === 'scrap' ? OPENING_CONTENT.items.recycler.solidValue + 4 : 0),
-      );
+    if (s.item !== 'wire') assert.equal(quantity(f.player.inventory!, s.item), s.quantity);
 });
 
 test('simultaneous native factory jobs, extraction and partial shared lab work continue identically after durable restore', async () => {

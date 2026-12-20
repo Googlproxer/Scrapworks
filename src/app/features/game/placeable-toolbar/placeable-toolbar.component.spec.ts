@@ -4,7 +4,7 @@ import axe from 'axe-core';
 import { PlaceableToolbarComponent } from './placeable-toolbar.component';
 import { GameRuntimeService } from '../game-runtime.service';
 import { emptyToolbar } from '@contracts/toolbar';
-import type { PlacementFeedback } from '@contracts/game-client';
+import type { DeconstructionFeedback, PlacementFeedback } from '@contracts/game-client';
 import { EQUIPMENT_BLUEPRINTS } from '@content/first-factory';
 import { isPlaceable } from '@content/factory';
 
@@ -21,6 +21,7 @@ describe('Placeable toolbar', () => {
             world: signal({ inventory: {} }),
             activePlaceable: () => toolbar().slots[0],
             placementFeedback: signal(null),
+            deconstructionFeedback: signal(null),
           },
         },
       ],
@@ -52,6 +53,7 @@ describe('Placeable toolbar', () => {
       world: signal({ inventory: { 'solar-panel': 1, recycler: 0, prybar: 1 } }),
       activePlaceable: () => toolbar().slots[toolbar().active],
       placementFeedback: signal<PlacementFeedback | null>(null),
+      deconstructionFeedback: signal(null),
       selectPlaceable: vi.fn((active: number) => toolbar.update((value) => ({ ...value, active }))),
     };
     TestBed.configureTestingModule({
@@ -91,6 +93,54 @@ describe('Placeable toolbar', () => {
     buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     buttons[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(document.activeElement).toBe(buttons[2]); // Navigation also works before worker acknowledgement.
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+  it('explains deconstruct mode in the reserved caption without moving the slots', async () => {
+    const toolbar = signal(emptyToolbar());
+    toolbar.update((value) => ({ ...value, slots: ['recycler', ...value.slots.slice(1)] }));
+    const runtime = {
+      toolbar,
+      world: signal({ inventory: { recycler: 1 } }),
+      activePlaceable: () => toolbar().slots[toolbar().active],
+      placementFeedback: signal<PlacementFeedback | null>(null),
+      deconstructionFeedback: signal<DeconstructionFeedback | null>(null),
+    };
+    TestBed.configureTestingModule({
+      imports: [PlaceableToolbarComponent],
+      providers: [{ provide: GameRuntimeService, useValue: runtime }],
+    });
+    const fixture = TestBed.createComponent(PlaceableToolbarComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const caption = root.querySelector<HTMLElement>('[aria-live]')!;
+    const slot = root.querySelector<HTMLButtonElement>('[data-slot="0"]')!;
+    const top = slot.getBoundingClientRect().top,
+      height = caption.getBoundingClientRect().height;
+    expect(caption.textContent).toContain('to deconstruct');
+
+    runtime.deconstructionFeedback.set({ target: null, buildingId: null, reachable: false });
+    await fixture.whenStable();
+    expect(caption.textContent).toContain('Deconstruct mode');
+    expect(caption.textContent).toContain('Point at a building to remove it');
+
+    runtime.deconstructionFeedback.set({
+      target: 'building-1',
+      buildingId: 'recycler',
+      reachable: false,
+    });
+    await fixture.whenStable();
+    expect(caption.textContent).toContain('removes Mixed-output recycler');
+    expect(root.querySelector('[data-deconstruction-rejection]')).not.toBeNull();
+    expect(slot.getBoundingClientRect().top).toBe(top);
+    expect(caption.getBoundingClientRect().height).toBe(height);
+
+    runtime.deconstructionFeedback.set({
+      target: 'building-1',
+      buildingId: 'recycler',
+      reachable: true,
+    });
+    await fixture.whenStable();
+    expect(root.querySelector('[data-deconstruction-rejection]')).toBeNull();
     expect((await axe.run(root)).violations).toEqual([]);
   });
 });
