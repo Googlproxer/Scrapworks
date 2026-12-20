@@ -230,7 +230,8 @@ test('full cache replacement grows from 1000 to 100000 real ground entities', ()
     world.dispose();
   }
   cache.dispose();
-});
+  // The 100k-entity pass takes ~1 s alone but 4–6 s on shared CI runners under coverage.
+}, 20_000);
 
 test('decoder preserves precision and development views reject nested mutation', () => {
   const world = new Simulation(worldFixture());
