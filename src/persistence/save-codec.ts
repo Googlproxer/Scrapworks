@@ -97,7 +97,8 @@ const id = (value: unknown): value is string =>
 
 const nullableId = (value: unknown) => value === null || id(value);
 
-const preGridContent = new Set([
+/** Content versions written before the 1 m construction grid. They can be exported, not played. */
+export const PRE_GRID_CONTENT: ReadonlySet<string> = new Set([
   'opening-1',
   'research-1',
   'factory-1',
@@ -186,7 +187,7 @@ export function decodeSave(input: unknown): SaveSnapshot {
     (((save.world?.version === MODULAR_GRID_SNAPSHOT_VERSION ||
       save.world?.version === LANDSCAPE_SNAPSHOT_VERSION) &&
       openingCatalogue(m.contentVersion) !== undefined) ||
-      (save.world?.version === 3 && preGridContent.has(m.contentVersion))) &&
+      (save.world?.version === 3 && PRE_GRID_CONTENT.has(m.contentVersion))) &&
       save.world.contentVersion === m.contentVersion,
     'Unsupported save content or world version.',
   );

@@ -7,7 +7,7 @@ Implemented for [Milestone 9](../plans/milestone-09-save-resilience.md), 9 Novem
 | Boundary         | Supported representation                                                                                                                                                                       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Durable envelope | Schema 2, the first M9 baseline. Schema 1 is unsupported; newer schemas receive a specific explanation.                                                                                        |
-| World/content    | World version 4 with `modular-grid-1` or `opening-progression-1` for playing. Intact schema-2 world-version-3 revisions remain available to download. The grid update requires a new game.                                 |
+| World/content    | World version 4 with `modular-grid-1` or `opening-progression-1` for playing. Intact schema-2 world-version-3 revisions remain available to download. The grid update requires a new game.     |
 | Authored map     | Exact canonical authored-definition equality, independent of run identity and gameplay version. Check before constructing any candidate worker or scene, including import preflight.           |
 | Native physics   | Physics format 3, Rapier 0.21.0 and validated native bytes/body ownership. Incompatible native versions are rejected, not approximated.                                                        |
 | Browser database | Dexie version 2. Keep the old `slots` table untouched until explicit deletion. New `runs`, `revisions` and `payloads` tables separate head concurrency, readable metadata and payload storage. |
@@ -15,6 +15,12 @@ Implemented for [Milestone 9](../plans/milestone-09-save-resilience.md), 9 Novem
 Existing world-version-4 saves load with the centred construction cursor and deposit alignment. The authored map fingerprint stays the same. The worker validates each deposit’s saved pose and native collider before moving older deposits to their construction tile centres. Deposit quantities and IDs are preserved.
 
 Fresh games use the revised catalogue. The saved content version selects research prices, personal durations, unlock gates and recovery values before gameplay validation. Valid planned research queues preserve their order. Opening observations used by the guide are session-local.
+
+### Compatibility feedback
+
+`save-compatibility.ts` judges every listed revision from its metadata alone, without reading payloads: envelope schema, pre-grid or unknown content version, physics version, and the stored map key against the shipped map once the menu preload has read it. The verdict is one of **Works with this version**, **Earlier rules** (loads with the research and recipes it was started with; a New Game gets the current progression), **Checking map** (game data not read yet; Load stays available) or **Needs a New Game** with a short reason. The main menu shows the verdict under Continue, and the save panel shows it under the selected revision and marks unplayable runs and revisions `can’t load` in the pickers. Continue and Load are disabled for revisions that need a New Game; Export stays available so the player can keep a copy.
+
+When the worker refuses a save the metadata allowed, the runtime raises `SaveIncompatibleError`. The coordinator reports it in player terms with the simulation's reason, remembers it for the session so the revision is labelled and not rebuilt again, and still allows exporting it. Backups that fail strict decoding because they come from another version are explained the same way.
 
 The envelope records slot/run/token, display name, manual/auto kind, monotonic per-run sequence, prior commit token, recovered-source token, optional import origin, captured tick, committed timestamp, world/content/native identifiers and canonical map identity. Names are labels; they never select or merge identities. The world remains an ordinary object with numeric native bytes. No compression/binary redesign was selected.
 
