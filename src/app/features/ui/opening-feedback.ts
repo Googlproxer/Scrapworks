@@ -3,7 +3,6 @@ import type { SessionEvent } from '@contracts/session-event';
 import type { WorldView } from '@contracts/world';
 import type { NotificationCenter } from './notifications';
 import { minifabStatus } from './opening-labels';
-import { isResourceId } from '@content/resources';
 
 const rejections: Readonly<Record<string, string>> = {
   'out-of-reach': 'Move within two metres of the target.',
@@ -108,12 +107,6 @@ export class OpeningFeedback {
       opening.state.fieldEnabled &&
       technology &&
       technology.requires.every((id) => opening.ledgers[id]?.unlocked) &&
-      technology.eligibility.every(
-        (cost) =>
-          (isResourceId(cost.item)
-            ? (opening.extracted[cost.item] ?? 0)
-            : (world.productionTotals[cost.item] ?? 0)) >= cost.quantity,
-      ) &&
       !ledger?.unlocked &&
       technology.costs.some(
         (cost) =>

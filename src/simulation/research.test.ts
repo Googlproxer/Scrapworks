@@ -204,7 +204,7 @@ test('locally supplied labs scale throughput, use deterministic order and cannot
       tasks = ['improvised-tools', 'material-recovery'];
     let ticks = 0;
     while (!state['improvised-tools']?.unlocked && ticks++ < 200)
-      advanceResearch(tasks, state, workers, () => 100, 0.05);
+      advanceResearch(tasks, state, workers, 0.05);
     assert.equal(state['improvised-tools'].work, 6);
     assert.equal(
       workers.reduce((sum, source) => sum + available(source.inventory, 'scrap'), 0),
@@ -221,10 +221,10 @@ test('locally supplied labs scale throughput, use deterministic order and cannot
     b = worker('b', stocked({ scrap: 10 }));
   const forward = ledgers(),
     reverse = ledgers();
-  advanceResearch(['improvised-tools'], forward, [a, b], () => 100, 1);
+  advanceResearch(['improvised-tools'], forward, [a, b], 1);
   const a2 = worker('a', stocked({ scrap: 10 })),
     b2 = worker('b', stocked({ scrap: 10 }));
-  advanceResearch(['improvised-tools'], reverse, [b2, a2], () => 100, 1);
+  advanceResearch(['improvised-tools'], reverse, [b2, a2], 1);
   assert.deepEqual([forward, a.inventory, b.inventory], [reverse, a2.inventory, b2.inventory]);
 });
 
@@ -234,22 +234,31 @@ test('workers cannot pool incomplete bundles, accrue shortage debt or overwrite 
   state[prerequisite.id] = { consumed: { scrap: 8 }, work: prerequisite.seconds, unlocked: true };
   const sources = [worker('plates', stocked({ plate: 4 })), worker('wire', stocked({ wire: 6 }))];
   const before = structuredClone(sources);
-  for (let n = 0; n < 100; n++)
-    advanceResearch(['electrical-assembly'], state, sources, () => 100, 1);
+  for (let n = 0; n < 100; n++) advanceResearch(['electrical-assembly'], state, sources, 1);
   assert.equal(Object.hasOwn(state, 'electrical-assembly'), false);
   assert.deepEqual(sources, before);
   const supplied = worker('full', stocked({ plate: 1, wire: 1 }), 'field');
-  advanceResearch(['electrical-assembly'], state, [supplied], () => 100, 10);
+  advanceResearch(['electrical-assembly'], state, [supplied], 10);
   assert.deepEqual(state['electrical-assembly'].consumed, { plate: 1, wire: 1 });
   const work = state['electrical-assembly'].work;
-  advanceResearch(['electrical-assembly'], state, [], () => 100, 100);
+  advanceResearch(['electrical-assembly'], state, [], 100);
   assert.equal(state['electrical-assembly'].work, work);
   supplied.inventory.slots = stocked({ plate: 1, wire: 1 }).slots;
-  advanceResearch(['electrical-assembly'], state, [supplied], () => 100, 0.05);
+  advanceResearch(['electrical-assembly'], state, [supplied], 0.05);
   assert(Math.abs(state['electrical-assembly'].work - work - 0.05) < 1e-8);
-  assert.throws(() =>
-    advanceResearch(['electrical-assembly'], state, [supplied, supplied], () => 100, 1),
-  );
+  assert.throws(() => advanceResearch(['electrical-assembly'], state, [supplied, supplied], 1));
+});
+
+test('research needs only prerequisites and payment, never lifetime extraction or production', () => {
+  const state = ledgers();
+  const field = worker('field', stocked({ scrap: 4 }), 'field');
+  let completed: string | null = null;
+  for (let n = 0; n < 200 && !completed; n++)
+    completed = advanceResearch(['improvised-tools'], state, [field], 0.05);
+  assert.equal(completed, 'improvised-tools');
+  assert.equal(state['improvised-tools'].unlocked, true);
+  for (const technology of OPENING_TECHNOLOGIES)
+    assert.equal(Object.hasOwn(technology, 'eligibility'), false, technology.id);
 });
 
 test('catalogue reaches paid renewable/factory research and handcraftable kits without any physical machine or coal', () => {

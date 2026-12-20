@@ -122,7 +122,7 @@ describe('Factory controls', () => {
     },
   );
 
-  it('updates lab recovery advice as the shared queue becomes eligible and supplied', async () => {
+  it('updates lab recovery advice as the shared queue becomes available and supplied', async () => {
     const machine = newMachine('laboratory', 'advice-machine', null);
     machine.status = 'missing-input';
     machine.input.slots[0] = { item: 'scrap', quantity: 8 };
@@ -146,11 +146,6 @@ describe('Factory controls', () => {
     expect(advice()).toContain('prerequisite');
 
     view.opening!.ledgers['improvised-tools'] = { unlocked: true, work: 6, consumed: { scrap: 4 } };
-    world.set(editableView(view));
-    await fixture.whenStable();
-    expect(advice()).toContain('cumulative extraction');
-
-    view.opening!.extracted['scrap'] = 8;
     world.set(editableView(view));
     await fixture.whenStable();
     expect(advice()).toContain('lab’s input buffer');

@@ -115,31 +115,6 @@
                 </li>
               }
             </ul>
-            @if (technology.eligibility.length) {
-              <h5>Lifetime output needed</h5>
-              <ul class="cost-rows">
-                @for (cost of technology.eligibility; track cost.item) {
-                  <li
-                    [title]="
-                      name(cost.item) +
-                      (cost.item === 'scrap' ? ' extracted' : ' produced') +
-                      ' so far'
-                    "
-                  >
-                    <app-item-sprite [item]="cost.item" [size]="32" [alt]="name(cost.item)" />
-                    <progress
-                      [value]="history(cost.item)"
-                      [max]="cost.quantity"
-                      [attr.aria-label]="
-                        name(cost.item) + (cost.item === 'scrap' ? ' extracted' : ' produced')
-                      "
-                    ></progress>
-                    <span class="count">{{ history(cost.item) }}/{{ cost.quantity }}</span>
-                    <span class="bag sw-muted">{{ cost.item === 'scrap' ? 'Mined' : 'Made' }}</span>
-                  </li>
-                }
-              </ul>
-            }
             @if (outstanding().length) {
               <h5>Research first</h5>
               <ul class="tile-row" aria-label="Outstanding prerequisites">

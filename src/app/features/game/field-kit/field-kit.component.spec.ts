@@ -185,7 +185,7 @@ describe('Field kit opening UI', () => {
     world.set(updated);
     await fixture.whenStable();
     expect(root.querySelector('.research-queue [role="status"]')?.textContent).toContain(
-      'more Metal plate produced',
+      'Next payment needs 1 Metal plate',
     );
     expect(
       root.querySelector('[aria-labelledby="technology-mechanical-assembly"]')?.textContent,

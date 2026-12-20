@@ -2,7 +2,6 @@ import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
 import type { MachineData } from '@contracts/factory';
-import { isResourceId } from '@content/resources';
 
 export const MACHINE_STATUS: Readonly<Record<MachineData['status'], string>> = {
   working: 'Running',
@@ -61,8 +60,6 @@ export const MACHINE_ADVICE = {
     'Queue a technology in Research. All enabled, powered and supplied labs contribute to the same shared Research queue.',
   labPrerequisites:
     'Complete the current technology’s prerequisite research, or move an eligible technology to the front of the shared Research queue.',
-  labHistory:
-    'Meet the current technology’s cumulative extraction / production eligibility. Historical totals establish eligibility; lab materials pay for the work.',
   labInput:
     'Supply the current technology’s unpaid materials to this lab’s input buffer. Labs share the Research queue and retain invested work.',
   labWorking:
@@ -119,15 +116,6 @@ export function machineAdvice(
       if (!technology || opening?.ledgers[technology.id]?.unlocked) return MACHINE_ADVICE.labQueue;
       if (!technology.requires.every((id) => opening?.ledgers[id]?.unlocked))
         return MACHINE_ADVICE.labPrerequisites;
-      if (
-        !technology.eligibility.every(
-          (cost) =>
-            (isResourceId(cost.item)
-              ? (opening?.extracted[cost.item] ?? 0)
-              : (world?.productionTotals[cost.item] ?? 0)) >= cost.quantity,
-        )
-      )
-        return MACHINE_ADVICE.labHistory;
       return machine.status === 'working' ? MACHINE_ADVICE.labWorking : MACHINE_ADVICE.labInput;
     }
     case 'basic-fabricator':
