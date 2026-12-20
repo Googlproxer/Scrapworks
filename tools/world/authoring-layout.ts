@@ -149,6 +149,12 @@ export function defaultLayoutSettings(
   );
 }
 
+/**
+ * Deposits still claim a whole 2 m tile for extractors, but movement collision
+ * follows the 50 cm prototype deposit mesh rather than that tile.
+ */
+export const DEPOSIT_COLLISION_CM = { shape: 'cylinder', radius: 25, height: 170 } as const;
+
 export function layoutMarkers(layout: AuthoringLayout, origin: readonly number[]) {
   const position = ({ x, z }: Location) => [
     origin[0] + Math.round(x * 100),
@@ -166,6 +172,7 @@ export function layoutMarkers(layout: AuthoringLayout, origin: readonly number[]
         resource: deposit.resource,
         quantity: deposit.quantity,
         footprint: { width: 2, depth: 2 },
+        collision: DEPOSIT_COLLISION_CM,
       },
       position: position(deposit),
     })),

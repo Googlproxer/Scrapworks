@@ -29,6 +29,11 @@
       "footprint": {
         "width": 2,
         "depth": 2
+      },
+      "collision": {
+        "shape": "cylinder",
+        "radius": 25,
+        "height": 170
       }
     }
   }
