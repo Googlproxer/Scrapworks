@@ -1,11 +1,8 @@
 @let entity = selected();
-@if (entity && (inputNames() || outputNames())) {
-  <section class="sw-inset" aria-labelledby="material-transport-title">
+@let transport = entity?.transport;
+@if (entity && transport) {
+  <section class="sw-inset" aria-label="Transport">
     <div class="transport-heading">
-      <h3 id="material-transport-title">Material transport</h3>
-      <app-help-hint label="Material port help" [text]="portHelp()" />
-    </div>
-    @if (entity.transport; as transport) {
       <p class="sw-status-badge" [attr.data-tone]="statusTone()" data-transport-status>
         <span class="sw-status-badge-icon">
           @if (statusIcon(); as icon) {
@@ -18,118 +15,87 @@
           {{ transport.units.length === 1 ? 'unit' : 'units' }} stored</span
         >
       </p>
-    }
-    <dl class="port-legend">
-      <div>
-        <dt><span class="port-arrow port-arrow-in" aria-hidden="true">➜</span> Inputs</dt>
-        <dd>{{ inputNames() || 'None' }}</dd>
-      </div>
-      <div>
-        <dt><span class="port-arrow port-arrow-out" aria-hidden="true">➜</span> Outputs</dt>
-        <dd>{{ outputNames() || 'None' }}</dd>
-      </div>
-    </dl>
-    @if (entity.transport; as transport) {
-      <ul class="lane-contents" aria-label="Held items">
-        @for (lane of laneContents(); track lane.lane) {
-          @if (entity.building!.buildingId === 'sorter' || lane.lane === 0) {
-            <li class="sw-meter">
-              <span class="sw-meter-label"
-                >{{
-                  entity.building!.buildingId === 'conveyor'
-                    ? 'Belt'
-                    : lane.lane === 0
-                      ? 'Left'
-                      : lane.lane === 1
-                        ? 'Right'
-                        : 'Front'
-                }}: {{ lane.items }}</span
-              >
-              <span class="sw-meter-value">{{ lane.count }}/{{ capacity() }}</span>
-              <progress
-                [attr.aria-label]="'Items held, lane ' + (lane.lane + 1)"
-                [max]="capacity() || 1"
-                [value]="lane.count"
-              ></progress>
-            </li>
-          }
-        }
-      </ul>
-      @if (entity.building!.buildingId === 'conveyor') {
-        <div class="field-heading">
-          <label for="conveyor-path">Conveyor path</label>
-          <app-help-hint
-            label="Conveyor path help"
-            text="Back input feeds the chosen output. Through traffic has priority over side feeds on a straight, connected belt line."
-          />
-        </div>
-        <span class="sw-select"
-          ><select id="conveyor-path" [formField]="configFields.turn">
-            @for (turn of turns; track turn) {
-              <option [value]="turn">{{ turn }}</option>
-            }
-          </select></span
-        >
-      } @else {
-        <div class="field-heading">
-          <h4 id="sorter-filters-title">Output filters</h4>
-          <app-help-hint
-            label="Sorter filter help"
-            text="Item filters get first choice. Use Any to pass unmatched items or take overflow from a backed-up exit. Multiple Any outputs take turns. Items wait at the input when no eligible exit has room. Collect held items before changing the filter for their exit."
-          />
-        </div>
-        <div class="filters">
-          @for (port of filterPorts; track port) {
-            <label [for]="'sorter-' + port">{{ portNames[port] }}</label>
-            <span class="sw-select"
-              ><select [id]="'sorter-' + port" [formField]="configFields[port]">
-                <option value="">No items</option>
-                <option [value]="anyFilter">Any</option>
-                @for (item of items; track item) {
-                  <option [value]="item">{{ name(item) }}</option>
-                }
-              </select></span
+      <app-help-hint label="Transport help" [text]="portHelp" />
+    </div>
+    <ul class="lane-contents" aria-label="Held items">
+      @for (lane of laneContents(); track lane.lane) {
+        @if (entity.building!.buildingId === 'sorter' || lane.lane === 0) {
+          <li class="sw-meter">
+            <span class="sw-meter-label"
+              >{{
+                entity.building!.buildingId === 'conveyor'
+                  ? 'Belt'
+                  : lane.lane === 0
+                    ? 'Left'
+                    : lane.lane === 1
+                      ? 'Right'
+                      : 'Front'
+              }}: {{ lane.items }}</span
             >
-          }
-        </div>
-        <p class="transport-feedback sw-muted">
-          {{ validFilters() ? '' : 'Choose a different item for each active output.' }}
-        </p>
-      }
-      <div class="actions">
-        <button type="button" [disabled]="!validFilters()" (click)="configure()">
-          Apply {{ entity.building!.buildingId === 'conveyor' ? 'path' : 'filters' }}
-        </button>
-        <button
-          type="button"
-          class="sw-steel"
-          [disabled]="!transport.units.length"
-          (click)="send({ type: 'transport-collect', target: entity.id })"
-        >
-          Collect all items
-        </button>
-      </div>
-      <div class="actions">
-        <button type="button" (click)="send({ type: 'factory-dismantle', target: entity.id })">
-          Dismantle transport
-        </button>
-        <app-help-hint
-          label="Transport recovery help"
-          text="Recovery needs room for all intact contents and the body's embodied scrap. A rejected request leaves everything in place."
-        />
-      </div>
-    }
-    <h4 id="material-connections-title">Connections</h4>
-    <ul class="connections" aria-label="Material connections">
-      @for (c of connections(); track c.id) {
-        <li>
-          {{ endpoint(c.from) }} {{ portNames[c.output] }} → {{ endpoint(c.to) }}
-          {{ portNames[c.input] }}
-        </li>
-      } @empty {
-        <li class="sw-muted">No material connections.</li>
+            <span class="sw-meter-value">{{ lane.count }}/{{ capacity() }}</span>
+            <progress
+              [attr.aria-label]="'Items held, lane ' + (lane.lane + 1)"
+              [max]="capacity() || 1"
+              [value]="lane.count"
+            ></progress>
+          </li>
+        }
       }
     </ul>
+    @if (entity.building!.buildingId === 'conveyor') {
+      <div class="field-heading">
+        <label for="conveyor-path">Conveyor path</label>
+        <app-help-hint
+          label="Conveyor path help"
+          text="Back input feeds the chosen output. Through traffic has priority over side feeds on a straight, connected belt line."
+        />
+      </div>
+      <span class="sw-select"
+        ><select id="conveyor-path" [formField]="configFields.turn">
+          @for (turn of turns; track turn) {
+            <option [value]="turn">{{ turn }}</option>
+          }
+        </select></span
+      >
+    } @else {
+      <div class="field-heading">
+        <h4 id="sorter-filters-title">Output filters</h4>
+        <app-help-hint
+          label="Sorter filter help"
+          text="Item filters get first choice. Use Any to pass unmatched items or take overflow from a backed-up exit. Multiple Any outputs take turns. Items wait at the input when no eligible exit has room. Collect held items before changing the filter for their exit."
+        />
+      </div>
+      <div class="filters">
+        @for (port of filterPorts; track port) {
+          <label [for]="'sorter-' + port">{{ portNames[port] }}</label>
+          <span class="sw-select"
+            ><select [id]="'sorter-' + port" [formField]="configFields[port]">
+              <option value="">No items</option>
+              <option [value]="anyFilter">Any</option>
+              @for (item of items; track item) {
+                <option [value]="item">{{ name(item) }}</option>
+              }
+            </select></span
+          >
+        }
+      </div>
+      <p class="transport-feedback sw-muted">
+        {{ validFilters() ? '' : 'Choose a different item for each active output.' }}
+      </p>
+    }
+    <div class="actions">
+      <button type="button" [disabled]="!validFilters()" (click)="configure()">
+        Apply {{ entity.building!.buildingId === 'conveyor' ? 'path' : 'filters' }}
+      </button>
+      <button
+        type="button"
+        class="sw-steel"
+        [disabled]="!transport.units.length"
+        (click)="send({ type: 'transport-collect', target: entity.id })"
+      >
+        Collect all items
+      </button>
+    </div>
     <p class="transport-feedback" role="status">{{ notice() }}</p>
   </section>
 }

@@ -2,7 +2,6 @@ import { Component, computed, signal, linkedSignal, viewChild, ElementRef } from
 import { NgTemplateOutlet } from '@angular/common';
 import { canFabricate } from '@content/first-factory';
 import { FACTORY_SETTINGS, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
-import { hasPowerTerminal } from '@content/machinery-spatial';
 import { machineMaterials } from '@content/machine-materials';
 import type { FactoryCommand } from '@contracts/factory';
 import type { ItemStack } from '@contracts/simulation';
@@ -67,10 +66,6 @@ export class MachineInspectionComponent extends OpeningPanel {
     const machine = this.selected()?.machine;
     return !!(machine?.input.slots.length || machine?.output.slots.length);
   });
-  public readonly showsWiring = computed(() => {
-    const kind = this.machineKind();
-    return !!kind && hasPowerTerminal(kind);
-  });
   private readonly machineKind = computed(() => this.selected()?.building?.buildingId);
   public readonly isStorage = computed(() => this.machineKind() === 'item-storage');
   public readonly isLaboratory = computed(() => this.machineKind() === 'laboratory');
@@ -86,27 +81,6 @@ export class MachineInspectionComponent extends OpeningPanel {
       default:
         return '';
     }
-  });
-  public readonly recoveryHelp = computed(() =>
-    this.hasBuffers()
-      ? 'Recovers embodied scrap and intact contents. All returns must fit your bag; otherwise the machine, work and wires stay in place.'
-      : 'Recovers embodied scrap if it fits in your bag.',
-  );
-  /** Wires on this machine, named by what is on the other end. */
-  public readonly wires = computed(() => {
-    const id = this.selected()?.id;
-    if (!id) return [];
-    const kinds = new Map(this.world()?.buildings.map((b) => [b.id, b.buildingId]) ?? []);
-    return (this.world()?.factory?.connections ?? [])
-      .filter((wire) => wire.from === id || wire.to === id)
-      .map((wire) => {
-        const kind = kinds.get(wire.from === id ? wire.to : wire.from);
-        return {
-          id: wire.id,
-          kind: kind ?? 'power-connection',
-          name: kind ? this.name(kind) : 'Removed equipment',
-        };
-      });
   });
   public readonly cycleState = computed(() => {
     const job = this.selected()?.machine?.job;

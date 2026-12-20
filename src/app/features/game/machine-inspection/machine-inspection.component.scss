@@ -139,36 +139,7 @@ button:disabled {
 .work-arrow {
   transform: rotate(-90deg);
 }
-.fabrication-recipes,
-.wiring,
-.recovery {
+.fabrication-recipes {
   min-inline-size: 0;
   padding: 6px 10px 10px;
-}
-.inspection-footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
-@container machine-inspection (width >= 44rem) {
-  .inspection-footer:has(> :nth-child(2)) {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-}
-.wires {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.wires li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-block-size: 48px;
-}
-.recovery {
-  align-content: start;
 }

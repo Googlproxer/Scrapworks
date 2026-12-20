@@ -154,49 +154,10 @@
       @if (entity.machine?.utility) {
         <app-utility-inspection />
       }
-      <div class="inspection-footer">
-        @if (showsWiring()) {
-          <section class="wiring sw-inset" aria-labelledby="factory-wiring">
-            <div class="work-heading">
-              <h3 id="factory-wiring">Wired power</h3>
-              <app-help-hint
-                label="Wired power help"
-                text="Assign a power connection from the bag. In build mode, select two machine power terminals. Select the first terminal again to cancel."
-              />
-            </div>
-            <ul class="wires" aria-label="Power wires">
-              @for (wire of wires(); track wire.id) {
-                <li>
-                  <span class="sw-item-line">
-                    <app-item-sprite [item]="wire.kind" [size]="24" />{{ wire.name }}
-                  </span>
-                  <button
-                    type="button"
-                    class="sw-steel"
-                    [attr.aria-label]="'Disconnect wire to ' + wire.name"
-                    (click)="send({ type: 'factory-disconnect', connection: wire.id })"
-                  >
-                    Disconnect
-                  </button>
-                </li>
-              } @empty {
-                <li class="sw-muted">No wires.</li>
-              }
-            </ul>
-          </section>
-        }
-        <section class="recovery sw-inset" aria-labelledby="full-recovery-title">
-          <div class="work-heading">
-            <h3 id="full-recovery-title">Full recovery</h3>
-            <app-help-hint label="Full recovery help" [text]="recoveryHelp()" />
-          </div>
-          <button type="button" (click)="send({ type: 'factory-dismantle', target: entity.id })">
-            {{ isStorage() ? 'Dismantle storage' : 'Dismantle machine' }}
-          </button>
-        </section>
-      </div>
     }
-    <app-transport-panel />
+    @if (entity.transport) {
+      <app-transport-panel />
+    }
   } @else {
     <p>Loading machine details…</p>
   }

@@ -16,6 +16,7 @@ import { FieldKitComponent } from '../field-kit/field-kit.component';
 import { UiService } from '../../ui/ui.service';
 import { editableView } from '../../../../testing/editable-view';
 import { RECYCLER_OUTCOMES } from '@content/factory';
+import { emptyTransport } from '@content/transport';
 import type { FactoryJob, MachineData, MachineKind } from '@contracts/factory';
 
 describe('Factory controls', () => {
@@ -113,9 +114,9 @@ describe('Factory controls', () => {
       expect(advice.textContent).not.toMatch(/recipe|input count/);
       expect(root.querySelector('app-machine-buffer-transfer')).toBeNull();
       expect(root.querySelector('.power-readout')).toBeNull();
-      expect(root.querySelector('#factory-wiring')).not.toBeNull();
       expect(root.textContent).toContain('Disable machine');
-      expect(root.textContent).toContain('Dismantle machine');
+      // Wiring and deconstruction happen in the 3D world, so the inspector has no controls for them.
+      expect(root.textContent).not.toMatch(/Wired power|Disconnect|Dismantle|Full recovery/);
       expect(runtime.command).not.toHaveBeenCalled();
       expect(inspection()).toEqual(before);
     },
@@ -170,7 +171,6 @@ describe('Factory controls', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('app-inventory-slots')).toHaveLength(2);
     expect(root.querySelector('[aria-label="Storage slots"]')).not.toBeNull();
-    expect(root.querySelector('#factory-wiring')).toBeNull();
     expect(root.querySelector('[aria-label="Storage slots"]')?.textContent).toContain(
       'Recovered wire',
     );
@@ -300,6 +300,32 @@ describe('Factory controls', () => {
       root.querySelector('[aria-label="Overflow help"]')?.getAttribute('aria-description'),
     ).toContain('The N marker');
     expect(root.querySelector('[data-machine-network]')?.textContent).toBeFalsy();
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+
+  it('shows belt contents only for belts and leaves wiring, ports and removal to the world', async () => {
+    inspectMachine('recycler');
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-transport-panel')).toBeNull();
+    expect(root.textContent).not.toMatch(/Material transport|Wired power|Full recovery|Dismantle/);
+
+    const view = editableView(world()!);
+    const belt = { ...view.buildings[0], id: 'belt', buildingId: 'conveyor' as const };
+    view.buildings = [belt];
+    world.set(view);
+    selected.set('belt');
+    inspection.set({
+      id: 'belt',
+      tick: view.tick,
+      entity: { id: 'belt', kind: 'building', building: belt, transport: emptyTransport() },
+    });
+    await fixture.whenStable();
+    expect(root.classList.contains('sw-side-panel')).toBe(true);
+    expect(root.querySelector('app-transport-panel [data-transport-status]')).not.toBeNull();
+    expect(root.querySelector('#conveyor-path')).not.toBeNull();
+    expect(root.textContent).not.toMatch(/Connections|Dismantle/);
     expect((await axe.run(root)).violations).toEqual([]);
   });
 
@@ -851,10 +877,7 @@ describe('Factory controls', () => {
           root.querySelector('.machine-work')!.getBoundingClientRect().height,
           root.querySelector('.move-hint')!.getBoundingClientRect().top,
           root.querySelector('[aria-label="Machine output slots"]')!.getBoundingClientRect().top,
-          root.querySelector('#factory-wiring')!.getBoundingClientRect().top,
-          [...root.querySelectorAll('button')]
-            .find((b) => b.textContent?.trim() === 'Dismantle machine')!
-            .getBoundingClientRect().top,
+          root.querySelector('[aria-label="Machine output slots"]')!.getBoundingClientRect().bottom,
           root.scrollHeight,
         ];
 

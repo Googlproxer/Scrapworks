@@ -8,47 +8,24 @@ section {
   min-inline-size: 0;
   padding: 6px 10px 10px;
 }
-.transport-heading,
+.transport-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .field-heading {
   display: flex;
   align-items: center;
   gap: 8px;
   min-block-size: 48px;
 }
-h3,
 h4 {
   margin: 0;
   font-size: 1rem;
 }
 p {
   margin: 0;
-}
-.port-legend {
-  margin: 0;
-}
-.port-legend > div {
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  align-items: baseline;
-  margin-block: 0.25rem;
-}
-.port-legend dt {
-  font-weight: 700;
-}
-.port-legend dd {
-  margin: 0;
-}
-.port-arrow {
-  display: inline-block;
-  min-inline-size: 1.25em;
-  text-align: center;
-}
-.port-arrow-in {
-  color: #6de7d2;
-  transform: scaleX(-1);
-}
-.port-arrow-out {
-  color: #ffbf68;
 }
 select {
   display: block;
@@ -82,10 +59,6 @@ button:disabled {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.connections {
-  margin: 0;
-  padding-inline-start: 20px;
 }
 li {
   overflow-wrap: anywhere;

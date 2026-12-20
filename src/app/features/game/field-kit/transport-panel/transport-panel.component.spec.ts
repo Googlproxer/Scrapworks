@@ -70,7 +70,7 @@ describe('Transport inspection', () => {
       providers: [{ provide: GameRuntimeService, useValue: runtime }],
     });
   });
-  it('shows automatic edges and retains belt configuration drafts across worker publications', async () => {
+  it('retains belt configuration drafts across worker publications without listing connections', async () => {
     const fixture = TestBed.createComponent(TransportPanelComponent);
     await fixture.whenStable();
     const component = fixture.componentInstance;
@@ -89,10 +89,11 @@ describe('Transport inspection', () => {
     world.set(view);
     component.config.update((d) => ({ ...d, turn: 'left' }));
     await fixture.whenStable();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Material connections"]')
-        ?.textContent,
-    ).toMatch(/Front\s*→.+Back/);
+    const panel = fixture.nativeElement as HTMLElement;
+    // Connections and deconstruction live in the 3D world, not in this panel.
+    expect(panel.querySelector('[aria-label="Material connections"]')).toBeNull();
+    expect(panel.textContent).not.toContain('Dismantle');
+    expect(panel.querySelector('[data-transport-status]')?.textContent).toContain('Idle');
     inspection.update((d) => ({ ...d!, tick: 1, entity: structuredClone(d!.entity) }));
     await fixture.whenStable();
     expect(component.config().turn).toBe('left');
@@ -109,7 +110,7 @@ describe('Transport inspection', () => {
     );
     expect((await axe.run(fixture.nativeElement as HTMLElement)).violations).toEqual([]);
   });
-  it('preserves filter drafts, prevents duplicate filters and exposes stable collection/recovery controls', async () => {
+  it('preserves filter drafts, prevents duplicate filters and exposes stable collection controls', async () => {
     selected.set('sorter');
     inspection.set({
       id: 'sorter',
@@ -166,7 +167,7 @@ describe('Transport inspection', () => {
     expect((await axe.run(fixture.nativeElement as HTMLElement)).violations).toEqual([]);
   });
 
-  it('names the recycler’s separate inputs and sole output and explains direct connections', async () => {
+  it('shows nothing for machines, whose belts are read from the world', async () => {
     selected.set('recycler');
     inspection.set({
       id: 'recycler',
@@ -179,17 +180,6 @@ describe('Transport inspection', () => {
     });
     const fixture = TestBed.createComponent(TransportPanelComponent);
     await fixture.whenStable();
-    const panel = fixture.nativeElement as HTMLElement;
-    expect(Array.from(panel.querySelectorAll('dd'), (term) => term.textContent)).toEqual([
-      'Back, Back 2, Left, Right',
-      'Front',
-    ]);
-    expect(panel.querySelector('#material-transport-title')?.textContent?.trim()).toBe(
-      'Material transport',
-    );
-    expect(
-      panel.querySelector('[aria-label="Material port help"]')?.getAttribute('aria-description'),
-    ).toContain('connect automatically');
-    expect((await axe.run(panel)).violations).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('section')).toBeNull();
   });
 });
