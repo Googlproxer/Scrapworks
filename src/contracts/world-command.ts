@@ -145,6 +145,12 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
         Number.isFinite(command['degrees']) &&
         Math.abs(command['degrees']) <= 120
       );
+    case 'vehicle-enter':
+    case 'vehicle-recover':
+    case 'vehicle-pick-up':
+      return id(command['target']);
+    case 'vehicle-exit':
+      return true;
     case 'dismantle':
     case 'unequip':
       return id(command['item']);

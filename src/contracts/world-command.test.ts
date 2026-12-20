@@ -29,3 +29,12 @@ test('dismantle commands accept an optional boolean confirmation', () => {
   for (const confirmed of ['yes', 1, null, {}])
     assert(!validWorldCommand({ ...command, confirmed }));
 });
+
+test('vehicle commands name their vehicle, except leaving the one being driven', () => {
+  for (const type of ['vehicle-enter', 'vehicle-recover', 'vehicle-pick-up']) {
+    assert(validWorldCommand({ type, target: 'vehicle-3' }));
+    for (const target of [undefined, '', 3, ['vehicle-3']])
+      assert(!validWorldCommand({ type, target }));
+  }
+  assert(validWorldCommand({ type: 'vehicle-exit' }));
+});

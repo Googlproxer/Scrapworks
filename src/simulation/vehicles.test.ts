@@ -9,6 +9,7 @@ import { rebuildPhysics } from '../../tools/testing/rebuild-physics';
 import { quantity, transact } from './domain/inventory';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
+import { SimulationRuntime } from '../session/runtime';
 
 const catalogue = REGIONAL_OPENING;
 const still = { x: 0, z: 0, sprint: false };
@@ -247,4 +248,67 @@ test('the buggy is researched early and assembled by hand or MiniFab', () => {
   const recipe = catalogue.recipes.find((entry) => entry.id === 'assemble-scrap-buggy')!;
   assert.equal(recipe.technology, 'personal-transport');
   assert(recipe.handcraft && recipe.minifab);
+});
+
+test('vehicle commands and drive input pass the worker boundary', () => {
+  const sim = own(new Simulation(landscape(), { snapshot: vehicleSave() }));
+  const id = deploy(sim);
+  run(sim, 40);
+  const envelope = { protocol: 2, generation: 1, revision: 0 };
+  const runtime = new SimulationRuntime();
+  try {
+    assert(
+      runtime.handle({ ...envelope, id: 1, operation: 'initialize', definition: landscape() }).ok,
+    );
+    const fresh = runtime.handle({ ...envelope, id: 2, operation: 'capture' });
+    assert(fresh.ok && fresh.capture);
+    runtime.dispose();
+    const capture = { ...fresh.capture, world: sim.capture() };
+    const worker = new SimulationRuntime();
+    try {
+      assert(
+        worker.handle({
+          ...envelope,
+          id: 3,
+          operation: 'initialize',
+          definition: landscape(),
+          capture,
+        }).ok,
+      );
+
+      const advance = (
+        request: number,
+        sequence: number,
+        command: WorldCommand | null,
+        drive?: { throttle: number; steer: number },
+      ) =>
+        worker.handle({
+          ...envelope,
+          id: request,
+          operation: 'advance',
+          steps: 1,
+          input: { x: 0, z: 0, sprint: false, ...(drive ? { drive } : {}) },
+          inputSequence: request,
+          commands: command ? [{ sequence, command }] : [],
+        });
+
+      const entered = advance(4, 1, { type: 'vehicle-enter', target: id });
+      assert(entered.ok);
+      assert.deepEqual(entered.acknowledgements[0]?.result, { accepted: true, reason: null });
+      assert(advance(5, 0, null, { throttle: 1, steer: 0 }).ok);
+      for (const command of [
+        { type: 'vehicle-recover', target: id },
+        { type: 'vehicle-exit' },
+      ] as const) {
+        const sequence = command.type === 'vehicle-exit' ? 3 : 2;
+        const reply = advance(4 + sequence, sequence, command);
+        assert(reply.ok, JSON.stringify(reply));
+        assert.deepEqual(reply.acknowledgements[0]?.result, { accepted: true, reason: null });
+      }
+    } finally {
+      worker.dispose();
+    }
+  } finally {
+    runtime.dispose();
+  }
 });
