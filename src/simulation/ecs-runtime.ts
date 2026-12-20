@@ -48,6 +48,7 @@ import { PlayerMotor, type MovementIntent } from './player-motor';
 import { FIXED_STEP_SECONDS } from './world-rules';
 import { FactorySystem } from './factory';
 import { isFactoryCommand } from '@contracts/factory';
+import { GroundWear } from './ground-wear';
 import { VehicleSystem } from './vehicles';
 import { isVehicleCommand } from '@contracts/vehicle';
 
@@ -84,6 +85,7 @@ export class Simulation {
   private readonly opening: OpeningSystem;
   private readonly factory: FactorySystem;
   private readonly vehicles: VehicleSystem;
+  private readonly groundWear: GroundWear;
   private readonly ids = new Map<string, SimulationEntity>();
   private readonly slots: (SimulationEntity | undefined)[] = [];
   private readonly generations: number[] = [];
@@ -232,6 +234,7 @@ export class Simulation {
       throw error;
     }
     this.playerMotor = new PlayerMotor(player.transform, this.physics);
+    this.groundWear = new GroundWear(this.definition, this.resources);
     this.context = {
       catalogue,
       resumed: !!options.snapshot,
@@ -490,6 +493,8 @@ export class Simulation {
       if (!this.vehicles.step(movement, this.resources.tick))
         this.playerMotor.step(movement, this.resources.tick);
       this.vehicles.publish();
+      this.groundWear.deposit(this.physics.takeWheelContacts());
+      this.groundWear.step(this.resources.tick);
       for (const id of this.physics.changedBodies()) {
         const entity = this.ids.get(id);
         check(entity?.physics && entity.transform, 'Missing physical ECS entity');
@@ -629,6 +634,7 @@ export class Simulation {
       : this.created.filter(
           (mapping) => this.slots[mapping.slot]?.generation === mapping.generation,
         );
+    const groundWear = this.groundWear.publication(full, true);
     const packet: PresentationPacket = {
       schema: 2,
       version: ++this.version,
@@ -649,6 +655,7 @@ export class Simulation {
       productionTotals: { ...this.resources.productionTotals },
       opening: this.opening.view(true),
       factory: this.factory.summary(true, full, true),
+      ...(groundWear ? { groundWear } : {}),
       ...(rotations.length ? { rotations: new Float64Array(rotations).buffer } : {}),
     };
     // Retain bounded backing storage, release component references, and avoid

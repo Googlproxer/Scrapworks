@@ -4,6 +4,7 @@ import type {
   InventoryData,
   SimulationSnapshot,
 } from '@contracts/simulation';
+import { validGroundWear } from './ground-wear';
 import {
   LANDSCAPE_SNAPSHOT_VERSION,
   MODULAR_GRID_SNAPSHOT_VERSION,
@@ -175,6 +176,10 @@ export function assertSnapshot(
   number(resources['nextEntityId'], true);
   for (const key of ['productionTotals', 'extractionTotals'])
     for (const n of Object.values(object(resources[key]))) number(n, true);
+  check(
+    resources['groundWear'] === undefined || validGroundWear(resources['groundWear']),
+    'Invalid ground wear',
+  );
   for (const [id, value] of Object.entries(object(resources['research']))) {
     check(content.technologies.includes(id), 'Unknown technology');
     const ledger = object(value);

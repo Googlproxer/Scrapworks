@@ -17,6 +17,7 @@ import {
 } from '@core/world-terrain';
 import type { DriveInput, VehicleModel } from '@contracts/vehicle';
 import { chassisBody, chassisCollider, VehicleRig } from './vehicle-rig';
+import type { WheelContact } from '../ground-wear';
 
 export const PHYSICS_SUBSTEPS = 3;
 
@@ -74,6 +75,7 @@ export class WorldPhysics {
   private readonly playerKey: string;
   private readonly vehicles = new Map<string, VehicleRig>();
   private driving: string | null = null;
+  private contacts: WheelContact[] = [];
 
   public constructor(
     private readonly definition: WorldDefinition,
@@ -498,7 +500,37 @@ export class WorldPhysics {
       if (!driven && rig.body.isSleeping()) continue;
       rig.control(driven ? input : null, STEP);
       rig.update(STEP, this.playerCollider);
+      this.recordContacts(rig);
     }
+  }
+
+  /** Wheels rolling on terrain report where they touched and how far their contact travelled. */
+  private recordContacts(rig: VehicleRig): void {
+    const controller = rig.controller;
+    const linear = rig.body.linvel(),
+      angular = rig.body.angvel(),
+      centre = rig.body.translation();
+    for (let wheel = 0; wheel < controller.numWheels(); wheel++) {
+      if (!controller.wheelIsInContact(wheel)) continue;
+      const ground = controller.wheelGroundObject(wheel);
+      if (!this.bodyKeys.get(ground?.parent()?.handle ?? -1)?.startsWith('ground:')) continue;
+      const point = controller.wheelContactPoint(wheel);
+      if (!point) continue;
+      // Velocity of the chassis at the contact: v + ω × r.
+      const rx = point.x - centre.x,
+        ry = point.y - centre.y,
+        rz = point.z - centre.z;
+      const vx = linear.x + angular.y * rz - angular.z * ry,
+        vz = linear.z + angular.x * ry - angular.y * rx;
+      this.contacts.push({ x: point.x, z: point.z, dx: vx * STEP, dz: vz * STEP });
+    }
+  }
+
+  /** Wheel contacts since the last call, oldest first. */
+  public takeWheelContacts(): WheelContact[] {
+    const contacts = this.contacts;
+    this.contacts = [];
+    return contacts;
   }
 
   /** Let an empty vehicle that has come to rest on its wheels sleep instead of jittering. */

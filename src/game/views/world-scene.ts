@@ -12,6 +12,7 @@ import { EntityViews } from './entity-views';
 import { PlacementController } from './placement-controller';
 import { DeconstructionController } from './deconstruction-controller';
 import { VehicleController } from './vehicle-controller';
+import { GroundWearViews } from './ground-wear-views';
 import { PlayerController } from './player-controller';
 import { PlayerView } from './player-view';
 import { SelectionController } from './selection-controller';
@@ -88,6 +89,7 @@ export class WorldScene {
         new DeconstructionController(this.owner, definition, this.selection, this.frame),
       );
       const vehicles = own(new VehicleController(this.owner, this.frame));
+      const tracks = own(new GroundWearViews(this.owner, definition, this.frame));
       const salvage = own(new SalvageProgressView(this.owner, this.frame));
       const beacon = own(new LocateBeaconView(this.owner, this.frame, player));
       const driver = own(new SessionDriver(this.owner, this.frame));
@@ -107,6 +109,7 @@ export class WorldScene {
         { script: this.player, order: 40 },
         { script: this.entities, order: 50 },
         { script: environment, order: 55 },
+        { script: tracks, order: 56 },
         { script: vehicles, order: 58 },
         { script: this.selection, order: 60 },
         { script: this.placement, order: 70 },
