@@ -5,6 +5,7 @@ import type { GameClient, GameClientOptions } from './client-api';
 import type {
   GameInputPort,
   WorldSelection,
+  DeconstructionFeedback,
   PlacementFeedback,
   InspectorState,
 } from '@contracts/game-client';
@@ -44,6 +45,7 @@ export class BabylonGameClient implements GameClient {
   public readonly loading$ = this.loadingSource.asObservable();
   private readonly selectionSource = new BehaviorSubject<WorldSelection>(null);
   private readonly placementSource = new BehaviorSubject<PlacementFeedback | null>(null);
+  private readonly deconstructionSource = new BehaviorSubject<DeconstructionFeedback | null>(null);
   private readonly inspectorSource = new BehaviorSubject<InspectorState>({
     phase: 'closed',
     errorMessage: null,
@@ -55,6 +57,7 @@ export class BabylonGameClient implements GameClient {
   private readonly freeCamSource = new BehaviorSubject(false);
   public readonly selection$ = this.selectionSource.asObservable();
   public readonly placementFeedback$ = this.placementSource.asObservable();
+  public readonly deconstructionFeedback$ = this.deconstructionSource.asObservable();
   public readonly inspectorState$ = this.inspectorSource.asObservable();
   public readonly debugDrawStatus$ = this.debugSource.asObservable();
   public readonly freeCamActive$ = this.freeCamSource.asObservable();
@@ -272,6 +275,7 @@ export class BabylonGameClient implements GameClient {
     this.stateSubject.complete();
     this.selectionSource.complete();
     this.placementSource.complete();
+    this.deconstructionSource.complete();
     this.inspectorSource.complete();
     this.debugSource.complete();
     this.freeCamSource.complete();
@@ -326,6 +330,7 @@ export class BabylonGameClient implements GameClient {
     this.pointer = undefined;
     this.selectionSource.next(null);
     this.placementSource.next(null);
+    this.deconstructionSource.next(null);
     this.inputManager.clear();
     this.stateSubject.next({ phase: 'loading', sceneKey: key, errorMessage: null });
     this.reconcileActivity();
@@ -420,12 +425,14 @@ export class BabylonGameClient implements GameClient {
         {
           session,
           placement: this.options.placement,
+          deconstruction: this.options.deconstruction,
           guidance: this.options.guidance,
           located: this.options.located,
           developerFixture: this.options.developerFixture,
           graphicsSettings: this.graphicsSettings,
           selection: this.selectionSource,
           placementFeedback: this.placementSource,
+          deconstructionFeedback: this.deconstructionSource,
         },
         async () => preparedCharacter,
       );
@@ -471,6 +478,7 @@ export class BabylonGameClient implements GameClient {
           committed = true;
           this.selectionSource.next(null);
           this.placementSource.next(null);
+          this.deconstructionSource.next(null);
           this.stateSubject.next({ phase: 'ready', sceneKey: 'Game', errorMessage: null });
           if (!this.isCurrentTransition(committedTransition)) return;
           this.loadingSource.next(null);
@@ -605,12 +613,14 @@ export class BabylonGameClient implements GameClient {
           {
             session: this.options.session,
             placement: this.options.placement,
+            deconstruction: this.options.deconstruction,
             guidance: this.options.guidance,
             located: this.options.located,
             developerFixture: this.options.developerFixture,
             graphicsSettings: this.graphicsSettings,
             selection: this.selectionSource,
             placementFeedback: this.placementSource,
+            deconstructionFeedback: this.deconstructionSource,
           },
           async () => preparedCharacter,
         );

@@ -191,7 +191,12 @@ export type FactoryCommand =
   | (PowerConnectionRequest & { type: 'factory-connect' })
   | (PowerConnectionRequest & { type: 'factory-connect-active' })
   | { type: 'factory-disconnect'; connection: string }
-  | { type: 'factory-dismantle'; target: string };
+  | {
+      type: 'factory-dismantle';
+      target: string;
+      /** Required to remove a machine that is working; otherwise the command is refused as busy. */
+      confirmed?: boolean;
+    };
 
 export function isFactoryCommand(command: { readonly type: string }): command is FactoryCommand {
   return (

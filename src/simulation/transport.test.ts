@@ -351,10 +351,8 @@ test('item storage can receive and emit in the same phase without forwarding new
   assert.equal(source.transport!.status, 'blocked');
   assert(f.factory.command({ type: 'factory-dismantle', target: storage.id }).accepted);
   assert.equal(quantity(f.player.inventory!, 'wire'), 1);
-  assert.equal(
-    quantity(f.player.inventory!, 'scrap'),
-    OPENING_CONTENT.items['item-storage'].solidValue,
-  );
+  assert.equal(quantity(f.player.inventory!, 'item-storage'), 1);
+  assert.equal(quantity(f.player.inventory!, 'scrap'), 0);
 });
 
 test('basic logistics storage can be placed and reopened with intact stock in the active catalogue', () => {
@@ -788,7 +786,8 @@ test('filter edits, disconnected contents and full-bag dismantling are atomic', 
   assert(f.transport.command({ type: 'transport-collect', target: s.id }).accepted);
   assert.equal(quantity(f.player.inventory, 'plate'), 1);
   assert(f.factory.command({ type: 'factory-dismantle', target: s.id }).accepted);
-  assert.equal(quantity(f.player.inventory, 'scrap'), 12);
+  assert.equal(quantity(f.player.inventory, 'sorter'), 1);
+  assert.equal(quantity(f.player.inventory, 'scrap'), 0);
   assert(!f.entities.includes(s));
 });
 
@@ -915,10 +914,8 @@ test('disconnection/teardown retains transit, cleans cursors and prevents ghost 
   assert.equal(b.transport!.units.length, 1);
   assert.equal(b.transport!.status, 'disconnected');
   assert(f.factory.command({ type: 'factory-dismantle', target: b.id }).accepted);
-  assert.equal(
-    quantity(f.player.inventory!, 'scrap'),
-    1 + OPENING_CONTENT.items['conveyor'].solidValue,
-  );
+  assert.equal(quantity(f.player.inventory!, 'scrap'), 1);
+  assert.equal(quantity(f.player.inventory!, 'conveyor'), 1);
   f.tick();
   assert(!f.entities.includes(b));
 });

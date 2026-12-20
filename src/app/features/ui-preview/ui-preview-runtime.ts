@@ -17,6 +17,8 @@ type PreviewRuntimePort = Pick<
   | 'command'
   | 'controlsHelpHeld'
   | 'currentSceneKey'
+  | 'deconstructionFeedback'
+  | 'deconstructionWarning'
   | 'errorMessage'
   | 'events$'
   | 'fieldKitOpen'
@@ -32,6 +34,7 @@ type PreviewRuntimePort = Pick<
   | 'placementFeedback'
   | 'placementLabel'
   | 'requestWorkExit'
+  | 'resolveDeconstruction'
   | 'resolveWorkExit'
   | 'selectedEntityId'
   | 'selectionLabel'
@@ -66,6 +69,13 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
   public readonly selectionLabel = computed(() => this.fixture()?.selectionLabel ?? null);
   public readonly placementLabel = computed(() => this.fixture()?.placementLabel ?? null);
   public readonly placementFeedback = computed(() => this.fixture()?.placementFeedback ?? null);
+  public readonly deconstructionFeedback = computed(
+    () => this.fixture()?.deconstructionFeedback ?? null,
+  );
+  private readonly warningDismissed = signal(false);
+  public readonly deconstructionWarning = computed(() =>
+    this.warningDismissed() ? null : (this.fixture()?.deconstructionWarning ?? null),
+  );
   public readonly currentSceneKey = signal<SceneKey | null>('Game').asReadonly();
   public readonly isReady = signal(true).asReadonly();
   public readonly errorMessage = signal<string | null>(null).asReadonly();
@@ -87,6 +97,7 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
   public initialize(fixture: PreviewFixture, kitOpen: boolean, focusAfterClose: () => void): void {
     this.focusAfterClose = focusAfterClose;
     this.fixture.set(fixture);
+    this.warningDismissed.set(false);
     this.openingUi.restoreCrafting(kitOpen);
     this.openInspector();
   }
@@ -130,6 +141,11 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
 
   public resolveWorkExit(cancel: boolean): void {
     this.openingUi.resolveWorkExit(cancel);
+  }
+
+  /** Previews never remove buildings; answering only closes the warning. */
+  public resolveDeconstruction(): void {
+    this.warningDismissed.set(true);
   }
 
   public selectPlaceable(slot: number): void {

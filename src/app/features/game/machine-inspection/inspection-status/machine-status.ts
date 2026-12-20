@@ -1,0 +1,93 @@
+import { FACTORY_SETTINGS } from '@content/factory';
+import type { OpeningRecipe } from '@content/opening';
+import type { PowerNetworkSummary } from '@contracts/factory';
+import type { Inspection } from '@contracts/simulation';
+import { MACHINE_STATUS } from '../../field-kit/machine-advice';
+
+export type StatusTone = 'ok' | 'alert' | 'idle';
+
+/** The inspector's one-line state: a badge label, a short reason and its tone. */
+export interface MachineStatusLine {
+  readonly label: string;
+  readonly reason: string;
+  readonly tone: StatusTone;
+}
+
+/** The wired network that holds a machine, named as the Factory tab names it. */
+export interface MachineNetwork {
+  readonly name: string;
+  readonly network: PowerNetworkSummary;
+}
+
+export function machineNetwork(
+  networks: readonly PowerNetworkSummary[] | undefined,
+  id: string | undefined,
+): MachineNetwork | null {
+  if (!id || !networks) return null;
+  const index = networks.findIndex((network) => network.members.includes(id));
+  return index < 0 ? null : { name: `Network ${index + 1}`, network: networks[index] };
+}
+
+/**
+ * Reads the simulation's status into a badge and reason, such as "Output blocked · output full".
+ * `name` resolves item names; `recipe` is the machine's configured recipe, when it has one.
+ */
+export function machineStatusLine(
+  entity: Inspection['entity'],
+  network: MachineNetwork | null,
+  recipe: OpeningRecipe | undefined,
+  name: (item: string) => string,
+): MachineStatusLine {
+  const machine = entity.machine;
+  const kind = entity.building?.buildingId;
+  if (!machine) return { label: '', reason: '', tone: 'idle' };
+  if (kind === 'item-storage')
+    return machine.enabled
+      ? { label: 'Transfers enabled', reason: '', tone: 'ok' }
+      : { label: 'Transfers paused', reason: 'bag transfers still work', tone: 'idle' };
+  if (!machine.enabled || machine.status === 'disabled')
+    return { label: MACHINE_STATUS.disabled, reason: 'switched off', tone: 'idle' };
+  const label = MACHINE_STATUS[machine.status];
+  switch (machine.status) {
+    case 'no-power':
+      return {
+        label,
+        reason: !network ? 'not wired to a power source' : `${network.name} is short of power`,
+        tone: 'alert',
+      };
+    case 'blocked':
+      return {
+        label,
+        reason: machine.utility ? 'water buffers full' : 'output full',
+        tone: 'alert',
+      };
+    case 'depleted':
+      return { label, reason: 'deposit empty', tone: 'alert' };
+    case 'missing-input': {
+      const stock = new Map<string, number>();
+      for (const slot of machine.input.slots)
+        if (slot) stock.set(slot.item, (stock.get(slot.item) ?? 0) + slot.quantity);
+      const needs =
+        kind === 'recycler'
+          ? [{ item: 'scrap', quantity: FACTORY_SETTINGS.recyclerInput }]
+          : (recipe?.inputs ?? []);
+      const missing = needs.find((input) => (stock.get(input.item) ?? 0) < input.quantity);
+      return {
+        label,
+        reason: missing ? `needs ${name(missing.item)}` : 'needs materials',
+        tone: 'alert',
+      };
+    }
+    case 'working':
+      return { label, reason: '', tone: 'ok' };
+    default:
+      return {
+        label,
+        reason:
+          (kind === 'basic-fabricator' || kind === 'medium-fabricator') && !machine.recipe
+            ? 'no recipe chosen'
+            : '',
+        tone: 'idle',
+      };
+  }
+}

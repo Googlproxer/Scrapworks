@@ -3,12 +3,13 @@ import { defaultProfile } from '@contracts/input';
 import { environment } from '@environments/environment';
 import { BindingLabels } from '../../controls/binding-labels.service';
 import { ControlsOverlayComponent } from '../controls-overlay/controls-overlay.component';
+import { DeconstructionWarningComponent } from '../deconstruction-warning/deconstruction-warning.component';
 import { GameRuntimeService } from '../game-runtime.service';
 import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolbar.component';
 
 @Component({
   selector: 'app-gameplay-hud',
-  imports: [PlaceableToolbarComponent, ControlsOverlayComponent],
+  imports: [PlaceableToolbarComponent, ControlsOverlayComponent, DeconstructionWarningComponent],
   templateUrl: './gameplay-hud.component.html',
   styleUrl: './gameplay-hud.component.scss',
 })

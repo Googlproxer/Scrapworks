@@ -156,6 +156,7 @@ export const englishControlLabels = {
   'action.zoomOut': 'Zoom out',
   'action.rotatePlacement': 'Rotate building',
   'action.build': 'Build mode',
+  'action.deconstruct': 'Deconstruct mode',
   'action.slot1': 'Toolbar slot 1',
   'action.slot2': 'Toolbar slot 2',
   'action.slot3': 'Toolbar slot 3',

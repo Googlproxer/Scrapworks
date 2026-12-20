@@ -10,6 +10,7 @@ import type { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import { CameraController } from './camera-controller';
 import { EntityViews } from './entity-views';
 import { PlacementController } from './placement-controller';
+import { DeconstructionController } from './deconstruction-controller';
 import { PlayerController } from './player-controller';
 import { PlayerView } from './player-view';
 import { SelectionController } from './selection-controller';
@@ -82,6 +83,9 @@ export class WorldScene {
       this.placement = own(
         new PlacementController(this.owner, definition, this.selection, this.frame),
       );
+      const deconstruction = own(
+        new DeconstructionController(this.owner, definition, this.selection, this.frame),
+      );
       const salvage = own(new SalvageProgressView(this.owner, this.frame));
       const beacon = own(new LocateBeaconView(this.owner, this.frame, player));
       const driver = own(new SessionDriver(this.owner, this.frame));
@@ -93,7 +97,7 @@ export class WorldScene {
       );
       // Numeric phase order, deliberately independent of construction/array order.
       // Native update: controls -> input -> session -> player/entities.
-      // Native late: camera follow -> selection -> placement, all before drawing.
+      // Native late: camera follow -> selection -> placement -> deconstruction, all before drawing.
       attachPresentationBehaviors([
         { script: this.camera, order: 10 },
         { script: this.playerController, order: 20 },
@@ -103,6 +107,7 @@ export class WorldScene {
         { script: environment, order: 55 },
         { script: this.selection, order: 60 },
         { script: this.placement, order: 70 },
+        { script: deconstruction, order: 72 },
         { script: salvage, order: 75 },
         { script: beacon, order: 76 },
         { script: this.rendering, order: 80 },

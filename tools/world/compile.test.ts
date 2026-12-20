@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import { compileMarkers, compileWorld } from './compile.ts';
 import { fixtureMarkers } from './test-fixture.ts';
 import type { FixtureMarker } from './compile.ts';
+import { DEPOSIT_COLLISION_CM, layoutMarkers } from './authoring-layout.ts';
 import { cellCenter, constructionGrid, depositCell } from '../../src/core/world-grid.ts';
 import {
   chunkSurface,
@@ -41,6 +42,8 @@ test('compiles the 256 m Fernwater Basin with a grounded spawn and deposits', as
       depositCell(definition.grid, deposit)!,
     );
     assert.equal(deposit.position.y, terrainHeight(definition, centre.x, centre.z));
+    // Collision follows the slim deposit mesh, not the whole 2 m extractor tile.
+    assert.deepEqual(deposit.collision, { shape: 'cylinder', radius: 0.25, height: 1.7 });
   }
   const west = chunkSurface(definition, { column: 1, row: 2 });
   const east = chunkSurface(definition, { column: 2, row: 2 });
@@ -272,4 +275,25 @@ test('does not execute attached presentation scripts and requires settings/spawn
   assert.equal(compileMarkers(nodes).version, 1);
   assert.throws(() => compileMarkers([]), /exactly one/);
   assert.throws(() => compileMarkers([...nodes, structuredClone(nodes[1])]), /exactly one/);
+});
+
+test('imported layout deposits carry collision matching the deposit mesh', () => {
+  const markers = layoutMarkers(
+    {
+      worldId: 'layout',
+      sizeM: [64, 64],
+      spawn: { id: 'spawn', x: 5, z: 5 },
+      deposits: [{ id: 'scrap', resource: 'scrap', quantity: 100, x: 11, z: 11 }],
+    },
+    [0, 0, 0],
+  );
+  assert.deepEqual(markers[1].marker, {
+    version: 1,
+    id: 'scrap',
+    kind: 'Deposit',
+    resource: 'scrap',
+    quantity: 100,
+    footprint: { width: 2, depth: 2 },
+    collision: DEPOSIT_COLLISION_CM,
+  });
 });

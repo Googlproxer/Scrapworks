@@ -3,9 +3,12 @@ import { REVISED_OPENING } from '@content/opening';
 import type { EnvironmentSummary } from '@contracts/environment';
 import type { FactorySummary, MachineKind } from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
-import type { PlacementFeedback } from '@contracts/game-client';
+import type { DeconstructionFeedback, PlacementFeedback } from '@contracts/game-client';
+import type { DeconstructionWarning } from '../game/deconstruction-ui-controller';
 import type { OpeningView } from '@contracts/opening';
 import type { Inspection } from '@contracts/simulation';
+import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
+import { emptyTransport } from '@content/transport';
 import { emptyToolbar } from '@contracts/toolbar';
 import type { BuildingView, WorldView } from '@contracts/world';
 import { emptyInventory } from '@simulation/domain/inventory';
@@ -15,12 +18,14 @@ import { newOpening } from '@simulation/opening';
 const playerFixtures = [
   { id: 'opening', label: 'Opening' },
   { id: 'workshop', label: 'Workshop' },
+  { id: 'deconstruct', label: 'Deconstruct warning' },
 ] as const;
 const inspectionFixtures = [
   { id: 'recycler-working', label: 'Recycler working' },
   { id: 'recycler-blocked', label: 'Recycler blocked' },
   { id: 'storage', label: 'Item storage' },
   { id: 'pipe-junction', label: 'Pipe junction' },
+  { id: 'sorter', label: 'Sorter' },
 ] as const;
 
 export const PREVIEW_SURFACES = [
@@ -38,13 +43,19 @@ export interface PreviewFixture {
   readonly selectionLabel?: string;
   readonly placementLabel?: string;
   readonly placementFeedback?: PlacementFeedback;
+  readonly deconstructionFeedback?: DeconstructionFeedback;
+  readonly deconstructionWarning?: DeconstructionWarning;
 }
 
 const scrap = { item: 'scrap', quantity: FACTORY_SETTINGS.recyclerInput };
 const plate = { item: 'plate', quantity: 2 };
 const wire = { item: 'wire', quantity: 3 };
 
-function building(kind: MachineKind | 'conveyor', column: number, row = 4): BuildingView {
+function building(
+  kind: MachineKind | 'conveyor' | 'sorter',
+  column: number,
+  row = 4,
+): BuildingView {
   return {
     id: kind,
     buildingId: kind,
@@ -262,12 +273,44 @@ function world(fixture: PreviewFixtureId): WorldView {
 export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture {
   const view = world(fixture);
   if (fixture === 'opening') return { world: view };
+  if (fixture === 'deconstruct')
+    return {
+      world: view,
+      deconstructionFeedback: { target: 'recycler', buildingId: 'recycler', reachable: true },
+      deconstructionWarning: { target: 'recycler', buildingId: 'recycler' },
+    };
   if (fixture === 'workshop') {
     return {
       world: view,
       selectionLabel: 'Cell 5, 5',
       placementLabel: 'This space is occupied.',
       placementFeedback: { valid: false, reason: 'occupied' },
+    };
+  }
+
+  if (fixture === 'sorter') {
+    const sorter = building('sorter', 6);
+    return {
+      world: { ...view, buildings: [...view.buildings, sorter] },
+      inspection: {
+        id: sorter.id,
+        tick: view.tick,
+        entity: {
+          id: sorter.id,
+          kind: 'building',
+          building: sorter,
+          transport: {
+            ...emptyTransport(),
+            filters: ['plate', 'wire', ANY_TRANSPORT_FILTER],
+            units: [
+              { item: 'plate', lane: 0, progress: 40 },
+              { item: 'plate', lane: 0, progress: 10 },
+              { item: 'scrap', lane: 2, progress: 60 },
+            ],
+            status: 'moving',
+          },
+        },
+      },
     };
   }
 
