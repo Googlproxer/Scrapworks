@@ -64,7 +64,6 @@ export const SCRAP_BUGGY_TECHNOLOGY: OpeningTechnology = {
   name: 'Personal transport',
   requires: ['basic-fabrication', 'electrical-assembly'],
   costs: [stack('plate', 4), stack('mechanical-part', 2), stack('electrical-part', 2)],
-  eligibility: [stack('plate', 4), stack('mechanical-part', 2), stack('electrical-part', 2)],
   seconds: 20,
 };
 
