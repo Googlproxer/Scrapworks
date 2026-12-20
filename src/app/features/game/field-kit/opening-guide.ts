@@ -519,7 +519,6 @@ export const FIELD_MANUAL: readonly FieldManualTopic[] = [
     title: 'Research payments and shared work',
     icon: 'research-kit',
     points: [
-      'Historical extraction and production totals establish eligibility; they are not spendable materials.',
       'Field Research pays from available bag stock; labs pay from their own input buffers. Contributed materials are spent permanently.',
       'Field work and powered, supplied labs advance one shared queue. Field Research starts enabled.',
       'Queue a technology when its prerequisites are complete or planned earlier in the queue.',

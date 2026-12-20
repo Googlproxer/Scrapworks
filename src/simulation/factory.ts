@@ -25,7 +25,8 @@ import {
   quantity,
   transact,
 } from './domain/inventory';
-import { researchReady, type ResearchSource } from './domain/research';
+import type { ResearchSource } from './domain/research';
+import { researchPrerequisitesMet } from '@core/research-prerequisites';
 import type { OpeningContext, SimulationEntity } from './opening-context';
 import { validateIndexedPlacement } from './factory-placement';
 import { buildingDistance, ConstructionIndex } from './construction';
@@ -38,13 +39,7 @@ import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
 import { weatherFactors } from './weather';
-import {
-  depositFlow,
-  depositSealed,
-  isResourceId,
-  RESOURCE_GATE_RADIUS,
-  resourceGate,
-} from '@content/resources';
+import { depositFlow, depositSealed, RESOURCE_GATE_RADIUS, resourceGate } from '@content/resources';
 
 export interface FactoryContext extends OpeningContext {
   readonly definition: WorldDefinition;
@@ -452,12 +447,7 @@ export class FactorySystem {
     if (
       !technology ||
       resources.research[technology.id]?.unlocked ||
-      !researchReady(
-        technology,
-        resources.research,
-        (item) =>
-          (isResourceId(item) ? resources.extractionTotals : resources.productionTotals)[item] ?? 0,
-      )
+      !researchPrerequisitesMet(technology, resources.research)
     )
       return false;
     return technology.costs

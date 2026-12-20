@@ -4,9 +4,9 @@ The table applies to new runs. Current-grid saves retain their original catalogu
 
 ## Paid continuation
 
-Each listed payment also requires the same lifetime **produced** quantities. The existing opening uses separate extracted-scrap history where appropriate. History never pays a research cost: current inventory must still supply the paced bundles. All prerequisites in a row are required.
+Research needs only its prerequisites and its payment. There is no lifetime production or extraction requirement (removed 20 December 2026: it always matched the payment, so it was redundant). Current inventory supplies the paced bundles. All prerequisites in a row are required.
 
-| Technology | Prerequisites | Payment / lifetime eligibility | Fully supplied field work |
+| Technology | Prerequisites | Payment | Fully supplied field work |
 | --- | --- | --- | --- |
 | Electrical engineering | Mechanical assembly, Electrical assembly | 1 mechanical part + 1 electrical part | 12 s |
 | Solar power | Electrical engineering | 2 plates + 2 wire + 1 electrical part | 15 s |

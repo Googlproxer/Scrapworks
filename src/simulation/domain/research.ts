@@ -1,4 +1,4 @@
-import { OPENING_CONTENT, OPENING_TECHNOLOGIES, type OpeningTechnology } from '@content/opening';
+import { OPENING_CONTENT, OPENING_TECHNOLOGIES } from '@content/opening';
 import type { InventoryData, WorldResources } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
 import { available, transact } from './inventory';
@@ -16,17 +16,6 @@ export interface ResearchSource {
   readonly onWork?: (seconds: number) => void;
 }
 
-export function researchReady(
-  technology: OpeningTechnology,
-  ledgers: ResearchLedgers,
-  history: (item: string) => number,
-): boolean {
-  return (
-    researchPrerequisitesMet(technology, ledgers) &&
-    technology.eligibility.every((cost) => history(cost.item) >= cost.quantity)
-  );
-}
-
 /** One shared ledger, one current technology, atomic source-local payment at each paced cycle.
  * Partial cycle work belongs to the technology, not a worker or its queue entry. No inputs are
  * reserved up front: a source must have the entire next bundle throughout each accepted draw.
@@ -37,7 +26,6 @@ export function advanceResearch(
   queue: string[],
   ledgers: ResearchLedgers,
   sources: readonly ResearchSource[],
-  history: (item: string) => number,
   delta: number,
   technologies = OPENING_TECHNOLOGIES,
   content = OPENING_CONTENT,
@@ -57,7 +45,7 @@ export function advanceResearch(
   if (
     !technology ||
     ledgers[technology.id]?.unlocked ||
-    !researchReady(technology, ledgers, history)
+    !researchPrerequisitesMet(technology, ledgers)
   )
     return null;
   const workers = [...sources].sort((a, b) =>

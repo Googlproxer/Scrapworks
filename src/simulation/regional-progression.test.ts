@@ -384,7 +384,6 @@ test('tier 1 kit technologies cost more Basic kits, each carrying 10 s of field 
   for (const [id, kits] of Object.entries(costs)) {
     const technology = catalogue.technologies.find((entry) => entry.id === id)!;
     assert.deepEqual(technology.costs, [{ item: 'research-kit', quantity: kits }], id);
-    assert.deepEqual(technology.eligibility, technology.costs);
     assert.equal(technology.seconds, kits * 10);
   }
   // Older saves keep today's prices.
