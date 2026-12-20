@@ -2,7 +2,7 @@
 
 The first pass was generated 11 November 2026 with the built-in image_gen tool, using the title logo and Field Kit concept as style references. Item storage was added on 12 December 2026. The mixed-scrap illustration anchors the rest of the set.
 
-Thirteen sprites for the regional progression were added on 20 December 2026: five resources, five parts and three machines. No image model was available for them, so they are hand-drawn SVGs in the same palette, navy contour, lower-right edge and top-left light. They are flatter and cleaner than the painted originals; regenerate them as a painted pass if the difference shows in play.
+On 20 December 2026, the built-in image_gen tool repainted the 13 regional progression sprites using the original v1 sprites as style references. The [first PR #41 commit](https://github.com/Googlproxer/Scrapworks/tree/54b7e90ac36079d8f300f43f94af7fd75c0f3ac3/art/ui/sprites/v1) preserves the hand-drawn SVG inputs and the raster previews used as subject references.
 
 Open the [gallery](index.html) for each sprite at 128 px and comparisons at 32, 48 and 64 px on navy, cream and green. The [contact sheet](contact-sheet.png) shows the complete set.
 
@@ -10,11 +10,11 @@ Open the [gallery](index.html) for each sprite at 128 px and comparisons at 32, 
 
 | Location                                                       | Purpose                                                                                              |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [sources/](sources/)                                           | 32 untouched generated PNG originals with their alpha and metadata, and 13 hand-drawn SVG originals. |
+| [sources/](sources/)                                           | All 45 generated PNG originals with their alpha and metadata.                                        |
 | [png/64/](png/64/), [png/128/](png/128/), [png/256/](png/256/) | Individual square transparent PNGs, named by stable content ID.                                      |
 | [atlas.png](atlas.png)                                         | Transparent 2048 × 1536 atlas, eight columns of 256 px cells.                                        |
 | [atlas.json](atlas.json)                                       | Per-ID frame coordinates, export paths, source bounds, dimensions and SHA-256 checksums.             |
-| [generation.json](generation.json)                             | Exact prompts, references and generation locations; subjects of the hand-drawn SVGs.                 |
+| [generation.json](generation.json)                             | Exact prompts, reference inputs and locations of the generated originals.                            |
 | [index.html](index.html)                                       | Standalone local gallery; works directly from a file URL.                                            |
 | [contact-sheet.png](contact-sheet.png)                         | Labelled overview for review; labels and card backgrounds are separate from the transparent sprites. |
 
@@ -62,4 +62,4 @@ The [TypeScript preparation tool](../../../../tools/art/prepare-ui-sprites.ts) c
 
 The same command regenerates all PNG sizes, the atlas and metadata, the contact sheet, and the gallery. It verifies source alpha, clear visible margins and decoded export dimensions. The [runtime UI integration](../../../../docs/art/ui-runtime.md) uses the 128 px exports in the game. Its preparation command copies that runtime subset and leaves these sources unchanged.
 
-To generate another visual pass, retain these originals and create a sibling version directory. The SVG originals can be edited directly; the preparation command rasterises them at their 1024 px size. The exact prompt set is in [generation.json](generation.json); generation itself is separate from the deterministic derivative command.
+To generate another visual pass, retain these originals and create a sibling version directory. The exact prompt set is in [generation.json](generation.json). Generation is separate from the deterministic derivative command.

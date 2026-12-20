@@ -943,19 +943,19 @@
       "id": "iron-ore",
       "name": "Iron ore",
       "group": "materials",
-      "source": "sources/iron-ore.svg",
-      "sourceSha256": "94d1a6057c9897d626993cb3562aa8e576a0e348da66c76c25ccf12662e7e867",
+      "source": "sources/iron-ore.png",
+      "sourceSha256": "0bc69f1bcaf28154dd6733760af1d952d745640213024c1c0fe1d28e5f334800",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 157,
-        "width": 883,
-        "height": 719
+        "left": 124,
+        "top": 205,
+        "width": 999,
+        "height": 841
       },
-      "transparentFraction": 0.5954,
+      "transparentFraction": 0.6265,
       "png": {
         "64": "png/64/iron-ore.png",
         "128": "png/128/iron-ore.png",
@@ -972,19 +972,19 @@
       "id": "copper-ore",
       "name": "Copper ore",
       "group": "materials",
-      "source": "sources/copper-ore.svg",
-      "sourceSha256": "26a5d655124323936c86b98bb73f6d7a28d1cbdd13c518551e9766950581ae53",
+      "source": "sources/copper-ore.png",
+      "sourceSha256": "663bdce351934bf994b6ff7159484c29baf2733d17cbe80616eaf0eab9aef8fc",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 212,
-        "width": 883,
-        "height": 609
+        "left": 109,
+        "top": 239,
+        "width": 1032,
+        "height": 784
       },
-      "transparentFraction": 0.6368,
+      "transparentFraction": 0.6438,
       "png": {
         "64": "png/64/copper-ore.png",
         "128": "png/128/copper-ore.png",
@@ -1001,19 +1001,19 @@
       "id": "silica",
       "name": "Silica",
       "group": "materials",
-      "source": "sources/silica.svg",
-      "sourceSha256": "06964d341fcbabefccfcff98d8b84e53b420c84ad1e31158ab9ca953768170b7",
+      "source": "sources/silica.png",
+      "sourceSha256": "589fe97231de01d314ea0e40f70f6fb1e6d72452b4ccdcbb3d42c6a47831a81d",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 137,
-        "width": 883,
-        "height": 759
+        "left": 122,
+        "top": 167,
+        "width": 1000,
+        "height": 895
       },
-      "transparentFraction": 0.6187,
+      "transparentFraction": 0.6356,
       "png": {
         "64": "png/64/silica.png",
         "128": "png/128/silica.png",
@@ -1030,19 +1030,19 @@
       "id": "lithium-salt",
       "name": "Lithium salt",
       "group": "materials",
-      "source": "sources/lithium-salt.svg",
-      "sourceSha256": "00535355b8dd5f83c390aee1b5a8d1e8d52ed046ca2a05025f8d3f3c74a9dd00",
+      "source": "sources/lithium-salt.png",
+      "sourceSha256": "b458b8fb0ca36e05caced26c75c1dcac953382760768fa2e9eceefd8a691b8c6",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 193,
-        "width": 883,
-        "height": 647
+        "left": 123,
+        "top": 165,
+        "width": 1008,
+        "height": 950
       },
-      "transparentFraction": 0.6354,
+      "transparentFraction": 0.6038,
       "png": {
         "64": "png/64/lithium-salt.png",
         "128": "png/128/lithium-salt.png",
@@ -1059,19 +1059,19 @@
       "id": "tourmaline",
       "name": "Tourmaline",
       "group": "materials",
-      "source": "sources/tourmaline.svg",
-      "sourceSha256": "f84027ba1038260ecddbac217ecbf330c1c202577eb3b1ae823d0a96ec0c1547",
+      "source": "sources/tourmaline.png",
+      "sourceSha256": "9da1788c3f893b68e53ee22f309ffa7964a114596c363226755eef432d1dbca7",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 119,
-        "width": 883,
-        "height": 795
+        "left": 109,
+        "top": 151,
+        "width": 1024,
+        "height": 983
       },
-      "transparentFraction": 0.5778,
+      "transparentFraction": 0.5576,
       "png": {
         "64": "png/64/tourmaline.png",
         "128": "png/128/tourmaline.png",
@@ -1088,19 +1088,19 @@
       "id": "copper-coil",
       "name": "Copper coil",
       "group": "components",
-      "source": "sources/copper-coil.svg",
-      "sourceSha256": "f31246723cf4d5602f378894ae1daf26e13a948c98730659bd0e9ea7c26ba200",
+      "source": "sources/copper-coil.png",
+      "sourceSha256": "c42e51b6b55841d495aa881e74a1d2bbdf226c9d5bc11db56de2ed9070d36122",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 198,
-        "width": 883,
-        "height": 637
+        "left": 100,
+        "top": 224,
+        "width": 1055,
+        "height": 783
       },
-      "transparentFraction": 0.5526,
+      "transparentFraction": 0.582,
       "png": {
         "64": "png/64/copper-coil.png",
         "128": "png/128/copper-coil.png",
@@ -1117,19 +1117,19 @@
       "id": "frame",
       "name": "Frame",
       "group": "components",
-      "source": "sources/frame.svg",
-      "sourceSha256": "9e9749853444bc5adb916e6a47b21c3a2aa03642a90ab72953cd3f4c035d0f33",
+      "source": "sources/frame.png",
+      "sourceSha256": "1c55fee896c7ca878044ad2366a0309e4c8060420038103b0409ebdb601109a4",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 190,
-        "width": 883,
-        "height": 653
+        "left": 99,
+        "top": 218,
+        "width": 1064,
+        "height": 851
       },
-      "transparentFraction": 0.5096,
+      "transparentFraction": 0.5037,
       "png": {
         "64": "png/64/frame.png",
         "128": "png/128/frame.png",
@@ -1146,19 +1146,19 @@
       "id": "gearbox",
       "name": "Gearbox",
       "group": "components",
-      "source": "sources/gearbox.svg",
-      "sourceSha256": "18ef2473c7046cfa9d4fa10eb3aaf4d65d68b5410432da11bc6e8354990dca29",
+      "source": "sources/gearbox.png",
+      "sourceSha256": "0a120a6473b468b101a04db5c86ea2e63b76d41ee991e82b3588a642bd570248",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 120,
-        "width": 883,
-        "height": 793
+        "left": 105,
+        "top": 145,
+        "width": 1044,
+        "height": 963
       },
-      "transparentFraction": 0.4312,
+      "transparentFraction": 0.4646,
       "png": {
         "64": "png/64/gearbox.png",
         "128": "png/128/gearbox.png",
@@ -1175,19 +1175,19 @@
       "id": "circuit-board",
       "name": "Circuit board",
       "group": "components",
-      "source": "sources/circuit-board.svg",
-      "sourceSha256": "d8007fd326d137daf29294120ea76cefc341027d50430228dc6ef7aba38cb495",
+      "source": "sources/circuit-board.png",
+      "sourceSha256": "5b128ae8e93e363f6617a446ff2536e884f99c0a3019421bc8a3dc445302a457",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 275,
-        "width": 883,
-        "height": 483
+        "left": 71,
+        "top": 228,
+        "width": 1122,
+        "height": 746
       },
-      "transparentFraction": 0.7146,
+      "transparentFraction": 0.6155,
       "png": {
         "64": "png/64/circuit-board.png",
         "128": "png/128/circuit-board.png",
@@ -1204,19 +1204,19 @@
       "id": "survey-kit",
       "name": "Survey research kit",
       "group": "components",
-      "source": "sources/survey-kit.svg",
-      "sourceSha256": "07677afdc9ae75e716edada2347a4f1656de631e634434d68c0b5d82171e4935",
+      "source": "sources/survey-kit.png",
+      "sourceSha256": "4463690ba636671e8995cbdb15d7fcb08af8151cb9a3b348f6888513211fd6b8",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 93,
-        "width": 883,
-        "height": 835
+        "left": 137,
+        "top": 113,
+        "width": 980,
+        "height": 1025
       },
-      "transparentFraction": 0.3691,
+      "transparentFraction": 0.4577,
       "png": {
         "64": "png/64/survey-kit.png",
         "128": "png/128/survey-kit.png",
@@ -1233,19 +1233,19 @@
       "id": "coal-smelter",
       "name": "Coal-fired Smelter",
       "group": "fabrication",
-      "source": "sources/coal-smelter.svg",
-      "sourceSha256": "db57c7cd9682077d9462ee747bef0fd0e09f97859ea334c69208775a2d7227de",
+      "source": "sources/coal-smelter.png",
+      "sourceSha256": "ba8596d264191d8443419ac230ebd5e85f512f110bf180fb21b6391776d38b98",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 171,
-        "top": 74,
-        "width": 689,
-        "height": 885
+        "left": 178,
+        "top": 99,
+        "width": 884,
+        "height": 1024
       },
-      "transparentFraction": 0.6256,
+      "transparentFraction": 0.5771,
       "png": {
         "64": "png/64/coal-smelter.png",
         "128": "png/128/coal-smelter.png",
@@ -1262,19 +1262,19 @@
       "id": "smelter",
       "name": "Electric Smelter",
       "group": "fabrication",
-      "source": "sources/smelter.svg",
-      "sourceSha256": "b17df2f18bb8fec5d578cfad547305bba1ce11a2ef1f090106916692799a1984",
+      "source": "sources/smelter.png",
+      "sourceSha256": "18577a69b8f2762bf4e49d19e3d057e6d3ee27d8132397d95c40e73a741081dc",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 97,
-        "top": 74,
-        "width": 848,
-        "height": 885
+        "left": 125,
+        "top": 91,
+        "width": 1025,
+        "height": 1080
       },
-      "transparentFraction": 0.4618,
+      "transparentFraction": 0.4689,
       "png": {
         "64": "png/64/smelter.png",
         "128": "png/128/smelter.png",
@@ -1291,19 +1291,19 @@
       "id": "advanced-fabricator",
       "name": "Advanced Fabricator",
       "group": "fabrication",
-      "source": "sources/advanced-fabricator.svg",
-      "sourceSha256": "0378bf92454f56506c3a785c5d5c399b520d75677845692a963ce2f11cfc8583",
+      "source": "sources/advanced-fabricator.png",
+      "sourceSha256": "cca015191fc399cd7ab5ecd07a7e5221efe462daff9ffd507828cd6940da467b",
       "sourceSize": {
-        "width": 1024,
-        "height": 1024
+        "width": 1254,
+        "height": 1254
       },
       "sourceBounds": {
-        "left": 74,
-        "top": 70,
-        "width": 883,
-        "height": 872
+        "left": 92,
+        "top": 222,
+        "width": 1091,
+        "height": 887
       },
-      "transparentFraction": 0.4764,
+      "transparentFraction": 0.4976,
       "png": {
         "64": "png/64/advanced-fabricator.png",
         "128": "png/128/advanced-fabricator.png",
