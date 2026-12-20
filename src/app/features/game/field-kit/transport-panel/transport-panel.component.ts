@@ -28,6 +28,7 @@ export class TransportPanelComponent extends OpeningPanel {
     const detail = this.runtime.inspection();
     return detail?.id === this.runtime.selectedEntityId() ? detail.entity : null;
   });
+  public readonly isConveyor = computed(() => this.selected()?.building?.buildingId === 'conveyor');
   public readonly capacity = computed(() =>
     transportCapacity(this.selected()?.building?.buildingId ?? 'conveyor'),
   );
@@ -85,26 +86,16 @@ export class TransportPanelComponent extends OpeningPanel {
         ? '/assets/ui/kit/v1/hud-alert.svg'
         : null,
   );
-  public readonly laneContents = computed(() =>
-    [0, 1, 2].map((lane) => ({
-      lane,
-      items: this.materials(
-        [
-          ...new Set(
-            (this.selected()?.transport?.units ?? [])
-              .filter((u) => u.lane === lane)
-              .map((u) => u.item),
-          ),
-        ].map((item) => ({
-          item,
-          quantity:
-            this.selected()?.transport?.units.filter((u) => u.lane === lane && u.item === item)
-              .length ?? 0,
-        })),
-      ),
-      count: this.selected()?.transport?.units.filter((u) => u.lane === lane).length ?? 0,
-    })),
-  );
+  /** What the belt carries; a sorter's lane buffers are not shown. */
+  public readonly beltContents = computed(() => {
+    const units = this.selected()?.transport?.units ?? [];
+    const counts = new Map<string, number>();
+    for (const unit of units) counts.set(unit.item, (counts.get(unit.item) ?? 0) + 1);
+    return {
+      items: this.materials([...counts].map(([item, quantity]) => ({ item, quantity }))),
+      count: units.length,
+    };
+  });
 
   public send(command: FactoryCommand): void {
     this.runtime.requestWorkExit(() => {

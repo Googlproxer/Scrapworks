@@ -6,7 +6,6 @@ section {
   display: grid;
   gap: 8px;
   min-inline-size: 0;
-  padding: 6px 10px 10px;
 }
 .transport-heading {
   display: flex;
@@ -52,13 +51,6 @@ button:disabled {
 }
 .transport-feedback {
   min-block-size: 1.5lh;
-}
-.lane-contents {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 li {
   overflow-wrap: anywhere;

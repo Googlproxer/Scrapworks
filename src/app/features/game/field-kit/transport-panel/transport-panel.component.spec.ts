@@ -94,6 +94,7 @@ describe('Transport inspection', () => {
     expect(panel.querySelector('[aria-label="Material connections"]')).toBeNull();
     expect(panel.textContent).not.toContain('Dismantle');
     expect(panel.querySelector('[data-transport-status]')?.textContent).toContain('Idle');
+    expect(panel.querySelector('[aria-label="Items on the belt"]')).not.toBeNull();
     inspection.update((d) => ({ ...d!, tick: 1, entity: structuredClone(d!.entity) }));
     await fixture.whenStable();
     expect(component.config().turn).toBe('left');
@@ -110,7 +111,7 @@ describe('Transport inspection', () => {
     );
     expect((await axe.run(fixture.nativeElement as HTMLElement)).violations).toEqual([]);
   });
-  it('preserves filter drafts, prevents duplicate filters and exposes stable collection controls', async () => {
+  it('shows sorter filters without lane buffers, preserves drafts and prevents duplicate filters', async () => {
     selected.set('sorter');
     inspection.set({
       id: 'sorter',
@@ -162,8 +163,11 @@ describe('Transport inspection', () => {
       turn: 'straight',
       filters: ['plate', 'wire', ANY_TRANSPORT_FILTER],
     });
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Blocked');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('1/4');
+    expect(panel.textContent).toContain('Blocked');
+    // A sorter shows only what each output takes, not its lane buffers.
+    expect(panel.querySelector('progress')).toBeNull();
+    expect(panel.textContent).not.toContain('stored');
+    expect(panel.querySelector('section')?.classList.contains('sw-inset')).toBe(false);
     expect((await axe.run(fixture.nativeElement as HTMLElement)).violations).toEqual([]);
   });
 
