@@ -13,7 +13,8 @@ import {
 } from '@angular/core';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom, fromEvent, Subscription, timer, finalize } from 'rxjs';
-import type { SaveRepository } from '@contracts/save';
+import type { SaveMetadata, SaveRepository } from '@contracts/save';
+import { saveCompatibility, type SaveCompatibility } from '../../../persistence/save-compatibility';
 import { SaveCoordinator } from '../../../persistence/save-coordinator';
 import { GameRuntimeService } from '../game/game-runtime.service';
 import { SaveConfirmationComponent } from './save-confirmation/save-confirmation.component';
@@ -44,6 +45,7 @@ export class GameplaySaveService {
       capture: () => this.runtime.captureForSave(),
       validate: (save) => this.runtime.validateForSave(save),
       replace: (save) => this.runtime.replaceForSave(save, () => this.stageUi()),
+      mapKey: () => this.runtime.mapKey(),
     },
     (message) => this.confirm(message),
     () => crypto.randomUUID(),
@@ -83,6 +85,11 @@ export class GameplaySaveService {
       this.pending() > 0 ||
       (!['idle', 'error'].includes(this.status().phase) && this.status().message !== 'Autosaving…'),
   );
+  /** Compatibility of the selected revision, which Continue and Load both act on. */
+  public readonly selectedCompatibility = computed(() => {
+    const slot = this.status().slot;
+    return slot ? this.compatibility(slot) : null;
+  });
   public readonly hasSession = computed(() => !!this.runtime.runId());
   public readonly runId = this.runtime.runId;
   public readonly unsaved = computed(() => {
@@ -192,6 +199,14 @@ export class GameplaySaveService {
           },
           { injector: this.injector },
         );
+    });
+  }
+
+  /** Metadata verdict plus anything this session learned by trying to load the revision. */
+  public compatibility(save: SaveMetadata): SaveCompatibility {
+    return saveCompatibility(save, {
+      mapKey: this.runtime.mapKey(),
+      loadFailure: this.status().loadFailures[save.token],
     });
   }
 

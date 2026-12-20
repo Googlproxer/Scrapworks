@@ -1,0 +1,14 @@
+<p class="sw-status-badge" [attr.data-save-compatibility]="verdict()?.state ?? 'none'">
+  <span class="sw-status-badge-icon">
+    @if (icon(); as source) {
+      <img [ngSrc]="source" width="28" height="28" alt="" />
+    }
+  </span>
+  <strong>{{ verdict()?.label ?? emptyLabel() }}</strong>
+  <span class="sw-status-badge-reason">{{
+    verdict()?.reason ? '· ' + verdict()?.reason : ''
+  }}</span>
+</p>
+<p class="detail" [id]="id + '-detail'" data-save-compatibility-detail>
+  {{ verdict()?.detail ?? emptyDetail() }}
+</p>

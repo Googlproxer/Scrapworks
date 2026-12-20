@@ -16,6 +16,12 @@ Existing world-version-4 saves load with the centred construction cursor and dep
 
 Fresh games use the revised catalogue. The saved content version selects research prices, personal durations, unlock gates and recovery values before gameplay validation. Valid planned research queues preserve their order. Opening observations used by the guide are session-local.
 
+### Compatibility feedback
+
+`save-compatibility.ts` judges every listed revision from its metadata alone, without reading payloads: envelope schema, pre-grid or unknown content version, physics version, and the stored map key against the shipped map once the menu preload has read it. The verdict is one of **Works with this version**, **Earlier rules** (loads with the research and recipes it was started with; a New Game gets the current progression), **Checking map** (game data not read yet; Load stays available) or **Needs a New Game** with a short reason. The main menu shows the verdict under Continue, and the save panel shows it under the selected revision and marks unplayable runs and revisions `can’t load` in the pickers. Continue and Load are disabled for revisions that need a New Game; Export stays available so the player can keep a copy.
+
+When the worker refuses a save the metadata allowed, the runtime raises `SaveIncompatibleError`. The coordinator reports it in player terms with the simulation's reason, remembers it for the session so the revision is labelled and not rebuilt again, and still allows exporting it. Backups that fail strict decoding because they come from another version are explained the same way.
+
 The envelope records slot/run/token, display name, manual/auto kind, monotonic per-run sequence, prior commit token, recovered-source token, optional import origin, captured tick, committed timestamp, world/content/native identifiers and canonical map identity. Names are labels; they never select or merge identities. The world remains an ordinary object with numeric native bytes. No compression/binary redesign was selected.
 
 `save-migrations.ts` defines a detached sequential pipeline with an identity path for schema 2. There is no real older M9 schema to migrate yet. Labelled synthetic tests exercise ordering, missing steps, intermediate validation and failures without claiming historical support. Database upgrades, envelope migrations, gameplay version and exact map/native compatibility remain separate checks.

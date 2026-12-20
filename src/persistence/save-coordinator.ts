@@ -9,6 +9,7 @@ import type {
 import type { SimulationSnapshot } from '@contracts/simulation';
 import {
   createSave,
+  decodeMetadata,
   decodeSave,
   parseBackup,
   requireCurrentGrid,
@@ -16,6 +17,7 @@ import {
 } from './save-codec';
 import { SaveConflictError } from './revision-policy';
 import { PreviousWorldSaveError } from '@core/authored-map';
+import { saveCompatibility, SaveIncompatibleError } from './save-compatibility';
 
 export interface SaveBinding {
   readonly runId: string;
@@ -30,6 +32,8 @@ export interface SaveHost {
   capture(): Promise<SimulationSnapshot>;
   validate(save: SaveSnapshot): Promise<void>;
   replace(save: SaveSnapshot | null): Promise<SaveReplacementResult | void>;
+  /** Canonical key of the shipped map once it has been read; enables metadata preflight. */
+  mapKey?(): string | undefined;
 }
 
 /** Transient load adjustments; source revisions and the durable envelope remain unchanged. */
@@ -55,6 +59,8 @@ export interface SaveStatus {
   readonly legacy: boolean;
   readonly inspected: SaveMetadata | null;
   readonly removedResearch: readonly string[];
+  /** Revisions this session failed to rebuild, by token, with the simulation's reason. */
+  readonly loadFailures: Readonly<Record<string, string>>;
 }
 
 interface Operation {
@@ -77,6 +83,7 @@ export class SaveCoordinator {
     legacy: false,
     inspected: null,
     removedResearch: [],
+    loadFailures: {},
   };
   public name = 'Untitled run';
   private readonly operations: Operation[] = [];
@@ -388,12 +395,25 @@ export class SaveCoordinator {
           await this.readCatalog();
           throw new Error('The selected save revision is no longer available. Check saves again.');
         }
-        if (save) requireCurrentGrid(save);
+        if (save) {
+          requireCurrentGrid(save);
+          this.preflight(save);
+        }
         this.valid(binding);
         // Read the head before replacement. A later concurrent commit still fails the write CAS.
         const { revisions, issues } = fresh ? this.status : await this.repository.catalog();
         this.valid(binding);
-        const replacement = await this.host.replace(save ?? null);
+        let replacement: SaveReplacementResult | void;
+        try {
+          replacement = await this.host.replace(save ?? null);
+        } catch (error) {
+          if (save && error instanceof SaveIncompatibleError)
+            this.status = {
+              ...this.status,
+              loadFailures: { ...this.status.loadFailures, [save.token]: error.reason },
+            };
+          throw error;
+        }
         const removedResearch = replacement?.removedResearch ?? [];
         this.committed = fresh || removedResearch.length ? null : this.host.binding();
         this.committedToken = save?.token ?? null;
@@ -419,6 +439,15 @@ export class SaveCoordinator {
     }).finally(() => {
       this.replacements--;
     });
+  }
+
+  /** Explain a revision this version cannot play before any candidate world is built. */
+  private preflight(save: SaveMetadata, subject = 'save'): void {
+    const verdict = saveCompatibility(save, {
+      mapKey: this.host.mapKey?.(),
+      loadFailure: this.status.loadFailures[save.token],
+    });
+    if (!verdict.playable) throw new Error(`This ${subject} needs a New Game: ${verdict.detail}`);
   }
 
   public delete(scope: 'run' | 'revision' = 'run'): Promise<void> {
@@ -506,8 +535,15 @@ export class SaveCoordinator {
     this.update('importing', 'Validating backup…', { inspected: null });
     return this.queue(async () => {
       if (version !== this.inspectionVersion) return;
-      const save = parseBackup(text);
+      let save: SaveSnapshot;
+      try {
+        save = parseBackup(text);
+      } catch (error) {
+        this.explainBackup(text);
+        throw error;
+      }
       requireCurrentGrid(save);
+      this.preflight(save, 'backup');
       await this.host.validate(save);
       if (this.closed || version !== this.inspectionVersion) return;
       this.inspection = save;
@@ -517,6 +553,17 @@ export class SaveCoordinator {
         { inspected: saveMetadata(save) },
       );
     });
+  }
+
+  /** A backup from another version fails strict decoding; say why in player terms when we can. */
+  private explainBackup(text: string): void {
+    let metadata: SaveMetadata;
+    try {
+      metadata = decodeMetadata(JSON.parse(text));
+    } catch {
+      return;
+    }
+    this.preflight(metadata, 'backup');
   }
 
   public rejectImport(message: string): void {
@@ -562,11 +609,22 @@ export class SaveCoordinator {
         this.valid(binding);
         save = this.snapshot(world, binding, 'manual', true);
       }
-      if (save.world.version !== 3) {
+      const exportOnly =
+        !!token &&
+        !saveCompatibility(save, {
+          mapKey: this.host.mapKey?.(),
+          loadFailure: this.status.loadFailures[save.token],
+        }).playable;
+      if (save.world.version !== 3 && !exportOnly) {
         try {
           await this.host.validate(save);
         } catch (error) {
-          if (!token || !(error instanceof PreviousWorldSaveError)) throw error;
+          // A stored revision this version cannot play is still the player's to keep.
+          if (
+            !token ||
+            !(error instanceof PreviousWorldSaveError || error instanceof SaveIncompatibleError)
+          )
+            throw error;
         }
       }
       if (this.closed) return;

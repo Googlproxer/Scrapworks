@@ -18,6 +18,7 @@ import { LoadingScreenComponent } from '../../../shared/loading/loading-screen/l
 import { MenuLogoComponent } from '../../../shared/loading/menu-logo/menu-logo.component';
 import { GAMEPLAY_SAVE_REPOSITORY, GameplaySaveService } from '../../save/gameplay-save.service';
 import { GameplaySavesComponent } from '../../save/gameplay-saves/gameplay-saves.component';
+import { SaveCompatibilityBadgeComponent } from '../../save/save-compatibility-badge/save-compatibility-badge.component';
 import { NotificationStackComponent } from '../../ui/notification-stack/notification-stack.component';
 import { DebugDrawPanelComponent } from '../debug-draw-panel/debug-draw-panel.component';
 import { FieldKitComponent } from '../field-kit/field-kit.component';
@@ -29,6 +30,7 @@ import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
   imports: [
     MenuLogoComponent,
     GameplaySavesComponent,
+    SaveCompatibilityBadgeComponent,
     DebugDrawPanelComponent,
     FieldKitComponent,
     GameplayHudComponent,

@@ -275,6 +275,9 @@ export const REVISED_OPENING: OpeningCatalogue = {
   blueprints: revisedBlueprints,
 };
 
+/** The catalogue every New Game starts with. Older saves keep the catalogue they were made with. */
+export const NEW_GAME_OPENING = REVISED_OPENING;
+
 export function openingCatalogue(version: unknown): OpeningCatalogue | undefined {
   if (version === LEGACY_OPENING.content.version) return LEGACY_OPENING;
   if (version === REVISED_OPENING.content.version) return REVISED_OPENING;

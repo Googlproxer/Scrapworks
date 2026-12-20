@@ -18,9 +18,11 @@ describe('Gameplay run history and backup controls', () => {
     const view = signal(simulation.view),
       runId = signal<string | null>('active-run');
     const repository = new MemorySaveRepository();
+    const mapKey = signal<string | undefined>(undefined);
     const runtime = {
       world: view,
       runId,
+      mapKey,
       saveBinding: () => {
         const run = runId();
         return run ? { runId: run, generation: 1, version: view().tick, pending: false } : null;
@@ -44,7 +46,7 @@ describe('Gameplay run history and backup controls', () => {
     await fixture.whenStable();
     await saves.refresh();
     await fixture.whenStable();
-    return { fixture, saves, repository, runtime, view, simulation, runId };
+    return { fixture, saves, repository, runtime, view, simulation, runId, mapKey };
   }
 
   afterEach(() => {
@@ -303,6 +305,48 @@ describe('Gameplay run history and backup controls', () => {
       await slow;
       expect(h.saves.status().inspected).toBeNull();
       expect(h.saves.status().message).toContain('not valid JSON');
+    } finally {
+      h.fixture.destroy();
+      h.simulation.dispose();
+    }
+  });
+
+  it('labels each revision with whether this version can play it, without moving the controls', async () => {
+    const h = await setup();
+    try {
+      const root = h.fixture.nativeElement as HTMLElement;
+      const current = saveFixture(h.simulation.capture(), 'current-run', 'current-token');
+      await h.repository.save(current, null);
+      // This build ships a different map from the one the save was made on.
+      h.mapKey.set('shipped-map');
+      await h.saves.refresh();
+      await h.fixture.whenStable();
+
+      const load = [...root.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'Load selected revision',
+      )!;
+
+      const badge = () => root.querySelector('[data-save-compatibility]')!;
+
+      const detail = () => root.querySelector('[data-save-compatibility-detail]')!;
+
+      const top = load.getBoundingClientRect().top;
+      expect(badge().getAttribute('data-save-compatibility')).toBe('new-game');
+      expect(badge().textContent).toContain('Needs a New Game');
+      expect(detail().textContent).toContain('The world map has changed');
+      expect(load.disabled).toBe(true);
+      expect(root.querySelector('[data-save-run]')!.textContent).toContain('can’t load');
+      expect(root.querySelector('[data-save-revision]')!.textContent).toContain('can’t load');
+
+      h.mapKey.set(current.mapKey);
+      await h.fixture.whenStable();
+      expect(badge().getAttribute('data-save-compatibility')).toBe('ready');
+      expect(badge().textContent).toContain('Works with this version');
+      expect(root.querySelector('[data-save-run]')!.textContent).not.toContain('can’t load');
+      expect(load.disabled).toBe(false);
+      expect(load.getBoundingClientRect().top).toBe(top);
+      const results = await axe.run(root);
+      expect(results.violations).toEqual([]);
     } finally {
       h.fixture.destroy();
       h.simulation.dispose();

@@ -30,6 +30,7 @@ import { OPENING_SETTINGS } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import { environment } from '@environments/environment';
 import { assertSameAuthoredMap } from '@core/authored-map';
+import { SaveIncompatibleError } from '../../../persistence/save-compatibility';
 import { MACHINERY_SPATIAL } from '@content/machinery-spatial';
 import { TOOLBAR_SLOTS } from '@contracts/toolbar';
 import { ControlSettingsService } from '../controls/control-settings.service';
@@ -68,6 +69,8 @@ export class GameRuntimeService {
   private readonly resources = new GameStartupResources();
   private cancelPreloadPaint?: () => void;
   private preloadStarted = false;
+  /** Canonical key of the shipped map once the menu preload has read it. */
+  public readonly mapKey = this.resources.mapKey;
   public readonly preloadMessage = computed(() => {
     const data = this.resources.status(),
       worker = this.sessions.warmState();
@@ -1128,13 +1131,20 @@ export class GameRuntimeService {
       await this.session?.settled();
       const definition = await this.resources.definition(true);
       if (save) assertSameAuthoredMap(save.world.definition, definition);
-      const ready = this.sessions.prepare(definition, save).then((value) => {
-        if (cancelled || this.disposed || generation !== this.generation) {
-          value.dispose();
-          throw new Error('The game changed while preparing its simulation.');
-        }
-        candidate = value;
-      });
+      const ready = this.sessions
+        .prepare(definition, save)
+        .catch((error: unknown) => {
+          // The worker rebuilds and validates the whole save; its refusal means this
+          // version cannot play the revision, not that the page failed.
+          throw save && !cancelled && !this.disposed ? new SaveIncompatibleError(error) : error;
+        })
+        .then((value) => {
+          if (cancelled || this.disposed || generation !== this.generation) {
+            value.dispose();
+            throw new Error('The game changed while preparing its simulation.');
+          }
+          candidate = value;
+        });
       const stageBridge: WorldSessionBridge = {
         ...bridge,
         initialize: async () => undefined,
@@ -1208,7 +1218,11 @@ export class GameRuntimeService {
   public async validateForSave(save: SaveSnapshot): Promise<void> {
     const definition = await this.resources.definition(true);
     assertSameAuthoredMap(save.world.definition, definition);
-    const candidate = await this.sessions.prepare(definition, save, 'validation');
+    const candidate = await this.sessions
+      .prepare(definition, save, 'validation')
+      .catch((error: unknown) => {
+        throw this.disposed ? error : new SaveIncompatibleError(error);
+      });
     candidate.dispose();
     if (this.disposed) throw new Error('The game page closed during backup validation.');
   }

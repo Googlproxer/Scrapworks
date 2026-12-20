@@ -67,7 +67,8 @@
             }
             @for (run of saves.runs(); track run.runId) {
               <option [value]="run.runId">
-                {{ run.name }} · {{ run.savedAt | date: 'short' }}
+                {{ run.name }} · {{ run.savedAt | date: 'short'
+                }}{{ saves.compatibility(run).playable ? '' : ' · can’t load' }}
               </option>
             }
           </select></span
@@ -87,11 +88,17 @@
             @for (revision of saves.history(); track revision.token) {
               <option [value]="revision.token">
                 {{ revision.kind === 'auto' ? 'Autosave' : 'Manual' }} {{ revision.sequence }} ·
-                {{ revision.savedAt | date: 'short' }}
+                {{ revision.savedAt | date: 'short'
+                }}{{ saves.compatibility(revision).playable ? '' : ' · can’t load' }}
               </option>
             }
           </select></span
         >
+        <app-save-compatibility-badge
+          class="compatibility"
+          [verdict]="saves.selectedCompatibility()"
+          emptyDetail="Each saved revision shows here whether it works with this version."
+        />
         <p class="revision-detail" tabindex="0">
           {{
             saves.status().slot
@@ -104,7 +111,7 @@
             type="button"
             class="button"
             (click)="saves.load()"
-            [disabled]="!saves.status().slot"
+            [disabled]="!saves.status().slot || saves.selectedCompatibility()?.playable === false"
           >
             Load selected revision
           </button>
