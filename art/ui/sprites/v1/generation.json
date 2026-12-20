@@ -14,7 +14,7 @@
     "../../../../src/content/first-factory.ts",
     "../../../../src/content/environment.ts"
   ],
-  "scope": "All 29 current item and placeable IDs, the MiniFab, and two water-quality indicators.",
+  "scope": "All current item, resource and placeable IDs across the opening and regional catalogues, the MiniFab, and two water-quality indicators.",
   "assets": [
     {
       "id": "scrap",
@@ -542,20 +542,248 @@
       "group": "logistics",
       "date": "2026-12-12",
       "source": "sources/item-storage.png",
-      "exports": ["png/64/item-storage.png", "png/128/item-storage.png", "png/256/item-storage.png"],
+      "exports": [
+        "png/64/item-storage.png",
+        "png/128/item-storage.png",
+        "png/256/item-storage.png"
+      ],
       "prompt": "Generate a single transparent inventory sprite for Scrapworks, a stylized scrapyard factory game. Subject: a closed, squat industrial item storage bin, made of reclaimed steel. Three-quarter isometric view showing top and two sides. Chunky outlined silhouette, ochre-brown sides and a cream painted lid, with blue-gray steel corner framing and two muted coral reinforcing straps. Broad painted light and shadow planes lit from the top left, dark navy outline, slightly weathered flat-shaded game illustration. The bin should read clearly as storage at 32 pixels. Center it on a square transparent canvas with clear space around every edge. No text, symbols, lettering, background, scenic ground, scenery, or separate cast shadow.",
       "references": [],
       "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a269ff-00c3-7fd2-ad7d-27156e0b583a\\exec-e83e523d-cba6-4226-a071-acd951fb78ed.png"
+    },
+    {
+      "id": "iron-ore",
+      "name": "Iron ore",
+      "group": "materials",
+      "date": "2026-12-20",
+      "source": "sources/iron-ore.png",
+      "exports": ["png/64/iron-ore.png", "png/128/iron-ore.png", "png/256/iron-ore.png"],
+      "subject": "Iron ore: a compact uneven heap of three heavy angular rusty ochre and burnt-sienna ore chunks, one larger rear chunk and two smaller front chunks. Show two or three broad irregular blue-steel hematite facets embedded in the reddish rock, using slate blue shadows and a few chipped mineral edges. Strongly rust-brown overall. No loose diamonds or sparkles.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nIron ore: a compact uneven heap of three heavy angular rusty ochre and burnt-sienna ore chunks, one larger rear chunk and two smaller front chunks. Show two or three broad irregular blue-steel hematite facets embedded in the reddish rock, using slate blue shadows and a few chipped mineral edges. Strongly rust-brown overall. No loose diamonds or sparkles.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/iron-ore.png",
+        "png/256/coal.png",
+        "png/256/scrap.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-74bfc0fd-1349-47c7-a582-c9db12390478.png"
+    },
+    {
+      "id": "copper-ore",
+      "name": "Copper ore",
+      "group": "materials",
+      "date": "2026-12-20",
+      "source": "sources/copper-ore.png",
+      "exports": ["png/64/copper-ore.png", "png/128/copper-ore.png", "png/256/copper-ore.png"],
+      "subject": "Copper ore: a compact uneven pile of three dark grey-green angular ore rocks. Distinct broad muted malachite seams and a few flat warm copper-colored exposed mineral facets within the stone. Show the copper and green clearly at a glance, with the rock itself darker and cooler than iron ore. No loose coins, polished gems, or sparkle symbols.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nCopper ore: a compact uneven pile of three dark grey-green angular ore rocks. Distinct broad muted malachite seams and a few flat warm copper-colored exposed mineral facets within the stone. Show the copper and green clearly at a glance, with the rock itself darker and cooler than iron ore. No loose coins, polished gems, or sparkle symbols.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/copper-ore.png",
+        "png/256/coal.png",
+        "png/256/scrap.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-4f42e78d-23cb-4ed7-aedc-a5b4dc2c376e.png"
+    },
+    {
+      "id": "silica",
+      "name": "Silica",
+      "group": "materials",
+      "date": "2026-12-20",
+      "source": "sources/silica.png",
+      "exports": ["png/64/silica.png", "png/128/silica.png", "png/256/silica.png"],
+      "subject": "Silica: one low irregular heap of warm ivory quartz sand, with three stout milky white quartz crystal points growing from it. One point slightly taller and tilted, the other two shorter. Pale cool blue-grey shadow facets and a warm creamy lit sand face. Use a very few painted sand shapes at the bottom, all attached to the silhouette. No pedestal, detached grains, glitter or faux transparency within the crystals.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nSilica: one low irregular heap of warm ivory quartz sand, with three stout milky white quartz crystal points growing from it. One point slightly taller and tilted, the other two shorter. Pale cool blue-grey shadow facets and a warm creamy lit sand face. Use a very few painted sand shapes at the bottom, all attached to the silhouette. No pedestal, detached grains, glitter or faux transparency within the crystals.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/silica.png",
+        "png/256/coal.png",
+        "png/256/scrap.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-ba8e4137-b7ba-4429-b3ef-ad528cd77cf8.png"
+    },
+    {
+      "id": "lithium-salt",
+      "name": "Lithium salt",
+      "group": "materials",
+      "date": "2026-12-20",
+      "source": "sources/lithium-salt.png",
+      "exports": [
+        "png/64/lithium-salt.png",
+        "png/128/lithium-salt.png",
+        "png/256/lithium-salt.png"
+      ],
+      "subject": "Lithium salt: a compact cluster of chunky pale blush-pink cubic salt crystals, a taller cubic pair at the back and two lower broken blocks toward the front on an irregular blue-grey salt crust. Halite cube geometry with a few chipped edges and coral-pink side planes. Pale peach-pink dominates. No cut gemstone points, flat rectangular display tray or loose pieces.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nLithium salt: a compact cluster of chunky pale blush-pink cubic salt crystals, a taller cubic pair at the back and two lower broken blocks toward the front on an irregular blue-grey salt crust. Halite cube geometry with a few chipped edges and coral-pink side planes. Pale peach-pink dominates. No cut gemstone points, flat rectangular display tray or loose pieces.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/lithium-salt.png",
+        "png/256/coal.png",
+        "png/256/plate.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-9daac8c6-5e6c-445f-b0d7-1055b33b6567.png"
+    },
+    {
+      "id": "tourmaline",
+      "name": "Tourmaline",
+      "group": "materials",
+      "date": "2026-12-20",
+      "source": "sources/tourmaline.png",
+      "exports": ["png/64/tourmaline.png", "png/128/tourmaline.png", "png/256/tourmaline.png"],
+      "subject": "Tourmaline: a compact cluster of three chunky tourmaline prisms at slightly different angles and heights embedded in one small irregular grey rock. Mineral has recognizable green outer side and base, with a muted watermelon coral-pink core visible on broad broken terminal faces. Thick proportions and only a few simple lengthwise facets. Clearly more saturated and taller than pale salt cubes, dusty teal-green and muted warm pink rather than neon. No sparkle symbols.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nTourmaline: a compact cluster of three chunky tourmaline prisms at slightly different angles and heights embedded in one small irregular grey rock. Mineral has recognizable green outer side and base, with a muted watermelon coral-pink core visible on broad broken terminal faces. Thick proportions and only a few simple lengthwise facets. Clearly more saturated and taller than pale salt cubes, dusty teal-green and muted warm pink rather than neon. No sparkle symbols.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/tourmaline.png",
+        "png/256/coal.png",
+        "png/256/scrap.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-42ff6316-0bde-410c-8330-af2301aa0edf.png"
+    },
+    {
+      "id": "copper-coil",
+      "name": "Copper coil",
+      "group": "components",
+      "date": "2026-12-20",
+      "source": "sources/copper-coil.png",
+      "exports": ["png/64/copper-coil.png", "png/128/copper-coil.png", "png/256/copper-coil.png"],
+      "subject": "Copper coil: a single squat industrial winding with many orderly warm copper turns around a horizontal cylindrical blue-steel bobbin, capped by two sturdy dark slate flanges, the front flange showing a cream metal hub with an open dark keyway. Turn the near end slightly toward the viewer. Visually reads as a spooled manufactured component and differs from the loose recovered-wire ring. No loose trailing wire.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nCopper coil: a single squat industrial winding with many orderly warm copper turns around a horizontal cylindrical blue-steel bobbin, capped by two sturdy dark slate flanges, the front flange showing a cream metal hub with an open dark keyway. Turn the near end slightly toward the viewer. Visually reads as a spooled manufactured component and differs from the loose recovered-wire ring. No loose trailing wire.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/copper-coil.png",
+        "png/256/wire.png",
+        "png/256/electrical-part.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-89a4bb38-7d6c-4cc6-b6a1-eb07c339a752.png"
+    },
+    {
+      "id": "frame",
+      "name": "Frame",
+      "group": "components",
+      "date": "2026-12-20",
+      "source": "sources/frame.png",
+      "exports": ["png/64/frame.png", "png/128/frame.png", "png/256/frame.png"],
+      "subject": "Frame: one open cubic welded chassis made of chunky blue-steel square beams. Coral corner gussets on two visible corners, a few cream bolt heads and broad steel-blue upper edges. Show an open top and real transparent openings through the sides, with the rear structure partly visible. Compact angular silhouette, chamfered structural edges, dark clear joins. No plates that close the box.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nFrame: one open cubic welded chassis made of chunky blue-steel square beams. Coral corner gussets on two visible corners, a few cream bolt heads and broad steel-blue upper edges. Show an open top and real transparent openings through the sides, with the rear structure partly visible. Compact angular silhouette, chamfered structural edges, dark clear joins. No plates that close the box.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/frame.png",
+        "png/256/scrap.png",
+        "png/256/mechanical-part.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-f075ac2c-8bc0-4c5c-98c3-c6844644c3d9.png"
+    },
+    {
+      "id": "gearbox",
+      "name": "Gearbox",
+      "group": "components",
+      "date": "2026-12-20",
+      "source": "sources/gearbox.png",
+      "exports": ["png/64/gearbox.png", "png/128/gearbox.png", "png/256/gearbox.png"],
+      "subject": "Gearbox: a compact chamfered cream cast-metal gearbox on a low blue-steel foot, with a large partly enclosed navy spur gear and a smaller meshing coral pinion visible at the open front. A short stout blue-steel output shaft projects from the right side. Housing remains the dominant silhouette, with a few sturdy bolts and a single coral bracket. No extra tools or loose gears.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nGearbox: a compact chamfered cream cast-metal gearbox on a low blue-steel foot, with a large partly enclosed navy spur gear and a smaller meshing coral pinion visible at the open front. A short stout blue-steel output shaft projects from the right side. Housing remains the dominant silhouette, with a few sturdy bolts and a single coral bracket. No extra tools or loose gears.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/gearbox.png",
+        "png/256/mechanical-part.png",
+        "png/256/scrap.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-38be6a41-b87c-421a-945d-369a1d20f5b1.png"
+    },
+    {
+      "id": "circuit-board",
+      "name": "Circuit board",
+      "group": "components",
+      "date": "2026-12-20",
+      "source": "sources/circuit-board.png",
+      "exports": [
+        "png/64/circuit-board.png",
+        "png/128/circuit-board.png",
+        "png/256/circuit-board.png"
+      ],
+      "subject": "Circuit board: one thin dark olive green rectangular PCB at a diagonal three-quarter angle, populated by two large charcoal-navy integrated circuit packages, a few broad cream-gold circuit paths, one small warm copper capacitor and a coral edge connector. Navy board edge gives thickness; gold fingers form one simple stripe. Low wide silhouette with integrated chips, distinct from the electrical-part icon with its prominent copper winding. No lettering.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nCircuit board: one thin dark olive green rectangular PCB at a diagonal three-quarter angle, populated by two large charcoal-navy integrated circuit packages, a few broad cream-gold circuit paths, one small warm copper capacitor and a coral edge connector. Navy board edge gives thickness; gold fingers form one simple stripe. Low wide silhouette with integrated chips, distinct from the electrical-part icon with its prominent copper winding. No lettering.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/circuit-board.png",
+        "png/256/electrical-part.png",
+        "png/256/mechanical-part.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-7cb9ba3b-bb93-4d96-b09a-bc5326069047.png"
+    },
+    {
+      "id": "survey-kit",
+      "name": "Survey research kit",
+      "group": "components",
+      "date": "2026-12-20",
+      "source": "sources/survey-kit.png",
+      "exports": ["png/64/survey-kit.png", "png/128/survey-kit.png", "png/256/survey-kit.png"],
+      "subject": "Survey research kit: one closed compact slate-blue field equipment case with cream reinforcement and restrained coral corner guards, a sturdy raised coral carry handle, and a large recognizable ivory compass inset on the front with a simple coral and navy pointer. Three-quarter view shows the front, right side and lid. Squat reinforced instrument case, without external tools, text, or a label.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nSurvey research kit: one closed compact slate-blue field equipment case with cream reinforcement and restrained coral corner guards, a sturdy raised coral carry handle, and a large recognizable ivory compass inset on the front with a simple coral and navy pointer. Three-quarter view shows the front, right side and lid. Squat reinforced instrument case, without external tools, text, or a label.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/survey-kit.png",
+        "png/256/research-kit.png",
+        "png/256/item-storage.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-9c4b01be-203f-4e10-8670-eacf69c0dff4.png"
+    },
+    {
+      "id": "coal-smelter",
+      "name": "Coal-fired Smelter",
+      "group": "fabrication",
+      "date": "2026-12-20",
+      "source": "sources/coal-smelter.png",
+      "exports": [
+        "png/64/coal-smelter.png",
+        "png/128/coal-smelter.png",
+        "png/256/coal-smelter.png"
+      ],
+      "subject": "Coal-fired Smelter: a squat early-industrial furnace anchored to a thick navy steel foot, chamfered warm cream cladding around one large arched orange firebox mouth with a very simple grate, a visible top-side hopper loaded with dark coal, and a short robust slate chimney with a coral collar. Distinct salvage construction, dark refractory door surround and a restrained local orange heat accent. Solid compact silhouette. Show only the object, without smoke, particles, exterior glow, or a separate floor.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nCoal-fired Smelter: a squat early-industrial furnace anchored to a thick navy steel foot, chamfered warm cream cladding around one large arched orange firebox mouth with a very simple grate, a visible top-side hopper loaded with dark coal, and a short robust slate chimney with a coral collar. Distinct salvage construction, dark refractory door surround and a restrained local orange heat accent. Solid compact silhouette. Show only the object, without smoke, particles, exterior glow, or a separate floor.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/coal-smelter.png",
+        "png/256/coal-generator.png",
+        "png/256/medium-fabricator.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-2b0022e5-cdd3-4737-9233-da3205ecade3.png"
+    },
+    {
+      "id": "smelter",
+      "name": "Electric Smelter",
+      "group": "fabrication",
+      "date": "2026-12-20",
+      "source": "sources/smelter.png",
+      "exports": ["png/64/smelter.png", "png/128/smelter.png", "png/256/smelter.png"],
+      "subject": "Electric Smelter: a compact manufactured electric induction furnace with warm cream angular housing and thick blue-steel plinth, one large squared dark window into a muted amber crucible, a short squat set of thick visible copper induction turns in a recessed casing on top, and a single small coral lightning-bolt badge on the right front. Built-in back power socket. Clean purposeful enclosure. Keep it recognizably distinct from the coal furnace: square front, copper induction hardware, no chimney, no hopper, no smoke.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nElectric Smelter: a compact manufactured electric induction furnace with warm cream angular housing and thick blue-steel plinth, one large squared dark window into a muted amber crucible, a short squat set of thick visible copper induction turns in a recessed casing on top, and a single small coral lightning-bolt badge on the right front. Built-in back power socket. Clean purposeful enclosure. Keep it recognizably distinct from the coal furnace: square front, copper induction hardware, no chimney, no hopper, no smoke.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/smelter.png",
+        "png/256/medium-fabricator.png",
+        "png/256/coal-generator.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-a79e7644-657f-435d-8657-0c29f120f3b2.png"
+    },
+    {
+      "id": "advanced-fabricator",
+      "name": "Advanced Fabricator",
+      "group": "fabrication",
+      "date": "2026-12-20",
+      "source": "sources/advanced-fabricator.png",
+      "exports": [
+        "png/64/advanced-fabricator.png",
+        "png/128/advanced-fabricator.png",
+        "png/256/advanced-fabricator.png"
+      ],
+      "subject": "Advanced Fabricator: the next credible Scrapworks machine after the medium fabricator, a low wide two-bay cream armor enclosure on chunky navy feet with a large smoky blue glass work bay, an articulated coral-and-blue tool arm reaching down inside the bay above a steel worktable, and a distinct narrow integrated navy control bay with one small muted cyan display. Broad cream top, tidy mounting and a restrained coral corner reinforcement. Integrated, capable, clean but still load-bearing. No roof clutter or external projection, no text or neon.",
+      "prompt": "Repaint image 1 as a new production-quality icon for the original Scrapworks game. Image 1 is the subject and silhouette reference for this icon. Images 2 and 3 are finished Scrapworks inventory sprites; match their exact rendering style, stroke weight, surface finish, light direction, and color intensity. Do not add their subjects to the result.\n\nAdvanced Fabricator: the next credible Scrapworks machine after the medium fabricator, a low wide two-bay cream armor enclosure on chunky navy feet with a large smoky blue glass work bay, an articulated coral-and-blue tool arm reaching down inside the bay above a steel worktable, and a distinct narrow integrated navy control bay with one small muted cyan display. Broad cream top, tidy mounting and a restrained coral corner reinforcement. Integrated, capable, clean but still load-bearing. No roof clutter or external projection, no text or neon.\n\nPaint an original cohesive small video game inventory sprite. Close three-quarter view from slightly above at the same tabletop angle as the finished examples. Chunky mechanically or geologically credible shapes, broad flat hand-painted cel-shaded planes, warm crisp top-left edge highlights and deep cool lower-right planes. A clean dark navy outer contour of the same weight as the references and a few selectively defined creases. Use the same muted cream, slate-blue and restrained coral paint language where appropriate to the subject. Keep details large enough to identify at 32 pixels, with restrained chips and edge wear. No photographic surface, uniform thick interior linework, blur, gradient glow, fine noise, sticker border, backdrop, blue tile, floor, separate cast shadow, framing, or text.\n\nSquare individual transparent PNG of one fully visible, centered, isolated icon with comfortable clear padding and clean true alpha outside the silhouette and through actual holes.",
+      "references": [
+        "54b7e90ac36079d8f300f43f94af7fd75c0f3ac3:art/ui/sprites/v1/png/256/advanced-fabricator.png",
+        "png/256/medium-fabricator.png",
+        "png/256/laboratory.png"
+      ],
+      "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-aeecd1c3-f08e-455e-a9f8-87007964130e.png"
     }
   ],
   "preparation": {
     "tool": "../../../../tools/art/prepare-ui-sprites.ts",
-    "method": "Untouched generated sources; crop transparent padding only, resize proportionally and center on real-alpha square canvases at 84% maximum silhouette extent.",
+    "method": "Untouched generated PNG sources; crop transparent padding only, resize proportionally and center on real-alpha square canvases at 84% maximum silhouette extent.",
     "sizes": [64, 128, 256],
     "atlas": "atlas.png",
     "atlasMetadata": "atlas.json",
     "preview": "contact-sheet.png",
     "gallery": "index.html",
-    "generationCalls": 32
+    "generationCalls": 45
   }
 }

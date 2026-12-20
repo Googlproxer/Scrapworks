@@ -3,6 +3,12 @@
   "preparation": "Exact copies of the kit SVGs and square 128px transparent UI sprite derivatives. Original source artwork remains under art/.",
   "exports": [
     {
+      "source": "art/ui/kit/v1/sources/action-remove.svg",
+      "target": "public/assets/ui/kit/v1/action-remove.svg",
+      "sha256": "5a08cfe8ee6bb37596c478a18467e587960ee06e3ce7a3cf27013ab621aa0ce3",
+      "bytes": 609
+    },
+    {
       "source": "art/ui/kit/v1/sources/corner-bottom-left.svg",
       "target": "public/assets/ui/kit/v1/corner-bottom-left.svg",
       "sha256": "479565ebb6c7d552463113798ee3cbf15c03846892db285f646b47f4bf56fc89",
@@ -165,6 +171,24 @@
       "bytes": 479
     },
     {
+      "source": "art/ui/kit/v1/sources/research-active.svg",
+      "target": "public/assets/ui/kit/v1/research-active.svg",
+      "sha256": "60d229fe38f5a3447b1c30dea1b98c3ae0c5d679167cdd26e10858b19d9a099b",
+      "bytes": 672
+    },
+    {
+      "source": "art/ui/kit/v1/sources/research-available.svg",
+      "target": "public/assets/ui/kit/v1/research-available.svg",
+      "sha256": "2ae4669dcc0cc81375379e9f4a0115b880754d03a10cf17854cca20a4b79dd0d",
+      "bytes": 680
+    },
+    {
+      "source": "art/ui/kit/v1/sources/research-locked.svg",
+      "target": "public/assets/ui/kit/v1/research-locked.svg",
+      "sha256": "ee81e11f7ae8e01f9488bc60a67ca90eb57f7abedcdfb82ab6c377b7c69e3605",
+      "bytes": 635
+    },
+    {
       "source": "art/ui/kit/v1/sources/select-arrow.svg",
       "target": "public/assets/ui/kit/v1/select-arrow.svg",
       "sha256": "f26049f02e24bf20ff60fe876f904d37cfa1f9471af2ea0f9e6901a616e6f7e3",
@@ -213,6 +237,30 @@
       "bytes": 663
     },
     {
+      "source": "art/ui/kit/v1/sources/zoom-fit.svg",
+      "target": "public/assets/ui/kit/v1/zoom-fit.svg",
+      "sha256": "0de279eb05b3fb420b22c54f2f7bc26c58874678720879ce08640d316d867438",
+      "bytes": 626
+    },
+    {
+      "source": "art/ui/kit/v1/sources/zoom-in.svg",
+      "target": "public/assets/ui/kit/v1/zoom-in.svg",
+      "sha256": "5de1fcd6346eb31e6ac2a12c6fbc963d1aa71885806bf0f2d7f3b14e6d1cd659",
+      "bytes": 614
+    },
+    {
+      "source": "art/ui/kit/v1/sources/zoom-out.svg",
+      "target": "public/assets/ui/kit/v1/zoom-out.svg",
+      "sha256": "89c202c1435315a05b61cdb73abc1dc373ac00ffe38e65cb2308a027db56c627",
+      "bytes": 597
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/advanced-fabricator.png",
+      "target": "public/assets/ui/items/advanced-fabricator.png",
+      "sha256": "b5cb89045a3e1797b066865bef8a634bbe7ef109347e78fb30ebdc269f363858",
+      "bytes": 23041
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/air-scrubber.png",
       "target": "public/assets/ui/items/air-scrubber.png",
       "sha256": "f543dcca34398c5a98a1e9bdf04a7df1dbfd179e0561baeddf72a9e7832f6fcd",
@@ -231,10 +279,22 @@
       "bytes": 26132
     },
     {
+      "source": "art/ui/sprites/v1/png/128/circuit-board.png",
+      "target": "public/assets/ui/items/circuit-board.png",
+      "sha256": "845ba0cf364813e33dc78118a3e0a26b647f2ab8a77acc3b37d4c37df23655c2",
+      "bytes": 15883
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/coal-generator.png",
       "target": "public/assets/ui/items/coal-generator.png",
       "sha256": "c057e9388ab28494a4b99171ef106c219ce2bf107001c883c5e851d3fda43b2c",
       "bytes": 26960
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/coal-smelter.png",
+      "target": "public/assets/ui/items/coal-smelter.png",
+      "sha256": "84ae117f29bdb24f5bb338a8fda4b1454107cf97b237eae96da8c03005c313f1",
+      "bytes": 20653
     },
     {
       "source": "art/ui/sprites/v1/png/128/coal.png",
@@ -249,6 +309,18 @@
       "bytes": 15947
     },
     {
+      "source": "art/ui/sprites/v1/png/128/copper-coil.png",
+      "target": "public/assets/ui/items/copper-coil.png",
+      "sha256": "01d3acd8d4a45c0fa17d8f2ef002223229e669edd41a536df44310b8a4112b7f",
+      "bytes": 19344
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/copper-ore.png",
+      "target": "public/assets/ui/items/copper-ore.png",
+      "sha256": "e62d953f9b34bd287db6aaa599bf57e8ec30767e306301b710d4537ad99c3898",
+      "bytes": 17459
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/electrical-part.png",
       "target": "public/assets/ui/items/electrical-part.png",
       "sha256": "cf45cd969c9652e7225c3e7edb08b3f6019e9d3a612868c3c2c94089e186786d",
@@ -261,10 +333,28 @@
       "bytes": 24575
     },
     {
+      "source": "art/ui/sprites/v1/png/128/frame.png",
+      "target": "public/assets/ui/items/frame.png",
+      "sha256": "1efbf46d30e2dee2c79c657149cfb8e71b46a6c884225a113a165e5a9c5774df",
+      "bytes": 21562
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/gearbox.png",
+      "target": "public/assets/ui/items/gearbox.png",
+      "sha256": "a2d491e456d9a454044c23a2ad6e3dfc9f700657b8a97b27572badd7378cb043",
+      "bytes": 23728
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/greenhouse.png",
       "target": "public/assets/ui/items/greenhouse.png",
       "sha256": "0324c2bc48a8d0f71982c092e045dfab00d5b35c41e9ded15d4a697988db0b7f",
       "bytes": 26958
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/iron-ore.png",
+      "target": "public/assets/ui/items/iron-ore.png",
+      "sha256": "8a7d313678dc82c20e92091786b483186231be43b8559bedd41055b645e42852",
+      "bytes": 18611
     },
     {
       "source": "art/ui/sprites/v1/png/128/item-storage.png",
@@ -277,6 +367,12 @@
       "target": "public/assets/ui/items/laboratory.png",
       "sha256": "b53beecd40d7bd6927899b12e13c73b3f41493bd337162387826337a13fe00f1",
       "bytes": 23031
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/lithium-salt.png",
+      "target": "public/assets/ui/items/lithium-salt.png",
+      "sha256": "c7b8e66088cb9c9e3f382ee83e64eaafb58f656400b8f9bf3e4b42125669019b",
+      "bytes": 21437
     },
     {
       "source": "art/ui/sprites/v1/png/128/mechanical-part.png",
@@ -345,6 +441,18 @@
       "bytes": 19433
     },
     {
+      "source": "art/ui/sprites/v1/png/128/silica.png",
+      "target": "public/assets/ui/items/silica.png",
+      "sha256": "df4770c58a875c5a8f6f409c297313e20328b19a89960aec5089d85304c38114",
+      "bytes": 18847
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/smelter.png",
+      "target": "public/assets/ui/items/smelter.png",
+      "sha256": "ffbdbdc2e63196141d3a858816f1c8dfa35f5f095e0954c50ee8bf1462494290",
+      "bytes": 23042
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/solar-panel.png",
       "target": "public/assets/ui/items/solar-panel.png",
       "sha256": "2d9bc8e018ad1385666ca84f6d063d40f4b295e874bef56ed92121d8d1dad487",
@@ -355,6 +463,18 @@
       "target": "public/assets/ui/items/sorter.png",
       "sha256": "ee557fa88e9a48af09dc6da378036b309b12bba9ce8d40ebaffb5d5e17bb0fb6",
       "bytes": 21796
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/survey-kit.png",
+      "target": "public/assets/ui/items/survey-kit.png",
+      "sha256": "fc2be9471e424748ff03bde79d9c9d456b75ddb4b684214d0045edce25e05f3b",
+      "bytes": 26355
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/tourmaline.png",
+      "target": "public/assets/ui/items/tourmaline.png",
+      "sha256": "a7405e39a7a5da082e8f975dab00d22ad4bf1c8cf5872bc20577de6b0a6bad16",
+      "bytes": 21671
     },
     {
       "source": "art/ui/sprites/v1/png/128/water-clean.png",
