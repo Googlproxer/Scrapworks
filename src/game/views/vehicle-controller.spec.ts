@@ -61,10 +61,12 @@ describe('Vehicle controls', () => {
     frame.isCurrent = () => true;
     frame.active = true;
     const probe = new Probe(new TransformNode('scripts', scene), frame);
+
     const tick = (states: Record<string, ActionState> = {}) => {
       frame.input = { context: 'gameplay', revision: 0, states };
       probe.late();
     };
+
     try {
       frame.view = view([buggy('vehicle-1', 2, 0)]);
       tick({ recoverVehicle: pressed });

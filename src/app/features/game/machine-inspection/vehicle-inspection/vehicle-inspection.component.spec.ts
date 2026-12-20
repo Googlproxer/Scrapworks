@@ -17,6 +17,7 @@ describe('Vehicle inspection', () => {
     requestWorkExit: vi.fn((f: () => void) => f()),
     command: vi.fn(() => ({ status: 'queued' as const, sequence: 1, generation: 0 })),
   };
+
   const vehicle = (driven: boolean): VehicleData => ({
     model: 'scrap-buggy',
     driven,
@@ -50,11 +51,10 @@ describe('Vehicle inspection', () => {
     fixture.componentRef.setInput('vehicle', vehicle(false));
     fixture.detectChanges();
     const panel = fixture.nativeElement as HTMLElement;
+
     const buttons = () => [...panel.querySelectorAll<HTMLButtonElement>('.seat-actions button')];
-    expect(buttons().map((button) => button.textContent?.trim())).toEqual([
-      'Drive',
-      'Set upright',
-    ]);
+
+    expect(buttons().map((button) => button.textContent?.trim())).toEqual(['Drive', 'Set upright']);
     expect(panel.querySelector('[aria-label="Cargo slots"]')).not.toBeNull();
     expect(panel.querySelector('.sw-meter-value')?.textContent).toContain('1 / 8 slots');
     buttons()[0].click();
