@@ -1,6 +1,6 @@
 # Player traversal, organic tracks and raised roads
 
-**Status:** Future design reference; not implemented.  
+**Status:** Step 1 (light scrap buggy) implemented December 2026; later steps are future design reference.  
 **Recorded:** 2026-12-12
 
 **Related:** [World architecture and environmental restoration](world-architecture-and-environmental-restoration.md) · [Terrain elevation](terrain-elevation.md) · [Structural geology](structural-geology.md) · [Long-range rail logistics](future-rail-logistics.md) · [Player progression](player-progression.md) · [UI/UX overhaul](scrapworks-ui-ux-overhaul.md)
@@ -170,9 +170,22 @@ The first vehicle should be useful before raised roads are available. Heavy vehi
 - Save/reload preserves vehicles, tracks, supports and links; repeated loads do not duplicate material ownership or damage. Untouched chunks require no track storage or recurring wear work.
 - Profile repeated traffic, chunk transitions, multiple routes and large synthetic worlds against browser performance targets.
 
+## 10a. Implemented scrap buggy (step 1)
+
+Choices approved for the first vehicle, December 2026:
+
+- **Unlock:** *Personal transport* research after Basic Fabrication and Electrical Assembly (regional catalogue only). The scrap buggy is crafted by hand or MiniFab (8 plate, 4 wire, 4 mechanical parts, 2 electrical parts), carried as a bag item and deployed in build mode on a 2 × 3 cell footprint. Deconstruct mode picks it up whole, cargo included. Players may own several; each saves its pose and cargo.
+- **Energy:** none in v1. A battery and charging pad may follow.
+- **Cargo:** an 8-slot hold, opened by inspecting the buggy within 2.5 m of its chassis or while seated, using the machine transfer panel.
+- **Handling:** arcade tuning on Rapier's ray-cast vehicle controller (`src/simulation/physics/vehicle-rig.ts`, settings in `src/content/vehicles.ts`): about 12 m/s top speed and 5 m/s reverse, braking through engine force (Rapier's wheel brake does not grip the landscape trimesh), and parked buggies sleep so they hold on slopes. Steep climbs (around 40°) stall it; the existing wading barriers stop it at deep water.
+- **Controls:** W/S throttle, brake and reverse; A/D steer; E enters the nearest buggy in reach or leaves it (the exit spot is the first clear side); R sets it back on its wheels for free. While seated the player cannot salvage, build, pick up or use factory commands. The camera swings behind the buggy while driving forwards unless the player is orbiting.
+- **Presentation:** original procedural placeholder (`src/game/views/buggy-geometry.ts`) with steering front wheels and spinning hub bars. The driver is hidden while seated until a sitting pose exists.
+
+Tracks (step 2) come next; compaction and raised roads remain future work.
+
 ## 11. Open decisions
 
-- Exact buggy research placement, crafting and charging economy, cargo capacity and control feel.
+- Buggy charging economy, if any, and handling tuned from playtests.
 - Vehicle dimensions, road width, default clearance, span limits, curve radius and grade.
 - Surface wear/compaction accumulation and recovery curves, environmental resistance thresholds and treatment of direct greenhouse influence.
 - Disturbance raster resolution, edge/subcell connectivity model and storage/rendering budgets.

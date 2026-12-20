@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import type { ReadonlyData } from '@contracts/readonly-data';
 import type { VehicleData } from '@contracts/vehicle';
 import type { WorldCommand } from '@contracts/world';
 import { OpeningPanel } from '../../field-kit/opening-panel';
@@ -18,7 +19,7 @@ const noSlots: readonly null[] = [];
 })
 export class VehicleInspectionComponent extends OpeningPanel {
   public readonly target = input.required<string>();
-  public readonly vehicle = input.required<Readonly<VehicleData>>();
+  public readonly vehicle = input.required<ReadonlyData<VehicleData>>();
   public readonly requestStatus = output<string>();
 
   public readonly cargo = computed((): TransferBuffers => ({

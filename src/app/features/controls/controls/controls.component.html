@@ -299,7 +299,7 @@
               <summary>Shared bindings ({{ conflicts().length }})</summary>
               <p>Shared bindings are allowed. Placement controls apply while building.</p>
               <ul>
-                @for (conflict of conflicts(); track conflict) {
+                @for (conflict of conflicts(); track $index) {
                   <li>{{ conflict }}</li>
                 }
               </ul>
