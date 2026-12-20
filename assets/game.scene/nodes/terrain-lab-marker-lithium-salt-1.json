@@ -1,12 +1,13 @@
 {
-  "name": "Fernwater meadow scrap fixture",
-  "id": "fernwater-meadow-scrap",
-  "uniqueId": 910001002,
+  "id": "lithium-salt-1",
+  "name": "lithium-salt-1",
+  "uniqueId": 910002009,
   "type": "TransformNode",
+  "isEnabled": true,
   "position": [
-    -3900,
+    40700,
     0,
-    -8300
+    4300
   ],
   "rotation": [
     0,
@@ -18,13 +19,12 @@
     1,
     1
   ],
-  "isEnabled": true,
   "metadata": {
     "scrapworks": {
       "version": 1,
-      "id": "fernwater-meadow-scrap",
+      "id": "lithium-salt-1",
       "kind": "Deposit",
-      "resource": "scrap",
+      "resource": "lithium-salt",
       "quantity": 10000,
       "footprint": {
         "width": 2,

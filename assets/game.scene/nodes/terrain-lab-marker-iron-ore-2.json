@@ -1,0 +1,40 @@
+{
+  "id": "iron-ore-2",
+  "name": "iron-ore-2",
+  "uniqueId": 910002013,
+  "type": "TransformNode",
+  "isEnabled": true,
+  "position": [
+    -40500,
+    0,
+    -1700
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "iron-ore-2",
+      "kind": "Deposit",
+      "resource": "iron-ore",
+      "quantity": 10000,
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "collision": {
+        "shape": "cylinder",
+        "radius": 25,
+        "height": 170
+      }
+    }
+  }
+}

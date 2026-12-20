@@ -3,5 +3,10 @@
 *.html text eol=lf
 *.scss text eol=lf
 
+# UI kit SVG bytes must match the runtime checksum manifest across platforms.
+art/ui/kit/v1/sources/*.svg text eol=lf
+public/assets/ui/kit/v1/*.svg text eol=lf
+art/ui/kit/v1/runtime.json text eol=lf
+
 # Preserve imported KayKit source bytes, including upstream whitespace.
 art/world/kaykit-forest-v1/source/* -text -whitespace

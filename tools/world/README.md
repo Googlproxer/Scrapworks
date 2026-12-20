@@ -1,12 +1,12 @@
 # Authored world compilation
 
-## Reclamation Basin and ecology
+## Terrain Lab basin and ecology
 
-The active Game scene compiles to a version 2 world. The [Basin roadmap](../../docs/design/world-architecture-and-environmental-restoration.md) describes its separate 1 m construction grid, 2 m terrain and 4 m environmental samples. Keep the existing elevation and authored water runs authoritative. [Land suitability](../../src/core/land-ecology.ts) gives dry edges touching water shoreline priority, uses a centre rock factor of at least 0.35 for remaining highlands and treats other dry ground as valley. Each dry edge can link two neighbouring samples or contribute length to a bank. Check both sides of a chunk boundary when moving a shore.
+The active Game scene compiles the 1,024 m Terrain Lab basin into a version 2 world. The [Basin roadmap](../../docs/design/world-architecture-and-environmental-restoration.md) describes its separate 1 m construction grid, 2 m terrain and 4 m environmental samples. Keep the existing elevation and authored water runs authoritative. [Land suitability](../../src/core/land-ecology.ts) gives dry edges touching water shoreline priority, uses a centre rock factor of at least 0.35 for remaining highlands and treats other dry ground as valley. Each dry edge can link two neighbouring samples or contribute length to a bank. Check both sides of a chunk boundary when moving a shore.
 
-Edit `metadata.treeCorridorsCm` on the [Game world settings node](../../assets/game.scene/nodes/world-settings.json) in the Babylon Editor. Keep this property beside `metadata.scrapworks` and keep the node ID equal to the world ID. Each entry is a polyline with at least two finite world-space `[x, z]` points in centimetres. This presentation metadata travels with the scene and stays outside the compiled gameplay fingerprint.
+To author tree corridors, set `metadata.treeCorridorsCm` on the [Game world settings node](../../assets/game.scene/nodes/terrain-lab-world.json) in the Babylon Editor. Keep this property beside `metadata.scrapworks` and keep the node ID equal to the world ID. Each entry is a polyline with at least two finite world-space `[x, z]` points in centimetres. This presentation metadata travels with the scene and stays outside the compiled gameplay fingerprint.
 
-The four polylines start in the valley and reach East Lake's inlet, the western wreck field via the salvage reserve, the ridge deposit via the west side of the bluffs and the northern approach, and the coal basin via the southern approach. Preserve the northern detour to avoid the steep direct climb. Tree crowns leave at least 2 m on each side of the centreline. Corridors reserve no construction cells. Check routes from the walking camera and Free Cam after export.
+Tree crowns leave at least 2 m on each side of a corridor centreline. Corridors reserve no construction cells. Check authored routes from the walking camera and Free Cam after export.
 
 Use `node tools/scenes/check-export.ts --build` after the production build. Compare `public/scene/worlds/game.json` before and after a presentation edit. Habitat and clearance changes require no new gameplay fields in the authored world.
 
@@ -14,7 +14,7 @@ Use `node tools/scenes/check-export.ts --build` after the production build. Comp
 
 `compile.ts` reads saved Editor JSON and publishes a versioned `WorldDefinition` through the staged scene exporter. It does not instantiate Babylon or execute attached scripts. A malformed definition stops export before publication and the previous scenes, generated script registry and `worlds/game.json` stay available together.
 
-The active Game scene contains world/spawn/resource markers and six physics test markers. Edit their transforms and `metadata.scrapworks` fields in the Editor's saved source:
+The legacy physics fixture uses world, spawn, and resource markers alongside six physics test markers. Edit their transforms and `metadata.scrapworks` fields in the Editor's saved source:
 
 | Marker kind | Required metadata | Transform meaning |
 | --- | --- | --- |

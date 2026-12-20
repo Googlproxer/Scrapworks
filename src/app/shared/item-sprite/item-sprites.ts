@@ -1,19 +1,28 @@
 /**
  * Item IDs with a prepared sprite in `public/assets/ui/items`. An item without one, such as a
- * newly added resource that has no artwork yet, renders no image instead of a broken one.
+ * newly added item that has no artwork yet, renders no image instead of a broken one.
  */
 export const ITEM_SPRITES: ReadonlySet<string> = new Set([
+  'advanced-fabricator',
   'air-scrubber',
   'basic-fabricator',
   'battery',
+  'circuit-board',
   'coal',
   'coal-generator',
+  'coal-smelter',
   'conveyor',
+  'copper-coil',
+  'copper-ore',
   'electrical-part',
   'extractor',
+  'frame',
+  'gearbox',
   'greenhouse',
+  'iron-ore',
   'item-storage',
   'laboratory',
+  'lithium-salt',
   'mechanical-part',
   'medium-fabricator',
   'mini-fabricator',
@@ -25,8 +34,12 @@ export const ITEM_SPRITES: ReadonlySet<string> = new Set([
   'recycler',
   'research-kit',
   'scrap',
+  'silica',
+  'smelter',
   'solar-panel',
   'sorter',
+  'survey-kit',
+  'tourmaline',
   'water-clean',
   'water-pump',
   'water-return',

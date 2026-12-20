@@ -1,0 +1,40 @@
+{
+  "id": "silica-2",
+  "name": "silica-2",
+  "uniqueId": 910002008,
+  "type": "TransformNode",
+  "isEnabled": true,
+  "position": [
+    36700,
+    0,
+    23300
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "silica-2",
+      "kind": "Deposit",
+      "resource": "silica",
+      "quantity": 10000,
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "collision": {
+        "shape": "cylinder",
+        "radius": 25,
+        "height": 170
+      }
+    }
+  }
+}

@@ -19,7 +19,12 @@ export async function prepareUiKit(
     for (const name of names) {
       const source = group.source + '/' + name;
       const target = group.target + '/' + name;
-      const data = await fs.readFile(path.join(root, source));
+      const sourceBytes = await fs.readFile(path.join(root, source));
+      // Existing checkouts and editors can still leave CRLF in the source SVGs.
+      const data =
+        group.extension === '.svg'
+          ? Buffer.from(sourceBytes.toString('utf8').replaceAll('\r\n', '\n'), 'utf8')
+          : sourceBytes;
       let existing: Buffer | undefined;
       try {
         existing = await fs.readFile(path.join(root, target));

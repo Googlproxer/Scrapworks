@@ -1,0 +1,40 @@
+{
+  "id": "coal-1",
+  "name": "coal-1",
+  "uniqueId": 910002004,
+  "type": "TransformNode",
+  "isEnabled": true,
+  "position": [
+    -8300,
+    0,
+    -38100
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "coal-1",
+      "kind": "Deposit",
+      "resource": "coal",
+      "quantity": 10000,
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "collision": {
+        "shape": "cylinder",
+        "radius": 25,
+        "height": 170
+      }
+    }
+  }
+}

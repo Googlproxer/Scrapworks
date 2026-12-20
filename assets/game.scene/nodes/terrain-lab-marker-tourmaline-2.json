@@ -1,0 +1,40 @@
+{
+  "id": "tourmaline-2",
+  "name": "tourmaline-2",
+  "uniqueId": 910002012,
+  "type": "TransformNode",
+  "isEnabled": true,
+  "position": [
+    -21100,
+    0,
+    45700
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "tourmaline-2",
+      "kind": "Deposit",
+      "resource": "tourmaline",
+      "quantity": 10000,
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "collision": {
+        "shape": "cylinder",
+        "radius": 25,
+        "height": 170
+      }
+    }
+  }
+}
