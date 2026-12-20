@@ -6,6 +6,7 @@ import { environmentAddress } from '../core/environment-grid';
 import { terrainHeight, terrainWaterAt } from '../core/world-terrain';
 import { createSave, decodeSave } from '../persistence/save-codec';
 import { Simulation } from './ecs-runtime';
+import { REVISED_OPENING } from '../content/opening';
 import { LandscapeHealth } from './landscape-health';
 import { preparePlayerSave } from './player-save';
 import { lakeSources } from './water';
@@ -234,7 +235,8 @@ test.each([
   ({ epochTick, recoveryTick, status, finalHealth }) => {
     const definition = world();
     const still = { x: 0, z: 0, sprint: false };
-    const initial = new Simulation(definition);
+    // The epoch's frozen work spreads over the prototype rules' 6 m pollution radius.
+    const initial = new Simulation(definition, { contentVersion: REVISED_OPENING.content.version });
     for (let tick = 0; tick < epochTick; tick++) initial.step(still);
     const snapshot = initial.capture();
     initial.dispose();

@@ -4,6 +4,25 @@ import type { PhysicsBodyDefinition, PhysicsBodyView } from './physics';
 import type { FactoryCommand, FactorySummary, PlaceableKind } from './factory';
 import type { ConveyorTurn } from './transport';
 
+/**
+ * Raw resources an authored deposit can hold. `@content/resources` owns their names and balance.
+ * The list lives here, without imports, so the map tools can validate exports directly in Node.
+ */
+export const RESOURCE_IDS = [
+  'scrap',
+  'coal',
+  'iron-ore',
+  'copper-ore',
+  'silica',
+  'lithium-salt',
+  'tourmaline',
+] as const;
+
+export type ResourceId = (typeof RESOURCE_IDS)[number];
+
+export const isResourceId = (value: unknown): value is ResourceId =>
+  typeof value === 'string' && (RESOURCE_IDS as readonly string[]).includes(value);
+
 /** Plain gameplay metres. X points east, Z north, Y up; model-forward is +Z. */
 export interface WorldPosition {
   readonly x: number;
@@ -82,8 +101,13 @@ export interface WorldEntityDefinition {
 }
 
 export interface DepositDefinition extends WorldEntityDefinition {
-  readonly kind: 'scrap' | 'coal';
+  readonly kind: ResourceId;
   readonly quantity: number;
+}
+
+/** A presented deposit. Sealed deposits wait for the land around them to be restored. */
+export interface DepositView extends DepositDefinition {
+  readonly sealed?: true;
 }
 
 export interface WorldDefinition {
@@ -161,7 +185,7 @@ export interface WorldView {
     readonly full: boolean;
     readonly upsertedIds: readonly string[];
     readonly removedIds: readonly string[];
-    readonly deposits?: readonly DepositDefinition[];
+    readonly deposits?: readonly DepositView[];
     readonly buildings?: readonly BuildingView[];
     readonly bodies?: readonly PhysicsBodyView[];
   };
@@ -191,7 +215,7 @@ export interface WorldView {
   readonly equipment: readonly string[];
   readonly research: readonly string[];
   readonly productionTotals: Readonly<Record<string, number>>;
-  readonly deposits: readonly DepositDefinition[];
+  readonly deposits: readonly DepositView[];
   readonly buildings: readonly BuildingView[];
   readonly bodies?: readonly PhysicsBodyView[];
 }
@@ -386,7 +410,7 @@ export function assertWorldDefinition(value: unknown): asserts value is WorldDef
         }
       }
       if (collection === 'deposits') {
-        if (!['scrap', 'coal'].includes(String(entity['kind']))) fail('unsupported deposit kind');
+        if (!isResourceId(entity['kind'])) fail('unsupported deposit kind');
         integer(entity['quantity'], 1, Number.MAX_SAFE_INTEGER);
       }
     }

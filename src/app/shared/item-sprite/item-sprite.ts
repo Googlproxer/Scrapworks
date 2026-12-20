@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
-import { ITEM_NAMES } from '@content/opening';
+import { ITEM_SPRITES } from './item-sprites';
 
 @Component({
   imports: [NgOptimizedImage],
@@ -15,9 +15,6 @@ export class ItemSprite {
   public readonly alt = input('');
   public readonly source = computed(() => {
     const id = this.item() === 'minifab' ? 'mini-fabricator' : this.item();
-    return Object.hasOwn(ITEM_NAMES, id) ||
-      ['mini-fabricator', 'water-clean', 'water-untreated'].includes(id)
-      ? 'assets/ui/items/' + id + '.png'
-      : null;
+    return ITEM_SPRITES.has(id) ? 'assets/ui/items/' + id + '.png' : null;
   });
 }

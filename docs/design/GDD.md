@@ -10,7 +10,7 @@ Scrapworks is a web game about building an automated factory to terraform a dama
 
 - Factory building and automation are the main appeal, drawing on the player's enjoyment of Factorio and Satisfactory.
 - The setting is a damaged planet that the player gradually restores.
-- Energy choices affect restoration. Solar and wind come first. Optional coal offers massive power at an environmental cost; later research can mitigate pollution.
+- Energy choices affect restoration. Solar and wind come first. Coal then offers massive power and fast smelting at a heavy environmental cost; later research replaces coal in smelting and mitigates pollution. See [progression expansion](progression-expansion.md#coal-in-the-early-and-mid-game).
 - The early prototype uses direct character control for exploration and construction.
 - The baseline is an empty-handed start with no researched technologies. Gathering loose scrap and field research are starting abilities; crafting capabilities require research. Safe material/component recipes are handcraftable first. MiniFab research follows both mechanical/electrical branches, then separate hand assembly uses plates, wire and both parts.
 - Initial inventory is 24 bag slots plus a separate equipped-tool slot, with no weight limit and later capacity upgrades. Simple items begin with configurable 100-item stacks; initial interaction reach is a 2 m circle with later upgrades. Salvage overflow drops on the ground with clear feedback. Craft starts use post-input-consumption space, and MiniFab output pauses safely if player actions fill that space; player actions take priority over automation.
@@ -51,9 +51,9 @@ Every technology must be reachable through earlier abilities and unlocks. Avoid 
 
 ## Energy and environmental restoration
 
-Solar produces only during daylight. Wind fluctuates throughout the day but maintains a minimum output outside a Dunkelflaute event. Bounded seeded events are forecast so players can prepare storage or reduce demand. Rain increases wind, lowers solar and drives most lake refill, with very slow refill outside rain. A coal-free progression path must work.
+Solar produces only during daylight. Wind fluctuates throughout the day but maintains a minimum output outside a Dunkelflaute event. Bounded seeded events are forecast so players can prepare storage or reduce demand. Rain increases wind, lowers solar and drives most lake refill, with very slow refill outside rain. The opening must work without coal; from the expanded mid game onwards, smelting and large factories need it (agreed 19 December 2026).
 
-Coal offers much greater power as an optional trade-off. It needs coal and water, accepts untreated water at higher emissions, and starts/stops slowly as base load. It may charge batteries. It stops only when forecast renewables can supply the grid and required charging; renewables are curtailed during coal transitions, with restart based on forecast need. Later mitigation reduces local environmental impact. Capacities, rates, forecasts and event parameters remain provisional numerical design.
+Coal offers much greater power as a trade-off: optional in the current prototype tree, and the main early and mid-game power and smelting fuel in the [expanded progression](progression-expansion.md#coal-in-the-early-and-mid-game). It needs coal and water, accepts untreated water at higher emissions, and starts/stops slowly as base load. It may charge batteries. It stops only when forecast renewables can supply the grid and required charging; renewables are curtailed during coal transitions, with restart based on forecast need. Later mitigation reduces local environmental impact. Capacities, rates, forecasts and event parameters remain provisional numerical design.
 
 All land/water cells start at 0% health, clamped to 0–100%. Positive and negative local influences change persistent health over time. Contributors equally share the influence needed to fill a cell; excess positive influence extends the frontier outward. Cell propagation can run less frequently than normal simulation ticks.
 

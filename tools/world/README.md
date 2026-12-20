@@ -20,7 +20,7 @@ The active Game scene contains world/spawn/resource markers and six physics test
 | --- | --- | --- |
 | `WorldSettings` | `version: 1`, stable `id`, `columns`, `rows`, `cellSizeCm`, `terrainId` | Minimum X/Z grid corner, ground elevation zero, no final rotation. |
 | `PlayerSpawn` | `version: 1`, stable `id` | Player ground position. |
-| `Deposit` | `version: 1`, stable `id`, `resource: "scrap"`, positive `quantity`, `footprint: {width, depth}` | Centre of the footprint's minimum X/Z cell; yaw in quarter turns. |
+| `Deposit` | `version: 1`, stable `id`, `resource` (one of the [resource IDs](../../src/contracts/world.ts): `scrap`, `coal`, `iron-ore`, `copper-ore`, `silica`, `lithium-salt`, `tourmaline`), positive `quantity`, `footprint: {width, depth}` | Centre of the footprint's minimum X/Z cell; yaw in quarter turns. |
 | `Blocker` | `version: 1`, stable `id`, `footprint: {width, depth}` | Same footprint anchor and rotation convention. |
 | `PhysicsBody` | `version: 1`, stable `id`, `collision`, `motion: "dynamic"` or `"kinematic"`, positive `mass` in kg | Body centre in centimetres, including elevation; quarter-turn yaw. No grid footprint. |
 
@@ -114,7 +114,7 @@ Node game and tooling suites use Vitest's real Node environment and [shared runn
 
 ### Apply a Terrain Lab authoring layout
 
-Pass `--layout <terrain-lab-layout.json>` with `--scene` to apply the spawn, scrap and coal placements exported by the standalone Terrain Lab editor. The file uses local metres from the minimum X/Z corner and must match the imported terrain dimensions. Use `--dry-run` to validate the final terrain, water and layout together. This layout replaces the spawn and deposits even when rebaking the same map. A terrain-only rebake without `--layout` uses the saved placement.
+Pass `--layout <terrain-lab-layout.json>` with `--scene` to apply the spawn and deposit placements exported by the standalone Terrain Lab editor. Deposits may hold any resource in the [resource catalogue](../../src/content/resources.ts). The file uses local metres from the minimum X/Z corner and must match the imported terrain dimensions. Use `--dry-run` to validate the final terrain, water and layout together. This layout replaces the spawn and deposits even when rebaking the same map. A terrain-only rebake without `--layout` uses the saved placement.
 
 When the profile supplies `sceneMarkers`, use the same map ID in Terrain Lab. The profile still supplies world settings and any other authored markers when switching maps. For a new map with a layout and no marker directory, the importer creates centred world settings.
 

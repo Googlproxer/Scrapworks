@@ -1,6 +1,6 @@
 import { Component, computed, signal, linkedSignal, viewChild, ElementRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { canFabricate } from '@content/first-factory';
+import { machineRunsRecipe } from '@content/first-factory';
 import { FACTORY_SETTINGS, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
 import { machineMaterials } from '@content/machine-materials';
 import type { FactoryCommand } from '@contracts/factory';
@@ -175,11 +175,7 @@ export class MachineInspectionComponent extends OpeningPanel {
   });
   public readonly eligibleRecipes = computed(() => {
     const kind = this.selected()?.building?.buildingId;
-    const tier =
-      kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
-    return tier
-      ? this.recipes.filter((r) => canFabricate(r, tier, this.world()?.research ?? []))
-      : [];
+    return this.recipes.filter((r) => machineRunsRecipe(kind, r, this.world()?.research ?? []));
   });
   public readonly lastRequest = signal('');
 

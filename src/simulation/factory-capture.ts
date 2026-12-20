@@ -1,9 +1,10 @@
 import { isMachineKind, MACHINES, FACTORY_SETTINGS, RECYCLER_OUTCOMES } from '@content/factory';
-import { canFabricate } from '@content/first-factory';
+import { configurableMachine, machineRunsRecipe } from '@content/first-factory';
 import type { OpeningCatalogue } from '@content/opening';
 import type { ContentDefinition, ItemStack, SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
 import { isTransportKind } from '@content/transport';
+import { MIN_DEPOSIT_FLOW, resourceGate } from '@content/resources';
 import { sameData } from '@core/data-equality';
 import { ConstructionIndex } from './construction';
 import { checkConstructionSite } from './factory-placement';
@@ -94,6 +95,7 @@ export function assertFactorySnapshot(
     if (!entity.machine) continue;
     const kind = entity.building?.buildingId;
     check(entity.kind === 'building' && isMachineKind(kind), 'Invalid machine owner');
+    check(Object.hasOwn(content.items, kind), 'Machine outside its content version');
     const building = entity.building!,
       machine = entity.machine;
     record(machine, [
@@ -108,12 +110,18 @@ export function assertFactorySnapshot(
       'allocated',
       'status',
       'utility',
+      'emissions',
     ]);
     check(
       typeof machine.enabled === 'boolean' &&
         (machine.recipe === null || typeof machine.recipe === 'string') &&
         (machine.deposit === null || typeof machine.deposit === 'string'),
       'Invalid machine configuration',
+    );
+    check(
+      machine.emissions === undefined ||
+        ((kind === 'coal-smelter' || kind === 'smelter') && finite(machine.emissions)),
+      'Invalid machine emissions',
     );
     check(sameData(entity.transform?.position, building.position), 'Invalid machine geometry');
     stock(content, machine.input, MACHINES[kind].inputSlots);
@@ -131,6 +139,8 @@ export function assertFactorySnapshot(
           'working',
           'blocked',
           'depleted',
+          'needs-restoration',
+          'restricted',
         ].includes(machine.status),
       'Invalid machine power/status',
     );
@@ -155,19 +165,27 @@ export function assertFactorySnapshot(
       check(deposit && !claimed.has(machine.deposit!), 'Invalid/exclusive extractor claim');
       claimed.add(machine.deposit!);
     } else check(machine.deposit === null, 'Unexpected deposit claim');
-    const tier =
-      kind === 'basic-fabricator' ? 'basic' : kind === 'medium-fabricator' ? 'medium' : null;
     const recipe = recipes.find((r) => r.id === machine.recipe);
     if (machine.recipe !== null)
-      check(tier && recipe && canFabricate(recipe, tier, unlocked), 'Invalid machine recipe');
-    check(!!tier || machine.recipe === null, 'Unexpected machine recipe');
+      check(recipe && machineRunsRecipe(kind, recipe, unlocked), 'Invalid machine recipe');
+    check(configurableMachine(kind) || machine.recipe === null, 'Unexpected machine recipe');
     check(
       machine.job === null || (!!machine.job && typeof machine.job === 'object'),
       'Missing factory job state',
     );
     if (!machine.job) continue;
     const job = machine.job;
-    record(job, ['recipe', 'remaining', 'inputs', 'outputs', 'outputCommitted']);
+    record(job, ['recipe', 'remaining', 'inputs', 'outputs', 'outputCommitted', 'flow']);
+    check(
+      job.flow === undefined ||
+        (kind === 'extractor' &&
+          finite(job.flow) &&
+          job.flow >= MIN_DEPOSIT_FLOW &&
+          job.flow < 1 &&
+          resourceGate(save.entities.find((e) => e.id === machine.deposit)!.deposit!.kind) !==
+            null),
+      'Invalid extraction flow',
+    );
     stock(content, job.inputs);
     stock(content, job.outputs);
     check(finite(job.remaining), 'Invalid machine work');
@@ -201,7 +219,7 @@ export function assertFactorySnapshot(
       );
     } else
       check(
-        tier &&
+        configurableMachine(kind) &&
           recipe &&
           job.recipe === recipe.id &&
           job.remaining <= recipe.seconds &&

@@ -43,6 +43,10 @@ export const MACHINES: Readonly<
   recycler: { watts: 120, inputSlots: 2, outputSlots: 6 },
   'basic-fabricator': { watts: 80, inputSlots: 4, outputSlots: 4 },
   'medium-fabricator': { watts: 100, inputSlots: 4, outputSlots: 4 },
+  'advanced-fabricator': { watts: 150, inputSlots: 6, outputSlots: 4 },
+  // The coal-fired Smelter draws only blower power; its heat comes from the coal it burns.
+  'coal-smelter': { watts: 60, inputSlots: 4, outputSlots: 4 },
+  smelter: { watts: 1500, inputSlots: 4, outputSlots: 4 },
   extractor: { watts: 120, inputSlots: 0, outputSlots: 4 },
   laboratory: { watts: 100, inputSlots: 4, outputSlots: 0 },
   'item-storage': { watts: 0, inputSlots: 8, outputSlots: 0 },
@@ -59,6 +63,7 @@ const values: Readonly<Record<string, number>> = {
   wire: 1,
   'mechanical-part': 4,
   'electrical-part': 4,
+  'circuit-board': 12,
 };
 
 const pieceYield = (id: string): number => (id === 'conveyor' || id === 'pipe' ? 2 : 1);
@@ -78,7 +83,7 @@ export function equipmentItems(blueprints: readonly EquipmentBlueprint[]) {
 
 export const EQUIPMENT_ITEMS = equipmentItems(EQUIPMENT_BLUEPRINTS);
 
-export const EQUIPMENT_RECIPES: readonly OpeningRecipe[] = EQUIPMENT_BLUEPRINTS.map((b) => ({
+export const equipmentRecipe = (b: EquipmentBlueprint): OpeningRecipe => ({
   id: `assemble-${b.id}`,
   name: b.name,
   technology: b.technology,
@@ -87,7 +92,10 @@ export const EQUIPMENT_RECIPES: readonly OpeningRecipe[] = EQUIPMENT_BLUEPRINTS.
   seconds: b.id === 'power-connection' ? 3 : b.id === 'conveyor' || b.id === 'pipe' ? 4 : 12,
   handcraft: true,
   minifab: true,
-}));
+});
+
+export const EQUIPMENT_RECIPES: readonly OpeningRecipe[] =
+  EQUIPMENT_BLUEPRINTS.map(equipmentRecipe);
 
 /** A shuffled five-result bag has at most two consecutive missing-type outcomes across bags. */
 export const RECYCLER_OUTCOMES = [

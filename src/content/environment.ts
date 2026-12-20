@@ -102,6 +102,37 @@ export const ENVIRONMENT_SETTINGS = Object.freeze({
   batteryEfficiency: 0.95,
 });
 
+/** Coal and pollution balance owned by a content version, so a save keeps its own rules. */
+export interface EnergyRules {
+  readonly coalJoules: number;
+  readonly coalPollutionPerJoule: number;
+  /** Manhattan metres over which a polluting source spreads its emissions. */
+  readonly pollutionRadius: number;
+  /** Emissions from each coal a smelting recipe consumes, as carbon or fuel, spread over the job. */
+  readonly smeltingPollutionPerCoal: number;
+}
+
+export const PROTOTYPE_ENERGY_RULES: EnergyRules = Object.freeze({
+  coalJoules: ENVIRONMENT_SETTINGS.coalJoules,
+  coalPollutionPerJoule: ENVIRONMENT_SETTINGS.coalPollutionPerJoule,
+  pollutionRadius: 6,
+  smeltingPollutionPerCoal: 0,
+});
+
+/**
+ * Coal as the early and mid-game backbone (agreed 19 December 2026): one generator burns a coal
+ * every 4 s at full output, and coal plants and steel smelting pollute strongly over a wide area.
+ */
+export const REGIONAL_ENERGY_RULES: EnergyRules = Object.freeze({
+  coalJoules: 48_000,
+  coalPollutionPerJoule: 0.012,
+  pollutionRadius: 20,
+  smeltingPollutionPerCoal: 288,
+});
+
+export const energyRules = (catalogue?: { readonly energy?: EnergyRules }): EnergyRules =>
+  catalogue?.energy ?? PROTOTYPE_ENERGY_RULES;
+
 export const UTILITIES: Readonly<Record<UtilityKind, { watts: number; litres: number }>> = {
   'water-pump': { watts: 60, litres: 12 },
   pipe: { watts: 0, litres: 6 },

@@ -16,6 +16,9 @@ export type EquipmentId =
   | 'recycler'
   | 'basic-fabricator'
   | 'medium-fabricator'
+  | 'advanced-fabricator'
+  | 'coal-smelter'
+  | 'smelter'
   | 'extractor'
   | 'laboratory'
   | 'item-storage'
@@ -32,6 +35,8 @@ export interface FactoryJob {
   outputs: ItemStack[];
   /** Completed manufactured output is owned by this bounded pending buffer and credited once. */
   outputCommitted: boolean;
+  /** Extraction slowed by damaged land around an opened gated deposit, below 1; else omitted. */
+  flow?: number;
 }
 
 export interface MachineData {
@@ -45,7 +50,18 @@ export interface MachineData {
   random: { state: number; sequence: number[]; cursor: number };
   requested: number;
   allocated: number;
-  status: 'idle' | 'disabled' | 'missing-input' | 'no-power' | 'working' | 'blocked' | 'depleted';
+  /** Smelting pollution since the last environment update; other machines omit it. */
+  emissions?: number;
+  status:
+    | 'idle'
+    | 'disabled'
+    | 'missing-input'
+    | 'no-power'
+    | 'working'
+    | 'blocked'
+    | 'depleted'
+    | 'needs-restoration'
+    | 'restricted';
 }
 
 export const POWER_TERMINAL_ID = 'power';
@@ -138,7 +154,7 @@ export interface FactorySummary {
 /** Machine states that need the player's attention; idle and disabled machines are not alerts. */
 export type MachineAlertStatus = Extract<
   MachineData['status'],
-  'missing-input' | 'no-power' | 'blocked' | 'depleted'
+  'missing-input' | 'no-power' | 'blocked' | 'depleted' | 'needs-restoration' | 'restricted'
 >;
 
 export interface MachineAlert {

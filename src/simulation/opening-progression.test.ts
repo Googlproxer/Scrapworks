@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
   LEGACY_OPENING,
+  NEW_GAME_OPENING,
   personalWorkSeconds,
   REVISED_OPENING,
   validateOpeningCatalogue,
@@ -81,7 +82,7 @@ test('fresh profiles persist planned descendants, reject invalid moves and requi
     const save = decodeSave(
       saveFixture(sim.capture(), 'planned', 'planned-save', '2026-12-06T00:00:00.000Z'),
     );
-    assert.equal(save.world.contentVersion, REVISED_OPENING.content.version);
+    assert.equal(save.world.contentVersion, NEW_GAME_OPENING.content.version);
     restored = new Simulation(save.world.definition, { snapshot: preparePlayerSave(save.world) });
     assert.deepEqual(restored.view.opening?.state.researchQueue, path);
     assert(
