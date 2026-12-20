@@ -65,7 +65,7 @@ function command(sim: Simulation, value: WorldCommand) {
   return sim.step(still, [value]).commandResults[0];
 }
 
-const run = (sim: Simulation, ticks: number, input = still) => {
+const run = (sim: Simulation, ticks: number, input: Parameters<Simulation['step']>[0] = still) => {
   for (let n = 0; n < ticks; n++) sim.step(input);
 };
 
@@ -157,6 +157,7 @@ test('a far vehicle is out of reach, and cargo moves between the bag and the hol
   const sim = own(new Simulation(landscape(), { snapshot: vehicleSave() }));
   const id = deploy(sim);
   run(sim, 20);
+
   const load = (direction: 'load' | 'unload', amount: number) =>
     command(sim, {
       type: 'factory-transfer',
@@ -166,6 +167,7 @@ test('a far vehicle is out of reach, and cargo moves between the bag and the hol
       item: 'plate',
       quantity: amount,
     });
+
   assert.deepEqual(load('load', 20), { accepted: true, reason: null });
   assert.equal(sim.view.inventory['plate'], 10);
   assert.deepEqual(load('unload', 5), { accepted: true, reason: null });

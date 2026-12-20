@@ -64,7 +64,9 @@ export class SelectionController extends PresentationBehavior {
     if (
       !this.frame.placing &&
       !this.frame.deconstructing &&
-      actionPressed(this.frame.input, 'interact')
+      !this.frame.vehicleHandled &&
+      actionPressed(this.frame.input, 'interact') &&
+      this.selectable()
     )
       this.frame.options.selection.next(
         this.entity
@@ -74,6 +76,12 @@ export class SelectionController extends PresentationBehavior {
             : null,
       );
     this.frame.validateOwnership();
+  }
+
+  /** A seated driver can only open their own vehicle's cargo; everything else waits. */
+  private selectable(): boolean {
+    const driven = this.frame.view?.vehicles?.find((vehicle) => vehicle.driven);
+    return !driven || this.entity === driven.id;
   }
 
   private showGuidance(): void {

@@ -1,0 +1,26 @@
+:host {
+  display: grid;
+  gap: 16px;
+  color: var(--sw-cream);
+}
+.vehicle-seat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-block-size: 48px;
+}
+h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.seat-state {
+  margin: 0;
+  /* Both states share one width so the buttons never shift when the player gets in or out. */
+  min-inline-size: 16ch;
+}
+.seat-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}

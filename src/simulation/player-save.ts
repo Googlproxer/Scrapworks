@@ -176,9 +176,8 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
     ...(save.resources.factory?.transport?.connections.map((c) => c.id) ?? []),
     ...(save.resources.environment?.connections.map((c) => c.id) ?? []),
   ]) {
-    const suffix = /^(?:pile|building|vehicle|opening-job|connection|material|fluid)[-:](\d+)$/.exec(
-      id,
-    );
+    const suffix =
+      /^(?:pile|building|vehicle|opening-job|connection|material|fluid)[-:](\d+)$/.exec(id);
     if (suffix)
       check(
         Number.isSafeInteger(Number(suffix[1])) && Number(suffix[1]) < save.resources.nextEntityId,

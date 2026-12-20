@@ -4,6 +4,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { WorldDefinition, WorldView } from '@contracts/world';
 import { OPENING_SETTINGS } from '@content/opening';
+import { VEHICLE_REACH, vehicleDistance, vehicleHeading } from '@content/vehicles';
 import { buildingDistance } from '@simulation/construction';
 import { actionPressed } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
@@ -52,23 +53,47 @@ export class DeconstructionController extends PresentationBehavior {
       this.publish(null);
       return;
     }
-    const building = view.buildings.find(
-      (entry) => entry.id === this.selection.entity && entry.buildingId !== 'test-building',
-    );
-    const reachable =
-      !!building &&
-      buildingDistance(this.definition, view.player.position, building) <=
-        OPENING_SETTINGS.reach + 1e-9;
-    this.highlight(building?.id ?? null, view, reachable);
+    const target = this.target(view);
+    this.highlight(target?.id ?? null, view, !!target?.reachable);
     this.publish({
-      target: building?.id ?? null,
-      buildingId: building?.buildingId ?? null,
-      reachable,
+      target: target?.id ?? null,
+      buildingId: target?.buildingId ?? null,
+      reachable: !!target?.reachable,
     });
-    if (building && reachable && actionPressed(input, 'confirm')) {
-      port.remove(building.id);
+    if (target?.reachable && actionPressed(input, 'confirm')) {
+      port.remove(target.id);
       this.frame.validateOwnership();
     }
+  }
+
+  /** The building, or parked vehicle, under the pointer and whether the player can reach it. */
+  private target(view: WorldView): { id: string; buildingId: string; reachable: boolean } | null {
+    const id = this.selection.entity;
+    const building = view.buildings.find(
+      (entry) => entry.id === id && entry.buildingId !== 'test-building',
+    );
+    if (building)
+      return {
+        id: building.id,
+        buildingId: building.buildingId,
+        reachable:
+          buildingDistance(this.definition, view.player.position, building) <=
+          OPENING_SETTINGS.reach + 1e-9,
+      };
+    const vehicle = view.vehicles?.find((entry) => entry.id === id && !entry.driven);
+    if (!vehicle) return null;
+    return {
+      id: vehicle.id,
+      buildingId: vehicle.model,
+      reachable:
+        vehicleDistance(
+          vehicle.model,
+          vehicle.position,
+          vehicleHeading(vehicle.rotation),
+          view.player.position,
+        ) <=
+        VEHICLE_REACH + 1e-9,
+    };
   }
 
   private publish(

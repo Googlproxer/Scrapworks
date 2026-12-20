@@ -5,7 +5,10 @@ export const emptyInventory = (capacity = 24): InventoryData => ({
   slots: Array.from({ length: capacity }, () => null),
 });
 
-export function quantity(inventory: InventoryData, item: string): number {
+export function quantity(
+  inventory: { readonly slots: readonly (Readonly<ItemStack> | null)[] },
+  item: string,
+): number {
   return inventory.slots.reduce((n, slot) => n + (slot?.item === item ? slot.quantity : 0), 0);
 }
 

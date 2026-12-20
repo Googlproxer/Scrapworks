@@ -14,6 +14,8 @@ const ROWS: readonly { readonly label: string; readonly actions: readonly Gamepl
   { label: 'Salvage (hold)', actions: ['salvage'] },
   { label: 'Toggle salvage', actions: ['toggleSalvage'] },
   { label: 'Inspect or pick up', actions: ['interact'] },
+  { label: 'Enter or leave buggy', actions: ['drive'] },
+  { label: 'Set buggy upright', actions: ['recoverVehicle'] },
   { label: 'Field kit', actions: ['inventory'] },
   { label: 'Select placeable', actions: ['slot1', 'slot8'] },
   { label: 'Build', actions: ['build'] },

@@ -1,10 +1,15 @@
 import type { OpeningCatalogue } from '@content/opening';
 import type { FactoryCommand } from '@contracts/factory';
 import type { EntityData, SimulationInput } from '@contracts/simulation';
-import { isVehicleModel, type VehicleCommand, type VehicleModel } from '@contracts/vehicle';
+import { isVehicleModel, type VehicleModel } from '@contracts/vehicle';
 import type { CommandResult, WorldCommand, WorldDefinition } from '@contracts/world';
 import { buildingCells } from '@content/machinery-spatial';
-import { VEHICLE_REACH, VEHICLE_SETTINGS } from '@content/vehicles';
+import {
+  VEHICLE_REACH,
+  VEHICLE_SETTINGS,
+  vehicleDistance,
+  vehicleHeading,
+} from '@content/vehicles';
 import { cellCenter, constructionGrid } from '@core/world-grid';
 import { emptyInventory, planSlotWithdrawal, planTransaction, transact } from './domain/inventory';
 import type { ConstructionIndex } from './construction';
@@ -37,24 +42,6 @@ const result = (reason: CommandResult['reason'] = null): CommandResult => ({
 const handsOn = new Set<string>(['salvage', 'pickup', 'place']);
 
 const PLAYER_FEET_REST = 0.8;
-
-/** Ground distance from a point to the nearest edge of a vehicle's chassis outline. */
-export function vehicleDistance(
-  vehicle: Pick<SimulationEntity, 'transform' | 'vehicle'>,
-  point: { readonly x: number; readonly z: number },
-): number {
-  const { position, facing } = vehicle.transform!;
-  const settings = VEHICLE_SETTINGS[vehicle.vehicle!.model];
-  const dx = point.x - position.x,
-    dz = point.z - position.z;
-  // Local axes: forward is (sin, cos) of the heading, right is (cos, -sin).
-  const along = dx * Math.sin(facing) + dz * Math.cos(facing);
-  const across = dx * Math.cos(facing) - dz * Math.sin(facing);
-  return Math.hypot(
-    Math.max(0, Math.abs(across) - settings.width / 2),
-    Math.max(0, Math.abs(along) - settings.length / 2),
-  );
-}
 
 /**
  * Vehicles: deploy, enter, exit, recover, pick up and cargo transfers, plus the driven step. All
@@ -145,8 +132,10 @@ export class VehicleSystem {
 
   private reach(vehicle: SimulationEntity): boolean {
     if (vehicle.vehicle!.driven) return true;
+    const { position, facing } = vehicle.transform!;
+    const player = this.context.player.transform!.position;
     return (
-      vehicleDistance(vehicle, this.context.player.transform!.position) <= VEHICLE_REACH + 1e-9
+      vehicleDistance(vehicle.vehicle!.model, position, facing, player) <= VEHICLE_REACH + 1e-9
     );
   }
 
@@ -306,7 +295,6 @@ export class VehicleSystem {
       const transform = entity.transform!;
       const previous = this.motion.get(entity.id);
       const q = pose.rotation;
-      const forward = { x: 2 * (q.x * q.z + q.w * q.y), z: 1 - 2 * (q.x * q.x + q.y * q.y) };
       const moving = !pose.sleeping;
       if (
         transform.position.x === pose.position.x &&
@@ -323,8 +311,7 @@ export class VehicleSystem {
         continue;
       transform.position = { x: pose.position.x, y: pose.position.y, z: pose.position.z };
       transform.rotation = { x: q.x, y: q.y, z: q.z, w: q.w };
-      if (Math.hypot(forward.x, forward.z) > 1e-6)
-        transform.facing = Math.atan2(forward.x, forward.z);
+      transform.facing = vehicleHeading(q);
       transform.moving = moving;
       this.motion.set(entity.id, { steer: pose.steer, speed: pose.speed });
       this.context.mark(entity);

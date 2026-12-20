@@ -98,9 +98,11 @@ export class VehicleRig {
     const target = steerInput * lock;
     const step = s.steerRate * seconds;
     this.steer += Math.max(-step, Math.min(step, target - this.steer));
+
     // Brake against the direction of travel, easing off near a stop so it never reverses.
     const brake = (strength: number) =>
       -Math.sign(speed) * strength * s.brakeForce * Math.min(1, Math.abs(speed));
+
     let engine: number;
     if (!input) engine = Math.max(-s.brakeForce, Math.min(s.brakeForce, -speed * s.parkingGain));
     else if (throttle > 0)

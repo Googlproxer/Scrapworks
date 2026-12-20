@@ -609,10 +609,12 @@ export class WorldPhysics {
     // The chassis' own right and forward directions, flattened onto the ground.
     const right = { x: 1 - 2 * (q.y * q.y + q.z * q.z), z: 2 * (q.x * q.z - q.w * q.y) };
     const forward = { x: 2 * (q.x * q.z + q.w * q.y), z: 1 - 2 * (q.x * q.x + q.y * q.y) };
+
     const flat = (v: { x: number; z: number }) => {
       const length = Math.hypot(v.x, v.z) || 1;
       return { x: v.x / length, z: v.z / length };
     };
+
     const r = flat(right),
       f = flat(forward);
     const side = rig.settings.width / 2 + PLAYER_RADIUS + 0.35;

@@ -79,3 +79,35 @@ export const SCRAP_BUGGY_BLUEPRINT: EquipmentBlueprint = {
     stack('electrical-part', 2),
   ],
 };
+
+/** Heading in radians from +Z towards +X, the game's facing convention, from a body rotation. */
+export function vehicleHeading(rotation: {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly w: number;
+}): number {
+  const q = rotation;
+  const x = 2 * (q.x * q.z + q.w * q.y),
+    z = 1 - 2 * (q.x * q.x + q.y * q.y);
+  return Math.hypot(x, z) > 1e-6 ? Math.atan2(x, z) : 0;
+}
+
+/** Ground distance from a point to the nearest edge of a vehicle's chassis outline. */
+export function vehicleDistance(
+  model: VehicleModel,
+  position: { readonly x: number; readonly z: number },
+  heading: number,
+  point: { readonly x: number; readonly z: number },
+): number {
+  const settings = VEHICLE_SETTINGS[model];
+  const dx = point.x - position.x,
+    dz = point.z - position.z;
+  // Local axes: forward is (sin, cos) of the heading, right is (cos, -sin).
+  const along = dx * Math.sin(heading) + dz * Math.cos(heading);
+  const across = dx * Math.cos(heading) - dz * Math.sin(heading);
+  return Math.hypot(
+    Math.max(0, Math.abs(across) - settings.width / 2),
+    Math.max(0, Math.abs(along) - settings.length / 2),
+  );
+}

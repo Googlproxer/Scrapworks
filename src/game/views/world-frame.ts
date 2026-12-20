@@ -12,6 +12,8 @@ export class WorldFrame {
   public active = false;
   public placing = false;
   public deconstructing = false;
+  /** The drive key was used on a vehicle this frame, so it must not also inspect. */
+  public vehicleHandled = false;
   public simulationActive = false;
   public presentationActive = false;
   public view?: WorldView;

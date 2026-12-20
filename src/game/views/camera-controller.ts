@@ -6,6 +6,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { ActionFrame } from '@contracts/input';
 import type { WorldDefinition } from '@contracts/world';
 import { metresToScene } from '@core/world-grid';
+import { vehicleHeading } from '@content/vehicles';
 import { actionHeld } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import type { WorldFrame } from './world-frame';
@@ -13,6 +14,10 @@ import type { WorldFrame } from './world-frame';
 export class CameraController extends PresentationBehavior {
   public readonly camera: ArcRotateCamera;
   private faded?: { mesh: AbstractMesh; visibility: number };
+  /** Alpha the drive follow last set; any other change came from the player's orbit. */
+  private followedAlpha?: number;
+  /** Seconds since the player last orbited by hand; the drive follow waits for a pause. */
+  private sinceOrbit = Infinity;
 
   public constructor(
     node: TransformNode,
@@ -76,6 +81,7 @@ export class CameraController extends PresentationBehavior {
   public controls(frame: ActionFrame, seconds: number): void {
     const orbit = frame.states['orbit'];
     if (orbit?.kind === 'vector2') {
+      if (orbit.value.x || orbit.value.y) this.sinceOrbit = 0;
       this.camera.alpha -= orbit.value.x * seconds * 1.8;
       this.camera.beta -= orbit.value.y * seconds * 1.2;
     }
@@ -90,7 +96,32 @@ export class CameraController extends PresentationBehavior {
     this.camera.beta = Math.max(Math.PI / 9, Math.min((Math.PI * 5) / 12, this.camera.beta));
   }
 
+  /**
+   * While driving forwards, swing the orbit behind the vehicle so the road ahead stays in view.
+   * Orbiting by hand pauses the swing for a moment; reversing and stopping leave the view alone.
+   */
+  private followVehicle(seconds: number): string | null {
+    const driven = this.frame.view?.vehicles?.find((vehicle) => vehicle.driven);
+    if (this.followedAlpha !== undefined && Math.abs(this.camera.alpha - this.followedAlpha) > 1e-6)
+      this.sinceOrbit = 0;
+    this.sinceOrbit += seconds;
+    this.followedAlpha = undefined;
+    if (!driven) return null;
+    if (driven.speed > 2 && this.sinceOrbit > 1.5) {
+      const heading = vehicleHeading(driven.rotation);
+      const behind = Math.atan2(-Math.cos(heading), -Math.sin(heading));
+      const difference = Math.atan2(
+        Math.sin(behind - this.camera.alpha),
+        Math.cos(behind - this.camera.alpha),
+      );
+      this.camera.alpha += difference * (1 - Math.exp(-seconds * 2.5));
+      this.followedAlpha = this.camera.alpha;
+    }
+    return driven.id;
+  }
+
   public follow(seconds: number): void {
+    const driven = this.followVehicle(seconds);
     const target = this.player.position.add(new Vector3(0, 85, 0));
     const cameraTarget = this.camera.getTarget();
     // Move the orbit with its target, preserving the authored/player-selected angles and radius.
@@ -110,7 +141,7 @@ export class CameraController extends PresentationBehavior {
       length = direction.length();
     const hit = this.scene.pickWithRay(
       new Ray(this.camera.position, direction.normalize(), length),
-      (mesh) => !!mesh.metadata?.worldEntity,
+      (mesh) => !!mesh.metadata?.worldEntity && mesh.metadata.worldEntity !== driven,
     );
     const mesh = hit?.hit ? hit.pickedMesh : null;
     if (mesh !== this.faded?.mesh) {

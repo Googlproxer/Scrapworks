@@ -434,13 +434,17 @@ export class GameSession {
     sprint = false,
   ): void {
     if (this.paused || this.failed || this.disposed) return;
+
     const axis = (value: number) => (Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
+
     this.movement = {
       x: Number.isFinite(direction.x) ? direction.x : 0,
       z: Number.isFinite(direction.z) ? direction.z : 0,
       sprint,
       ...(direction.drive
-        ? { drive: { throttle: axis(direction.drive.throttle), steer: axis(direction.drive.steer) } }
+        ? {
+            drive: { throttle: axis(direction.drive.throttle), steer: axis(direction.drive.steer) },
+          }
         : {}),
     };
   }

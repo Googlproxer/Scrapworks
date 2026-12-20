@@ -520,11 +520,11 @@ export class Simulation {
       for (const change of this.structural) {
         const record = change.data ?? (change.id ? this.ids.get(change.id) : undefined);
         physicalChange ||= !!(
-        record?.physics ||
-        record?.building ||
-        record?.deposit ||
-        record?.vehicle
-      );
+          record?.physics ||
+          record?.building ||
+          record?.deposit ||
+          record?.vehicle
+        );
         if (change.id) this.remove(change.id);
         if (change.data) this.insert(change.data);
       }

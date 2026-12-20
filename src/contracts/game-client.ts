@@ -70,6 +70,13 @@ export interface DeconstructionPort {
   remove(target: string): void;
 }
 
+/** The drive key hands vehicle requests to the application, which submits them as commands. */
+export interface VehiclePort {
+  enter(target: string): void;
+  exit(): void;
+  recover(target: string): void;
+}
+
 /** Deconstruct mode state for the HUD; null while the mode is off. */
 export interface DeconstructionFeedback {
   /** Building under the pointer, or null when the pointer is not over one. */
