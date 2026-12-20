@@ -51,10 +51,7 @@ export function saveCompatibility(
   if (save.schema !== SAVE_SCHEMA)
     return blocked('older format', 'This save uses a format this version cannot read.');
   if (PRE_GRID_CONTENT.has(save.contentVersion))
-    return blocked(
-      'before the 1 m grid',
-      'This save was made before the 1 m construction grid.',
-    );
+    return blocked('before the 1 m grid', 'This save was made before the 1 m construction grid.');
   if (!openingCatalogue(save.contentVersion))
     return blocked(
       'unknown content',
