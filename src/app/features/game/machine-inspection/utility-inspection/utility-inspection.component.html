@@ -12,17 +12,19 @@
           </h3>
           <app-help-hint label="Water help" [text]="waterHelp()" />
         </div>
-        <div class="sw-meter" data-water-volume>
-          <span class="sw-meter-label">Stored</span>
-          <span class="sw-meter-value"
-            >{{ seconds(water().volume) }} / {{ seconds(water().capacity) }} L</span
-          >
-          <progress
-            aria-label="Stored water"
-            [max]="water().capacity"
-            [value]="water().volume"
-          ></progress>
-        </div>
+        @if (showsStoredWater()) {
+          <div class="sw-meter" data-water-volume>
+            <span class="sw-meter-label">Stored</span>
+            <span class="sw-meter-value"
+              >{{ seconds(water().volume) }} / {{ seconds(water().capacity) }} L</span
+            >
+            <progress
+              aria-label="Stored water"
+              [max]="water().capacity"
+              [value]="water().volume"
+            ></progress>
+          </div>
+        }
         <div class="sw-meter" data-water-quality>
           <span class="sw-meter-label">Quality</span>
           <span class="sw-meter-value">{{
@@ -72,27 +74,6 @@
             [attr.aria-label]="coalTransition()?.label ?? 'Coal ramp progress'"
           ></progress>
         </div>
-      </section>
-    }
-    @if (ports().input.length || ports().output.length) {
-      <section class="utility-sheet" aria-labelledby="water-connections-title">
-        <div class="sheet-heading">
-          <h3 id="water-connections-title">Water connections</h3>
-          <app-help-hint
-            label="Water port help"
-            text="Facing blue water ports connect automatically, including between adjacent buildings. Double arrows show two-way flow."
-          />
-        </div>
-        <ul class="connections" aria-label="Water connections">
-          @for (edge of connections(); track edge.id) {
-            <li>
-              {{ endpoint(edge.from) }} {{ edge.output }} {{ edge.bidirectional ? '↔' : '→' }}
-              {{ endpoint(edge.to) }} {{ edge.input }}
-            </li>
-          } @empty {
-            <li class="sw-muted">No water connections.</li>
-          }
-        </ul>
       </section>
     }
     @if (kind === 'pipe-junction') {

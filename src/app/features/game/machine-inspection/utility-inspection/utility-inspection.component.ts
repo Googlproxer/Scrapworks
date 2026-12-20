@@ -1,6 +1,6 @@
 import { Component, computed, signal } from '@angular/core';
 import type { CardinalDirection, FluidCommand } from '@contracts/environment';
-import { ENVIRONMENT_SETTINGS, UTILITIES, isUtilityKind, fluidPorts } from '@content/environment';
+import { ENVIRONMENT_SETTINGS, UTILITIES, isUtilityKind } from '@content/environment';
 import { OpeningPanel } from '../../field-kit/opening-panel';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
@@ -30,16 +30,11 @@ export class UtilityInspectionComponent extends OpeningPanel {
       ? detail.entity
       : null;
   });
-  public readonly ports = computed(() => {
-    const building = this.selected()?.building;
-    return fluidPorts(building?.buildingId ?? '', building?.pipeTurn);
+  /** Pipes only carry water through, so their fill level is not shown; tanks and machines keep it. */
+  public readonly showsStoredWater = computed(() => {
+    const kind = this.selected()?.building?.buildingId;
+    return kind !== 'pipe' && kind !== 'pipe-junction';
   });
-  public readonly connections = computed(
-    () =>
-      this.environment()?.connections.filter(
-        (e) => e.from === this.selected()?.id || e.to === this.selected()?.id,
-      ) ?? [],
-  );
   public readonly notice = signal('');
   public readonly coalTransition = computed(() => {
     if (this.selected()?.building?.buildingId !== 'coal-generator') return null;
@@ -103,11 +98,6 @@ export class UtilityInspectionComponent extends OpeningPanel {
           : 'Pipe controls are unavailable while suspended.',
       );
     });
-  }
-
-  public endpoint(id: string): string {
-    const building = this.world()?.buildings.find((candidate) => candidate.id === id);
-    return building ? this.name(building.buildingId) : 'Removed equipment';
   }
 
   public overflow(direction: CardinalDirection | null): void {

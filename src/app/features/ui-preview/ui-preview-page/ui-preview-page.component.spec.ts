@@ -111,9 +111,7 @@ describe('Development UI previews', () => {
     const harness = await RouterTestingHarness.create('/dev/ui/inspection?fixture=pipe-junction');
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog.querySelector('h2')?.textContent).toContain('Pipe junction');
-    expect(dialog.querySelector('[aria-label="Water connections"]')?.textContent).toContain(
-      'Water tank',
-    );
+    expect(dialog.querySelector('[data-water-quality]')?.textContent).toContain('31');
     expect(dialog.querySelector('.overflow-state')?.textContent).toContain('faces west');
     expect((await axe.run(dialog)).violations).toEqual([]);
 

@@ -70,7 +70,7 @@ describe('Environmental inspection', () => {
       providers: [{ provide: GameRuntimeService, useValue: runtime }],
     });
   });
-  it('lists automatic water links and protects junction overflow edits', async () => {
+  it('leaves water links and pipe fill to the world and protects junction overflow edits', async () => {
     const view = editableView(world()!);
     view.factory!.environment!.connections = [
       {
@@ -86,9 +86,9 @@ describe('Environmental inspection', () => {
     const fixture = TestBed.createComponent(UtilityInspectionComponent);
     await fixture.whenStable();
     const panel = fixture.nativeElement as HTMLElement;
-    expect(panel.querySelector('[aria-label="Water connections"]')?.textContent).toMatch(
-      /Pipe junction right\s*↔\s*Water tank left/i,
-    );
+    expect(panel.querySelector('[aria-label="Water connections"]')).toBeNull();
+    expect(panel.querySelector('[data-water-volume]')).toBeNull();
+    expect(panel.querySelector('[data-water-quality]')).not.toBeNull();
     expect(panel.textContent).not.toContain('Connect water');
     expect(panel.textContent).not.toContain('Disconnect water');
     fixture.componentInstance.overflow('west');
