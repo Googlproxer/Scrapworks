@@ -17,7 +17,9 @@ export class GameStartupResources implements StartupResources {
   private closed = false;
   private characterRequest?: Request<CharacterSource>;
   private definitionRequest?: Request<WorldDefinition>;
-  private mapKey?: string;
+  private readonly mapKeyValue = signal<string | undefined>(undefined);
+  /** Canonical key of the shipped map, once its definition has been read. */
+  public readonly mapKey = this.mapKeyValue.asReadonly();
   private readonly statusValue = signal<{ character: ResourceState; definition: ResourceState }>({
     character: 'idle',
     definition: 'idle',
@@ -86,8 +88,9 @@ export class GameStartupResources implements StartupResources {
         assertWorldDefinition(definition);
         if (controller.signal.aborted) throw new Error('World data loading was cancelled.');
         const key = authoredMapKey(definition);
-        if (this.mapKey !== undefined && this.mapKey !== key) this.resetCharacter();
-        this.mapKey = key;
+        const previous = this.mapKeyValue();
+        if (previous !== undefined && previous !== key) this.resetCharacter();
+        this.mapKeyValue.set(key);
         return definition;
       });
     const entry: Request<WorldDefinition> = { controller, promise, settled: false };
@@ -125,7 +128,7 @@ export class GameStartupResources implements StartupResources {
     this.resetCharacter();
     this.definitionRequest?.controller.abort();
     this.definitionRequest = undefined;
-    this.mapKey = undefined;
+    this.mapKeyValue.set(undefined);
     this.statusValue.set({ character: 'idle', definition: 'idle' });
   }
 

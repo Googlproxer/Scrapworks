@@ -2,9 +2,10 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { form, FormField, maxLength, required } from '@angular/forms/signals';
 import { GameplaySaveService } from '../gameplay-save.service';
+import { SaveCompatibilityBadgeComponent } from '../save-compatibility-badge/save-compatibility-badge.component';
 
 @Component({
-  imports: [NgTemplateOutlet, DatePipe, FormField],
+  imports: [NgTemplateOutlet, DatePipe, FormField, SaveCompatibilityBadgeComponent],
   selector: 'app-gameplay-saves',
   templateUrl: './gameplay-saves.component.html',
   styleUrl: './gameplay-saves.component.scss',

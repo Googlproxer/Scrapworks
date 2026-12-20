@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+p {
+  margin: 0;
+}
+.detail {
+  // Three reserved lines: the explanation changes with the selection without moving the controls below.
+  min-block-size: 4.5em;
+  max-block-size: 4.5em;
+  margin-block-start: 4px;
+  overflow: auto;
+  line-height: 1.5;
+  text-align: start;
+}

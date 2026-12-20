@@ -493,7 +493,7 @@ export const REGIONAL_OPENING: OpeningCatalogue = {
   energy: REGIONAL_ENERGY_RULES,
 };
 
-/** The catalogue that new games start with. */
+/** The catalogue every New Game starts with. Older saves keep the catalogue they were made with. */
 export const NEW_GAME_OPENING = REGIONAL_OPENING;
 
 export function openingCatalogue(version: unknown): OpeningCatalogue | undefined {
