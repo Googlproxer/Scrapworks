@@ -1,68 +1,46 @@
 :host {
-  display: block;
+  display: grid;
+  gap: 16px;
   color: var(--sw-cream);
 }
-.health-table {
-  max-block-size: 18rem;
-  overflow: auto;
+.utility-sheet {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
 }
-table {
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+.sheet-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
 }
-th,
-td {
-  padding: 0.35rem;
-  border: 1px solid currentColor;
-  white-space: nowrap;
+h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.note {
+  min-block-size: 1lh;
 }
 .stable-status {
-  min-block-size: 3lh;
+  min-block-size: 2lh;
   font-variant-numeric: tabular-nums;
-}
-[data-fluid-buffer] {
-  min-block-size: 8lh;
-}
-[data-hydraulic-status] {
-  min-block-size: 6lh;
-}
-@media (min-width: 48rem) {
-  [data-fluid-buffer],
-  [data-hydraulic-status] {
-    min-block-size: 3lh;
-  }
-}
-progress {
-  inline-size: 100%;
-}
-fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-block: 0.75rem;
-}
-select {
-  max-inline-size: 100%;
-}
-button,
-select {
-  min-block-size: 2.75rem;
-}
-button {
-  padding: 8px 12px;
-}
-fieldset p {
-  flex-basis: 100%;
-  margin-block: 0.25rem;
-}
-fieldset button[aria-pressed='true'] {
-  outline: 2px solid var(--sw-highlight);
-  outline-offset: -4px;
 }
 .overflow-state {
   font-weight: 700;
 }
-.coal-transition {
-  min-block-size: 1.5em;
+.overflow-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.overflow-choices button {
+  min-inline-size: 4.5em;
+  text-transform: capitalize;
+}
+.notice {
+  min-block-size: 2lh;
 }

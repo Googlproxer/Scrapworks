@@ -1,0 +1,51 @@
+@if (entity(); as entity) {
+  @let machine = entity.machine!;
+  @let line = status()!;
+  <div class="status-grid">
+    <div class="status-line">
+      <p class="sw-status-badge" [attr.data-tone]="line.tone" data-machine-status>
+        <span class="sw-status-badge-icon">
+          @if (line.icon) {
+            <img [src]="line.icon" alt="" width="28" height="28" />
+          }
+        </span>
+        <strong>{{ line.label }}</strong>
+        <span class="sw-status-badge-reason">{{ line.reason ? '· ' + line.reason : '' }}</span>
+      </p>
+      <!-- Short windows fold the next action behind ? so the buffers stay in view. -->
+      <app-help-hint class="advice-hint" label="What to do next" [text]="advice()" />
+      <button type="button" class="toggle sw-steel" (click)="enabledChange.emit(!machine.enabled)">
+        @if (isStorage()) {
+          {{ machine.enabled ? 'Pause transfers' : 'Resume transfers' }}
+        } @else {
+          {{ machine.enabled ? 'Disable machine' : 'Enable machine' }}
+        }
+      </button>
+    </div>
+    <div class="stable-summary machine-advice">
+      @for (text of adviceExamples; track text) {
+        <p class="layout-reservation" aria-hidden="true">{{ text }}</p>
+      }
+      <p data-machine-advice>{{ advice() }}</p>
+    </div>
+    @if (drawsPower()) {
+      <div class="sw-meter power-meter" data-machine-power>
+        <app-item-sprite item="power-connection" [size]="32" />
+        <span class="sw-meter-label">Power · {{ network()?.name ?? 'not wired' }}</span>
+        <span class="sw-meter-value power-readout"
+          >{{ watts(machine.allocated) }} / {{ watts(machine.requested) }} W</span
+        >
+        <progress
+          aria-label="Power drawn of requested"
+          [max]="machine.requested || 1"
+          [value]="machine.requested ? machine.allocated : 0"
+        ></progress>
+      </div>
+    } @else if (wired()) {
+      <p class="sw-item-line network-line" data-machine-network>
+        <app-item-sprite item="power-connection" [size]="32" />
+        {{ networkLabel() }}
+      </p>
+    }
+  </div>
+}

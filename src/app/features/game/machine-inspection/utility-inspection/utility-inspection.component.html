@@ -1,95 +1,115 @@
 @if (selected(); as entity) {
   @if (entity.machine?.utility; as utility) {
+    @let kind = entity.building!.buildingId;
     @if (water().capacity) {
-      <h3 class="sw-item-line">
-        <app-item-sprite
-          [item]="water().quality >= 100 - 0.000001 ? 'water-clean' : 'water-untreated'"
-          [size]="32"
-        />Water inspection
-      </h3>
-      <p class="stable-status" data-fluid-buffer>
-        Water {{ seconds(water().volume) }}/{{ seconds(water().capacity) }} L · quality
-        {{ seconds(water().quality) }}% · sources {{ water().sources }}.
-      </p>
+      <section class="utility-sheet" aria-labelledby="water-title" data-fluid-buffer>
+        <div class="sheet-heading">
+          <h3 id="water-title" class="sw-item-line">
+            <app-item-sprite
+              [item]="water().quality >= 100 - 0.000001 ? 'water-clean' : 'water-untreated'"
+              [size]="32"
+            />Water
+          </h3>
+          <app-help-hint label="Water help" [text]="waterHelp()" />
+        </div>
+        @if (showsStoredWater()) {
+          <div class="sw-meter" data-water-volume>
+            <span class="sw-meter-label">Stored</span>
+            <span class="sw-meter-value"
+              >{{ seconds(water().volume) }} / {{ seconds(water().capacity) }} L</span
+            >
+            <progress
+              aria-label="Stored water"
+              [max]="water().capacity"
+              [value]="water().volume"
+            ></progress>
+          </div>
+        }
+        <div class="sw-meter" data-water-quality>
+          <span class="sw-meter-label">Quality</span>
+          <span class="sw-meter-value">{{
+            water().volume ? seconds(water().quality) + '%' : ''
+          }}</span>
+          <progress aria-label="Water quality" max="100" [value]="water().quality"></progress>
+        </div>
+        <p class="note sw-muted">Sources: {{ water().sources }}</p>
+        <p class="stable-status" data-hydraulic-status>{{ hydraulicStatus() }}</p>
+      </section>
     }
-    @if (entity.building!.buildingId === 'battery') {
-      <h3>Battery charge</h3>
-      <p class="stable-status">Stored energy {{ seconds(utility.charge / 1000) }} kJ.</p>
-    }
-    @if (entity.building!.buildingId === 'coal-generator') {
-      <h3>Coal generation</h3>
-      <p class="stable-status">
-        Coal {{ utility.phase }} · Fuel remaining {{ seconds(utility.fuelEnergy / 1000) }} kJ ·
-        Output {{ seconds(utility.generated) }} W.
-      </p>
-      <div class="coal-transition">
-        @if (coalTransition(); as transition) {
+    @if (kind === 'battery') {
+      <section class="utility-sheet" aria-labelledby="battery-title">
+        <h3 id="battery-title">Battery charge</h3>
+        <div class="sw-meter" data-battery-charge>
+          <span class="sw-meter-label">Stored energy</span>
+          <span class="sw-meter-value"
+            >{{ seconds(utility.charge / 1000) }} / {{ batteryCapacity }} kJ</span
+          >
           <progress
-            [value]="transition.value"
-            [max]="transition.max"
-            [attr.aria-label]="transition.label"
+            aria-label="Stored battery energy"
+            [max]="batteryCapacity * 1000"
+            [value]="utility.charge"
           ></progress>
-        }
-      </div>
+        </div>
+      </section>
     }
-    @if (water().capacity) {
-      <p class="stable-status" data-hydraulic-status>{{ hydraulicStatus() }}</p>
-    }
-    @if (ports().input.length || ports().output.length) {
-      <p>
-        Facing blue water ports connect automatically, including between adjacent buildings. Double
-        arrows show two-way flow.
-      </p>
-      <ul aria-label="Water connections">
-        @for (edge of connections(); track edge.id) {
-          <li>
-            {{ endpoint(edge.from) }} {{ edge.output }} {{ edge.bidirectional ? '↔' : '→' }}
-            {{ endpoint(edge.to) }} {{ edge.input }}
-          </li>
-        } @empty {
-          <li>No water connections.</li>
-        }
-      </ul>
-    }
-    @if (entity.building!.buildingId === 'water-treatment') {
-      <p>Clean source water passes through without treatment work or electricity cost.</p>
-    }
-    @if (entity.building!.buildingId === 'coal-generator') {
-      <p>
-        Supply coal and piped water. Untreated water increases local emissions. Coal starts and
-        stops slowly, supplies base load and may charge batteries.
-      </p>
-    }
-    @if (entity.building!.buildingId === 'pipe-junction') {
-      <fieldset>
-        <legend>Overflow direction</legend>
-        <p>
-          The N marker on the junction faces world north. The amber arrow shows the overflow outlet,
-          which opens when ordinary routes are full.
+    @if (kind === 'coal-generator') {
+      <section class="utility-sheet" aria-labelledby="coal-title">
+        <div class="sheet-heading">
+          <h3 id="coal-title">Coal generation</h3>
+          <app-help-hint
+            label="Coal generation help"
+            text="Supply coal and piped water. Untreated water increases local emissions. Coal starts and stops slowly, supplies base load and may charge batteries."
+          />
+        </div>
+        <p class="stable-status">
+          Coal {{ utility.phase }} · Fuel remaining {{ seconds(utility.fuelEnergy / 1000) }} kJ ·
+          Output {{ seconds(utility.generated) }} W
         </p>
+        <div class="sw-meter coal-transition">
+          <span class="sw-meter-label">{{ coalTransition()?.label ?? 'Steady' }}</span>
+          <span class="sw-meter-value"></span>
+          <progress
+            [value]="coalTransition()?.value ?? 0"
+            [max]="coalTransition()?.max ?? 1"
+            [attr.aria-label]="coalTransition()?.label ?? 'Coal ramp progress'"
+          ></progress>
+        </div>
+      </section>
+    }
+    @if (kind === 'pipe-junction') {
+      <section class="utility-sheet" aria-labelledby="overflow-title">
+        <div class="sheet-heading">
+          <h3 id="overflow-title">Overflow</h3>
+          <app-help-hint
+            label="Overflow help"
+            text="The N marker on the junction faces world north. The amber arrow shows the overflow outlet, which opens when ordinary routes are full."
+          />
+        </div>
         <p class="overflow-state">
           Overflow {{ utility.overflow ? 'faces ' + utility.overflow : 'is off' }}.
         </p>
-        <button
-          type="button"
-          (click)="overflow(null)"
-          [attr.aria-pressed]="utility.overflow === null"
-        >
-          No overflow
-        </button>
-        @for (direction of directions; track direction) {
+        <div class="overflow-choices" role="group" aria-labelledby="overflow-title">
           <button
             type="button"
-            (click)="overflow(direction)"
-            [attr.aria-pressed]="utility.overflow === direction"
+            class="sw-steel"
+            (click)="overflow(null)"
+            [attr.aria-pressed]="utility.overflow === null"
           >
-            {{ direction }}
+            Off
           </button>
-        }
-      </fieldset>
+          @for (direction of directions; track direction) {
+            <button
+              type="button"
+              class="sw-steel"
+              (click)="overflow(direction)"
+              [attr.aria-pressed]="utility.overflow === direction"
+            >
+              {{ direction }}
+            </button>
+          }
+        </div>
+        <p class="stable-status notice" role="status">{{ notice() }}</p>
+      </section>
     }
   }
-}
-@if (selected()?.building?.buildingId === 'pipe-junction') {
-  <p class="stable-status" role="status">{{ notice() }}</p>
 }

@@ -21,7 +21,7 @@
           class="transfer-stack"
           draggable="true"
           [attr.aria-label]="name(slot.item) + ', ' + slot.quantity + ' in slot ' + ($index + 1)"
-          [attr.aria-pressed]="selectedTransferSlot() === $index"
+          aria-description="Press Enter, Shift-click or drag to move this stack"
           (click)="clickTransfer($event, $index)"
           (dragstart)="transferStart.emit({ event: $event, index: $index })"
           (dragend)="transferEnd.emit()"

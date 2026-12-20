@@ -494,6 +494,45 @@ html {
     line-height: 1.1;
     white-space: nowrap;
   }
+  // Status badge: an inset well holding a reserved 28 px state icon (all-clear leaf for ok,
+  // coral warning for alerts, empty for idle), the state in bold and a short muted reason.
+  // The well keeps one line's height in every state, so the controls beside it never move.
+  .sw-status-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
+    min-block-size: 48px;
+    box-sizing: border-box;
+    padding: 4px 10px 4px 6px;
+    border: 6px solid transparent;
+    border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
+  }
+  .sw-status-badge-icon {
+    flex: 0 0 28px;
+    inline-size: 28px;
+    block-size: 28px;
+  }
+  .sw-status-badge-icon img {
+    display: block;
+  }
+  .sw-status-badge > strong {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .sw-status-badge-reason {
+    min-inline-size: 0;
+    overflow: hidden;
+    color: var(--sw-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  // Side panel: a dialog shell docked to the left edge for simple equipment, so the world
+  // stays visible along with the status strip and notifications on the right. Fixed width; natural height up to the viewport, with one scroll region.
+  .sw-side-panel {
+    inline-size: min(28rem, calc(100vw - 16px));
+    max-block-size: calc(100dvh - 32px);
+  }
   .sw-visually-hidden {
     position: absolute;
     inline-size: 1px;
@@ -507,6 +546,10 @@ html {
   }
   .cdk-overlay-backdrop {
     background: rgb(9 29 44 / 64%);
+  }
+  // Side panels leave the world visible: their backdrop only catches the click that closes them.
+  .cdk-overlay-backdrop.sw-clear-backdrop {
+    background: transparent;
   }
   @media (max-width: 600px) {
     .sw-shell .sw-dialog-actions > button {

@@ -1,178 +1,27 @@
 :host {
+  container: machine-inspection / inline-size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  inline-size: min(900px, calc(100vw - 16px));
+  block-size: min(800px, calc(100dvh - 16px));
+  padding: var(--sw-shell-content-top) var(--sw-shell-content-inline) var(--sw-shell-content-bottom);
   font:
     14px/1.5 'Trebuchet MS',
     sans-serif;
   color: var(--sw-cream);
-}
-.factory-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 24px;
-}
-section {
-  min-width: 0;
-}
-.machine-list {
-  max-block-size: min(42vh, 24rem);
-  overflow: auto;
-  padding-block: 4px;
-}
-.power-controls,
-.recipe-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-.machine-summary {
-  display: grid;
-  grid-template-columns: minmax(8.5em, 1fr) auto;
-  align-items: center;
-  gap: 4px 12px;
-  border-block-end: 1px solid var(--sw-line);
-  padding-block-end: 4px;
-}
-.power-controls {
-  flex-wrap: nowrap;
-  gap: 8px;
-  min-block-size: 44px;
-}
-.power-readout,
-.power-controls button {
-  white-space: nowrap;
-}
-.power-controls button {
-  margin: 0;
-}
-.recipe-toolbar {
-  justify-content: space-between;
-}
-.machine-work > progress {
-  inline-size: 100%;
-}
-.machine-work .stable-summary {
-  margin-block-start: 4px;
-}
-.machine-summary,
-.stable-summary,
-.power-value {
-  font-variant-numeric: tabular-nums;
-}
-.stable-summary {
-  display: grid;
-  margin-block: 1em;
-}
-.stable-summary > p {
-  grid-area: 1 / 1;
-  margin: 0;
-  min-width: 0;
-}
-.transfer-controls {
-  display: grid;
-}
-.transfer-controls > div {
-  grid-area: 1 / 1;
-  min-width: 0;
-}
-.storage-transfers {
-  block-size: 6rem;
-  overflow: auto;
-  scrollbar-gutter: stable;
-}
-.layout-reservation {
-  visibility: hidden;
-  pointer-events: none;
-}
-.power-value {
-  display: inline-block;
-  inline-size: 10ch;
-  text-align: right;
-  white-space: nowrap;
-}
-label {
-  display: block;
-  margin: 10px 0;
-}
-select,
-input {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-}
-button {
-  padding: 8px 12px;
-  margin: 4px 6px 4px 0;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: default;
-}
-.coordinates {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 8px;
-}
-ul {
-  padding-left: 20px;
-}
-p {
-  overflow-wrap: anywhere;
-}
-.power-summary,
-.placement-feedback {
-  border-left: 3px solid var(--sw-coral);
-  padding-left: 10px;
-}
-@media (max-width: 650px) {
-  .factory-layout {
-    grid-template-columns: 1fr;
-  }
-  .machine-list {
-    max-block-size: 12rem;
-  }
-}
-:host .machine-advice {
-  min-height: 4.5em;
-  max-width: 70ch;
-}
-
-:host {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  box-sizing: border-box;
-}
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-h2 {
-  font-size: 1.25rem;
-}
-.inspection-content {
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding: 8px;
-}
-.request-status {
-  min-height: 3em;
-  margin: 8px 0;
-}
-
-:host {
-  container: machine-inspection / inline-size;
-  inline-size: min(900px, calc(100vw - 16px));
-  block-size: min(800px, calc(100dvh - 16px));
-  padding: var(--sw-shell-content-top) var(--sw-shell-content-inline) var(--sw-shell-content-bottom);
 }
 :host(.with-item-buffers) {
   max-inline-size: none;
   max-block-size: none;
   inline-size: min(var(--field-kit-max-width), calc(100dvw - 12px));
   block-size: min(var(--field-kit-max-height), calc(100dvh - 12px));
+}
+/* Side panel: natural height up to the viewport, docked left by the dialog's position. */
+:host(.sw-side-panel) {
+  inline-size: min(28rem, calc(100vw - 16px));
+  block-size: auto;
+  max-block-size: calc(100dvh - 32px);
 }
 @media (max-width: 600px) {
   :host(.with-item-buffers) {
@@ -191,43 +40,104 @@ h2 {
   }
 }
 header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 h2 {
   max-inline-size: 100%;
+  font-size: 1.25rem;
 }
 header h2 {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.transfer-limit {
-  min-block-size: 2.5em;
+h3 {
+  margin: 0;
+  font-size: 1rem;
 }
-.machine-state {
-  padding: 2px 6px;
-  border-inline-start: 3px solid var(--sw-highlight);
+.inspection-content {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 8px;
 }
-.machine-state[data-status='working'] {
-  border-color: var(--sw-leaf);
+.request-status {
+  min-block-size: 3em;
+  margin: 8px 0;
 }
-@container machine-inspection (width < 385px) {
-  .machine-summary {
-    grid-template-columns: minmax(0, 1fr);
+p {
+  overflow-wrap: anywhere;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+.work-heading,
+.recipe-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+}
+.recipe-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+/* One row above the stacks: heading and help, the cycle meter, then ingredients → result. */
+.machine-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 20px;
+}
+@container machine-inspection (width >= 44rem) {
+  .machine-work {
+    grid-template-columns: 11rem minmax(14rem, 1fr) minmax(12rem, auto);
   }
-  .power-controls {
-    gap: 6px;
-    font-size: 0.85rem;
-  }
-  .power-controls button {
-    padding-inline: 8px;
-  }
-  .power-label {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+}
+.stable-summary {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.stable-summary > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  min-inline-size: 0;
+}
+.layout-reservation {
+  visibility: hidden;
+  pointer-events: none;
+}
+.work-flow > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.work-stacks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.work-stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+.work-arrow {
+  transform: rotate(-90deg);
+}
+.fabrication-recipes {
+  min-inline-size: 0;
 }
