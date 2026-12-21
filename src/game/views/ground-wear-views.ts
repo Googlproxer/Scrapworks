@@ -91,6 +91,9 @@ export class GroundWearViews extends PresentationBehavior {
     const mesh = new Mesh(`ground-wear:${key}`, this.scene);
     mesh.parent = this.owner;
     mesh.isPickable = false;
+    // The terrain beneath is already fogged. Fogging the multiplier too would tint every texel of
+    // the sheet, unworn ones included, and darken whole chunks against their neighbours.
+    mesh.applyFog = false;
     mesh.position.set(surface.x * 100, LIFT, surface.z * 100);
     const uvs = new Float32Array((surface.positions.length / 3) * 2);
     for (let i = 0, j = 0; i < surface.positions.length; i += 3, j += 2) {

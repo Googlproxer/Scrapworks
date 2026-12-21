@@ -54,6 +54,7 @@ describe('Ground wear presentation', () => {
       const sheet = scene.getMeshByName('ground-wear:1,1')!;
       expect(sheet).toBeTruthy();
       expect(sheet.isPickable).toBe(false);
+      expect(sheet.applyFog).toBe(false);
       // The sheet sits on the 6 m terrain, lifted a little, starting at the chunk's corner.
       expect(sheet.position.x).toBe(0);
       expect(sheet.getBoundingInfo().boundingBox.maximumWorld.y).toBeCloseTo(602);
