@@ -39,6 +39,7 @@ export class PresentationCache {
   private buildingViews: readonly BuildingView[] = [];
   private current?: WorldView;
   private healthChunks: LandscapeHealthUpdate['chunks'] = {};
+  private wearChunks: NonNullable<WorldView['groundWear']> = {};
   private readonly details = new Map<string, Inspection>();
   private versionValue = 0;
 
@@ -323,6 +324,15 @@ export class PresentationCache {
       }
       this.healthChunks = chunks;
     }
+    const wear = packet.groundWear;
+    if (wear) {
+      const chunks = wear.full ? {} : { ...this.wearChunks };
+      for (const [key, value] of Object.entries(wear.chunks)) {
+        if (value) chunks[key] = value;
+        else delete chunks[key];
+      }
+      this.wearChunks = chunks;
+    }
     for (const slot of opening?.bag.slots ?? [])
       if (slot) inventory[slot.item] = (inventory[slot.item] ?? 0) + slot.quantity;
     this.current = {
@@ -362,6 +372,7 @@ export class PresentationCache {
       ground: this.groundViews,
       bodies: this.bodyViews,
       vehicles: this.vehicleViews,
+      groundWear: this.wearChunks,
       changes: {
         full: packet.full,
         upsertedIds,
@@ -395,6 +406,7 @@ export class PresentationCache {
     this.bodies.clear();
     this.vehicles.clear();
     this.vehicleViews = [];
+    this.wearChunks = {};
     this.current = undefined;
     this.depositViews = [];
     this.buildingViews = [];

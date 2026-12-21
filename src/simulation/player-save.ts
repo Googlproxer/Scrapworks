@@ -45,6 +45,7 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
         'extractionTotals',
         'factory',
         'environment',
+        'groundWear',
       ].includes(key),
     ),
     'Unknown saved world resource.',

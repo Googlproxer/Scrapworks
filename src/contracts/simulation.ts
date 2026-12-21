@@ -1,3 +1,4 @@
+import type { GroundWearChunks, GroundWearUpdate } from './ground-wear';
 import type {
   BuildingView,
   CommandResult,
@@ -55,6 +56,8 @@ export interface EntityData {
 export interface WorldResources {
   environment?: EnvironmentResources;
   factory?: FactoryResources;
+  /** Visible vehicle tracks; absent until a wheel first touches the ground. */
+  groundWear?: GroundWearChunks;
   worldId: string;
   playerId: string;
   tick: number;
@@ -131,6 +134,8 @@ export interface PresentationPacket {
   productionTotals: Record<string, number>;
   opening?: OpeningView;
   factory?: FactorySummary;
+  /** Ground wear chunks changed since the last publication, or all of them on a full one. */
+  groundWear?: GroundWearUpdate;
   /** Slot/generation/quaternion for changed physics bodies and vehicles only. Base entity rows stay lean. */
   rotations?: ArrayBuffer;
 }

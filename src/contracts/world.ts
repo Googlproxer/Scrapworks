@@ -223,6 +223,8 @@ export interface WorldView {
   readonly bodies?: readonly PhysicsBodyView[];
   /** Placed vehicles. The one with `driven` set carries the player. */
   readonly vehicles?: readonly VehicleView[];
+  /** Every worn chunk of ground (see GroundWearChunks), kept current by the presentation cache. */
+  readonly groundWear?: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }
 
 /** Validate the versioned JSON boundary before constructing a session. */

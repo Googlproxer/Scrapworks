@@ -312,3 +312,24 @@ test('vehicle commands and drive input pass the worker boundary', () => {
     runtime.dispose();
   }
 });
+
+test('driving wears tracks under the wheels and a parked buggy leaves no more', () => {
+  const sim = own(new Simulation(landscape(), { snapshot: vehicleSave() }));
+  const id = deploy(sim);
+  run(sim, 60);
+  const settled = structuredClone(sim.capture().resources.groundWear ?? {});
+  run(sim, 200);
+  assert.deepEqual(sim.capture().resources.groundWear ?? {}, settled, 'parked wheels stay put');
+  command(sim, { type: 'vehicle-enter', target: id });
+  run(sim, 40, { ...still, drive: { throttle: 1, steer: 0 } });
+  const wear = sim.capture().resources.groundWear!;
+  const cells = Object.values(wear).flatMap((chunk) => Object.values(chunk));
+  // Two wheel lanes over roughly 15 m of travel at 0.5 m cells: front and rear share each lane.
+  assert(cells.length > 40 && cells.length < 200, `${cells.length} worn cells`);
+  assert(Math.max(...cells) > 14, 'front and rear wheels both pass over each lane');
+  const packet = sim.publish(new Set());
+  assert(packet.groundWear && Object.keys(packet.groundWear.chunks).length > 0);
+  const resumed = own(new Simulation(landscape(), { snapshot: preparePlayerSave(sim.capture()) }));
+  assert.deepEqual(resumed.capture().resources.groundWear, wear);
+  assert(resumed.publish(new Set(), true).groundWear?.full);
+});

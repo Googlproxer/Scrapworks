@@ -1,6 +1,6 @@
 # Player traversal, organic tracks and raised roads
 
-**Status:** Step 1 (light scrap buggy) implemented December 2026; later steps are future design reference.  
+**Status:** Steps 1 (light scrap buggy) and 2 (visible tracks) implemented December 2026; later steps are future design reference.  
 **Recorded:** 2026-12-12
 
 **Related:** [World architecture and environmental restoration](world-architecture-and-environmental-restoration.md) · [Terrain elevation](terrain-elevation.md) · [Structural geology](structural-geology.md) · [Long-range rail logistics](future-rail-logistics.md) · [Player progression](player-progression.md) · [UI/UX overhaul](scrapworks-ui-ux-overhaul.md)
@@ -181,7 +181,12 @@ Choices approved for the first vehicle, December 2026:
 - **Controls:** W/S throttle, brake and reverse; A/D steer; E enters the nearest buggy in reach or leaves it (the exit spot is the first clear side); R sets it back on its wheels for free. While seated the player cannot salvage, build, pick up or use factory commands. The camera swings behind the buggy while driving forwards unless the player is orbiting.
 - **Presentation:** original procedural placeholder (`src/game/views/buggy-geometry.ts`) with steering front wheels and spinning hub bars. The driver is hidden while seated until a sitting pose exists.
 
-Tracks (step 2) come next; compaction and raised roads remain future work.
+## 10b. Implemented visible tracks (step 2)
+
+- **Authoritative layer:** `src/simulation/ground-wear.ts` keeps surface wear in world resources (`groundWear`), a sparse raster of 0.5 m cells grouped by the 64 m world chunks; only touched chunks are stored and saved. Each physics substep, every wheel touching terrain reports its contact point and the chassis velocity there; wear is splatted bilinearly along that travel, so wear per metre is the same at any speed and curves and diagonals stay smooth. Parked or creeping wheels add nothing, and elevated surfaces other than terrain will not wear the ground.
+- **Rates:** one wheel pass adds 12 (of 100). A buggy's front and rear wheels share a lane, so one trip leaves a faint pair of marks, a few trips make a clear track, and about four to five trips wear bare earth. Marks below 40 fade by one point every 20 s (a single trip fades in about eight minutes); established tracks stay until the compaction and restoration step defines their recovery.
+- **Presentation:** `src/game/views/ground-wear-views.ts` drapes one translucent sheet per worn chunk on the terrain's own triangles, textured from the wear cells (128 × 128 cells per chunk plus a one-cell border copied from the neighbouring chunks, so linear filtering blends a track's fringe across chunk edges instead of stepping at them; a chunk with no wear of its own gets a sheet when a worn edge cell reaches it); the sheet multiplies the lit terrain colour towards packed earth (unlit, so it keeps the terrain's own lighting and shadows and never shades differently from chunk to chunk), and the strength rises with wear. Ground scatter is not yet suppressed on tracks.
+- Compaction, permeability and restoration effects (step 3) and raised roads remain future work.
 
 ## 11. Open decisions
 
