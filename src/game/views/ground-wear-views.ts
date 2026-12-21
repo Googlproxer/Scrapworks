@@ -1,3 +1,4 @@
+import { Constants } from '@babylonjs/core/Engines/constants';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
@@ -13,11 +14,14 @@ import type { WorldFrame } from './world-frame';
 
 type WearCells = NonNullable<WorldView['groundWear']>[string];
 
-/** Packed earth: darker and browner than any terrain paint, so a track reads at a glance. */
-const TRACK = Color3.FromHexString('#5a4630');
-/** Opacity of fully worn ground; fresh single marks stay faint but visible. */
-const MAX_ALPHA = 0.82;
-const MIN_ALPHA = 0.12;
+/**
+ * Packed earth as a multiplier on the lit terrain colour. Multiplying keeps the terrain's own
+ * lighting and shadows, so neighbouring sheets can never shade differently at chunk edges.
+ */
+const TRACK = Color3.FromHexString('#8a7560');
+/** Strength of fully worn ground; fresh single marks stay faint but visible. */
+const MAX_STRENGTH = 0.85;
+const MIN_STRENGTH = 0.12;
 /** Scene centimetres above the terrain surface, with a depth bias for the remainder. */
 const LIFT = 2;
 
@@ -29,33 +33,23 @@ interface Overlay {
   cells?: WearCells;
 }
 
-/** Texel alpha for a wear value: faint first marks that deepen to a bare earth track. */
-export function wearAlpha(wear: number): number {
+/** How strongly a wear value darkens the ground: faint first marks that deepen to bare earth. */
+export function wearStrength(wear: number): number {
   if (wear <= 0) return 0;
   const share = Math.min(1, wear / MAX_GROUND_WEAR);
-  return MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * share;
+  return MIN_STRENGTH + (MAX_STRENGTH - MIN_STRENGTH) * share;
 }
 
-/** Fill one chunk's RGBA texels from its sparse wear cells. */
+/** Fill one chunk's multiplier texels from its sparse wear cells; unworn texels are white. */
 export function wearPixels(cells: WearCells, pixels: Uint8Array): void {
-  pixels.fill(0);
-  const r = Math.round(TRACK.r * 255),
-    g = Math.round(TRACK.g * 255),
-    b = Math.round(TRACK.b * 255);
+  pixels.fill(255);
   for (const [cell, wear] of Object.entries(cells)) {
     const offset = Number(cell) * 4;
-    pixels[offset] = r;
-    pixels[offset + 1] = g;
-    pixels[offset + 2] = b;
-    pixels[offset + 3] = Math.round(wearAlpha(wear) * 255);
+    const strength = wearStrength(wear);
+    pixels[offset] = Math.round(255 * (1 - strength * (1 - TRACK.r)));
+    pixels[offset + 1] = Math.round(255 * (1 - strength * (1 - TRACK.g)));
+    pixels[offset + 2] = Math.round(255 * (1 - strength * (1 - TRACK.b)));
   }
-  // Colour the transparent texels too, so bilinear filtering never blends towards black.
-  for (let offset = 0; offset < pixels.length; offset += 4)
-    if (!pixels[offset + 3]) {
-      pixels[offset] = r;
-      pixels[offset + 1] = g;
-      pixels[offset + 2] = b;
-    }
 }
 
 /**
@@ -97,7 +91,6 @@ export class GroundWearViews extends PresentationBehavior {
     const mesh = new Mesh(`ground-wear:${key}`, this.scene);
     mesh.parent = this.owner;
     mesh.isPickable = false;
-    mesh.receiveShadows = true;
     mesh.position.set(surface.x * 100, LIFT, surface.z * 100);
     const uvs = new Float32Array((surface.positions.length / 3) * 2);
     for (let i = 0, j = 0; i < surface.positions.length; i += 3, j += 2) {
@@ -108,10 +101,6 @@ export class GroundWearViews extends PresentationBehavior {
     data.positions = surface.positions.map((value) => value * 100);
     data.indices = surface.indices;
     data.uvs = uvs;
-    const normals: number[] = [];
-    VertexData.ComputeNormals(data.positions, data.indices, normals);
-    // The terrain's winding faces down in Babylon's convention; light the sheet from above.
-    data.normals = normals.map((value) => -value);
     data.applyToMesh(mesh);
     const pixels = new Uint8Array(GROUND_WEAR_CELLS * GROUND_WEAR_CELLS * 4);
     const texture = RawTexture.CreateRGBATexture(
@@ -124,11 +113,13 @@ export class GroundWearViews extends PresentationBehavior {
       Texture.BILINEAR_SAMPLINGMODE,
     );
     texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-    texture.hasAlpha = true;
     const material = new StandardMaterial(`ground-wear:${key}`, this.scene);
-    material.diffuseTexture = texture;
-    material.useAlphaFromDiffuseTexture = true;
-    material.specularColor = Color3.Black();
+    // Unlit multiply blend: the sheet only tints the terrain drawn beneath it.
+    material.emissiveTexture = texture;
+    material.diffuseColor = Color3.Black();
+    material.disableLighting = true;
+    material.alphaMode = Constants.ALPHA_MULTIPLY;
+    material.needAlphaBlending = () => true;
     material.zOffset = -2;
     material.backFaceCulling = false;
     mesh.material = material;

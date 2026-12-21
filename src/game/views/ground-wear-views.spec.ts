@@ -4,7 +4,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MAX_GROUND_WEAR } from '@contracts/ground-wear';
 import type { WorldDefinition, WorldView } from '@contracts/world';
 import { testScenePorts } from '../../testing/game-ports';
-import { GroundWearViews, wearAlpha, wearPixels } from './ground-wear-views';
+import { GroundWearViews, wearPixels, wearStrength } from './ground-wear-views';
 import { WorldFrame } from './world-frame';
 
 class Probe extends GroundWearViews {
@@ -26,15 +26,16 @@ const definition = {
 
 describe('Ground wear presentation', () => {
   it('fades in from faint first marks to bare earth', () => {
-    expect(wearAlpha(0)).toBe(0);
-    expect(wearAlpha(10)).toBeGreaterThan(0.1);
-    expect(wearAlpha(10)).toBeLessThan(wearAlpha(50));
-    expect(wearAlpha(MAX_GROUND_WEAR)).toBeCloseTo(wearAlpha(MAX_GROUND_WEAR * 2));
+    expect(wearStrength(0)).toBe(0);
+    expect(wearStrength(10)).toBeGreaterThan(0.1);
+    expect(wearStrength(10)).toBeLessThan(wearStrength(50));
+    expect(wearStrength(MAX_GROUND_WEAR)).toBeCloseTo(wearStrength(MAX_GROUND_WEAR * 2));
     const pixels = new Uint8Array(128 * 128 * 4);
-    wearPixels({ '129': 50 }, pixels);
-    expect(pixels[129 * 4 + 3]).toBe(Math.round(wearAlpha(50) * 255));
-    expect(pixels[3]).toBe(0);
-    expect(pixels[0]).toBe(pixels[129 * 4]); // Clear texels keep the track colour for filtering.
+    wearPixels({ '129': 50, '130': 100 }, pixels);
+    // Unworn ground is multiplied by white; worn ground darkens with wear.
+    expect([...pixels.subarray(0, 4)]).toEqual([255, 255, 255, 255]);
+    expect(pixels[129 * 4]).toBeLessThan(255);
+    expect(pixels[130 * 4]).toBeLessThan(pixels[129 * 4]);
   });
 
   it('drapes one sheet per worn chunk over the terrain and releases faded chunks', () => {
