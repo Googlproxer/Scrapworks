@@ -371,12 +371,15 @@ function fixture(kinds: readonly MachineKind[]) {
     assert(transact(machines[i].machine!.input, [], [{ item, quantity: n }], OPENING_CONTENT));
 
   const tick = (n = 1) => {
+    // Fixtures edit records directly, so rebuild before and write back after.
+    factory.layoutChanged();
     for (let i = 0; i < n; i++) {
       const labs = factory.step(0.05);
       advanceResearch(player.opening!.researchQueue, resources.research, labs, 0.05);
       factory.finishStep(0.05);
       resources.tick++;
     }
+    factory.release();
   };
 
   return { factory, context, resources, player, machines, entities, connect, give, feed, tick };
@@ -406,7 +409,6 @@ test('opening line evidence follows delivered extractor scrap through recycler w
         { column: aligned ? 5 : 10, row: 8 },
         0,
       );
-      factory.transport.invalidate();
     };
 
     layout(scenario !== 'manual');

@@ -318,6 +318,7 @@ function fixture() {
     };
     machines.push(entity);
     entities.set(id, entity);
+    environment.invalidate();
     return entity;
   };
 
@@ -342,11 +343,14 @@ function fixture() {
     });
 
   const tick = (count = 1) => {
+    // Fixtures edit records directly, so rebuild before and write back after.
+    factory.layoutChanged();
     for (let i = 0; i < count; i++) {
       factory.step(0.05);
       factory.finishStep(0.05);
       resources.tick++;
     }
+    factory.release();
   };
 
   return {

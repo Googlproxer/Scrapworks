@@ -555,7 +555,7 @@ export class Simulation {
   }
 
   private detach(e: SimulationEntity): EntityData {
-    this.factory.transport.sync(e);
+    this.factory.sync(e);
     const data: EntityData = { id: e.id, kind: e.kind };
     for (const key of [
       'transform',
@@ -628,11 +628,11 @@ export class Simulation {
         );
       at += PRESENTATION_STRIDE;
     }
-    // Belts move without being marked, so report every watched one that was not covered above.
+    // Factories run without marking anything, so report every watched building that was not covered above.
     const reported = new Set(details.map((detail) => detail.id));
     for (const id of watched) {
       const e = this.ids.get(id);
-      if (e?.transport && !reported.has(id))
+      if ((e?.transport ?? e?.machine) && !reported.has(id))
         details.push({ id, tick: this.resources.tick, entity: this.detach(e) });
     }
     // A batch can create, remove and recycle a slot before publication. Only

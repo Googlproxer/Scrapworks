@@ -62,7 +62,17 @@ export function newEnvironment(definition: WorldDefinition): EnvironmentResource
   };
 }
 
+const byId = (a: SimulationEntity, b: SimulationEntity) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+const emitsWhileSmelting = ({ building, machine }: SimulationEntity) =>
+  building?.buildingId === 'smelter' ||
+  building?.buildingId === 'coal-smelter' ||
+  machine?.emissions !== undefined;
+
 export class EnvironmentSystem {
+  /** Both are in ID order and kept until buildings change. */
+  private utilities?: readonly SimulationEntity[];
+  private smelters?: readonly SimulationEntity[];
   private readonly landscape?: LandscapeHealth;
   private epoch?: Generator<void, void>;
   private pollution: WorldPosition[] = [];
@@ -113,13 +123,20 @@ export class EnvironmentSystem {
     return this.context.resources.environment!;
   }
 
-  private list(): SimulationEntity[] {
-    return [...this.context.machines]
+  /** Buildings were added or removed since the last step. */
+  public invalidate(): void {
+    this.utilities = undefined;
+    this.smelters = undefined;
+  }
+
+  private list(): readonly SimulationEntity[] {
+    return (this.utilities ??= [...this.context.machines]
       .filter((e) => e.machine?.utility && e.building)
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      .sort(byId));
   }
 
   public refreshTopology(): void {
+    this.invalidate();
     const current = this.state.connections;
     const automatic = this.state.automaticConnections;
     const retained = new Map(
@@ -466,9 +483,10 @@ export class EnvironmentSystem {
 
   /** Smelters and other non-utility machines that polluted since the last update, by ID. */
   private emitters(): SimulationEntity[] {
-    return [...this.context.machines]
-      .filter((e) => !e.machine?.utility && (e.machine?.emissions ?? 0) > epsilon)
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    this.smelters ??= [...this.context.machines]
+      .filter((e) => e.machine && !e.machine.utility && emitsWhileSmelting(e))
+      .sort(byId);
+    return this.smelters.filter((e) => (e.machine!.emissions ?? 0) > epsilon);
   }
 
   private emission(entity: SimulationEntity) {
@@ -714,6 +732,7 @@ export class EnvironmentSystem {
   }
 
   public detach(entity: SimulationEntity): void {
+    this.invalidate();
     this.landscape?.detach(entity.id);
     if (this.state.detachedWork && (entity.machine?.emissions ?? 0) > epsilon)
       this.state.detachedWork.push(this.emission(entity));

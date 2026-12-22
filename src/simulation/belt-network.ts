@@ -110,9 +110,8 @@ export class BeltNetwork {
   /** The straight feed that goes before side merges, if this node has any. */
   private readonly through: Int32Array;
   private readonly targets: Int32Array;
-  /** The next tick at which each target could accept something. Machines that send never rest. */
+  /** The next tick at which each target could accept something. */
   private readonly wakeAt: Int32Array;
-  private readonly fedByMachine: Uint8Array;
 
   private readonly itemCodes = new Map<string, number>();
   private readonly items: string[] = [''];
@@ -152,7 +151,6 @@ export class BeltNetwork {
     this.cursor = new Int8Array(size).fill(NONE);
     this.through = new Int32Array(size).fill(NONE);
     this.wakeAt = new Int32Array(size);
-    this.fedByMachine = new Uint8Array(size);
 
     let units = 0;
     for (let node = 0; node < size; node++) {
@@ -186,7 +184,6 @@ export class BeltNetwork {
       this.recordEdge[index] = edge;
       ids[edge] = record.id;
       this.edgeTo[edge] = to;
-      if (this.kind[from] > SORTER) this.fedByMachine[to] = 1;
       this.edgeReady[edge] = this.now + record.cooldown;
       this.edgeLastItem[edge] = record.lastItem === null ? NO_ITEM : this.itemCode(record.lastItem);
       if (this.kind[to] === CONVEYOR && record.input !== 'back')
@@ -265,10 +262,21 @@ export class BeltNetwork {
     const node = this.nodes.get(id);
     if (node === undefined) return;
     this.readNode(node);
-    this.wake(node, this.now);
+    this.wakeAround(node, this.now);
+  }
+
+  /** A machine's stock, recipe or switch changed outside the belt step. */
+  public stockChanged(id: string): void {
+    const node = this.nodes.get(id);
+    if (node !== undefined) this.wakeAround(node, this.now);
+  }
+
+  /** Something changed here, so both this building and those it feeds may have work. */
+  private wakeAround(node: number, tick: number): void {
+    this.wake(node, tick);
     for (let lane = 0; lane < OUTPUTS; lane++) {
       const target = this.edgeTo[node * OUTPUTS + lane];
-      if (target !== NONE) this.wake(target, this.now);
+      if (target !== NONE) this.wake(target, tick);
     }
   }
 
@@ -464,14 +472,18 @@ export class BeltNetwork {
     if (tick < this.wakeAt[target]) this.wakeAt[target] = tick;
   }
 
-  /** Rest a target until something it waits for is due. Refusals are tried again every tick. */
+  /** Rest a target until something it waits for is due. */
   private rest(target: number): void {
-    if (this.fedByMachine[target]) return;
     let next = NEVER;
     const base = target * INPUTS;
     for (let at = base; at < base + this.inputCount[target]; at++) {
       const edge = this.inputs[at];
-      next = Math.min(next, Math.max(this.edgeReady[edge], this.nextUnit(edge)));
+      let due = Math.max(this.edgeReady[edge], this.nextUnit(edge));
+      // Belts and sorters try a refused item again every tick. Machines report when they gain
+      // room, so only an item that has yet to arrive can change their answer.
+      if (due <= this.now)
+        due = this.kind[target] > SORTER ? this.nextUnit(edge, this.now) : this.now + 1;
+      next = Math.min(next, due);
     }
     // A full belt also waits for its own departure, which wakes it.
     if (this.kind[target] === CONVEYOR && this.unitCount[target] >= settings.capacity) next = NEVER;
@@ -479,13 +491,15 @@ export class BeltNetwork {
   }
 
   /** When an edge's source next has something to offer, going by what it holds now. */
-  private nextUnit(edge: number): number {
+  private nextUnit(edge: number, after = NONE): number {
     const source = Math.floor(edge / OUTPUTS);
+    if (this.kind[source] > SORTER) return after === NONE && this.hasStock(edge) ? 0 : NEVER;
     const lane = edge % OUTPUTS;
     const base = this.unitBase[source];
     let next = NEVER;
     for (let at = base; at < base + this.unitCount[source]; at++)
-      if (this.unitLane[at] === lane) next = Math.min(next, this.unitReady[at]);
+      if (this.unitLane[at] === lane && this.unitReady[at] > after)
+        next = Math.min(next, this.unitReady[at]);
     return next;
   }
 
@@ -676,11 +690,13 @@ export class BeltNetwork {
         ? { slots: planTransaction(spent, [], received.items, this.options.catalogue.content)! }
         : received.bag;
       this.options.onMachineChanged(entity);
+      this.wakeAround(node, this.now + 1);
     }
     for (const [node, spent] of this.storageSpent) {
       if (this.storageReceived.has(node)) continue;
       this.entities[node].machine!.input = spent;
       this.options.onMachineChanged(this.entities[node]);
+      this.wake(node, this.now + 1);
     }
     this.storageReceived.clear();
     this.storageSpent.clear();
