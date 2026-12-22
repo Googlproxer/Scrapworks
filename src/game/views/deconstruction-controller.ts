@@ -1,6 +1,8 @@
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { WorldDefinition, WorldView } from '@contracts/world';
 import { OPENING_SETTINGS } from '@content/opening';
@@ -22,6 +24,8 @@ const OUT_OF_REACH = Color3.FromHexString('#f4ce72');
 export class DeconstructionController extends PresentationBehavior {
   private active = false;
   private highlighted: AbstractMesh[] = [];
+  /** Instances share one overlay, so a highlighted conveyor is drawn once more as its own mesh. */
+  private readonly copies: Mesh[] = [];
   private highlightKey = '';
   private feedbackKey = '';
 
@@ -116,12 +120,14 @@ export class DeconstructionController extends PresentationBehavior {
     if (key === this.highlightKey && (!id || this.highlighted.every((m) => !m.isDisposed())))
       return;
     this.highlightKey = key;
-    for (const mesh of this.highlighted) if (!mesh.isDisposed()) mesh.renderOverlay = false;
-    this.highlighted = [];
+    this.clearHighlight();
     if (!id || !view) return;
     const color = reachable ? REMOVABLE : OUT_OF_REACH;
-    for (const mesh of this.scene.meshes) {
-      if ((mesh.metadata as { worldEntity?: string } | null)?.worldEntity !== id) continue;
+    const parts = this.scene.meshes.filter(
+      (mesh) => (mesh.metadata as { worldEntity?: string } | null)?.worldEntity === id,
+    );
+    for (const part of parts) {
+      const mesh = part instanceof InstancedMesh ? this.copy(part) : part;
       mesh.overlayColor = color;
       mesh.overlayAlpha = 0.55;
       mesh.renderOverlay = true;
@@ -129,8 +135,24 @@ export class DeconstructionController extends PresentationBehavior {
     }
   }
 
-  protected override onDestroy(): void {
+  private copy(instance: InstancedMesh): Mesh {
+    const mesh = instance.sourceMesh.clone(`highlight:${instance.name}`, instance, true);
+    mesh.position.setAll(0);
+    mesh.rotation.setAll(0);
+    mesh.isPickable = false;
+    mesh.isVisible = true;
+    this.copies.push(mesh);
+    return mesh;
+  }
+
+  private clearHighlight(): void {
     for (const mesh of this.highlighted) if (!mesh.isDisposed()) mesh.renderOverlay = false;
+    for (const mesh of this.copies) mesh.dispose();
     this.highlighted = [];
+    this.copies.length = 0;
+  }
+
+  protected override onDestroy(): void {
+    this.clearHighlight();
   }
 }

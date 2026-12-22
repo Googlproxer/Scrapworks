@@ -1,7 +1,9 @@
 import { testScenePorts } from '../../testing/game-ports';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 import { Scene } from '@babylonjs/core/scene';
+import { emptyTransport } from '@content/transport';
 import type { BuildingView, WorldDefinition, WorldView } from '@contracts/world';
 import { GameSession } from '../../session/game-session';
 import { InlineSimulationPort } from '../../../tools/testing/inline-simulation-port';
@@ -52,6 +54,61 @@ const view = (partial: Partial<WorldView> = {}): WorldView => ({
 });
 
 describe('EntityViews completed publication changes', () => {
+  it('draws every conveyor from one shared model and turns only the changed belt', () => {
+    const belts = ['a', 'b', 'c'].map((id, column) => ({
+      ...building(id),
+      buildingId: 'conveyor' as const,
+      position: { x: column + 0.5, y: 0, z: 0.5 },
+    }));
+
+    const factory = (turn: 'straight' | 'left') => ({
+      daylight: 1,
+      wind: 0,
+      available: 0,
+      requested: 0,
+      used: 0,
+      curtailed: 0,
+      connections: [],
+      transport: {
+        connections: [],
+        segments: belts.map(({ id }) => ({
+          id,
+          ...emptyTransport(),
+          turn: id === 'b' ? turn : ('straight' as const),
+        })),
+      },
+    });
+
+    // A new belt shows its turn in the same publication that adds it.
+    frame.view = view({
+      buildings: belts,
+      changes: { full: true, upsertedIds: ['a', 'b', 'c'], removedIds: [] },
+      factory: factory('left'),
+    });
+    views.pulse();
+
+    const mesh = (name: string) => scene.getMeshByName(name) as InstancedMesh;
+
+    const bodies = belts.map(({ id }) => mesh(`entity:${id}`));
+    expect(new Set(bodies.map((body) => body.sourceMesh)).size).toBe(1);
+    expect(bodies.map((body) => body.position.x)).toEqual([50, 150, 250]);
+    expect(bodies[1].metadata.worldEntity).toBe('b');
+    expect(mesh('a:output-port-front').position.x).toBe(0);
+    expect(mesh('b:output-port-front').position.x).toBe(-26);
+    expect(scene.materials.filter((m) => m.name.startsWith('building:'))).toHaveLength(0);
+
+    frame.view = view({
+      publication: 5,
+      buildings: belts.slice(0, 2),
+      changes: { full: false, upsertedIds: [], removedIds: ['c'] },
+      factory: factory('straight'),
+    });
+    views.pulse();
+    expect(mesh('b:output-port-front').position.x).toBe(0);
+    expect(bodies[2].isDisposed()).toBe(true);
+    expect(bodies[0].sourceMesh.instances).toHaveLength(2);
+  });
+
   it('presents distinct machine geometry and wires from completed state and disposes removed connections', () => {
     const a = { ...building('wind'), buildingId: 'wind-turbine' as const },
       b = {

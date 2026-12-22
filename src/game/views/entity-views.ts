@@ -12,6 +12,7 @@ import type { WorldFrame } from './world-frame';
 import { PhysicsBodyViews } from './physics-body-views';
 import { VehicleViews } from './vehicle-views';
 import { powerTerminal, powerWirePoints } from './power-wire';
+import { ConveyorModels } from './conveyor-models';
 import { TransportViews } from './transport-views';
 import { syncJunctionDirections } from './machine-geometry';
 import { buildingPort } from '@content/machinery-spatial';
@@ -27,6 +28,7 @@ export class EntityViews extends PresentationBehavior {
   private readonly physics: PhysicsBodyViews;
   private readonly vehicles: VehicleViews;
   private readonly transport: TransportViews;
+  private readonly conveyors: ConveyorModels;
   private wireKey = '';
   private readonly wires = new Map<string, Mesh>();
   private readonly waterCouplers = new Map<string, Mesh>();
@@ -40,7 +42,8 @@ export class EntityViews extends PresentationBehavior {
     super(node, node.getScene(), frame.scriptOptions, 'EntityViews');
     this.physics = new PhysicsBodyViews(this.scene);
     this.vehicles = new VehicleViews(this.scene);
-    this.transport = new TransportViews(this.scene);
+    this.conveyors = new ConveyorModels(this.scene);
+    this.transport = new TransportViews(this.scene, (id) => this.entities.get(id)?.exitMarker);
     for (const name of ['obstacle', 'player-placeholder'])
       this.scene.getMeshByName(name)?.setEnabled(false);
     this.sync({
@@ -83,7 +86,6 @@ export class EntityViews extends PresentationBehavior {
     this.publication = view.publication ?? -1;
     this.generation = view.worldGeneration ?? -1;
     this.syncWires(view);
-    this.transport.sync(view);
     this.syncGround(view);
     this.physics.sync(view, reset || !view.changes || view.changes.full);
     this.physics.present(this.frame.presentationActive ? this.frame.seconds : 0, view.stepSeconds);
@@ -91,6 +93,7 @@ export class EntityViews extends PresentationBehavior {
     this.vehicles.present(this.frame.presentationActive ? this.frame.seconds : 0, view.stepSeconds);
     if (reset || !view.changes || view.changes.full) {
       this.sync(view);
+      this.transport.sync(view);
       this.syncWater(view);
       return;
     }
@@ -110,10 +113,12 @@ export class EntityViews extends PresentationBehavior {
           entity?.dispose();
           this.entities.set(
             item.id,
-            new EntityView(this.scene, item, building, this.definition, template),
+            new EntityView(this.scene, item, building, this.definition, template, this.conveyors),
           );
         }
       }
+    // Belt exits move markers owned by the entity views, so those are created first.
+    this.transport.sync(view);
     this.syncWater(view);
   }
 
@@ -133,7 +138,7 @@ export class EntityViews extends PresentationBehavior {
           entity?.dispose();
           this.entities.set(
             item.id,
-            new EntityView(this.scene, item, building, this.definition, template),
+            new EntityView(this.scene, item, building, this.definition, template, this.conveyors),
           );
         }
       }
@@ -156,6 +161,7 @@ export class EntityViews extends PresentationBehavior {
     this.transport.dispose();
     for (const entity of this.entities.values()) entity.dispose();
     this.entities.clear();
+    this.conveyors.dispose();
     for (const mesh of this.ground.values()) mesh.dispose();
     this.ground.clear();
     this.groundMaterial?.dispose();

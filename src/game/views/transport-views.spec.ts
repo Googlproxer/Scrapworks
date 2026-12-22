@@ -1,7 +1,7 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransportViews } from './transport-views';
 import { Simulation } from '@simulation/simulation';
 import { editableView } from '../../testing/editable-view';
@@ -12,7 +12,7 @@ import { machineGeometry, syncJunctionDirections } from './machine-geometry';
 function fixture() {
   const engine = new NullEngine(),
     scene = new Scene(engine),
-    views = new TransportViews(scene);
+    views = new TransportViews(scene, (id) => scene.getMeshByName(`${id}:output-port-front`)!);
   const sim = new Simulation({
     version: 1,
     id: 'transport-view',
@@ -74,22 +74,52 @@ function network() {
   return { ...f, transport };
 }
 
+/** Drawn item positions, read from the instance buffer because Babylon caches its matrix list. */
+function items(scene: Scene, item = 'plate'): number[][] {
+  const mesh = scene.getMeshByName(`transit:${item}`) as Mesh | null;
+  if (!mesh) return [];
+  const { matrixData } = mesh._thinInstanceDataStorage;
+  return Array.from({ length: mesh.thinInstanceCount }, (_, index) => [
+    ...matrixData!.slice(index * 16 + 12, index * 16 + 15),
+  ]);
+}
+
+/** Each drawn shape as its points and colour, skipping the empty slots of removed shapes. */
+function shapes(scene: Scene, name: string, points: number) {
+  const mesh = scene.getMeshByName(name);
+  const positions = [...(mesh?.getVerticesData('position') ?? [])];
+  const colors = [...(mesh?.getVerticesData('color') ?? [])];
+  const found: { points: number[]; color: string }[] = [];
+  for (let slot = 0; slot * points * 3 < positions.length; slot++) {
+    const part = positions.slice(slot * points * 3, (slot + 1) * points * 3);
+    const [r, g, b] = colors.slice(slot * points * 4);
+    if (part.some(Boolean))
+      found.push({ points: part, color: new Color3(r, g, b).toHexString().toLowerCase() });
+  }
+  return found;
+}
+
+const arrows = (scene: Scene) => shapes(scene, 'transport-arrows', 5);
+
+const marks = (scene: Scene) => shapes(scene, 'transport-waiting', 4);
+
 it('projects bounded transit with directional cues and clears resources after world replacement/disposal', () => {
   const { scene, views, view, dispose } = fixture();
   try {
     views.sync(view);
-    const mesh = scene.getMeshByName('transit:belt:0')!;
-    expect(mesh.position.x).toBe(340);
+    const mesh = scene.getMeshByName('transit:plate')!;
+    expect(items(scene)).toEqual([[340, 55, 350]]);
     expect(mesh.isPickable).toBe(false);
-    expect(scene.getMeshByName('material:belt:front')).not.toBeNull();
+    expect(arrows(scene)).toHaveLength(1);
     view.factory!.transport!.segments[0].units[0].progress = 5;
     views.sync(view);
-    expect(scene.getMeshByName('transit:belt:0')).toBe(mesh);
-    expect(mesh.position.x).toBe(400);
+    expect(scene.getMeshByName('transit:plate')).toBe(mesh);
+    expect(items(scene)).toEqual([[400, 55, 350]]);
     view.factory!.transport!.segments = [];
     views.sync(view);
-    expect(mesh.isDisposed()).toBe(true);
-    expect(scene.getMeshByName('material:belt:front')).toBeNull();
+    expect(items(scene)).toEqual([]);
+    expect(mesh.isEnabled()).toBe(false);
+    expect(arrows(scene)).toEqual([]);
     views.dispose();
     expect(scene.materials.filter((m) => m.name.startsWith('transit-material:'))).toHaveLength(0);
   } finally {
@@ -178,30 +208,52 @@ it('projects a side-loaded item from its actual entry edge', () => {
     unit.entry = 'right';
     unit.progress = 0;
     views.sync(view);
-    const item = scene.getMeshByName('transit:belt:0')!;
-    expect(item.position.x).toBe(350);
-    expect(item.position.z).toBe(300);
+    expect(items(scene)[0][0]).toBe(350);
+    expect(items(scene)[0][2]).toBe(300);
     unit.progress = 5;
     views.sync(view);
-    expect(item.position.x).toBe(400);
-    expect(item.position.z).toBe(350);
+    expect(items(scene)[0][0]).toBe(400);
+    expect(items(scene)[0][2]).toBe(350);
   } finally {
     dispose();
   }
 });
 
-it('reuses arrows and geometry across status-only publications while updating waiting feedback', () => {
-  const { scene, views, view, transport, dispose } = network(),
-    createLines = vi.spyOn(MeshBuilder, 'CreateLines'),
-    createMarker = vi.spyOn(MeshBuilder, 'CreateLineSystem');
+it('keeps every item when a belt network outgrows its first buffer', () => {
+  const { scene, views, view, dispose } = fixture();
+  try {
+    const [belt] = view.buildings;
+    const [segment] = view.factory!.transport!.segments;
+    view.buildings = Array.from({ length: 40 }, (_, row) => ({
+      ...belt,
+      id: `belt-${row}`,
+      position: { ...belt.position, z: row + 0.5 },
+    }));
+    view.factory!.transport!.segments = view.buildings.map(({ id }, index) => ({
+      ...segment,
+      id,
+      units: [{ item: index % 2 ? 'wire' : 'plate', lane: 0, progress: 0 }],
+    }));
+    views.sync(view);
+    expect(items(scene)).toHaveLength(20);
+    expect(items(scene, 'wire').map(([, , z]) => z)).toEqual(
+      Array.from({ length: 20 }, (_, index) => (index * 2 + 1.5) * 100),
+    );
+    expect(arrows(scene)).toHaveLength(40);
+    expect(scene.meshes).toHaveLength(3);
+  } finally {
+    dispose();
+  }
+});
+
+it('recolours arrows for status changes without uploading their shape again', () => {
+  const { scene, views, view, transport, dispose } = network();
   try {
     views.sync(view);
-    const names = ['material:edge', 'material:belt:front', 'material:destination:front'],
-      arrows = names.map((name) => scene.getMeshByName(name) as LinesMesh),
-      geometries = arrows.map((arrow) => arrow.geometry),
-      vertices = arrows.map((arrow) => [...arrow.getVerticesData('position')!]),
-      initialCreates = createLines.mock.calls.length;
-    let marker: LinesMesh | null = null;
+    const mesh = scene.getMeshByName('transport-arrows')!;
+    const upload = vi.spyOn(mesh, 'updateVerticesData');
+    const before = arrows(scene).map((arrow) => arrow.points);
+    expect(before).toHaveLength(3);
     for (const status of [
       'moving',
       'idle',
@@ -215,47 +267,32 @@ it('reuses arrows and geometry across status-only publications while updating wa
       transport.segments[0].status = status;
       // Worker publications supply fresh detached objects, even when geometry is unchanged.
       views.sync(structuredClone(view));
-      for (let i = 0; i < arrows.length; i++) {
-        expect(scene.getMeshByName(names[i])).toBe(arrows[i]);
-        expect(arrows[i].isDisposed()).toBe(false);
-        expect(arrows[i].geometry).toBe(geometries[i]);
-        expect([...arrows[i].getVerticesData('position')!]).toEqual(vertices[i]);
-      }
-      expect(createLines).toHaveBeenCalledTimes(initialCreates);
       const blocked = ['blocked', 'disconnected', 'incompatible'].includes(status);
-      expect(arrows[1].color.toHexString().toLowerCase()).toBe(blocked ? '#f4c46f' : '#9ee1ce');
-      for (const arrow of [arrows[0], arrows[2]])
-        expect(arrow.color.toHexString().toLowerCase()).toBe('#9ee1ce');
-      const current = scene.getMeshByName('transport-waiting:belt') as LinesMesh | null;
-      if (blocked || marker) {
-        expect(current).not.toBeNull();
-        if (marker) expect(current).toBe(marker);
-        marker = current;
-        expect(marker!.isEnabled()).toBe(blocked);
-        expect(marker!.position.asArray()).toEqual([350, 80, 350]);
-        expect(marker!.isPickable).toBe(false);
-      } else expect(current).toBeNull();
+      expect(scene.getMeshByName('transport-arrows')).toBe(mesh);
+      expect(arrows(scene).map((arrow) => arrow.points)).toEqual(before);
+      expect(arrows(scene).filter((arrow) => arrow.color === '#f4c46f')).toHaveLength(+blocked);
+      expect(marks(scene)).toEqual(
+        blocked
+          ? [{ points: [332, 80, 332, 368, 80, 368, 332, 80, 368, 368, 80, 332], color: '#f4c46f' }]
+          : [],
+      );
     }
-    expect(createMarker).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls.every(([kind]) => kind === 'color')).toBe(true);
     views.dispose();
-    expect(marker!.isDisposed()).toBe(true);
-    expect(arrows.every((arrow) => arrow.isDisposed())).toBe(true);
+    expect(scene.meshes).toHaveLength(0);
   } finally {
-    createLines.mockRestore();
-    createMarker.mockRestore();
     dispose();
   }
 });
 
-it('updates changed endpoints and turns without replacing retained arrows, then releases removed topology', () => {
+it('moves arrows and waiting marks with replaced buildings, then releases removed topology', () => {
   const { scene, views, view, transport, dispose } = network();
+
+  const starts = () => arrows(scene).map((arrow) => arrow.points.slice(0, 6));
+
   try {
-    transport.segments[0].status = 'blocked';
+    transport.segments[1].status = 'blocked';
     views.sync(view);
-    const edge = scene.getMeshByName('material:edge') as LinesMesh,
-      oldOutlet = scene.getMeshByName('material:belt:front')!,
-      destination = scene.getMeshByName('material:destination:front')!,
-      marker = scene.getMeshByName('transport-waiting:belt')!;
 
     // A replacement world can reuse IDs with different positions, rotations and routes.
     view.buildings[1].cell = { column: 3, row: 4 };
@@ -264,31 +301,20 @@ it('updates changed endpoints and turns without replacing retained arrows, then 
     transport.segments[0].turn = 'left';
     transport.connections[0].output = 'left';
     views.sync(structuredClone(view));
-    expect(scene.getMeshByName('material:edge')).toBe(edge);
-    expect([...edge.getVerticesData('position')!.slice(0, 6)]).toEqual([
-      350, 55, 382, 350, 55, 418,
-    ]);
-    expect(scene.getMeshByName('material:destination:front')).toBe(destination);
-    expect([...destination.getVerticesData('position')!.slice(0, 6)]).toEqual([
-      350, 55, 450, 350, 75, 500,
-    ]);
-    expect(oldOutlet.isDisposed()).toBe(true);
-    expect(scene.getMeshByName('material:belt:front')).toBeNull();
-    const outlet = scene.getMeshByName('material:belt:left')!;
-    expect(outlet).not.toBeNull();
+    expect(starts()).toHaveLength(3);
+    expect(starts()).toContainEqual([350, 55, 382, 350, 55, 418]);
+    expect(starts()).toContainEqual([350, 55, 450, 350, 75, 500]);
+    expect(starts()).toContainEqual([350, 55, 350, 350, 75, 400]);
+    expect(marks(scene)[0].points.slice(0, 3)).toEqual([332, 80, 432]);
 
     transport.connections = [];
     views.sync(view);
-    expect(edge.isDisposed()).toBe(true);
-    expect(scene.getMeshByName('material:belt:left')).toBe(outlet);
-    expect(scene.getMeshByName('material:destination:front')).toBe(destination);
+    expect(starts()).toHaveLength(2);
 
     view.factory = undefined;
     views.sync(view);
-    expect(outlet.isDisposed()).toBe(true);
-    expect(destination.isDisposed()).toBe(true);
-    expect(marker.isDisposed()).toBe(true);
-    expect(scene.meshes).toHaveLength(0);
+    expect(arrows(scene)).toEqual([]);
+    expect(marks(scene)).toEqual([]);
   } finally {
     dispose();
   }
