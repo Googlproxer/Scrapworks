@@ -1,6 +1,6 @@
 # Standalone world authoring and Terrain Lab
 
-**Status:** Agreed direction for future work; research and implementation deferred.
+**Status:** Partly implemented. [Terrain Lab](https://github.com/Googlproxer/Terrain-Lab) is a separate repository, and its terrain, lakes and layouts import into Scrapworks through the [terrain importer](../../tools/world/README.md); the active map, Release Basin, was made this way. Exporting ecology masks and cliff geometry into the game remains future work. The text below is the original design record.
 **Recorded:** 2026-12-12
 **Related:** [Structural geology](structural-geology.md), [Terrain elevation](terrain-elevation.md), [World architecture and environmental restoration](world-architecture-and-environmental-restoration.md), [Future rail logistics](future-rail-logistics.md).
 

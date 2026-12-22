@@ -10,9 +10,9 @@ Scrapworks is an Editor 5.5.2 project and an Angular browser app. Open
 
 Open `assets/main-menu.scene` or `assets/game.scene` from the Editor's Assets
 browser. MainMenu contains ground, camera and light; Angular displays the title
-and menu controls. Game contains the Reclamation Basin terrain, lake, spawn and deposit markers, together with camera, lights and a neutral `player-visual` anchor. The runtime draws the compiled landscape and binds the animated character derivative. Use `/` to inspect the terrain shape, construction and movement after saving marker edits.
+and menu controls. Game contains the Release Basin terrain, lakes, spawn and deposit markers, together with camera, lights and a neutral `player-visual` anchor. The runtime draws the compiled landscape and binds the animated character derivative. Use `/` to inspect the terrain shape, construction and movement after saving marker edits.
 
-Scene coordinates are centimetres. Reclamation Basin spans 51,200 units on each side. Marker compilation converts once to gameplay metres.
+Scene coordinates are centimetres. Release Basin spans 102,400 units on each side. Marker compilation converts once to gameplay metres.
 The neutral character anchor has unit scale; the model adapter owns the one-time
 glTF scale conversion. Original model sources remain under `art/characters/`.
 The retired serialized rig and complete prior scenes are recoverable from Git commit

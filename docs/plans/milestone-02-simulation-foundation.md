@@ -17,7 +17,7 @@ Typed commands cover salvage, inventory, research, handcrafting and the personal
 - [x] Define plain types for the world, player position, inventories, resource deposits, and simulation tick.
 - [x] Define stable world/entity IDs and the current fixture building ID; keep the next entity-ID counter in world state.
 - [x] Compile a small authored 10 by 10 map with a scrap deposit and blocker.
-- [ ] Design generous finite resource distribution and objective space for renewable-first industry, water, researched greenhouses and optional coal, following the [27 October progression direction](../design/player-progression.md).
+- [x] Design generous finite resource distribution and objective space for renewable-first industry, water, researched greenhouses and optional coal, following the [27 October progression direction](../design/player-progression.md). Delivered by the [Milestone 8](milestone-08-restoration-and-energy-choices.md) map and later landscapes.
 - [x] Initialize a new world with empty inventory, no equipment or machines, zero production totals, and no research unlocks.
 - [x] Distinguish map resources from possessions. Deposits exist without giving the player starting items.
 - [x] Store the 0.05-second step duration in world state. Future snapshot validation/migration must enforce that timing assumption.

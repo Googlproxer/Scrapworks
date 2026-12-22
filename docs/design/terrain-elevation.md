@@ -1,6 +1,6 @@
 # Terrain elevation and terrain-aware industry
 
-**Status:** Design proposal for future work; not an implementation specification or a commitment to balance values.
+**Status:** Milestones A and B (terrain elevation and elevation-aware industry) are implemented; see [world architecture](world-architecture-and-environmental-restoration.md#9-delivery-sequence). Terrain engineering and vertical conveyor lifts remain future work. The text below is the original design record.
 
 **Recorded:** 2026-12-04
 
