@@ -21,7 +21,7 @@ export const PROBLEM_REASONS: Readonly<Record<FactoryProblemStatus, string>> = {
   depleted: MACHINE_STATUS.depleted,
   'needs-restoration': MACHINE_STATUS['needs-restoration'],
   restricted: MACHINE_STATUS.restricted,
-  incompatible: 'Item not accepted',
+  incompatible: 'Jammed',
 };
 
 /**
@@ -49,4 +49,27 @@ export function factoryProblems(world: WorldView | null | undefined): FactoryPro
         });
   }
   return problems.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * Drops a jammed conveyor when the machine or sorter it feeds is already listed, so one
+ * stoppage reads as one problem. Pass settled problems: hiding a belt behind an alert that has
+ * not settled yet would leave the stoppage unreported.
+ */
+export function withoutRepeatedJams(
+  problems: readonly FactoryProblem[],
+  world: WorldView | null | undefined,
+): readonly FactoryProblem[] {
+  const listed = new Set(problems.map((problem) => problem.id));
+  const repeated = new Set(
+    world?.factory?.transport?.connections
+      .filter((connection) => listed.has(connection.to))
+      .map((connection) => connection.from),
+  );
+  return problems.filter(
+    (problem) =>
+      problem.status !== 'incompatible' ||
+      problem.buildingId !== 'conveyor' ||
+      !repeated.has(problem.id),
+  );
 }

@@ -114,4 +114,34 @@ describe('Problems list', () => {
     expect(root.querySelector('[data-all-clear]')?.textContent).toContain('Everything is running');
     expect(root.querySelectorAll('button')).toHaveLength(0);
   });
+
+  it('keeps a jammed belt listed until the alert of the machine it feeds has settled', () => {
+    const jammed = (tick: number, alerts: FactorySummary['alerts']) =>
+      ({
+        tick,
+        buildings: [{ id: 'belt', buildingId: 'conveyor' }],
+        factory: {
+          alerts,
+          transport: {
+            connections: [{ from: 'belt', to: 'near' }],
+            segments: [{ id: 'belt', status: 'incompatible' }],
+          },
+        },
+      }) as unknown as WorldView;
+
+    const starved = [{ id: 'near', buildingId: 'recycler', status: 'missing-input' }] as const;
+    const problems = TestBed.inject(FactoryProblemsService);
+
+    const ids = () => problems.rows().map((row) => row.id);
+
+    world.set(jammed(500, []));
+    expect(ids()).toEqual(['belt']);
+    world.set(jammed(510, starved));
+    expect(ids()).toEqual(['belt']);
+    world.set(jammed(610, starved));
+    expect(ids()).toEqual(['near']);
+    expect(problems.count()).toBe(1);
+    world.set(jammed(611, []));
+    expect(ids()).toEqual(['belt']);
+  });
 });
