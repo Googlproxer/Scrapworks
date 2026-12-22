@@ -11,7 +11,7 @@ import type { OpeningData, OpeningView } from './opening';
 import type { OpeningEvent, RuntimeEvent } from './session-event';
 import type { ReadonlyData, EditableData } from './readonly-data';
 import type { PhysicsBodyDefinition, PhysicsSnapshot, WorldRotation } from './physics';
-import type { FactoryResources, FactorySummary, MachineData } from './factory';
+import type { FactoryResources, FactoryUpdate, MachineData } from './factory';
 import type { TransportData } from './transport';
 import type { EnvironmentResources } from './environment';
 import type { DriveInput, VehicleData, VehicleModel } from './vehicle';
@@ -133,7 +133,7 @@ export interface PresentationPacket {
   research: string[];
   productionTotals: Record<string, number>;
   opening?: OpeningView;
-  factory?: FactorySummary;
+  factory?: FactoryUpdate;
   /** Ground wear chunks changed since the last publication, or all of them on a full one. */
   groundWear?: GroundWearUpdate;
   /** Slot/generation/quaternion for changed physics bodies and vehicles only. Base entity rows stay lean. */

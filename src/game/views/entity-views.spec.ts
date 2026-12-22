@@ -75,7 +75,9 @@ describe('EntityViews completed publication changes', () => {
           id,
           ...emptyTransport(),
           turn: id === 'b' ? turn : ('straight' as const),
+          units: [],
         })),
+        jams: [],
       },
     });
 

@@ -1,9 +1,12 @@
 import type {
   EnvironmentResources,
   EnvironmentSummary,
+  EnvironmentTotals,
   FluidCommand,
+  FluidConnection,
   WaterBatch,
 } from '@contracts/environment';
+import type { FactoryChanges, JunctionOverflow } from '@contracts/factory';
 import type { BuildingView, CommandResult, WorldDefinition, WorldPosition } from '@contracts/world';
 import type { SimulationEntity } from './opening-context';
 import type { FactoryContext } from './factory';
@@ -24,6 +27,7 @@ import { addWater, lakeSources, takeWater, waterQuality, waterSpace, waterVolume
 import { advanceWeather, newWeather } from './weather';
 import { restoreCells } from './restoration';
 import { LandscapeHealth } from './landscape-health';
+import { ListTracker } from './list-tracker';
 import { WaterNetwork } from './water-network';
 import { automaticFluidRoutes, fluidPairKey, fluidRouteKey } from './fluid-topology';
 
@@ -65,6 +69,10 @@ export class EnvironmentSystem {
   private utilities?: readonly SimulationEntity[];
   private processors?: readonly SimulationEntity[];
   private smelters?: readonly SimulationEntity[];
+  private batteries?: readonly SimulationEntity[];
+  private overflows?: readonly JunctionOverflow[];
+  private readonly sentPipes = new ListTracker<Readonly<FluidConnection>>();
+  private readonly sentOverflows = new ListTracker<JunctionOverflow>();
   private readonly landscape?: LandscapeHealth;
   /** Owns the water in plain pipes until the layout changes. Without one, the records do. */
   private network?: WaterNetwork;
@@ -121,6 +129,8 @@ export class EnvironmentSystem {
   /** Buildings were added or removed since the last step. */
   public invalidate(): void {
     this.utilities = undefined;
+    this.batteries = undefined;
+    this.overflows = undefined;
     this.processors = undefined;
     this.smelters = undefined;
   }
@@ -205,6 +215,7 @@ export class EnvironmentSystem {
     )
       return result('out-of-reach');
     entity.machine.utility.overflow = command.direction;
+    this.overflows = undefined;
     this.context.mark(entity, true);
     return result();
   }
@@ -585,9 +596,38 @@ export class EnvironmentSystem {
     return this.context.resources.tick + 1 < this.state.nextUpdate;
   }
 
-  public summary(full = true, consume = false): EnvironmentSummary {
-    const utilities = this.list();
-    const batteries = utilities.filter((e) => e.building!.buildingId === 'battery');
+  /** Changes to the pipes since the last call. */
+  public changes(full: boolean): Pick<FactoryChanges, 'pipes' | 'overflows'> {
+    const { connections } = this.state;
+    const overflows = this.listOverflows();
+    return {
+      pipes: this.sentPipes.changes(connections, () => connections.map((e) => ({ ...e })), full),
+      overflows: this.sentOverflows.changes(overflows, () => overflows, full),
+    };
+  }
+
+  private listOverflows(): readonly JunctionOverflow[] {
+    return (this.overflows ??= this.list().flatMap(({ id, machine }) => {
+      const direction = machine!.utility!.overflow;
+      return direction ? [{ id, direction }] : [];
+    }));
+  }
+
+  public summary(): EnvironmentSummary {
+    return {
+      ...this.totals(),
+      connections: this.state.connections.map((e) => ({ ...e })),
+      junctionOverflows: Object.fromEntries(
+        this.listOverflows().map(({ id, direction }) => [id, direction]),
+      ),
+    };
+  }
+
+  /** Everything that does not grow with the factory. */
+  public totals(full = true, consume = false): EnvironmentTotals {
+    const batteries = (this.batteries ??= this.list().filter(
+      (e) => e.building!.buildingId === 'battery',
+    ));
     return {
       columns: this.context.definition.grid.columns,
       health: [...this.state.health],
@@ -605,13 +645,6 @@ export class EnvironmentSystem {
             area: source.cells.length * this.context.definition.grid.metresPerCell ** 2,
           }))
         : structuredClone(this.state.sources),
-      connections: this.state.connections.map((e) => ({ ...e })),
-      junctionOverflows: Object.fromEntries(
-        utilities.flatMap((e) => {
-          const direction = e.machine!.utility!.overflow;
-          return direction ? [[e.id, direction] as const] : [];
-        }),
-      ),
       weather: { ...this.state.weather },
       average:
         this.landscape?.average ??

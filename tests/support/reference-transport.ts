@@ -23,7 +23,6 @@ import type {
   PortFacing,
   TransitUnit,
   TransportCommand,
-  TransportSummary,
 } from '@contracts/transport';
 import type { InventoryData, ItemStack } from '@contracts/simulation';
 import type { BuildingView, CommandResult } from '@contracts/world';
@@ -423,16 +422,6 @@ export class ReferenceTransport {
       }
       if (e.transport || sourceBags.has(e.id) || destBags.has(e.id)) this.context.mark(e, true);
     }
-  }
-
-  public summary(): TransportSummary {
-    const entities = this.entities();
-    return {
-      connections: this.state.connections.map((c) => ({ ...c })),
-      segments: entities.flatMap((e) =>
-        e.transport ? [{ id: e.id, ...structuredClone(e.transport) }] : [],
-      ),
-    };
   }
 }
 

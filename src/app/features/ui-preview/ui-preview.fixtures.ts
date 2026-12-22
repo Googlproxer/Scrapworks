@@ -149,11 +149,12 @@ function factory(
               id: 'conveyor',
               turn: 'straight',
               filters: [null, null],
-              units: [{ item: 'wire', progress: 20, lane: 0 }],
+              units: [{ item: 'wire', arrives: 0, lane: 0 }],
               status: 'incompatible',
             },
           ]
         : [],
+      jams: workshop ? [{ id: 'conveyor', buildingId: 'conveyor' }] : [],
     },
     networks: [
       {

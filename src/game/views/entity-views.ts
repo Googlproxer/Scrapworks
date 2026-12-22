@@ -30,6 +30,11 @@ export class EntityViews extends PresentationBehavior {
   private readonly transport: TransportViews;
   private readonly conveyors: ConveyorModels;
   private wireKey = '';
+  private wireEdges?: readonly unknown[];
+  private wireBuildings?: readonly unknown[];
+  private waterEdges?: readonly unknown[];
+  private waterOverflows?: unknown;
+  private waterBuildings?: readonly unknown[];
   private readonly wires = new Map<string, Mesh>();
   private readonly waterCouplers = new Map<string, Mesh>();
   private waterCouplerMaterial?: StandardMaterial;
@@ -169,6 +174,16 @@ export class EntityViews extends PresentationBehavior {
 
   private syncWater(view: WorldView): void {
     const environment = view.factory?.environment;
+    // Packets that change none of these keep the same objects.
+    if (
+      view.buildings === this.waterBuildings &&
+      environment?.connections === this.waterEdges &&
+      environment?.junctionOverflows === this.waterOverflows
+    )
+      return;
+    this.waterBuildings = view.buildings;
+    this.waterEdges = environment?.connections;
+    this.waterOverflows = environment?.junctionOverflows;
     for (const building of view.buildings) {
       if (building.buildingId !== 'pipe-junction') continue;
       const mesh = this.entities.get(building.id)?.mesh;
@@ -244,6 +259,10 @@ export class EntityViews extends PresentationBehavior {
   }
 
   private syncWires(view: WorldView): void {
+    if (view.buildings === this.wireBuildings && view.factory?.connections === this.wireEdges)
+      return;
+    this.wireBuildings = view.buildings;
+    this.wireEdges = view.factory?.connections;
     const edges = view.factory?.connections ?? [];
     const positions = new Map(view.buildings.map((b) => [b.id, b]));
     const key = JSON.stringify(

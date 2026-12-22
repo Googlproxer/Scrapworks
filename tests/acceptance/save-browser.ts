@@ -1,3 +1,4 @@
+import { installFactoryMerge, type FactoryMergeScope } from './worker-factory.ts';
 import { readManualSave, readSavedHistory, seedSave, corruptNewestSave } from './manual-save.ts';
 import { assertLocalDiagnostic } from '../../tools/testing/local-only.ts';
 import { saveFixture } from '../support/save-fixture.ts';
@@ -181,8 +182,9 @@ try {
       : page.waitForEvent('worker');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const worker = await created;
+    await worker.evaluate(installFactoryMerge);
     await worker.evaluate(() => {
-      const scope = globalThis as unknown as {
+      const scope = globalThis as unknown as FactoryMergeScope & {
         factoryProbe?: FactoryRouteProbe;
         postMessage(message: RuntimeReply, transfer?: Transferable[]): void;
       };
@@ -199,7 +201,7 @@ try {
             position: message.packet.endpoints.at(-1)!.transform.position,
             moving: message.packet.endpoints.at(-1)!.transform.moving,
             production: message.packet.productionTotals,
-            factory: message.packet.factory,
+            factory: message.packet.factory && scope.mergeFactory(message.packet.factory),
             buildings: [...buildings.values()],
             details: message.packet.details,
           };

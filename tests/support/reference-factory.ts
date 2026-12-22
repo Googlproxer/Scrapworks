@@ -707,7 +707,6 @@ export class ReferenceFactory {
           }
         : {}),
       environment: this.environment.summary(full, publish),
-      transport: this.transport.summary(),
       ...factors,
       available: this.available,
       requested: this.requested,

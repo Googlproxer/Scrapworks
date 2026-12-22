@@ -10,10 +10,15 @@ import type {
   FactoryCommand,
   FactoryJob,
   FactorySummary,
+  FactoryTotals,
+  FactoryUpdate,
   MachineData,
   MachineKind,
   MachineAlert,
+  MachineAlertStatus,
   OpeningMachineSummary,
+  PowerConnection,
+  PowerNetworkMembers,
 } from '@contracts/factory';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
 import { isVehicleModel } from '@contracts/vehicle';
@@ -39,6 +44,7 @@ import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/envir
 import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
+import { AttentionTracker, ListTracker } from './list-tracker';
 import { MachineSchedule } from './machine-schedule';
 import type { PowerNetwork } from './power-network';
 import { weatherFactors } from './weather';
@@ -58,6 +64,27 @@ const result = (reason: CommandResult['reason'] = null): CommandResult => ({
   accepted: reason === null,
   reason,
 });
+
+const alertStatus = (status: MachineData['status']): MachineAlertStatus | undefined =>
+  status === 'missing-input' ||
+  status === 'no-power' ||
+  status === 'blocked' ||
+  status === 'depleted' ||
+  status === 'needs-restoration' ||
+  status === 'restricted'
+    ? status
+    : undefined;
+
+const machineAlert = (
+  { id, building }: SimulationEntity,
+  status: MachineAlertStatus,
+): MachineAlert => ({ id, buildingId: building!.buildingId, status });
+
+/** Only networks with a power source are listed. */
+const networkMembers = ({ id, memberIds, sources }: PowerNetwork): PowerNetworkMembers[] =>
+  id === null ? [] : [{ id, members: memberIds, sources }];
+
+const NO_MEMBERS = { members: [], sources: {} };
 
 export function newMachine(kind: MachineKind, id: string, deposit: string | null): MachineData {
   let seed = 2166136261;
@@ -108,6 +135,12 @@ export class FactorySystem {
   private networks: readonly PowerNetwork[] = [];
   /** Conveyor feeds by target, for tracing a recycler back to its extractor. */
   private upstream?: { connections: unknown; feeds: Map<string, string[]> };
+  private readonly sentWires = new ListTracker<Readonly<PowerConnection>>();
+  private readonly sentMembers = new ListTracker<PowerNetworkMembers>(
+    (a, b) =>
+      a.members.length === b.members.length && a.members.every((id, at) => id === b.members[at]),
+  );
+  private readonly sentAlerts = new AttentionTracker<MachineAlertStatus>();
   private extractedScrap = false;
   private collectedExtractorOutput = false;
   private deliveredScrap = false;
@@ -350,13 +383,17 @@ export class FactorySystem {
         !transact(this.bag, [{ item: 'power-connection', quantity: 1 }], [], this.catalogue.content)
       )
         return result('missing-input');
-      this.state.connections.push({
-        id: this.context.allocateId('connection'),
-        from: from.id,
-        fromPort: POWER_TERMINAL_ID,
-        to: to.id,
-        toPort: POWER_TERMINAL_ID,
-      });
+      // Published lists count as unchanged while they are the same array.
+      this.state.connections = [
+        ...this.state.connections,
+        {
+          id: this.context.allocateId('connection'),
+          from: from.id,
+          fromPort: POWER_TERMINAL_ID,
+          to: to.id,
+          toPort: POWER_TERMINAL_ID,
+        },
+      ];
       this.rewire();
     } else if (command.type === 'factory-disconnect') {
       const connection = this.state.connections.find((c) => c.id === command.connection);
@@ -776,8 +813,59 @@ export class FactorySystem {
           (this.context.resources.productionTotals[stack.item] ?? 0) + stack.quantity;
   }
 
-  public summary(includeOpening = false, full = true, publish = false): FactorySummary {
-    const factors = weatherFactors(this.environment.state.weather, this.context.resources.tick);
+  /** What changed since the last call, and the totals that are sent whole every time. */
+  public publish(full: boolean): FactoryUpdate {
+    const { connections } = this.state;
+    const schedule = this.currentSchedule();
+    return {
+      totals: {
+        ...this.totals(),
+        opening: this.openingEvidence(),
+        environment: this.environment.totals(full, true),
+        networks: this.energy.networks(),
+      },
+      changes: {
+        wires: this.sentWires.changes(connections, () => connections.map((c) => ({ ...c })), full),
+        members: this.sentMembers.changes(
+          schedule.networks,
+          () => schedule.networks.flatMap(networkMembers),
+          full,
+        ),
+        alerts: this.sentAlerts.changes(
+          schedule.entities,
+          (node) => alertStatus(schedule.status(node)),
+          machineAlert,
+          full,
+        ),
+        ...this.environment.changes(full),
+        ...this.transport.changes(full),
+      },
+    };
+  }
+
+  /** The whole factory as it stands. */
+  public summary(includeOpening = false): FactorySummary {
+    const schedule = this.currentSchedule();
+    const members = new Map(
+      schedule.networks.flatMap(networkMembers).map((network) => [network.id, network]),
+    );
+    return {
+      ...this.totals(),
+      ...(includeOpening ? { opening: this.openingEvidence() } : {}),
+      environment: this.environment.summary(),
+      transport: this.transport.summary(),
+      networks: this.energy
+        .networks()
+        .map((network) => ({ ...network, ...(members.get(network.id) ?? NO_MEMBERS) })),
+      alerts: schedule.entities.flatMap((entity, node) => {
+        const status = alertStatus(schedule.status(node));
+        return status ? [machineAlert(entity, status)] : [];
+      }),
+      connections: this.state.connections.map((c) => ({ ...c })),
+    };
+  }
+
+  private totals(): Omit<FactoryTotals, 'environment' | 'networks'> {
     let available = 0,
       requested = 0,
       drawn = 0;
@@ -787,49 +875,25 @@ export class FactorySystem {
       drawn += network.drawn;
     }
     return {
-      ...(includeOpening
-        ? {
-            opening: {
-              extractedScrap: this.extractedScrap,
-              collectedExtractorOutput: this.collectedExtractorOutput,
-              deliveredScrap: this.deliveredScrap,
-              recycledDeliveredScrap: this.recycledDeliveredScrap,
-              collectedRecyclerOutput: this.collectedRecyclerOutput,
-              resumedWorkingLine: this.resumedWorkingLine(),
-              extractor: this.openingMachine(this.extractor),
-              recycler: this.openingMachine(this.recycler),
-            },
-          }
-        : {}),
-      environment: this.environment.summary(full, publish),
-      transport: this.transport.summary(),
-      ...factors,
+      ...weatherFactors(this.environment.state.weather, this.context.resources.tick),
       available,
       requested,
       used: drawn / 0.05,
       curtailed: Math.max(0, this.environment.renewableAvailable - this.environment.renewableUsed),
-      networks: this.energy.networks(),
-      alerts: this.alerts(this.currentSchedule()),
-      connections: this.state.connections.map((c) => ({ ...c })),
     };
   }
 
-  private alerts(schedule: MachineSchedule): MachineAlert[] {
-    const alerts: MachineAlert[] = [];
-    for (let node = 0; node < schedule.entities.length; node++) {
-      const entity = schedule.entities[node];
-      const status = schedule.status(node);
-      if (
-        status === 'missing-input' ||
-        status === 'no-power' ||
-        status === 'blocked' ||
-        status === 'depleted' ||
-        status === 'needs-restoration' ||
-        status === 'restricted'
-      )
-        alerts.push({ id: entity.id, buildingId: entity.building!.buildingId, status });
-    }
-    return alerts;
+  private openingEvidence(): FactorySummary['opening'] {
+    return {
+      extractedScrap: this.extractedScrap,
+      collectedExtractorOutput: this.collectedExtractorOutput,
+      deliveredScrap: this.deliveredScrap,
+      recycledDeliveredScrap: this.recycledDeliveredScrap,
+      collectedRecyclerOutput: this.collectedRecyclerOutput,
+      resumedWorkingLine: this.resumedWorkingLine(),
+      extractor: this.openingMachine(this.extractor),
+      recycler: this.openingMachine(this.recycler),
+    };
   }
 
   private openingMachine(entity: SimulationEntity | undefined): OpeningMachineSummary | null {

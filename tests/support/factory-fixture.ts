@@ -125,6 +125,7 @@ export function factoryFixture(
       return researched;
     },
     entities,
+    player,
     deposits,
     resources,
     get,
@@ -216,6 +217,8 @@ export function factoryFixture(
         summary: {
           ...summary,
           opening: undefined,
+          // Belts are compared by their records.
+          transport: undefined,
           // Counts land at full health, where rounding decides. The land itself is in resources.
           environment: { ...summary.environment, restored: undefined },
           alerts: summary.alerts!.filter(({ id }) => !starved.has(id)),

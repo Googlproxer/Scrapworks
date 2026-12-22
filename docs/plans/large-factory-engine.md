@@ -23,8 +23,8 @@ Each step is its own pull request and leaves the game playable.
 1. **Faster belt drawing.** Shared conveyor model, instanced items, batched arrows. Done; see below.
 2. **Belts.** Flat arrays, one belt at a time. Saves and the interface stay as they are. Done; see below.
 3. **Machines and power.** Machines sleep until something they wait for changes. Each power network keeps one work clock, so a shortage slows every job without visiting each machine. Done; see below.
-4. **Water and generators.** The remaining utility machines move and the old code is removed. Water is timed first, because it was never prototyped. In review; see below.
-5. **Send only changes.** Belts and machines that changed near the player, with totals and alerts for the rest.
+4. **Water and generators.** The remaining utility machines move and the old code is removed. Water is timed first, because it was never prototyped. Done; see below.
+5. **Send only changes.** Belts and machines that changed near the player, with totals and alerts for the rest. In review; see below.
 6. **Compact saves.** Binary data per map region. Existing saves stop working and the 250,000-entity cap is lifted.
 
 Joining belts into lines can follow step 2 if it passes the same checks. Steps 2 and 3 should land before power pylons, depot storage and deep extraction, which change the same rules.
@@ -144,3 +144,30 @@ Measured on 22 December 2026 in a cloud container, medians, with every pump, tre
 Of the 30 ms, water takes 9 ms and the whole factory 16 ms. Most of the rest is collision physics.
 
 Two scans outside the water rules also went: the tutorial looked through every machine for the first extractor and recycler on every tick, and checking a save compared every pipe connection with every utility.
+
+## Step 5 result
+
+Every tick used to send the whole factory to the page: every belt and its items, every connection and every alert. At 100,000 entities that took 15 times as long as the 50 ms tick allows. A tick now sends [`FactoryUpdate`](../../src/contracts/factory.ts), which holds the totals and what has changed:
+
+- An item on a belt is sent with the tick at which it reaches the end. The page works out where it is, so a moving item is not a change. A belt is sent when an item enters or leaves it, or when its state or settings change.
+- [`BeltWindow`](../../src/simulation/belt-window.ts) sends only belts and sorters within about 100 m of the player, in chunks of 16 m. Items and exit arrows farther away are not drawn. The belts themselves still are.
+- [`ListTracker`](../../src/simulation/list-tracker.ts) sends cables, pipes, belt connections and network members only when something is built, removed or connected. It compares lists by identity first, so code that changes one must replace the array.
+- Machine alerts and jammed belts cover the whole map. A factory with more than 4,096 machines or belts is checked in shares, so an alert there can take up to a second to appear.
+- [`FactoryCache`](../../src/session/factory-cache.ts) puts the summary back together on the page. Unchanged lists keep the same array, and the drawing code skips those.
+
+`machine-parity.test.ts` and `water-parity.test.ts` now also apply every publication to a cache and compare it with the factory's full summary, on every tick. `transport-parity.test.ts` compares the published belts with the original rules. 310 random factories matched.
+
+Measured on 22 December 2026 in a cloud container, medians, with the same full factory as step 2:
+
+| Entities | Sent each tick, before | After  |
+| -------- | ---------------------- | ------ |
+| 20,000   | 123 ms                 | 4.4 ms |
+| 100,000  | 768 ms                 | 9.8 ms |
+
+These add up collecting the changes, copying them and applying them on the page. For the second column the player stands inside the factory. The first does not depend on where the player is.
+
+What is left:
+
+- The tick itself takes about 19 ms at 100,000 entities.
+- Building or removing anything still rebuilds belts, and now compares every connection as well.
+- The page still draws every building on the map, near or not.

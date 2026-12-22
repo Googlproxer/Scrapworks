@@ -1,9 +1,21 @@
 import type { InventoryData, ItemStack } from './simulation';
-import type { UtilityKind, UtilityData, FluidCommand, EnvironmentSummary } from './environment';
+import type {
+  CardinalDirection,
+  EnvironmentSummary,
+  EnvironmentTotals,
+  FluidCommand,
+  FluidConnection,
+  UtilityData,
+  UtilityKind,
+} from './environment';
+import type { ListChanges } from './list-changes';
 import type { GridCell, QuarterTurn } from './world';
 import type { VehicleModel } from './vehicle';
 import type {
+  BeltView,
+  MaterialRoute,
   TransportCommand,
+  TransportJam,
   TransportKind,
   TransportResources,
   TransportSummary,
@@ -148,9 +160,45 @@ export interface FactorySummary {
   readonly curtailed: number;
   /** Wired power networks that hold a power source, sorted by ID. Consumers wired to no source count only in the totals above. */
   readonly networks?: readonly PowerNetworkSummary[];
-  /** Placed machines whose current status needs attention, sorted by ID. */
+  /**
+   * Placed machines whose current status needs attention, in no particular order. A new one can
+   * take a second to be reported in a very large factory.
+   */
   readonly alerts?: readonly MachineAlert[];
   readonly connections: readonly Readonly<PowerConnection>[];
+}
+
+export type PowerNetworkMembers = Pick<PowerNetworkSummary, 'id' | 'members' | 'sources'>;
+
+export interface JunctionOverflow {
+  readonly id: string;
+  readonly direction: CardinalDirection;
+}
+
+/** The parts of a factory summary that grow with the factory. A missing list has not changed. */
+export interface FactoryChanges {
+  readonly wires?: ListChanges<Readonly<PowerConnection>>;
+  readonly members?: ListChanges<PowerNetworkMembers>;
+  readonly alerts?: ListChanges<MachineAlert>;
+  readonly pipes?: ListChanges<Readonly<FluidConnection>>;
+  readonly overflows?: ListChanges<JunctionOverflow>;
+  readonly routes?: ListChanges<MaterialRoute>;
+  readonly belts?: ListChanges<BeltView>;
+  readonly jams?: ListChanges<TransportJam>;
+}
+
+/** The parts of a factory summary that are sent whole every time. */
+export interface FactoryTotals extends Omit<
+  FactorySummary,
+  'environment' | 'transport' | 'networks' | 'alerts' | 'connections'
+> {
+  readonly environment: EnvironmentTotals;
+  readonly networks: readonly Omit<PowerNetworkSummary, 'members' | 'sources'>[];
+}
+
+export interface FactoryUpdate {
+  readonly totals: FactoryTotals;
+  readonly changes: FactoryChanges;
 }
 
 /** Machine states that need the player's attention; idle and disabled machines are not alerts. */

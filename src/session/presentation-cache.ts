@@ -1,3 +1,4 @@
+import { FactoryCache } from './factory-cache';
 import { freezePresentation } from './freeze-presentation';
 import type { LandscapeHealthUpdate } from '@contracts/environment';
 import type { BuildingView, DepositView, WorldView } from '@contracts/world';
@@ -39,6 +40,7 @@ export class PresentationCache {
   private buildingViews: readonly BuildingView[] = [];
   private current?: WorldView;
   private healthChunks: LandscapeHealthUpdate['chunks'] = {};
+  private factory = new FactoryCache();
   private wearChunks: NonNullable<WorldView['groundWear']> = {};
   private readonly details = new Map<string, Inspection>();
   private versionValue = 0;
@@ -314,7 +316,7 @@ export class PresentationCache {
     if (vehiclesChanged) this.vehicleViews = Array.from(this.vehicles.values());
     const inventory: Record<string, number> = {};
     const opening = packet.opening;
-    const factory = packet.factory ? structuredClone(packet.factory) : undefined;
+    const factory = packet.factory ? this.factory.apply(packet.factory) : undefined;
     const health = factory?.environment?.landscapeHealth;
     if (health && (health.full || Object.keys(health.chunks).length)) {
       const chunks = health.full ? {} : { ...this.healthChunks };
@@ -407,6 +409,7 @@ export class PresentationCache {
     this.vehicles.clear();
     this.vehicleViews = [];
     this.wearChunks = {};
+    this.factory = new FactoryCache();
     this.current = undefined;
     this.depositViews = [];
     this.buildingViews = [];

@@ -1,31 +1,18 @@
 import type { WorldView } from '@contracts/world';
-import type { TransportData } from '@contracts/transport';
 import type { Inspection } from '@contracts/simulation';
 import { MACHINE_ADVICE, machineAdvice } from '../field-kit/machine-advice';
 import { factoryProblems, PROBLEM_REASONS, withoutRepeatedJams } from './factory-problems';
 
-const segment = (id: string, status: TransportData['status']) => ({
-  id,
-  turn: 'straight' as const,
-  filters: [null, null] as [null, null],
-  units: [],
-  status,
-});
-
 describe('factoryProblems', () => {
   it('combines machine alerts with belts holding items nothing accepts', () => {
     const world = {
-      buildings: [{ id: 'sorter-1', buildingId: 'sorter' }],
+      buildings: [],
       factory: {
         alerts: [{ id: 'recycler-1', buildingId: 'recycler', status: 'no-power' }],
         transport: {
           connections: [],
-          segments: [
-            segment('sorter-1', 'incompatible'),
-            segment('belt-2', 'blocked'),
-            segment('belt-3', 'disconnected'),
-            segment('belt-4', 'moving'),
-          ],
+          segments: [],
+          jams: [{ id: 'sorter-1', buildingId: 'sorter' }],
         },
       },
     } as unknown as WorldView;

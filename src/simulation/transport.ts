@@ -1,15 +1,27 @@
 import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
 import {
   matchesTransportFilter,
+  transportTravelTicks,
   uniqueTransportFilters,
   TRANSPORT_SETTINGS as settings,
 } from '@content/transport';
 import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
-import type { TransitUnit, TransportCommand, TransportSummary } from '@contracts/transport';
+import type { FactoryChanges } from '@contracts/factory';
+import type {
+  BeltView,
+  MaterialConnection,
+  MaterialRoute,
+  TransitUnit,
+  TransportCommand,
+  TransportJam,
+  TransportSummary,
+} from '@contracts/transport';
 import type { CommandResult } from '@contracts/world';
 import { BeltNetwork } from './belt-network';
+import { BeltWindow, type BeltSource } from './belt-window';
 import { buildingDistance } from './construction';
 import type { FactoryContext } from './factory';
+import { AttentionTracker, ListTracker } from './list-tracker';
 import type { SimulationEntity } from './opening-context';
 import { transact } from './domain/inventory';
 import { automaticMaterialRoutes } from './transport-topology';
@@ -18,6 +30,39 @@ const result = (reason: CommandResult['reason'] = null): CommandResult => ({
   accepted: reason === null,
   reason,
 });
+
+const materialRoute = ({ id, from, output, to, input }: MaterialConnection): MaterialRoute => ({
+  id,
+  from,
+  output,
+  to,
+  input,
+});
+
+const transportJam = ({ id, building }: SimulationEntity): TransportJam => ({
+  id,
+  buildingId: building!.buildingId,
+});
+
+/** A belt as the interface sees it, from a record that no network owns. */
+function beltView(
+  { id, transport, building }: SimulationEntity,
+  tick: number,
+  stepSeconds: number,
+): BeltView {
+  const { turn, filters, units, status } = transport!;
+  const travel = transportTravelTicks(turn, stepSeconds, building!.rise);
+  return {
+    id,
+    turn,
+    filters: [...filters],
+    units: units.map(({ progress, ...unit }) => ({
+      ...unit,
+      arrives: tick + Math.max(0, travel - progress),
+    })),
+    status,
+  };
+}
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -28,6 +73,9 @@ export class TransportSystem {
   private stale = false;
   /** Every building in ID order, as of the last topology refresh. */
   private layout: readonly SimulationEntity[] = [];
+  private readonly window = new BeltWindow();
+  private readonly sentRoutes = new ListTracker<MaterialRoute>();
+  private readonly sentJams = new AttentionTracker<'incompatible'>();
   private readonly extractedFrom = new WeakMap<TransitUnit, string>();
 
   public constructor(
@@ -196,16 +244,49 @@ export class TransportSystem {
     this.network.step();
   }
 
-  public summary(): TransportSummary {
+  /** Every building in ID order, and the network that holds their belts, if there is one. */
+  private source(): BeltSource {
+    const { tick, stepSeconds } = this.context.resources;
     if (this.stale) this.release();
-    this.syncConnections();
+    const entities = this.stale ? this.entities() : this.layout;
+    const { network } = this;
     return {
-      connections: this.state.connections.map((c) => ({ ...c })),
-      segments:
-        this.network?.segments() ??
-        this.entities().flatMap((e) =>
-          e.transport ? [{ id: e.id, ...structuredClone(e.transport) }] : [],
-        ),
+      entities,
+      network,
+      tick,
+      read: (node) => network?.belt(node, tick) ?? beltView(entities[node], tick, stepSeconds),
+    };
+  }
+
+  private jammed({ entities, network }: BeltSource, node: number): boolean {
+    const { transport } = entities[node];
+    return !!transport && (network?.status(node) ?? transport.status) === 'incompatible';
+  }
+
+  /** Changes since the last call: nearby belts, and every connection and jam. */
+  public changes(full: boolean): Pick<FactoryChanges, 'routes' | 'belts' | 'jams'> {
+    const source = this.source();
+    const { connections } = this.state;
+    return {
+      routes: this.sentRoutes.changes(connections, () => connections.map(materialRoute), full),
+      belts: this.window.changes(source, this.context.player.transform!.position, full),
+      jams: this.sentJams.changes(
+        source.entities,
+        (node) => (this.jammed(source, node) ? 'incompatible' : undefined),
+        transportJam,
+        full,
+      ),
+    };
+  }
+
+  /** The whole of transport, near the player or not. */
+  public summary(): TransportSummary {
+    const source = this.source();
+    const { entities } = source;
+    return {
+      connections: this.state.connections.map(materialRoute),
+      segments: entities.flatMap(({ transport }, node) => (transport ? [source.read(node)] : [])),
+      jams: entities.filter((_, node) => this.jammed(source, node)).map(transportJam),
     };
   }
 }

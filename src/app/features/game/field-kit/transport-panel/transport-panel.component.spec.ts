@@ -83,8 +83,6 @@ describe('Transport inspection', () => {
         output: 'front',
         to: 'sorter',
         input: 'back',
-        cooldown: 10,
-        lastItem: null,
       },
     ];
     world.set(view);

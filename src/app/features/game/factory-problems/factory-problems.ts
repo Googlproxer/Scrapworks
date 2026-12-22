@@ -37,17 +37,8 @@ export function factoryProblems(world: WorldView | null | undefined): FactoryPro
     buildingId,
     status,
   }));
-  const segments = factory.transport?.segments ?? [];
-  if (segments.some((segment) => segment.status === 'incompatible')) {
-    const kinds = new Map(world.buildings.map((building) => [building.id, building.buildingId]));
-    for (const segment of segments)
-      if (segment.status === 'incompatible')
-        problems.push({
-          id: segment.id,
-          buildingId: kinds.get(segment.id) ?? 'conveyor',
-          status: 'incompatible',
-        });
-  }
+  for (const { id, buildingId } of factory.transport?.jams ?? [])
+    problems.push({ id, buildingId, status: 'incompatible' });
   return problems.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
@@ -60,16 +51,16 @@ export function withoutRepeatedJams(
   problems: readonly FactoryProblem[],
   world: WorldView | null | undefined,
 ): readonly FactoryProblem[] {
+  const jammed = ({ status, buildingId }: FactoryProblem) =>
+    status === 'incompatible' && buildingId === 'conveyor';
+
+  // Every connection in the factory would have to be read, so only do it for a jam.
+  if (!problems.some(jammed)) return problems;
   const listed = new Set(problems.map((problem) => problem.id));
   const repeated = new Set(
     world?.factory?.transport?.connections
       .filter((connection) => listed.has(connection.to))
       .map((connection) => connection.from),
   );
-  return problems.filter(
-    (problem) =>
-      problem.status !== 'incompatible' ||
-      problem.buildingId !== 'conveyor' ||
-      !repeated.has(problem.id),
-  );
+  return problems.filter((problem) => !jammed(problem) || !repeated.has(problem.id));
 }

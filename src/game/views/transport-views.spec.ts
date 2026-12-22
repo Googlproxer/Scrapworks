@@ -37,8 +37,9 @@ function fixture() {
   view.factory!.transport = {
     connections: [],
     segments: [
-      { id: 'belt', ...emptyTransport(), units: [{ item: 'plate', lane: 0, progress: 2 }] },
+      { id: 'belt', ...emptyTransport(), units: [{ item: 'plate', lane: 0, arrives: 3 }] },
     ],
+    jams: [],
   };
   return {
     scene,
@@ -61,15 +62,13 @@ function network() {
     cell: { column: 4, row: 3 },
     position: { x: 4.5, y: 0, z: 3.5 },
   });
-  transport.segments.push({ id: 'destination', ...emptyTransport() });
+  transport.segments.push({ id: 'destination', ...emptyTransport(), units: [] });
   transport.connections.push({
     id: 'edge',
     from: 'belt',
     output: 'front',
     to: 'destination',
     input: 'back',
-    cooldown: 0,
-    lastItem: null,
   });
   return { ...f, transport };
 }
@@ -111,7 +110,8 @@ it('projects bounded transit with directional cues and clears resources after wo
     expect(items(scene)).toEqual([[340, 55, 350]]);
     expect(mesh.isPickable).toBe(false);
     expect(arrows(scene)).toHaveLength(1);
-    view.factory!.transport!.segments[0].units[0].progress = 5;
+    // The item moves as time passes, without a new record.
+    view.tick = 3;
     views.sync(view);
     expect(scene.getMeshByName('transit:plate')).toBe(mesh);
     expect(items(scene)).toEqual([[400, 55, 350]]);
@@ -206,11 +206,11 @@ it('projects a side-loaded item from its actual entry edge', () => {
   try {
     const unit = view.factory!.transport!.segments[0].units[0];
     unit.entry = 'right';
-    unit.progress = 0;
+    unit.arrives = 5;
     views.sync(view);
     expect(items(scene)[0][0]).toBe(350);
     expect(items(scene)[0][2]).toBe(300);
-    unit.progress = 5;
+    view.tick = 5;
     views.sync(view);
     expect(items(scene)[0][0]).toBe(400);
     expect(items(scene)[0][2]).toBe(350);
@@ -232,7 +232,7 @@ it('keeps every item when a belt network outgrows its first buffer', () => {
     view.factory!.transport!.segments = view.buildings.map(({ id }, index) => ({
       ...segment,
       id,
-      units: [{ item: index % 2 ? 'wire' : 'plate', lane: 0, progress: 0 }],
+      units: [{ item: index % 2 ? 'wire' : 'plate', lane: 0, arrives: 5 }],
     }));
     views.sync(view);
     expect(items(scene)).toHaveLength(20);

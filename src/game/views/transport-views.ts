@@ -3,14 +3,12 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { BuildingView, WorldView } from '@contracts/world';
-import type { MaterialPort, TransportSummary } from '@contracts/transport';
-import { lanePort, materialPorts, transportTravelTicks } from '@content/transport';
+import type { BeltView, MaterialPort, TransportSummary } from '@contracts/transport';
+import { lanePort, materialPorts, transitProgress, transportTravelTicks } from '@content/transport';
 import { buildingPort } from '@content/machinery-spatial';
 import { LineBatch } from './line-batch';
 import { positionConveyorExit } from './port-marker';
 import { TransitItems } from './transit-items';
-
-type Segment = TransportSummary['segments'][number];
 
 interface Arrow {
   readonly start: Vector3;
@@ -24,6 +22,8 @@ const endpoint = (b: BuildingView, port: MaterialPort, inset = 0) => {
 };
 
 const activeColor = Color3.FromHexString('#9ee1ce');
+const NO_ROUTES: TransportSummary['connections'] = [];
+
 const waitingColor = Color3.FromHexString('#f4c46f');
 
 /** Bounded projections only. Drawn items and arrows never own or modify logical material. */
@@ -33,6 +33,13 @@ export class TransportViews {
   private readonly waiting: LineBatch;
   private readonly drawn = new Map<string, Arrow>();
   private readonly marked = new Map<string, BuildingView>();
+  private buildingViews?: WorldView['buildings'];
+  private buildings: ReadonlyMap<string, BuildingView> = new Map();
+  private routes?: TransportSummary['connections'];
+  /** Arrows between buildings, which only move when something is built or removed. */
+  private routeArrows: ReadonlySet<string> = new Set();
+  /** Arrows out of the belts near the player. */
+  private exitArrows: ReadonlySet<string> = new Set();
 
   public constructor(
     scene: Scene,
@@ -46,17 +53,10 @@ export class TransportViews {
 
   public sync(view: WorldView): void {
     const transport = view.factory?.transport;
-    const buildings = new Map(view.buildings.map((b) => [b.id, b]));
+    this.syncRoutes(view.buildings, transport?.connections ?? NO_ROUTES);
+    const { buildings } = this;
     const arrows = new Set<string>();
     const waiting = new Set<string>();
-
-    for (const edge of transport?.connections ?? []) {
-      const a = buildings.get(edge.from);
-      const b = buildings.get(edge.to);
-      if (!a || !b) continue;
-      arrows.add(edge.id);
-      this.syncArrow(edge.id, endpoint(a, edge.output, 18), endpoint(b, edge.input, 18));
-    }
 
     this.items.begin();
     for (const segment of transport?.segments ?? []) {
@@ -67,7 +67,7 @@ export class TransportViews {
         const marker = this.exitMarker(segment.id);
         if (marker) positionConveyorExit(marker, segment.turn);
       }
-      this.syncItems(b, segment, view.stepSeconds);
+      this.syncItems(b, segment, view);
 
       const blocked = ['blocked', 'disconnected', 'incompatible'].includes(segment.status);
       if (blocked) {
@@ -85,11 +85,8 @@ export class TransportViews {
     }
     this.items.end();
 
-    for (const id of this.drawn.keys())
-      if (!arrows.has(id)) {
-        this.arrows.remove(id);
-        this.drawn.delete(id);
-      }
+    this.removeArrows(this.exitArrows, arrows);
+    this.exitArrows = arrows;
     for (const id of this.marked.keys())
       if (!waiting.has(id)) {
         this.waiting.remove(id);
@@ -99,7 +96,37 @@ export class TransportViews {
     this.waiting.flush();
   }
 
-  private syncItems(b: BuildingView, segment: Segment, stepSeconds: number): void {
+  private syncRoutes(views: WorldView['buildings'], routes: TransportSummary['connections']): void {
+    // Packets that change neither list keep the same arrays.
+    if (views === this.buildingViews && routes === this.routes) return;
+    this.buildingViews = views;
+    this.routes = routes;
+    this.buildings = new Map(views.map((b) => [b.id, b]));
+    const arrows = new Set<string>();
+    for (const edge of routes) {
+      const a = this.buildings.get(edge.from);
+      const b = this.buildings.get(edge.to);
+      if (!a || !b) continue;
+      arrows.add(edge.id);
+      this.syncArrow(edge.id, endpoint(a, edge.output, 18), endpoint(b, edge.input, 18));
+    }
+    this.removeArrows(this.routeArrows, arrows);
+    this.routeArrows = arrows;
+  }
+
+  private removeArrows(previous: ReadonlySet<string>, current: ReadonlySet<string>): void {
+    for (const id of previous)
+      if (!current.has(id)) {
+        this.arrows.remove(id);
+        this.drawn.delete(id);
+      }
+  }
+
+  private syncItems(
+    b: BuildingView,
+    segment: BeltView,
+    { tick, stepSeconds }: Pick<WorldView, 'tick' | 'stepSeconds'>,
+  ): void {
     if (!segment.units.length) return;
     const sorter = b.buildingId === 'sorter';
     const travel = transportTravelTicks(segment.turn, stepSeconds, b.rise);
@@ -109,7 +136,7 @@ export class TransportViews {
         b,
         sorter ? lanePort(unit.lane) : materialPorts('conveyor', segment.turn).output[0],
       );
-      const progress = unit.progress / travel;
+      const progress = transitProgress(unit, travel, tick);
       let position: Vector3;
       if (sorter || unit.entry) {
         // Sorted and side-fed items pass through the middle before turning to their exit.
