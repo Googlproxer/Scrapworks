@@ -353,6 +353,12 @@ function fixture() {
     factory.release();
   };
 
+  const begin = (delta: number) => {
+    environment.release();
+    environment.begin(delta);
+    environment.release();
+  };
+
   return {
     world,
     resources,
@@ -364,6 +370,7 @@ function fixture() {
     add,
     fill,
     connect,
+    begin,
     tick,
   };
 }
@@ -511,14 +518,14 @@ test('rain-led refill reserves outstanding return space, clamps capacity and has
     tank = f.add('water-tank', 2, 2),
     source = f.resources.environment!.sources[0];
   f.fill(tank, 100);
-  f.environment.begin(1);
+  f.begin(1);
   assert.equal(source.volume, 1900);
   consumeWater(f.resources.environment!.sources, tank.machine!.utility!.water, 10);
-  f.environment.begin(1);
+  f.begin(1);
   assert(Math.abs(source.volume - 1900.02) < 1e-8);
   f.resources.environment!.weather.kind = 'rain';
   f.resources.environment!.weather.endTick = 100;
-  f.environment.begin(1);
+  f.begin(1);
   assert(Math.abs(source.volume - 1902.02) < 1e-8);
   f.environment.detach(tank);
   assert(source.volume <= 2000);
@@ -528,13 +535,13 @@ test('clean water bypasses treatment without power; dirty water waits for actual
   const f = fixture(),
     treatment = f.add('water-treatment', 2, 2);
   f.fill(treatment, 4, 100);
-  f.environment.begin(1);
+  f.begin(1);
   assert.equal(waterVolume(treatment.machine!.utility!.clean), 4);
   assert.equal(f.environment.demand(treatment), 0);
   f.fill(treatment, 4, 0);
-  f.environment.begin(1);
+  f.begin(1);
   assert.equal(waterVolume(treatment.machine!.utility!.water), 4);
-  f.environment.begin(1);
+  f.begin(1);
   assert.equal(f.environment.work(treatment, 1), 160);
   assert.equal(waterVolume(treatment.machine!.utility!.clean), 8);
 });
@@ -556,7 +563,7 @@ test('facing water buildings couple across a short foundation step and transfer 
     [[pump.id, 'right', tank.id, 'left']],
   );
   f.fill(pump, 10, 70);
-  f.environment.begin(1);
+  f.begin(1);
   assert.equal(waterVolume(tank.machine!.utility!.water), 8);
   assert.equal(waterQuality(tank.machine!.utility!.water), 70);
 
@@ -618,11 +625,11 @@ test('pipes equalize without pressure, overflow waits for normal capacity, and f
     { id: 'n', from: junction.id, to: normal.id, output: 'front', input: 'back' },
     { id: 'e', from: junction.id, to: overflow.id, output: 'right', input: 'left' },
   ];
-  f.environment.begin(1);
+  f.begin(1);
   assert.equal(waterVolume(normal.machine!.utility!.water), 8);
   assert.equal(waterVolume(overflow.machine!.utility!.water), 0);
   f.fill(normal, 192);
-  f.environment.begin(1);
+  f.begin(1);
   assert.equal(waterVolume(overflow.machine!.utility!.water), 4);
   const a = f.add('pipe', 0, 4),
     b = f.add('pipe', 1, 4);
@@ -634,7 +641,7 @@ test('pipes equalize without pressure, overflow waits for normal capacity, and f
     output: 'right',
     input: 'left',
   });
-  f.environment.begin(0.05);
+  f.begin(0.05);
   assert.equal(waterVolume(a.machine!.utility!.water), 6);
   assert.equal(waterVolume(b.machine!.utility!.water), 6);
   const pump = f.add('water-pump', 0, 1),
@@ -702,13 +709,13 @@ test('automatic two-ended pipes feed a consumer from either end without changing
 
   sinkLeft.machine!.enabled = false;
   f.fill(left, 4);
-  for (let i = 0; i < 30; i++) f.environment.begin(0.05);
+  for (let i = 0; i < 30; i++) f.begin(0.05);
   assert(Math.abs(volume(sinkRight) - 4) < 1e-8);
   assert.equal(volume(sinkLeft), 0);
   sinkRight.machine!.enabled = false;
   sinkLeft.machine!.enabled = true;
   f.fill(right, 3);
-  for (let i = 0; i < 30; i++) f.environment.begin(0.05);
+  for (let i = 0; i < 30; i++) f.begin(0.05);
   assert(Math.abs(volume(sinkLeft) - 3) < 1e-8);
   assert(Math.abs(volume(sinkRight) - 4) < 1e-8);
 });
@@ -816,7 +823,7 @@ test.each([false, true])(
     if (reverse) f.resources.environment!.connections.reverse();
 
     for (let tick = 1; tick <= 20; tick++) {
-      f.environment.begin(0.05);
+      f.begin(0.05);
       const data = treatment.machine!.utility!;
       assert(Math.abs(waterVolume(data.water) + waterVolume(data.clean) - 0.38 * tick) < 1e-8);
       assert(Math.abs(waterVolume(north.machine!.utility!.water) - 12) < 1e-8);
@@ -851,7 +858,7 @@ test.each([false, true])(
     ];
     if (reverse) f.resources.environment!.connections.reverse();
 
-    f.environment.begin(0.05);
+    f.begin(0.05);
 
     assert(Math.abs(waterVolume(shared.machine!.utility!.water) - 200) < 1e-8);
     for (const fallback of [fallbackA, fallbackB])
@@ -887,7 +894,7 @@ test.each([1e-12, 0.1, 0.6])(
       { id: 'tank', from: junction.id, to: tank.id, output: 'right', input: 'left' },
     ];
 
-    f.environment.begin(0.05);
+    f.begin(0.05);
 
     assert.equal(waterQuality(greenhouse.machine!.utility!.water), 100);
     assert(waterVolume(greenhouse.machine!.utility!.water) > 0);
@@ -921,7 +928,7 @@ test('source-limited junctions redistribute without duplicating the remaining wa
     { id: 'space', from: junction.id, to: empty.id, output: 'right', input: 'left' },
   ];
 
-  f.environment.begin(0.05);
+  f.begin(0.05);
 
   assert.equal(waterVolume(junction.machine!.utility!.water), 0);
   assert(Math.abs(waterVolume(nearlyFull.machine!.utility!.water) - 200) < 1e-8);
@@ -940,7 +947,7 @@ test('overflow serves the remainder after filling a small normal gap in the same
     { id: 'normal', from: junction.id, to: normal.id, output: 'front', input: 'back' },
     { id: 'overflow', from: junction.id, to: overflow.id, output: 'right', input: 'left' },
   ];
-  f.environment.begin(0.05);
+  f.begin(0.05);
   assert(Math.abs(waterVolume(normal.machine!.utility!.water) - 200) < 1e-8);
   assert(Math.abs(waterVolume(overflow.machine!.utility!.water) - 0.3) < 1e-8);
 });
@@ -981,7 +988,7 @@ test.each([
       });
     }
 
-    f.environment.begin(0.05);
+    f.begin(0.05);
 
     const normalVolume = waterVolume(greenhouse.machine!.utility!.water),
       overflowVolume = waterVolume(overflow.machine!.utility!.water);
@@ -1010,7 +1017,7 @@ test('a junction sends residual dirty water to overflow after reserving clean wa
     { id: 'overflow', from: junction.id, to: overflow.id, output: 'right', input: 'left' },
   ];
 
-  f.environment.begin(0.05);
+  f.begin(0.05);
 
   assert(Math.abs(waterVolume(greenhouse.machine!.utility!.water) - 0.1) < 1e-8);
   assert.equal(waterQuality(greenhouse.machine!.utility!.water), 100);
@@ -1034,7 +1041,7 @@ test('reachable treatment keeps normal priority when it can clean water for a do
     { id: 'overflow', from: junction.id, to: overflow.id, output: 'right', input: 'left' },
   ];
 
-  f.environment.begin(0.05);
+  f.begin(0.05);
 
   assert.equal(waterVolume(overflow.machine!.utility!.water), 0);
   assert.equal(waterVolume(junction.machine!.utility!.water), 12);
@@ -1061,7 +1068,7 @@ test('partially clean treatment retains its throughput cap while reducing actual
   const f = fixture(),
     treatment = f.add('water-treatment', 2, 2);
   f.fill(treatment, 20, 99);
-  f.environment.begin(0.05);
+  f.begin(0.05);
   const joules = f.environment.work(treatment, 0.05);
   assert(Math.abs(waterVolume(treatment.machine!.utility!.clean) - 0.2) < 1e-8);
   assert(Math.abs(joules - 0.08) < 1e-8);

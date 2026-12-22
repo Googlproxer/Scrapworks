@@ -4,14 +4,15 @@ Approved 22 December 2026. Belts, machines and power move into a dedicated TypeS
 
 ## Ownership
 
-| Part                                            | State lives in                     | Moves in step |
-| ----------------------------------------------- | ---------------------------------- | ------------- |
-| Belts, sorters, merges                          | Engine                             | 2             |
-| Machine jobs and power networks                 | Engine                             | 3             |
-| Machine stock                                   | Entity records, read by the engine | Not planned   |
-| Pumps, tanks, pipes, coal generators, batteries | Current code, called by the engine | 4             |
-| Pollution and land health                       | Current code, fed totals           | Not planned   |
-| Player, vehicles, deposits, dropped items       | Miniplex                           | Stays         |
+| Part                                         | State lives in                     | Moves in step |
+| -------------------------------------------- | ---------------------------------- | ------------- |
+| Belts, sorters, merges                       | Engine                             | 2             |
+| Machine jobs and power networks              | Engine                             | 3             |
+| Machine stock                                | Entity records, read by the engine | Not planned   |
+| Water in pipes                               | Engine                             | 4             |
+| Tanks, water machines, generators, batteries | Entity records, read by the engine | 4             |
+| Pollution and land health                    | Current code, fed totals           | Not planned   |
+| Player, vehicles, deposits, dropped items    | Miniplex                           | Stays         |
 
 The rest of the game uses one interface: place, remove, configure, transfer, step, inspect, list changes, save and load. Nothing outside the engine reads its arrays. Text IDs stay at the edges.
 
@@ -21,8 +22,8 @@ Each step is its own pull request and leaves the game playable.
 
 1. **Faster belt drawing.** Shared conveyor model, instanced items, batched arrows. Done; see below.
 2. **Belts.** Flat arrays, one belt at a time. Saves and the interface stay as they are. Done; see below.
-3. **Machines and power.** Machines sleep until something they wait for changes. Each power network keeps one work clock, so a shortage slows every job without visiting each machine. In review; see below.
-4. **Water and generators.** The remaining utility machines move and the old code is removed. Water is timed first, because it was never prototyped.
+3. **Machines and power.** Machines sleep until something they wait for changes. Each power network keeps one work clock, so a shortage slows every job without visiting each machine. Done; see below.
+4. **Water and generators.** The remaining utility machines move and the old code is removed. Water is timed first, because it was never prototyped. In review; see below.
 5. **Send only changes.** Belts and machines that changed near the player, with totals and alerts for the rest.
 6. **Compact saves.** Binary data per map region. Existing saves stop working and the 250,000-entity cap is lifted.
 
@@ -30,7 +31,7 @@ Joining belts into lines can follow step 2 if it passes the same checks. Steps 2
 
 ## Matching the current rules
 
-Steps 2 to 4 run the old and new code side by side on the same factories and commands, and compare the full saved state as they run. Hand-built cases cover each belt, sorter, merge, job, recycler, extraction and removal rule; random factories add building, removal and power cuts. Results must be identical at full power, apart from rounding in the last digits of times and energy. In a shortage a job may finish one tick earlier or later. The old code stays as a test reference until step 4. CI runs only small comparisons; large timings are local.
+Steps 2 to 4 run the old and new code side by side on the same factories and commands, and compare the full saved state as they run. Hand-built cases cover each belt, sorter, merge, job, recycler, extraction and removal rule; random factories add building, removal and power cuts. Results must be identical at full power, apart from rounding in the last digits of times and energy. In a shortage a job may finish one tick earlier or later. The old code stays as a test reference while these steps are under way. The first change to the rules themselves should retire the reference it no longer matches. CI runs only small comparisons; large timings are local.
 
 ## Step 1 result
 
@@ -116,3 +117,30 @@ What is left at 100,000 entities, in the same container:
 
 - Publishing each tick takes 62 ms and copying it to the page 288 ms. Step 5 replaces both and is now the main limit.
 - Placing or removing a building costs about 0.5 s, nearly all of it rebuilding belts. Connecting a cable costs about 40 ms.
+
+## Step 4 result
+
+Water was the slowest part of a factory for its size. About 4,400 pipes used up most of the 50 ms tick, because every pipe was visited several times and the direction of flow was worked out again for every connection.
+
+[`WaterNetwork`](../../src/simulation/water-network.ts) now moves the water. `EnvironmentSystem` keeps commands, lakes, treatment, weather and land health:
+
+- Plain pipes in an unbroken run always hold equal water, so a run is one vessel. Its length no longer costs anything.
+- The direction of flow depends on which feeds hold water. It is worked out once for each combination and reused until that changes.
+- Buildings that water can move between form a basin. A basin in which nothing can move rests until something is added, taken or switched.
+- Pipe records are written back when something reads them. Building or removing a water machine, or switching one, writes all of them back and starts again. Belts and other buildings leave the water alone.
+- Pumps, treatment, greenhouses, generators and batteries keep their state in their records and are visited every tick, because they work every tick.
+
+[`water-parity.test.ts`](../../src/simulation/water-parity.test.ts) runs random plumbing on this and on the original rules, kept in `tests/support/reference-environment.ts`. 300 layouts matched within 0.01%. CI runs 5; set `WATER_PARITY_SEEDS=100` for a longer local check. A second test proves that writing everything back and starting again changes nothing, so a reloaded save plays on exactly.
+
+Water that sloshes between a junction and its neighbours multiplies a rounding difference every tick, under the original rules too. The comparison therefore copies the original's water across when the two drift apart by more than a billionth.
+
+Measured on 22 December 2026 in a cloud container, medians, with every pump, treatment plant and greenhouse running:
+
+| Pipes  | All entities | Tick before | Tick after |
+| ------ | ------------ | ----------- | ---------- |
+| 4,400  | 5,901        | 44 ms       | 12 ms      |
+| 17,600 | 23,601       | 260 ms      | 30 ms      |
+
+Of the 30 ms, water takes 9 ms and the whole factory 16 ms. Most of the rest is collision physics.
+
+Two scans outside the water rules also went: the tutorial looked through every machine for the first extractor and recycler on every tick, and checking a save compared every pipe connection with every utility.
