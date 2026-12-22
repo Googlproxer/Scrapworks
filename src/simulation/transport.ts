@@ -73,7 +73,7 @@ export class TransportSystem {
   private stale = false;
   /** Every building in ID order, as of the last topology refresh. */
   private layout: readonly SimulationEntity[] = [];
-  private readonly window = new BeltWindow();
+  private readonly nearBelts = new BeltWindow();
   private readonly sentRoutes = new ListTracker<MaterialRoute>();
   private readonly sentJams = new AttentionTracker<'incompatible'>();
   private readonly extractedFrom = new WeakMap<TransitUnit, string>();
@@ -269,7 +269,7 @@ export class TransportSystem {
     const { connections } = this.state;
     return {
       routes: this.sentRoutes.changes(connections, () => connections.map(materialRoute), full),
-      belts: this.window.changes(source, this.context.player.transform!.position, full),
+      belts: this.nearBelts.changes(source, this.context.player.transform!.position, full),
       jams: this.sentJams.changes(
         source.entities,
         (node) => (this.jammed(source, node) ? 'incompatible' : undefined),
