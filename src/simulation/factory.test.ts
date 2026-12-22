@@ -406,6 +406,7 @@ test('opening line evidence follows delivered extractor scrap through recycler w
         { column: aligned ? 5 : 10, row: 8 },
         0,
       );
+      factory.transport.invalidate();
     };
 
     layout(scenario !== 'manual');

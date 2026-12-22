@@ -96,7 +96,7 @@ function nextOutcome(machine: MachineData): ItemStack[] {
 /** All stock, jobs and networks live on the existing ECS records. No clock or presentation APIs. */
 export class FactorySystem {
   public readonly construction: ConstructionIndex;
-  private readonly transport: TransportSystem;
+  public readonly transport: TransportSystem;
   private readonly environment: EnvironmentSystem;
   private readonly energy: EnergySystem;
   public collisionChanged = false;
@@ -261,6 +261,7 @@ export class FactorySystem {
           : { machine: newMachine(command.equipment, id, placement.deposit ?? null) }),
       });
       this.construction.add(building);
+      this.transport.invalidate();
       if (isUtilityKind(command.equipment)) this.environment.refreshTopology();
       this.collisionChanged = true;
     } else if (command.type === 'factory-connect' || command.type === 'factory-connect-active') {
@@ -319,6 +320,7 @@ export class FactorySystem {
       const target = this.context.get(command.target);
       if (target?.transport && command.type === 'factory-dismantle') {
         if (!this.near(target)) return result('out-of-reach');
+        this.transport.sync(target);
         if (
           !transact(
             this.bag,
