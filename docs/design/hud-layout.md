@@ -43,7 +43,7 @@ Controls, Graphics and Save & load are in the pause menu during play. Save failu
 
 - **Problems list.** The alert button toggles a HUD panel under the status strip. It overlays the world and notifications and never moves the strip; Escape, or focus leaving it, closes it and Escape returns focus to the alert button. The same list heads the Factory tab under "Needs attention". Each row shows the building's sprite, name, reason and distance, then two icon actions. Rows sort nearest first. An empty list shows a single all-clear row.
 - **Locate** marks the building in the world with a coral chevron and a tall beam drawn over terrain (`LocateBeaconView`) and returns the player to the world (closing the Field Kit if needed). Pressing it again clears the mark. The mark also clears once the player is within reach or the problem resolves.
-- **Inspect** opens the machine inspector. Inspection keeps its two-metre reach, so the action is disabled further away and its tooltip says so.
+- **Inspect** opens the machine inspector. It works for any building the camera shows; the action is disabled while the building is off screen and its tooltip says so. Terrain or buildings in front of it do not count as hiding it.
 
 ## Day clock
 

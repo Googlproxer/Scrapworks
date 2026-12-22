@@ -37,6 +37,8 @@ describe('Factory controls', () => {
     locatedMachine: signal<string | null>(null),
     locateMachine: vi.fn(),
     machineDistance: () => null,
+    machineOnScreen: () => true,
+    inspectionOutOfReach: signal(false),
     inspection,
     selectedEntityId: selected,
     selection: signal(null),
@@ -63,6 +65,7 @@ describe('Factory controls', () => {
     world.set(view);
     inspection.set(null);
     selected.set(null);
+    runtime.inspectionOutOfReach.set(false);
     runtime.fieldKitOpen.set(false);
     runtime.workExitWarning.set(false);
     vi.clearAllMocks();
@@ -522,6 +525,50 @@ describe('Factory controls', () => {
         { buffer: 'output', direction: 'unload', item: 'plate', quantity: 6, sourceSlot: 1 },
       ].map((move) => [{ type: 'factory-transfer', target: 'advice-machine', ...move }]),
     );
+  });
+
+  it('keeps every value readable but locks changes in place while out of reach', async () => {
+    inspectMachine('recycler', {
+      output: { slots: [{ item: 'plate', quantity: 2 }] },
+    });
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const controls = () => [
+      root.querySelector<HTMLButtonElement>('.toggle')!,
+      root.querySelector<HTMLButtonElement>('[data-buffer="output"] .area-heading button')!,
+    ];
+
+    const places = () =>
+      [...root.querySelectorAll('button, .request-status, .transfer-area')].map((element) =>
+        element.getBoundingClientRect().toJSON(),
+      );
+
+    expect(controls().map((button) => button.disabled)).toEqual([false, false]);
+    const before = places();
+
+    runtime.inspectionOutOfReach.set(true);
+    await fixture.whenStable();
+    expect(controls().map((button) => button.disabled)).toEqual([true, true]);
+    expect(places()).toEqual(before);
+    expect(root.querySelector('.request-status')?.textContent).toContain(
+      'Viewing from a distance. Move within 2 m to make changes.',
+    );
+    const stacks = [...root.querySelectorAll<HTMLButtonElement>('.transfer-stack')];
+    expect(stacks.length).toBeGreaterThan(1);
+    for (const stack of stacks) {
+      expect(stack.draggable).toBe(false);
+      stack.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+      stack.click();
+    }
+    expect(runtime.command).not.toHaveBeenCalled();
+    expect((await axe.run(root)).violations).toEqual([]);
+
+    runtime.inspectionOutOfReach.set(false);
+    await fixture.whenStable();
+    root.querySelector<HTMLButtonElement>('[data-buffer="output"] .transfer-stack')!.click();
+    expect(runtime.command).toHaveBeenCalledOnce();
   });
 
   it('clears cancelled drags and ignores invalid destinations and a full bag', async () => {

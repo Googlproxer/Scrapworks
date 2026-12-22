@@ -15,6 +15,8 @@ export class InventorySlotsComponent {
   public readonly label = input.required<string>();
   public readonly interactive = input(false);
   public readonly transferSource = input(false);
+  /** Stacks stay readable but cannot be moved, for example from too far away. */
+  public readonly transferLocked = input(false);
   public readonly acceptedTransferItems = input<readonly string[] | null>(null);
   /** Moves a stack: Shift-click, or Enter / Space from the keyboard, which cannot drag. */
   public readonly transferQuick = output<number>();
@@ -29,6 +31,7 @@ export class InventorySlotsComponent {
   }
 
   public clickTransfer(event: MouseEvent, index: number): void {
+    if (this.transferLocked()) return;
     // A keyboard activation reports no pointer clicks (detail 0); a plain mouse click does nothing.
     if (event.shiftKey || event.detail === 0) this.transferQuick.emit(index);
   }

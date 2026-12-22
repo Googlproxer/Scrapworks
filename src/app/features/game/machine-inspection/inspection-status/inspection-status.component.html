@@ -14,7 +14,12 @@
       </p>
       <!-- Short windows fold the next action behind ? so the buffers stay in view. -->
       <app-help-hint class="advice-hint" label="What to do next" [text]="advice()" />
-      <button type="button" class="toggle sw-steel" (click)="enabledChange.emit(!machine.enabled)">
+      <button
+        type="button"
+        class="toggle sw-steel"
+        [disabled]="runtime.inspectionOutOfReach()"
+        (click)="enabledChange.emit(!machine.enabled)"
+      >
         @if (isStorage()) {
           {{ machine.enabled ? 'Pause transfers' : 'Resume transfers' }}
         } @else {

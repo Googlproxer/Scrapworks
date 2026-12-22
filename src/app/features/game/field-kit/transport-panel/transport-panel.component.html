@@ -71,13 +71,17 @@
       </p>
     }
     <div class="actions">
-      <button type="button" [disabled]="!validFilters()" (click)="configure()">
+      <button
+        type="button"
+        [disabled]="!validFilters() || runtime.inspectionOutOfReach()"
+        (click)="configure()"
+      >
         Apply {{ isConveyor() ? 'path' : 'filters' }}
       </button>
       <button
         type="button"
         class="sw-steel"
-        [disabled]="!transport.units.length"
+        [disabled]="!transport.units.length || runtime.inspectionOutOfReach()"
         (click)="send({ type: 'transport-collect', target: entity.id })"
       >
         Collect all items

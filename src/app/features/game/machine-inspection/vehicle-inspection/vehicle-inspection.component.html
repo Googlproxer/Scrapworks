@@ -2,10 +2,12 @@
   <h3 id="vehicle-seat-title">Seat</h3>
   <p class="seat-state">{{ vehicle().driven ? 'You are driving.' : 'Parked.' }}</p>
   <div class="seat-actions">
-    <button type="button" (click)="toggleSeat()">
+    <button type="button" [disabled]="runtime.inspectionOutOfReach()" (click)="toggleSeat()">
       {{ vehicle().driven ? 'Get out' : 'Drive' }}
     </button>
-    <button type="button" (click)="recover()">Set upright</button>
+    <button type="button" [disabled]="runtime.inspectionOutOfReach()" (click)="recover()">
+      Set upright
+    </button>
   </div>
 </section>
 <app-machine-buffer-transfer

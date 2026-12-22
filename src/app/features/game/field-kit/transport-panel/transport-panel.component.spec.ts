@@ -18,6 +18,7 @@ describe('Transport inspection', () => {
     world,
     inspection,
     selectedEntityId: selected,
+    inspectionOutOfReach: signal(false),
     requestWorkExit: vi.fn((f: () => void) => f()),
     command: vi.fn(() => ({ status: 'queued' as const })),
   };
@@ -169,6 +170,14 @@ describe('Transport inspection', () => {
     expect(panel.textContent).not.toContain('stored');
     expect(panel.querySelector('section')?.classList.contains('sw-inset')).toBe(false);
     expect((await axe.run(fixture.nativeElement as HTMLElement)).violations).toEqual([]);
+    runtime.inspectionOutOfReach.set(true);
+    await fixture.whenStable();
+    const controls = [
+      ...panel.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('select, .actions button'),
+    ];
+    expect(controls).toHaveLength(5);
+    expect(controls.every((control) => control.disabled)).toBe(true);
+    runtime.inspectionOutOfReach.set(false);
   });
 
   it('shows nothing for machines, whose belts are read from the world', async () => {

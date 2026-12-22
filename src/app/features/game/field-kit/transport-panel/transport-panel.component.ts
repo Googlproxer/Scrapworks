@@ -1,5 +1,5 @@
 import { Component, computed, linkedSignal, signal } from '@angular/core';
-import { form, FormField } from '@angular/forms/signals';
+import { disabled, form, FormField } from '@angular/forms/signals';
 import { CONVEYOR_TURNS, transportCapacity, uniqueTransportFilters } from '@content/transport';
 import { OPENING_CONTENT } from '@content/opening';
 import { ANY_TRANSPORT_FILTER, type ConveyorTurn, type TransportData } from '@contracts/transport';
@@ -63,7 +63,9 @@ export class TransportPanelComponent extends OpeningPanel {
     },
   );
   public readonly config = linkedSignal(() => this.configuration());
-  public readonly configFields = form(this.config);
+  public readonly configFields = form(this.config, (path) => {
+    disabled(path, () => this.runtime.inspectionOutOfReach());
+  });
   public readonly validFilters = computed(() =>
     uniqueTransportFilters(this.filterPorts.map((port) => this.config()[port] || null)),
   );

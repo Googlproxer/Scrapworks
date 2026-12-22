@@ -23,9 +23,11 @@ const playerFixtures = [
 const inspectionFixtures = [
   { id: 'recycler-working', label: 'Recycler working' },
   { id: 'recycler-blocked', label: 'Recycler blocked' },
+  { id: 'recycler-distant', label: 'Recycler out of reach' },
   { id: 'storage', label: 'Item storage' },
   { id: 'pipe-junction', label: 'Pipe junction' },
   { id: 'sorter', label: 'Sorter' },
+  { id: 'sorter-distant', label: 'Sorter out of reach' },
 ] as const;
 
 export const PREVIEW_SURFACES = [
@@ -40,6 +42,8 @@ export type PreviewFixtureId = PreviewSurface['fixtures'][number]['id'];
 export interface PreviewFixture {
   readonly world: WorldView;
   readonly inspection?: Inspection;
+  /** The inspected building is visible but too far away to change. */
+  readonly outOfReach?: boolean;
   readonly selectionLabel?: string;
   readonly placementLabel?: string;
   readonly placementFeedback?: PlacementFeedback;
@@ -271,6 +275,9 @@ function world(fixture: PreviewFixtureId): WorldView {
 }
 
 export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture {
+  if (fixture === 'recycler-distant')
+    return { ...createPreviewFixture('recycler-working'), outOfReach: true };
+  if (fixture === 'sorter-distant') return { ...createPreviewFixture('sorter'), outOfReach: true };
   const view = world(fixture);
   if (fixture === 'opening') return { world: view };
   if (fixture === 'deconstruct')

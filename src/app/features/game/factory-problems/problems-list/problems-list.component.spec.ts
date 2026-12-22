@@ -11,6 +11,7 @@ function view(alerts: FactorySummary['alerts']): WorldView {
   return {
     tick: 500,
     buildings: [
+      { id: 'hidden', buildingId: 'extractor' },
       { id: 'far', buildingId: 'extractor' },
       { id: 'near', buildingId: 'recycler' },
     ],
@@ -21,11 +22,12 @@ function view(alerts: FactorySummary['alerts']): WorldView {
 describe('Problems list', () => {
   const world = signal<WorldView | null>(null);
   const located = signal<string | null>(null);
-  const distances: Record<string, number> = { far: 23.6, near: 1.2 };
+  const distances: Record<string, number> = { hidden: 60, far: 23.6, near: 1.2 };
   const runtime = {
     world,
     locatedMachine: located,
     locateMachine: vi.fn((id: string | null) => located.set(id === located() ? null : id)),
+    machineOnScreen: (id: string) => id !== 'hidden',
     machineDistance: (id: string) => distances[id] ?? null,
     requestWorkExit: vi.fn((continuation: () => void) => continuation()),
     fieldKitOpen: signal(false),
@@ -44,6 +46,7 @@ describe('Problems list', () => {
   it('lists problems nearest first with Locate and Inspect inside their plates', async () => {
     world.set(
       view([
+        { id: 'hidden', buildingId: 'extractor', status: 'depleted' },
         { id: 'far', buildingId: 'extractor', status: 'depleted' },
         { id: 'near', buildingId: 'recycler', status: 'blocked' },
       ]),
@@ -63,13 +66,15 @@ describe('Problems list', () => {
     expect(rows.map(text)).toEqual([
       'Mixed-output recycler Output blocked 1 m',
       'Extractor Depleted 24 m',
+      'Extractor Depleted 60 m',
     ]);
-    const [nearInspect, farInspect] = rows.map((row) =>
+    const [nearInspect, farInspect, hiddenInspect] = rows.map((row) =>
       row.querySelector<HTMLButtonElement>('[data-inspect]'),
     );
     expect(nearInspect?.disabled).toBe(false);
-    expect(farInspect?.disabled).toBe(true);
-    expect(farInspect?.title).toBe('Move within 2 m to inspect');
+    expect(farInspect?.disabled).toBe(false);
+    expect(hiddenInspect?.disabled).toBe(true);
+    expect(hiddenInspect?.title).toBe('Bring this Extractor into view to inspect');
     for (const button of root.querySelectorAll('button')) {
       const plate = button.getBoundingClientRect();
       const icon = button.querySelector('img')!.getBoundingClientRect();

@@ -1032,8 +1032,9 @@ describe('GameRuntimeService', () => {
     expect(removals[1]).toHaveBeenCalledOnce();
   });
 
-  it('reports distant inspection, closes when reach is lost and clears inspection on unmount', async () => {
-    const { options, bridge } = await mountWorld();
+  it('inspects distant machines in view, locks their controls out of reach and clears inspection on unmount', async () => {
+    const { options, bridge, game } = await mountWorld();
+    const onScreen = vi.spyOn(game.client, 'isBuildingOnScreen');
     const initial = render(bridge, 0, { x: 0, z: 0 }, false, true);
     const building = {
       id: 'machine-one',
@@ -1047,18 +1048,30 @@ describe('GameRuntimeService', () => {
     vi.spyOn(service, 'world').mockImplementation(() => world());
     const message = vi.fn();
     const subscription = service.interactionMessages$.subscribe(message);
-    notifications(options).selection$.next({ kind: 'entity', id: building.id });
+    onScreen.mockReturnValue(false);
+    service.openMachineInspection(building.id);
     expect(service.machineInspectionId()).toBeNull();
-    expect(message).toHaveBeenCalledWith('Move within two metres to inspect this machine.');
+    expect(message).toHaveBeenCalledWith('Bring this machine into view to inspect it.');
+    onScreen.mockReturnValue(true);
+    expect(service.inspectionOutOfReach()).toBe(false);
+    notifications(options).selection$.next({ kind: 'entity', id: building.id });
+    expect(service.machineInspectionId()).toBe(building.id);
+    expect(service.inspectionOutOfReach()).toBe(true);
+    service.closeMachineInspection();
+    service.focusViewport();
     world.update((view) => ({
       ...view,
       player: { ...view.player, position: { x: 7, y: 0, z: 9 } },
     }));
     service.openMachineInspection(building.id);
     expect(service.machineInspectionId()).toBe(building.id);
+    expect(service.inspectionOutOfReach()).toBe(false);
+    // Losing reach locks the controls without closing what the player is reading.
     world.update((view) => ({ ...view, player: initial.player }));
     TestBed.tick();
-    expect(service.machineInspectionId()).toBeNull();
+    expect(service.machineInspectionId()).toBe(building.id);
+    expect(service.inspectionOutOfReach()).toBe(true);
+    service.closeMachineInspection();
     service.focusViewport();
     world.update((view) => ({
       ...view,

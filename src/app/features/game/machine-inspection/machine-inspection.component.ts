@@ -2,6 +2,7 @@ import { Component, computed, signal, linkedSignal, viewChild, ElementRef } from
 import { NgTemplateOutlet } from '@angular/common';
 import { machineRunsRecipe } from '@content/first-factory';
 import { FACTORY_SETTINGS, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
+import { OPENING_SETTINGS } from '@content/opening';
 import { machineMaterials } from '@content/machine-materials';
 import type { FactoryCommand } from '@contracts/factory';
 import type { ItemStack } from '@contracts/simulation';
@@ -188,6 +189,14 @@ export class MachineInspectionComponent extends OpeningPanel {
     return this.recipes.filter((r) => machineRunsRecipe(kind, r, this.world()?.research ?? []));
   });
   public readonly lastRequest = signal('');
+  /** Reads from afar are free; the footer says how to unlock the controls. */
+  public readonly reachNotice = computed(() => {
+    if (!this.runtime.inspectionOutOfReach()) return '';
+    const place = this.selected()?.vehicle
+      ? 'next to the buggy'
+      : `within ${OPENING_SETTINGS.reach} m`;
+    return `Viewing from a distance. Move ${place} to make changes.`;
+  });
 
   public send(command: FactoryCommand): void {
     this.runtime.requestWorkExit(() => {

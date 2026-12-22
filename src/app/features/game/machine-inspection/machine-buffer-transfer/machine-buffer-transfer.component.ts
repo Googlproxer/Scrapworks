@@ -158,6 +158,7 @@ export class MachineBufferTransferComponent extends OpeningPanel {
   }
 
   private readSource(inventory: Inventory, index: number): StackSource | null {
+    if (this.runtime.inspectionOutOfReach()) return null;
     const stack = this.slots(inventory)[index];
     if (!stack || (inventory === 'bag' && !this.acceptedItems().includes(stack.item))) return null;
     return { ...stack, index, inventory };

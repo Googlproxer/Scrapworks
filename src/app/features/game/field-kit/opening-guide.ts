@@ -530,7 +530,7 @@ export const FIELD_MANUAL: readonly FieldManualTopic[] = [
     title: 'Machine and transport recovery',
     icon: 'recycler',
     points: [
-      'Interact with a machine within two metres to open its controls. The Factory tab lists every machine that needs attention and can locate it.',
+      'Interact with any machine you can see to inspect it, and move within two metres to use its controls. The Factory tab lists every machine that needs attention and can locate it.',
       'Missing input: load the selected recipe’s materials. No power: connect a generator and check supply and demand.',
       'Blocked: collect output or make room downstream. Disabled: enable the machine.',
       'Idle: choose a researched recipe supported by its input count. Depleted: use another deposit.',

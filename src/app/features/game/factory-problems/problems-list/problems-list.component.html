@@ -26,9 +26,11 @@
         type="button"
         class="sw-icon-button"
         data-inspect
-        [disabled]="!row.inReach"
+        [disabled]="!row.onScreen"
         [attr.aria-label]="'Inspect ' + name"
-        [title]="row.inReach ? 'Inspect this ' + name : 'Move within ' + reach + ' m to inspect'"
+        [title]="
+          row.onScreen ? 'Inspect this ' + name : 'Bring this ' + name + ' into view to inspect'
+        "
         (click)="inspect(row.id)"
       >
         <img ngSrc="assets/ui/kit/v1/hud-inspect.svg" width="24" height="24" alt="" />
