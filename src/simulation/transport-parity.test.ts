@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { randomSource, type Random } from '../../tests/support/parity';
 import { ReferenceTransport } from '../../tests/support/reference-transport';
 import { worldFixture } from '../../tests/support/world-fixture';
 import { buildingCells, buildingPort } from '../content/machinery-spatial';
@@ -43,27 +44,6 @@ const LINES: readonly (readonly [MachineKind, MachineKind])[] = [
   ['item-storage', 'item-storage'],
   ['recycler', 'item-storage'],
 ];
-
-function randomSource(seed: number) {
-  let state = seed;
-
-  const next = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let value = Math.imul(state ^ (state >>> 15), state | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
-
-  const below = (limit: number) => Math.floor(next() * limit);
-
-  return {
-    below,
-    chance: (probability: number) => next() < probability,
-    pick: <T>(values: readonly T[]) => values[below(values.length)],
-  };
-}
-
-type Random = ReturnType<typeof randomSource>;
 
 type Transport = Pick<TransportSystem, 'command' | 'detach' | 'step' | 'summary'>;
 
@@ -329,6 +309,8 @@ function compareFactories(seed: number): Record<string, number> {
 
   const both = (change: Change | undefined, label: string) => {
     if (change) assert.deepEqual(change(actual), change(expected), label);
+    // Changes edit stock, recipes and switches directly, which belts are normally told about.
+    for (const { id, machine } of actual.entities) if (machine) network.current!.stockChanged(id);
   };
 
   const build = (site?: Site) => both(randomBuilding(random, expected, site), `seed ${seed} build`);

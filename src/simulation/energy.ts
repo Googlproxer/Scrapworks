@@ -2,75 +2,63 @@ import { ENVIRONMENT_SETTINGS as settings, energyRules } from '@content/environm
 import { FACTORY_SETTINGS } from '@content/factory';
 import { LEGACY_OPENING } from '@content/opening';
 import type { SimulationEntity } from './opening-context';
-import { isPowerSourceKind, type PowerNetworkSummary } from '@contracts/factory';
+import type { PowerNetworkSummary } from '@contracts/factory';
 import type { FactoryContext } from './factory';
 import { EnvironmentSystem } from './environment';
+import type { PowerNetwork } from './power-network';
 import { weatherFactors } from './weather';
 import { consumeWater, waterQuality, waterVolume } from './water';
 import { quantity, transact } from './domain/inventory';
 
+interface CoalPlan {
+  entity: SimulationEntity;
+  watts: number;
+}
+
+/** What each network can generate this tick, before anyone draws from it. */
 interface NetworkPlan {
-  id: string;
-  entities: SimulationEntity[];
+  network: PowerNetwork;
   renewable: number;
-  coal: { entity: SimulationEntity; watts: number }[];
-  batteries: SimulationEntity[];
+  coal: CoalPlan[];
   discharge: number;
-  demand: number;
-  /** Settled watts drawn by consumers and renewable watts left unused. */
-  used: number;
-  curtailed: number;
+}
+
+/** Watts from one of each renewable. */
+interface RenewableRates {
+  solar: number;
+  wind: number;
 }
 
 /** Dispatch plans capacity; final settlement charges fuel/storage against actual performed work. */
 export class EnergySystem {
   private plans: NetworkPlan[] = [];
-  private readonly used = new Map<string, number>();
-  private roots = new Map<string, string>();
 
   private readonly rules;
 
   public constructor(
     private readonly context: FactoryContext,
     private readonly environment: EnvironmentSystem,
+    private readonly onFuelTaken: (generator: SimulationEntity) => void,
   ) {
     this.rules = energyRules(context.catalogue);
   }
 
-  private renewables(entities: SimulationEntity[], tick: number): number {
+  private rates(tick: number): RenewableRates {
     const factors = weatherFactors(
       this.environment.state.weather,
       tick,
       this.context.resources.tick,
     );
-    return entities.reduce(
-      (n, e) =>
-        n +
-        (!e.machine!.enabled
-          ? 0
-          : e.building!.buildingId === 'solar-panel'
-            ? FACTORY_SETTINGS.solarWatts * factors.daylight
-            : e.building!.buildingId === 'wind-turbine'
-              ? (FACTORY_SETTINGS.windFloorWatts +
-                  FACTORY_SETTINGS.windVariableWatts * factors.wind) *
-                factors.windScale
-              : 0),
-      0,
-    );
+    return {
+      solar: FACTORY_SETTINGS.solarWatts * factors.daylight,
+      wind:
+        (FACTORY_SETTINGS.windFloorWatts + FACTORY_SETTINGS.windVariableWatts * factors.wind) *
+        factors.windScale,
+    };
   }
 
-  public record(entity: SimulationEntity, joules: number): void {
-    const root = this.roots.get(entity.id)!;
-    this.used.set(root, (this.used.get(root) ?? 0) + joules);
-  }
-
-  public plan(
-    entities: SimulationEntity[],
-    roots: Map<string, string>,
-    delta: number,
-  ): Map<string, number> {
-    this.roots = roots;
-    this.used.clear();
+  /** Set each network's supply from the demand it already carries. */
+  public plan(networks: readonly PowerNetwork[], delta: number): void {
     this.plans = [];
     this.environment.pollutionRate = 0;
     this.environment.renewableAvailable =
@@ -79,20 +67,23 @@ export class EnergySystem {
       this.environment.batteryRate =
       this.environment.forecastRenewable =
         0;
-    const supplies = new Map<string, number>();
-    for (const id of new Set(roots.values())) {
-      const members = entities.filter((e) => roots.get(e.id) === id),
-        batteries = members.filter(
-          (e) => e.building!.buildingId === 'battery' && e.machine!.enabled,
-        );
-      const demand = members.reduce((n, e) => n + e.machine!.requested, 0),
-        renewable = this.renewables(members, this.context.resources.tick);
-      let forecast = Number.POSITIVE_INFINITY;
-      for (let ahead = 0; ahead <= settings.forecastSeconds; ahead += 5)
-        forecast = Math.min(
-          forecast,
-          this.renewables(members, this.context.resources.tick + ahead * 20),
-        );
+    const { tick } = this.context.resources;
+    const outlook: RenewableRates[] = [];
+    for (let ahead = 0; ahead <= settings.forecastSeconds; ahead += 5)
+      outlook.push(this.rates(tick + ahead * 20));
+    for (const network of networks) {
+      network.supply = network.used = network.curtailed = 0;
+      if (network.id === null) continue;
+      const { batteries, demand } = network;
+
+      const renewables = ({ solar, wind }: RenewableRates) =>
+        network.solarPanels * solar + network.windTurbines * wind;
+
+      const renewable = renewables(outlook[0]);
+      const forecast = outlook.reduce(
+        (least, rates) => Math.min(least, renewables(rates)),
+        Infinity,
+      );
       const charging = batteries.reduce(
         (n, e) =>
           n +
@@ -105,7 +96,7 @@ export class EnergySystem {
         0,
       );
       const coal: NetworkPlan['coal'] = [];
-      for (const entity of members.filter((e) => e.building!.buildingId === 'coal-generator')) {
+      for (const entity of network.generators) {
         const machine = entity.machine!,
           data = machine.utility!;
         const available =
@@ -167,33 +158,24 @@ export class EnergySystem {
         (n, e) => n + Math.min(settings.batteryWatts, e.machine!.utility!.charge / delta),
         0,
       );
-      this.plans.push({
-        id,
-        entities: members,
-        renewable,
-        coal,
-        batteries,
-        discharge,
-        demand,
-        used: 0,
-        curtailed: 0,
-      });
-      supplies.set(id, renewable + coal.reduce((n, c) => n + c.watts, 0) + discharge);
+      this.plans.push({ network, renewable, coal, discharge });
+      network.supply = renewable + coal.reduce((n, c) => n + c.watts, 0) + discharge;
       this.environment.renewableAvailable += renewable;
       this.environment.forecastRenewable += forecast;
     }
-    return supplies;
   }
 
   public settle(delta: number): void {
     for (const plan of this.plans) {
-      const actual = (this.used.get(plan.id) ?? 0) / delta;
+      const { network } = plan;
+      const { batteries } = network;
+      const actual = network.drawn / delta;
       const coalCapacity = plan.coal.reduce((n, c) => n + c.watts, 0);
       const deficit = Math.max(0, actual - plan.renewable - coalCapacity);
       let batteryOut = 0;
       if (deficit > 0) {
         const available = plan.discharge;
-        for (const entity of plan.batteries) {
+        for (const entity of batteries) {
           const data = entity.machine!.utility!,
             limit = Math.min(settings.batteryWatts, data.charge / delta);
           const used = available
@@ -206,7 +188,7 @@ export class EnergySystem {
       const chargeCapacity =
         deficit > 0
           ? 0
-          : plan.batteries.reduce(
+          : batteries.reduce(
               (n, e) =>
                 n +
                 Math.min(
@@ -226,7 +208,7 @@ export class EnergySystem {
         renewableUsed = Math.min(plan.renewable, Math.max(0, generated - coalUsed));
       const surplus = Math.max(0, generated - actual + batteryOut);
       if (surplus > 0 && chargeCapacity > 0)
-        for (const entity of plan.batteries) {
+        for (const entity of batteries) {
           const data = entity.machine!.utility!,
             limit = Math.min(
               settings.batteryWatts,
@@ -252,6 +234,7 @@ export class EnergySystem {
           )
             throw new Error('Coal dispatch exceeded reserved fuel');
           data.fuelEnergy += count * this.rules.coalJoules;
+          this.onFuelTaken(coal.entity);
         }
         data.fuelEnergy = Math.max(0, data.fuelEnergy - joules);
         const water = consumeWater(
@@ -269,8 +252,8 @@ export class EnergySystem {
         this.environment.pollutionRate += emissions / delta;
         data.generated = joules / delta;
       }
-      plan.used = actual;
-      plan.curtailed = Math.max(0, plan.renewable - renewableUsed);
+      network.used = actual;
+      network.curtailed = Math.max(0, plan.renewable - renewableUsed);
       this.environment.renewableUsed += renewableUsed;
       this.environment.coalUsed += coalUsed;
       this.environment.batteryRate += surplus - batteryOut;
@@ -278,30 +261,19 @@ export class EnergySystem {
   }
 
   /** Settled per-network figures; wired groups without a power source are left out. */
-  public networks(supplies: ReadonlyMap<string, number>): PowerNetworkSummary[] {
-    const networks: PowerNetworkSummary[] = [];
-    for (const plan of this.plans) {
-      const sources: Partial<Record<string, number>> = {};
-      let id: string | null = null;
-      for (const entity of plan.entities) {
-        const kind = entity.building!.buildingId;
-        if (!isPowerSourceKind(kind)) continue;
-        sources[kind] = (sources[kind] ?? 0) + 1;
-        if (id === null || entity.id < id) id = entity.id;
-      }
-      if (id === null) continue;
-      networks.push({
-        id,
-        members: plan.entities.map((e) => e.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
-        sources,
-        available: supplies.get(plan.id) ?? 0,
-        requested: plan.demand,
-        used: plan.used,
-        curtailed: plan.curtailed,
-        stored: plan.batteries.reduce((n, e) => n + e.machine!.utility!.charge, 0),
-        capacity: plan.batteries.length * settings.batteryJoules,
-      });
-    }
-    return networks.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  public networks(): PowerNetworkSummary[] {
+    return this.plans
+      .map(({ network }) => ({
+        id: network.id!,
+        members: network.memberIds,
+        sources: network.sources,
+        available: network.supply,
+        requested: network.demand,
+        used: network.used,
+        curtailed: network.curtailed,
+        stored: network.batteries.reduce((n, e) => n + e.machine!.utility!.charge, 0),
+        capacity: network.batteries.length * settings.batteryJoules,
+      }))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 }

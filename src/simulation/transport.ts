@@ -33,6 +33,7 @@ export class TransportSystem {
   public constructor(
     private readonly context: FactoryContext,
     private readonly onExtractorDelivery?: (recycler: SimulationEntity, origin: string) => void,
+    private readonly onMachineChanged?: (machine: SimulationEntity) => void,
   ) {
     context.resources.factory!.transport ??= { connections: [], cursors: {} };
     this.refreshTopology();
@@ -59,6 +60,11 @@ export class TransportSystem {
   public release(): void {
     this.network?.writeAll();
     this.network = undefined;
+  }
+
+  /** A machine's stock, recipe or switch changed, so belts waiting on it should look again. */
+  public stockChanged(id: string): void {
+    this.network?.stockChanged(id);
   }
 
   /** Bring one belt's record up to date before it is read. */
@@ -181,7 +187,10 @@ export class TransportSystem {
       catalogue: this.catalogue,
       stepSeconds: this.context.resources.stepSeconds,
       origins: this.extractedFrom,
-      onMachineChanged: (machine) => this.context.mark(machine, true),
+      onMachineChanged: (machine) => {
+        this.context.mark(machine, true);
+        this.onMachineChanged?.(machine);
+      },
       onExtractorDelivery: this.onExtractorDelivery,
     });
     this.network.step();

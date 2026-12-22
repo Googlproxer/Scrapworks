@@ -39,6 +39,8 @@ import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/envir
 import { newUtility, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
+import { MachineSchedule } from './machine-schedule';
+import type { PowerNetwork } from './power-network';
 import { weatherFactors } from './weather';
 import { depositFlow, depositSealed, RESOURCE_GATE_RADIUS, resourceGate } from '@content/resources';
 
@@ -100,10 +102,12 @@ export class FactorySystem {
   private readonly environment: EnvironmentSystem;
   private readonly energy: EnergySystem;
   public collisionChanged = false;
-  private energyUsed = 0;
-  private available = 0;
-  private requested = 0;
-  private supplies: ReadonlyMap<string, number> = new Map();
+  private schedule?: MachineSchedule;
+  private stale = false;
+  /** The networks that last ran, which hold the power figures until the next step. */
+  private networks: readonly PowerNetwork[] = [];
+  /** Conveyor feeds by target, for tracing a recycler back to its extractor. */
+  private upstream?: { connections: unknown; feeds: Map<string, string[]> };
   private extractedScrap = false;
   private collectedExtractorOutput = false;
   private deliveredScrap = false;
@@ -119,18 +123,58 @@ export class FactorySystem {
       context.definition,
       [...context.machines].flatMap((entity) => (entity.building ? [entity.building] : [])),
     );
-    this.transport = new TransportSystem(context, (entity, source) => {
-      this.extractedScrap = this.deliveredScrap = true;
-      if (this.recycledDeliveredScrap) return;
-      const machine = entity.machine!;
-      const amounts = this.deliveredBySource.get(machine) ?? new Map<string, number>();
-      amounts.set(source, (amounts.get(source) ?? 0) + 1);
-      this.deliveredBySource.set(machine, amounts);
-    });
+    this.transport = new TransportSystem(
+      context,
+      (entity, source) => {
+        this.extractedScrap = this.deliveredScrap = true;
+        if (this.recycledDeliveredScrap) return;
+        const machine = entity.machine!;
+        const amounts = this.deliveredBySource.get(machine) ?? new Map<string, number>();
+        amounts.set(source, (amounts.get(source) ?? 0) + 1);
+        this.deliveredBySource.set(machine, amounts);
+      },
+      ({ id }) => this.schedule?.wake(id),
+    );
     this.environment = new EnvironmentSystem(context);
     this.environment.refreshTopology();
-    this.energy = new EnergySystem(context, this.environment);
+    this.energy = new EnergySystem(context, this.environment, ({ id }) =>
+      this.transport.stockChanged(id),
+    );
     this.openingMachines(this.list());
+  }
+
+  /** Machines or cables changed. The next step rebuilds the schedule from the records. */
+  private rewire(): void {
+    this.stale = true;
+  }
+
+  /** Buildings were added, removed or moved. */
+  public layoutChanged(): void {
+    this.rewire();
+    this.transport.invalidate();
+    this.environment.invalidate();
+  }
+
+  /** Write everything back to the entity records, which then own the state. */
+  public release(): void {
+    this.schedule?.syncAll();
+    this.schedule = undefined;
+    this.transport.release();
+  }
+
+  /** Bring one building's record up to date before it is read. */
+  public sync(entity: SimulationEntity): void {
+    if (entity.machine) this.schedule?.sync(entity.id);
+    else this.transport.sync(entity);
+  }
+
+  private currentSchedule(): MachineSchedule {
+    if (this.stale) {
+      this.schedule?.syncAll();
+      this.schedule = undefined;
+      this.stale = false;
+    }
+    return (this.schedule ??= new MachineSchedule(this.list(), this.state.connections));
   }
 
   private openingMachines(machines: readonly SimulationEntity[]): void {
@@ -151,14 +195,24 @@ export class FactorySystem {
     }
   }
 
+  private conveyorFeeds(): ReadonlyMap<string, readonly string[]> {
+    // Transport replaces this list whenever a route changes.
+    const connections = this.state.transport?.connections ?? [];
+    if (this.upstream?.connections !== connections) {
+      const feeds = new Map<string, string[]>();
+      for (const edge of connections) {
+        const sources = feeds.get(edge.to);
+        if (sources) sources.push(edge.from);
+        else feeds.set(edge.to, [edge.from]);
+      }
+      this.upstream = { connections, feeds };
+    }
+    return this.upstream.feeds;
+  }
+
   private connectedExtractor(recycler: string, origins: readonly string[]): boolean {
     if (!origins.length) return false;
-    const upstream = new Map<string, string[]>();
-    for (const edge of this.state.transport?.connections ?? []) {
-      const feeds = upstream.get(edge.to) ?? [];
-      feeds.push(edge.from);
-      upstream.set(edge.to, feeds);
-    }
+    const upstream = this.conveyorFeeds();
     const seen = new Set([recycler]);
     const visit = [recycler];
     for (const target of visit) {
@@ -261,7 +315,7 @@ export class FactorySystem {
           : { machine: newMachine(command.equipment, id, placement.deposit ?? null) }),
       });
       this.construction.add(building);
-      this.transport.invalidate();
+      this.layoutChanged();
       if (isUtilityKind(command.equipment)) this.environment.refreshTopology();
       this.collisionChanged = true;
     } else if (command.type === 'factory-connect' || command.type === 'factory-connect-active') {
@@ -296,6 +350,7 @@ export class FactorySystem {
         to: to.id,
         toPort: POWER_TERMINAL_ID,
       });
+      this.rewire();
     } else if (command.type === 'factory-disconnect') {
       const connection = this.state.connections.find((c) => c.id === command.connection);
       if (
@@ -316,6 +371,7 @@ export class FactorySystem {
       )
         return result('capacity');
       this.state.connections = this.state.connections.filter((c) => c !== connection);
+      this.rewire();
     } else {
       const target = this.context.get(command.target);
       if (target?.transport && command.type === 'factory-dismantle') {
@@ -336,12 +392,14 @@ export class FactorySystem {
         this.transport.detach(target.id);
         this.environment.detach(target);
         this.context.remove(target.id);
+        this.layoutChanged();
         this.construction.remove(target.building!);
         this.collisionChanged = true;
         this.context.mark(player, true);
         return result();
       }
       if (!target?.machine || !this.near(target)) return result('out-of-reach');
+      this.schedule?.interrupt(target.id);
       const machine = target.machine,
         kind = target.building!.buildingId as MachineKind;
       if (command.type === 'factory-configure') {
@@ -359,6 +417,7 @@ export class FactorySystem {
         if (machine.job && command.recipe !== machine.recipe) return result('busy');
         machine.enabled = command.enabled;
         machine.recipe = command.recipe;
+        this.schedule?.networkOfEntity(target)?.refreshSources();
       } else if (command.type === 'factory-collect-output') {
         const contents = stacks(machine.output);
         if (!contents.length) return result('missing-input');
@@ -435,10 +494,14 @@ export class FactorySystem {
         this.transport.detach(target.id);
         this.environment.detach(target);
         this.context.remove(target.id);
+        this.layoutChanged();
         this.construction.remove(target.building!);
         this.collisionChanged = true;
       }
-      if (command.type !== 'factory-dismantle') this.context.mark(target, true);
+      if (command.type !== 'factory-dismantle') {
+        this.transport.stockChanged(target.id);
+        this.context.mark(target, true);
+      }
     }
     this.context.mark(player, true);
     return result();
@@ -466,104 +529,103 @@ export class FactorySystem {
     this.environment.begin(delta);
     if (this.context.resources.tick % ENVIRONMENT_SETTINGS.cadenceTicks === 0)
       this.openRestoredDeposits();
-    this.energyUsed = this.available = this.requested = 0;
-    const machines = this.list();
-    this.openingMachines(machines);
-    const parents = new Map(machines.map((e) => [e.id, e.id]));
+    const schedule = this.currentSchedule();
+    const { networks, polled } = schedule;
+    this.networks = networks;
+    this.openingMachines(schedule.entities);
 
-    const root = (id: string): string => {
-      let next = id;
-      while (parents.get(next) !== next) next = parents.get(next)!;
-      return next;
-    };
+    for (const node of schedule.takeAwake()) this.visit(schedule, node);
+    for (const network of networks) {
+      network.demand = network.runningWatts;
+      network.drawn = 0;
+    }
+    for (const node of polled) this.request(schedule, node);
+    this.energy.plan(networks, delta);
 
-    for (const edge of this.state.connections) {
-      const a = root(edge.from),
-        b = root(edge.to);
-      if (a !== b) parents.set(b, a);
+    for (const node of schedule.smelters) {
+      const work = schedule.work(node, delta);
+      if (work) this.emit(schedule.entities[node].machine!, work, delta);
     }
-    const demands = new Map<string, number>();
-    for (const entity of machines) {
-      const machine = entity.machine!,
-        kind = entity.building!.buildingId as MachineKind,
-        network = root(entity.id);
-      machine.requested = machine.allocated = 0;
-      machine.status = machine.enabled ? 'idle' : 'disabled';
-      if (!machine.enabled || !MACHINES[kind].watts) continue;
-      if (machine.job?.remaining === 0 && !this.commit(entity)) {
-        machine.status = 'blocked';
-        continue;
-      }
-      if (isUtilityKind(kind)) {
-        if (!this.environment.demand(entity)) {
-          machine.status =
-            kind === 'water-pump' && waterSpace(entity) < 1e-8 ? 'blocked' : 'missing-input';
-          continue;
-        }
-      } else if (kind === 'laboratory') {
-        if (!this.labReady(machine)) {
-          machine.status = 'missing-input';
-          continue;
-        }
-      } else if (!machine.job && !this.prepare(entity)) continue;
-      machine.requested = isUtilityKind(kind)
-        ? this.environment.demand(entity)
-        : MACHINES[kind].watts;
-      demands.set(network, (demands.get(network) ?? 0) + machine.requested);
+    for (const node of schedule.advance(delta)) {
+      const entity = schedule.entities[node];
+      if (entity.building!.buildingId !== 'extractor') this.finishManufacture(entity);
+      if (!this.commit(entity)) entity.machine!.status = 'blocked';
     }
-    const supplies = this.energy.plan(
-      machines,
-      new Map(machines.map((e) => [e.id, root(e.id)])),
-      delta,
-    );
-    this.supplies = supplies;
-    this.available = [...supplies.values()].reduce((a, b) => a + b, 0);
-    this.requested = [...demands.values()].reduce((a, b) => a + b, 0);
     const labs: ResearchSource[] = [];
-    for (const entity of machines) {
-      const machine = entity.machine!,
-        kind = entity.building!.buildingId as MachineKind;
-      if (machine.requested) {
-        const network = root(entity.id),
-          fraction = Math.min(1, (supplies.get(network) ?? 0) / demands.get(network)!);
-        machine.allocated = machine.requested * fraction;
-        machine.status = !fraction ? 'no-power' : machine.job?.flow ? 'restricted' : 'working';
-        if (kind === 'laboratory' && fraction)
-          labs.push({
-            id: entity.id,
-            kind: 'lab',
-            inventory: machine.input,
-            rate: RESEARCH_LAB_RULES.rate * fraction,
-            onWork: (work) => {
-              const joules = (work / RESEARCH_LAB_RULES.rate) * machine.requested;
-              this.energyUsed += joules;
-              this.energy.record(entity, joules);
-              this.context.mark(entity, true);
-            },
-          });
-        else if (isUtilityKind(kind) && fraction) {
-          const joules = this.environment.work(entity, delta * fraction);
-          this.energyUsed += joules;
-          this.energy.record(entity, joules);
-        } else if (machine.job && fraction) {
-          // Damaged land slows extraction: the machine runs, but its work advances less.
-          const flow = machine.job.flow ?? 1;
-          const time = Math.min(machine.job.remaining / flow, delta * fraction);
-          const work = Math.min(machine.job.remaining, time * flow);
-          machine.job.remaining = Math.max(0, machine.job.remaining - work);
-          this.energyUsed += time * machine.requested;
-          this.energy.record(entity, time * machine.requested);
-          if (kind === 'coal-smelter' || kind === 'smelter') this.emit(machine, work, delta);
-          if (machine.job.remaining < 1e-9) {
-            machine.job.remaining = 0;
-            if (kind !== 'extractor') this.finishManufacture(entity);
-            if (!this.commit(entity)) machine.status = 'blocked';
-          }
-        }
-      }
-      this.context.mark(entity, true);
+    for (const node of polled) {
+      const lab = this.operate(schedule, node, delta);
+      if (lab) labs.push(lab);
     }
     return labs;
+  }
+
+  /** Start a machine's next job, or record what it is waiting for. */
+  private visit(schedule: MachineSchedule, node: number): void {
+    const entity = schedule.entities[node];
+    const machine = entity.machine!;
+    const kind = entity.building!.buildingId as MachineKind;
+    machine.requested = machine.allocated = 0;
+    machine.status = machine.enabled ? 'idle' : 'disabled';
+    if (!machine.enabled || !MACHINES[kind].watts) return;
+    const finished = machine.job?.remaining === 0;
+    if (finished && !this.commit(entity)) machine.status = 'blocked';
+    else if (machine.job || this.prepare(entity)) {
+      schedule.run(node);
+      return;
+    }
+    // Deposits change without the extractor's own stock changing, so it keeps looking.
+    if (kind === 'extractor') schedule.wakeNode(node);
+  }
+
+  /** Ask for power on behalf of a laboratory or water machine. */
+  private request(schedule: MachineSchedule, node: number): void {
+    const entity = schedule.entities[node];
+    const machine = entity.machine!;
+    const kind = entity.building!.buildingId as MachineKind;
+    machine.requested = machine.allocated = 0;
+    machine.status = machine.enabled ? 'idle' : 'disabled';
+    if (!machine.enabled) return;
+    machine.requested =
+      kind !== 'laboratory'
+        ? this.environment.demand(entity)
+        : this.labReady(machine)
+          ? MACHINES[kind].watts
+          : 0;
+    if (machine.requested) schedule.network(node).demand += machine.requested;
+    else
+      machine.status =
+        kind === 'water-pump' && waterSpace(entity) < 1e-8 ? 'blocked' : 'missing-input';
+  }
+
+  /** Spend this tick's power in a laboratory or water machine. */
+  private operate(
+    schedule: MachineSchedule,
+    node: number,
+    delta: number,
+  ): ResearchSource | undefined {
+    const entity = schedule.entities[node];
+    const machine = entity.machine!;
+    if (!machine.requested) return undefined;
+    const network = schedule.network(node);
+    const { fraction } = network;
+    machine.allocated = machine.requested * fraction;
+    machine.status = fraction ? 'working' : 'no-power';
+    if (!fraction) return undefined;
+    if (entity.building!.buildingId !== 'laboratory') {
+      network.drawn += this.environment.work(entity, delta * fraction);
+      return undefined;
+    }
+    return {
+      id: entity.id,
+      kind: 'lab',
+      inventory: machine.input,
+      rate: RESEARCH_LAB_RULES.rate * fraction,
+      onWork: (work) => {
+        network.drawn += (work / RESEARCH_LAB_RULES.rate) * machine.requested;
+        // Research may now take a kit, which makes room for a waiting belt.
+        this.transport.stockChanged(entity.id);
+      },
+    };
   }
 
   /**
@@ -642,6 +704,7 @@ export class FactorySystem {
     }
     const recyclerStock = kind === 'recycler' ? quantity(machine.input, 'scrap') : 0;
     if (!transact(machine.input, recipe.inputs, [], this.catalogue.content)) return false;
+    this.transport.stockChanged(entity.id);
     machine.job = {
       recipe: recipe.id,
       remaining: recipe.seconds,
@@ -678,6 +741,7 @@ export class FactorySystem {
       job.outputs = [{ item: deposit!.deposit!.kind, quantity: count }];
     }
     if (!transact(machine.output, [], job.outputs, this.catalogue.content)) return false;
+    this.transport.stockChanged(entity.id);
     for (const stack of job.outputs) {
       if (extraction) {
         if (stack.item === 'scrap') this.extractedScrap = true;
@@ -707,7 +771,14 @@ export class FactorySystem {
 
   public summary(includeOpening = false, full = true, publish = false): FactorySummary {
     const factors = weatherFactors(this.environment.state.weather, this.context.resources.tick);
-    const used = this.energyUsed / 0.05;
+    let available = 0,
+      requested = 0,
+      drawn = 0;
+    for (const network of this.networks) {
+      available += network.supply;
+      requested += network.demand;
+      drawn += network.drawn;
+    }
     return {
       ...(includeOpening
         ? {
@@ -726,20 +797,21 @@ export class FactorySystem {
       environment: this.environment.summary(full, publish),
       transport: this.transport.summary(),
       ...factors,
-      available: this.available,
-      requested: this.requested,
-      used,
+      available,
+      requested,
+      used: drawn / 0.05,
       curtailed: Math.max(0, this.environment.renewableAvailable - this.environment.renewableUsed),
-      networks: this.energy.networks(this.supplies),
-      alerts: this.alerts(),
+      networks: this.energy.networks(),
+      alerts: this.alerts(this.currentSchedule()),
       connections: this.state.connections.map((c) => ({ ...c })),
     };
   }
 
-  private alerts(): MachineAlert[] {
+  private alerts(schedule: MachineSchedule): MachineAlert[] {
     const alerts: MachineAlert[] = [];
-    for (const entity of this.list()) {
-      const status = entity.machine!.status;
+    for (let node = 0; node < schedule.entities.length; node++) {
+      const entity = schedule.entities[node];
+      const status = schedule.status(node);
       if (
         status === 'missing-input' ||
         status === 'no-power' ||
@@ -755,6 +827,7 @@ export class FactorySystem {
 
   private openingMachine(entity: SimulationEntity | undefined): OpeningMachineSummary | null {
     if (!entity) return null;
+    this.sync(entity);
     const machine = entity.machine!;
     return {
       id: entity.id,
