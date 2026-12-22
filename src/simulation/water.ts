@@ -5,35 +5,56 @@ import type { SimulationEntity } from './opening-context';
 
 const cleanThreshold = 100 - 1e-8;
 
-const isCleanWater = (quality: number) => quality >= cleanThreshold;
+export const isCleanWater = (quality: number) => quality >= cleanThreshold;
 
-export const waterVolume = (batches: readonly WaterBatch[]): number =>
-  batches.reduce((n, b) => n + b.volume, 0);
+export const waterVolume = (batches: readonly WaterBatch[]): number => {
+  let volume = 0;
+  for (const batch of batches) volume += batch.volume;
+  return volume;
+};
 
 export const waterQuality = (batches: readonly WaterBatch[]): number => {
   const volume = waterVolume(batches);
   return volume ? batches.reduce((n, b) => n + b.volume * b.quality, 0) / volume : 0;
 };
 
-export function addWater(target: WaterBatch[], batches: readonly WaterBatch[]): void {
-  for (const batch of batches) {
-    if (batch.volume <= 0) continue;
-    const clean = isCleanWater(batch.quality);
-    const same = target.find((b) => b.source === batch.source && isCleanWater(b.quality) === clean);
-    if (same) {
-      const volume = same.volume + batch.volume;
-      same.quality = clean
+/** Mix water in. Batches stay ordered by source, with dirty water before clean. */
+export function pourWater(
+  target: WaterBatch[],
+  source: string,
+  quality: number,
+  volume: number,
+): void {
+  if (volume <= 0) return;
+  const clean = isCleanWater(quality);
+  let at = 0;
+  for (; at < target.length; at++) {
+    const batch = target[at];
+    if (batch.source < source) continue;
+    if (batch.source > source) break;
+    const batchClean = isCleanWater(batch.quality);
+    if (batchClean === clean) {
+      const total = batch.volume + volume;
+      batch.quality = clean
         ? 100
-        : Math.max(
-            0,
-            Math.min(100, (same.quality * same.volume + batch.quality * batch.volume) / volume),
-          );
-      same.volume = volume;
-    } else target.push({ ...batch, quality: clean ? 100 : batch.quality });
+        : Math.max(0, Math.min(100, (batch.quality * batch.volume + quality * volume) / total));
+      batch.volume = total;
+      return;
+    }
+    if (batchClean) break;
   }
-  target.sort((a, b) =>
-    a.source < b.source ? -1 : a.source > b.source ? 1 : a.quality - b.quality,
-  );
+  const batch = { source, volume, quality: clean ? 100 : quality };
+  if (at === target.length) target.push(batch);
+  else target.splice(at, 0, batch);
+}
+
+export function addWater(target: WaterBatch[], batches: readonly WaterBatch[]): void {
+  for (const { source, quality, volume } of batches) pourWater(target, source, quality, volume);
+}
+
+/** Drop batches that ran out. */
+export function dropEmpty(batches: WaterBatch[]): void {
+  for (let i = batches.length - 1; i >= 0; i--) if (batches[i].volume <= 0) batches.splice(i, 1);
 }
 
 /** Proportional source/quality withdrawal avoids preferentially consuming one source. */
@@ -43,7 +64,7 @@ export function takeWater(batches: WaterBatch[], amount: number): WaterBatch[] {
   const fraction = Math.min(1, amount / volume);
   const taken = batches.map((b) => ({ ...b, volume: b.volume * fraction }));
   for (const b of batches) b.volume *= 1 - fraction;
-  for (let i = batches.length - 1; i >= 0; i--) if (batches[i].volume <= 0) batches.splice(i, 1);
+  dropEmpty(batches);
   return taken;
 }
 

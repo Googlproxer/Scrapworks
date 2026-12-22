@@ -7,7 +7,7 @@ import { LEGACY_OPENING } from '@content/opening';
 import type { SimulationEntity } from '@simulation/opening-context';
 import { isPowerSourceKind, type PowerNetworkSummary } from '@contracts/factory';
 import type { FactoryContext } from '@simulation/factory';
-import { EnvironmentSystem } from '@simulation/environment';
+import { ReferenceEnvironment } from './reference-environment';
 import { weatherFactors } from '@simulation/weather';
 import { consumeWater, waterQuality, waterVolume } from '@simulation/water';
 import { quantity, transact } from '@simulation/domain/inventory';
@@ -35,7 +35,7 @@ export class ReferenceEnergy {
 
   public constructor(
     private readonly context: FactoryContext,
-    private readonly environment: EnvironmentSystem,
+    private readonly environment: ReferenceEnvironment,
   ) {
     this.rules = energyRules(context.catalogue);
   }

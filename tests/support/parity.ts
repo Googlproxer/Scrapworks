@@ -19,11 +19,14 @@ export function randomSource(seed: number) {
 export type Random = ReturnType<typeof randomSource>;
 
 /** Deep equality that forgives rounding, for figures that two implementations add up differently. */
-export function closeTo(actual: unknown, expected: unknown, label: string): void {
+export function closeTo(actual: unknown, expected: unknown, label: string, tolerance = 1e-4): void {
+  // A total that nothing has added to yet may be missing on one side only.
+  if (typeof actual === 'number') expected ??= 0;
+  if (typeof expected === 'number') actual ??= 0;
   if (typeof actual === 'number' && typeof expected === 'number') {
     if (Object.is(actual, expected)) return;
     assert(
-      Math.abs(actual - expected) <= 1e-4 * Math.max(1, Math.abs(expected)),
+      Math.abs(actual - expected) <= tolerance * Math.max(1, Math.abs(expected)),
       `${label}: ${actual} instead of ${expected}`,
     );
   } else if (actual && expected && typeof actual === 'object' && typeof expected === 'object') {
@@ -33,6 +36,7 @@ export function closeTo(actual: unknown, expected: unknown, label: string): void
         (actual as Record<string, unknown>)[key],
         (expected as Record<string, unknown>)[key],
         `${label} ${key}`,
+        tolerance,
       );
   } else assert(actual === expected, `${label}: ${String(actual)} instead of ${String(expected)}`);
 }

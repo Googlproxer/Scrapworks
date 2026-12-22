@@ -414,6 +414,8 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       'Missing automatic pipe shape',
     );
 
+  const utilitiesById = new Map(utilities.map((e) => [e.id, e]));
+
   const legacyPorts = (building: NonNullable<(typeof utilities)[number]['building']>) =>
     building.buildingId === 'pipe' && building.pipeTurn === undefined
       ? { input: MATERIAL_PORTS, output: MATERIAL_PORTS }
@@ -421,8 +423,8 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
 
   for (const edge of state.connections) {
     record(edge, ['id', 'from', 'to', 'input', 'output', 'bidirectional']);
-    const a = utilities.find((e) => e.id === edge.from),
-      b = utilities.find((e) => e.id === edge.to);
+    const a = utilitiesById.get(edge.from),
+      b = utilitiesById.get(edge.to);
     check(
       typeof edge.id === 'string' &&
         edge.id.length > 0 &&

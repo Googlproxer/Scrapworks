@@ -41,7 +41,7 @@ import { TransportSystem } from '@simulation/transport';
 import { emptyTransport, isTransportKind } from '@content/transport';
 import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/environment';
 import { newUtility, waterSpace } from '@simulation/water';
-import { EnvironmentSystem } from '@simulation/environment';
+import { ReferenceEnvironment } from './reference-environment';
 import { ReferenceEnergy } from './reference-energy';
 import { weatherFactors } from '@simulation/weather';
 import { depositFlow, depositSealed, RESOURCE_GATE_RADIUS, resourceGate } from '@content/resources';
@@ -76,7 +76,7 @@ function nextOutcome(machine: MachineData): ItemStack[] {
 export class ReferenceFactory {
   public readonly construction: ConstructionIndex;
   public readonly transport: TransportSystem;
-  private readonly environment: EnvironmentSystem;
+  private readonly environment: ReferenceEnvironment;
   private readonly energy: ReferenceEnergy;
   public collisionChanged = false;
   private energyUsed = 0;
@@ -106,7 +106,7 @@ export class ReferenceFactory {
       amounts.set(source, (amounts.get(source) ?? 0) + 1);
       this.deliveredBySource.set(machine, amounts);
     });
-    this.environment = new EnvironmentSystem(context);
+    this.environment = new ReferenceEnvironment(context);
     this.environment.refreshTopology();
     this.energy = new ReferenceEnergy(context, this.environment);
     this.openingMachines(this.list());

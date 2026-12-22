@@ -1,35 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ReferenceFactory } from '../../tests/support/reference-factory';
+import { factoryFixture, TRACE, type FactoryFixture } from '../../tests/support/factory-fixture';
 import { closeTo, randomSource, type Random } from '../../tests/support/parity';
 import { worldFixture } from '../../tests/support/world-fixture';
 import { buildingCells, buildingPort } from '../content/machinery-spatial';
 import { REGIONAL_OPENING } from '../content/opening';
-import { emptyTransport } from '../content/transport';
-import type { FactoryCommand, MachineKind, PlaceableKind } from '../contracts/factory';
-import type { ItemStack, WorldResources } from '../contracts/simulation';
-import type { QuarterTurn } from '../contracts/world';
+import type { FactoryCommand, MachineKind } from '../contracts/factory';
+import type { ItemStack } from '../contracts/simulation';
+import type { QuarterTurn, WorldDefinition } from '../contracts/world';
 import { makeBuilding } from './construction';
-import { advanceResearch } from './domain/research';
-import { emptyInventory, quantity, transact } from './domain/inventory';
-import { FactorySystem, newMachine, type FactoryContext } from './factory';
-import { newOpening } from './opening';
-import type { SimulationEntity } from './opening-context';
+import { quantity, transact } from './domain/inventory';
+import { FactorySystem, type FactoryContext } from './factory';
 
 /** More seeds make a longer local check; CI keeps the default. */
 const SEEDS = Number(process.env['MACHINE_PARITY_SEEDS'] ?? 8);
 const TICKS = 500;
 /** The last cell of the world. */
 const LAKE = 48 * 40 - 1;
-/** Watts too small to matter. */
-const TRACE = 1e-3;
 const { content, recipes } = REGIONAL_OPENING;
 /** What a laboratory in this test consumes. */
 const KIT = 'research-kit';
-/** Quick enough that a script completes some of them. */
-const technologies = REGIONAL_OPENING.technologies.map((t) => ({ ...t, seconds: t.seconds / 25 }));
-const CATALOGUE = { ...REGIONAL_OPENING, technologies };
-const RESEARCH = ['sorting-logistics', 'pollution-mitigation', 'coal-power', 'storage'];
 const FABRICATORS: readonly MachineKind[] = [
   'basic-fabricator',
   'medium-fabricator',
@@ -60,166 +51,18 @@ const FEEDS: Partial<Record<MachineKind, string>> = {
   laboratory: KIT,
 };
 
-type System = Pick<FactorySystem, 'command' | 'step' | 'finishStep' | 'summary'> &
-  Partial<Pick<FactorySystem, 'layoutChanged'>>;
-
-/** One factory with its own records, so both implementations can run the same script. */
-function factory(create: (context: FactoryContext) => System) {
-  const definition = {
-    ...worldFixture(),
-    grid: { origin: { x: -10, z: -10 }, columns: 48, rows: 40, metresPerCell: 2 },
-    terrain: Array.from({ length: 48 * 40 }, (_, cell) => (cell === LAKE ? 'water' : 'soil')),
-    blockers: [],
-    deposits: [],
-  };
-  const resources: WorldResources = {
-    worldId: definition.id,
-    playerId: 'player',
-    tick: 0,
-    stepSeconds: 0.05,
-    nextEntityId: 1,
-    research: Object.fromEntries(
-      technologies.flatMap((t) =>
-        RESEARCH.includes(t.id)
-          ? []
-          : [[t.id, { unlocked: true, work: t.seconds, consumed: {} }] as const],
-      ),
-    ),
-    productionTotals: {},
-    extractionTotals: {},
-    factory: { connections: [] },
-  };
-  const player: SimulationEntity = {
-    id: 'player',
-    kind: 'player',
-    slot: 0,
-    generation: 0,
-    dirty: 0,
-    inventory: emptyInventory(),
-    opening: newOpening(),
-    transform: { position: { x: 0, y: 0, z: 0 }, facing: 0, moving: false, sprinting: false },
-  };
-  const deposits = (['scrap', 'coal', 'iron-ore', 'lithium-salt', 'silica'] as const).map(
-    (kind, at): SimulationEntity => ({
-      id: `deposit:${at}`,
-      kind: 'deposit',
-      slot: 1000 + at,
-      generation: 0,
-      dirty: 0,
-      // The gated ones are open on poor land, and still sealed.
-      deposit: { kind, quantity: 15, ...(kind === 'lithium-salt' ? { opened: true } : {}) },
-      transform: { position: { x: at, y: 0, z: 0 }, facing: 0, moving: false, sprinting: false },
-    }),
-  );
-  const entities: SimulationEntity[] = [];
-
-  const get = (id: string) => [...entities, ...deposits].find((entity) => entity.id === id);
-
-  const context: FactoryContext = {
-    catalogue: CATALOGUE,
-    player,
-    definition,
-    resources,
-    machines: entities,
-    piles: [],
-    get,
-    mark: () => undefined,
-    allocateId: (prefix) => `${prefix}:${resources.nextEntityId++}`,
-    add: (data) => entities.push({ ...data, slot: entities.length + 1, generation: 0, dirty: 0 }),
-    remove: (id) =>
-      entities.splice(
-        entities.findIndex((entity) => entity.id === id),
-        1,
-      ),
-    deposits: () => [],
-  };
-  const system = create(context);
-  const queue = player.opening!.researchQueue;
-  queue.push(...RESEARCH);
-
-  let researched = 0;
-
-  return {
-    system,
-    get researched() {
-      return researched;
-    },
-    entities,
-    deposits,
-    resources,
-    get,
-    add(kind: PlaceableKind, column: number, row: number, site = 0) {
-      const id = context.allocateId('building');
-      const deposit = kind === 'extractor' ? deposits[site].id : null;
-      const entity: SimulationEntity = {
-        id,
-        kind: 'building',
-        slot: entities.length + 1,
-        generation: 0,
-        dirty: 0,
-        building: makeBuilding(definition, id, kind, { column, row }, 0),
-        ...(kind === 'conveyor'
-          ? { transport: emptyTransport() }
-          : { machine: newMachine(kind as MachineKind, id, deposit) }),
-      };
-      entities.push(entity);
-      return entity;
-    },
-    command(command: FactoryCommand, bag: readonly ItemStack[]) {
-      const id = 'target' in command ? command.target : 'from' in command ? command.from : null;
-      if (id) player.transform!.position = { ...get(id)!.building!.position };
-      if ('cell' in command)
-        player.transform!.position = {
-          ...makeBuilding(definition, 'at', 'pipe', command.cell, 0).position,
-        };
-      player.inventory = emptyInventory();
-      transact(player.inventory, [], bag, content);
-      return { ...system.command(command), inventory: player.inventory };
-    },
-    step() {
-      const labs = system.step(0.05);
-      if (advanceResearch(queue, resources.research, labs, 0.05, technologies, content))
-        researched++;
-      system.finishStep(0.05);
-      resources.tick++;
-      return labs.filter(({ rate }) => rate > TRACE).map(({ id, rate }) => ({ id, rate }));
-    },
-    /** Everything a save or the interface can see. */
-    state() {
-      const summary = system.summary(true);
-      // A drained battery can keep a trace of charge on one side only, so ignore what it powers.
-      const starved = new Set(
-        entities.flatMap(({ id, machine }) =>
-          machine?.requested && machine.allocated < TRACE ? [id] : [],
-        ),
-      );
-      return {
-        entities: entities.map((entity) =>
-          starved.has(entity.id)
-            ? { ...entity, machine: { ...entity.machine!, status: 'no-power' } }
-            : entity,
-        ),
-        deposits,
-        resources,
-        summary: {
-          ...summary,
-          opening: undefined,
-          // Counts land at full health, where rounding decides. The land itself is in resources.
-          environment: { ...summary.environment, restored: undefined },
-          alerts: summary.alerts!.filter(({ id }) => !starved.has(id)),
-        },
-        evidence: { ...summary.opening, extractor: undefined, recycler: undefined },
-      };
-    },
-  };
-}
-
-type Factory = ReturnType<typeof factory>;
+const WORLD: WorldDefinition = {
+  ...worldFixture(),
+  grid: { origin: { x: -10, z: -10 }, columns: 48, rows: 40, metresPerCell: 2 },
+  terrain: Array.from({ length: 48 * 40 }, (_, cell) => (cell === LAKE ? 'water' : 'soil')),
+  blockers: [],
+  deposits: [],
+};
 
 const MATERIALS = [...new Set(recipes.flatMap((r) => r.inputs.map((input) => input.item)))];
 
 /** What a player, or a belt acting for one, might do to a running factory. */
-function randomCommand(random: Random, side: Factory): FactoryCommand {
+function randomCommand(random: Random, side: FactoryFixture): FactoryCommand {
   const { id, building, machine } = random.pick(side.entities.filter((e) => e.machine));
   const kind = building!.buildingId as MachineKind;
   const cell = { column: random.below(48), row: random.below(40) };
@@ -276,8 +119,8 @@ function randomCommand(random: Random, side: Factory): FactoryCommand {
 function compareFactories(seed: number): Record<string, number> {
   const random = randomSource(seed);
   const current: { system?: FactorySystem } = {};
-  const expected = factory((context) => new ReferenceFactory(context));
-  const actual = factory((context) => (current.system = new FactorySystem(context)));
+  const expected = factoryFixture(WORLD, (context) => new ReferenceFactory(context));
+  const actual = factoryFixture(WORLD, (context) => (current.system = new FactorySystem(context)));
   const sides = [actual, expected];
   const seen: Record<string, number> = {};
 
@@ -297,7 +140,7 @@ function compareFactories(seed: number): Record<string, number> {
     const depth = Math.max(...buildingCells(shape).map((cell) => cell.row)) + 1;
     const at = { column: column - intake.column, row };
     const site = random.below(5);
-    const [id] = sides.map((side) => side.add(kind, at.column, at.row, site).id);
+    const [id] = sides.map((side) => side.add(kind, at.column, at.row, { site }).id);
     machines.push(id);
     nextRow[n % 8] += depth + 2;
     if (n < 24)
@@ -372,7 +215,7 @@ function compareFactories(seed: number): Record<string, number> {
         while (transact(input, [], [{ item, quantity: 1 }], content));
     }
   }
-  current.system!.layoutChanged();
+  for (const side of sides) side.start();
 
   for (let tick = 0; tick < TICKS; tick++) {
     for (let n = random.chance(0.35) ? 1 + random.below(3) : 0; n > 0; n--) {
@@ -451,7 +294,7 @@ test('a belt behind a full laboratory resumes once research uses a kit', () => {
     (context: FactoryContext) => new FactorySystem(context),
     (context: FactoryContext) => new ReferenceFactory(context),
   ]) {
-    const side = factory(create);
+    const side = factoryFixture(WORLD, create);
     const battery = side.add('battery', 10, 0);
     battery.machine!.utility!.charge = 100_000;
     const storage = side.add('item-storage', 0, 0);
@@ -465,7 +308,7 @@ test('a belt behind a full laboratory resumes once research uses a kit', () => {
     const { input } = lab.machine!;
     while (transact(input, [], [{ item: KIT, quantity: 1 }], content));
     const full = quantity(input, KIT);
-    side.system.layoutChanged?.();
+    side.start();
     for (let tick = 0; tick < 200; tick++) side.step();
     assert.equal(quantity(input, KIT), full);
     assert.equal(quantity(storage.machine!.input, KIT), 0, 'Nothing is waiting on the belts');

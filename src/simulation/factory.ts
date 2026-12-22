@@ -160,10 +160,12 @@ export class FactorySystem {
     this.schedule?.syncAll();
     this.schedule = undefined;
     this.transport.release();
+    this.environment.release();
   }
 
   /** Bring one building's record up to date before it is read. */
   public sync(entity: SimulationEntity): void {
+    if (entity.machine?.utility) this.environment.sync(entity);
     if (entity.machine) this.schedule?.sync(entity.id);
     else this.transport.sync(entity);
   }
@@ -174,9 +176,14 @@ export class FactorySystem {
       this.schedule = undefined;
       this.stale = false;
     }
-    return (this.schedule ??= new MachineSchedule(this.list(), this.state.connections));
+    if (!this.schedule) {
+      this.schedule = new MachineSchedule(this.list(), this.state.connections);
+      this.openingMachines(this.schedule.entities);
+    }
+    return this.schedule;
   }
 
+  /** The tutorial follows the first scrap extractor and the first recycler. */
   private openingMachines(machines: readonly SimulationEntity[]): void {
     this.extractor = machines.find(
       (entity) =>
@@ -418,6 +425,7 @@ export class FactorySystem {
         machine.enabled = command.enabled;
         machine.recipe = command.recipe;
         this.schedule?.networkOfEntity(target)?.refreshSources();
+        if (machine.utility) this.environment.release();
       } else if (command.type === 'factory-collect-output') {
         const contents = stacks(machine.output);
         if (!contents.length) return result('missing-input');
@@ -532,7 +540,6 @@ export class FactorySystem {
     const schedule = this.currentSchedule();
     const { networks, polled } = schedule;
     this.networks = networks;
-    this.openingMachines(schedule.entities);
 
     for (const node of schedule.takeAwake()) this.visit(schedule, node);
     for (const network of networks) {

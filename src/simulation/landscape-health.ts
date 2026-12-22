@@ -188,7 +188,7 @@ export class LandscapeHealth {
     id: string,
     position: WorldPosition,
     kind: string,
-    pollution: readonly WorldPosition[],
+    pollution: () => readonly WorldPosition[],
   ): boolean {
     let coverage = this.coverage.get(id);
     if (!coverage) {
@@ -207,7 +207,7 @@ export class LandscapeHealth {
       coverage.available = coverage.samples.some((sample) => this.health(sample) < saturation);
     }
     if (coverage.available) return true;
-    for (const source of pollution) {
+    for (const source of pollution()) {
       if (
         Math.hypot(source.x - position.x, source.z - position.z) >
         range(kind) + this.pollutionRadius

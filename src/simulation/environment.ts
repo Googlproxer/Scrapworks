@@ -1,7 +1,6 @@
 import type {
   EnvironmentResources,
   EnvironmentSummary,
-  FluidConnection,
   FluidCommand,
   WaterBatch,
 } from '@contracts/environment';
@@ -11,11 +10,9 @@ import type { FactoryContext } from './factory';
 import {
   ENVIRONMENT_SETTINGS as settings,
   energyRules,
-  fluidPortCardinal,
   UTILITIES,
   isUtilityKind,
 } from '@content/environment';
-import type { MaterialPort } from '@contracts/transport';
 import {
   authoredCellAt,
   buildingDistance,
@@ -23,23 +20,14 @@ import {
   shorelineCell,
 } from './construction';
 import { OPENING_SETTINGS } from '@content/opening';
-import {
-  addWater,
-  lakeSources,
-  takeWater,
-  waterCapacity,
-  waterQuality,
-  waterSpace,
-  waterVolume,
-} from './water';
+import { addWater, lakeSources, takeWater, waterQuality, waterSpace, waterVolume } from './water';
 import { advanceWeather, newWeather } from './weather';
 import { restoreCells } from './restoration';
 import { LandscapeHealth } from './landscape-health';
+import { WaterNetwork } from './water-network';
 import { automaticFluidRoutes, fluidPairKey, fluidRouteKey } from './fluid-topology';
 
 const epsilon = 1e-8;
-
-type FlowRoute = FluidConnection & { limit?: number; equalized?: true };
 
 export function newEnvironment(definition: WorldDefinition): EnvironmentResources {
   return {
@@ -69,13 +57,20 @@ const emitsWhileSmelting = ({ building, machine }: SimulationEntity) =>
   building?.buildingId === 'coal-smelter' ||
   machine?.emissions !== undefined;
 
+const processesWater = ({ building }: SimulationEntity) =>
+  building!.buildingId === 'water-return' || building!.buildingId === 'water-treatment';
+
 export class EnvironmentSystem {
-  /** Both are in ID order and kept until buildings change. */
+  /** All are in ID order and kept until buildings change. */
   private utilities?: readonly SimulationEntity[];
+  private processors?: readonly SimulationEntity[];
   private smelters?: readonly SimulationEntity[];
   private readonly landscape?: LandscapeHealth;
+  /** Owns the water in plain pipes until the layout changes. Without one, the records do. */
+  private network?: WaterNetwork;
   private epoch?: Generator<void, void>;
-  private pollution: WorldPosition[] = [];
+  /** Where this tick began with unsettled pollution, collected when something first asks. */
+  private pollution?: readonly WorldPosition[];
   private mixed = false;
   private readonly bypassed = new Map<string, number>();
   private readonly shoreSources = new WeakMap<BuildingView, string | null>();
@@ -126,7 +121,19 @@ export class EnvironmentSystem {
   /** Buildings were added or removed since the last step. */
   public invalidate(): void {
     this.utilities = undefined;
+    this.processors = undefined;
     this.smelters = undefined;
+  }
+
+  /** Write all water back to the entity records, which then own it. */
+  public release(): void {
+    this.network?.release();
+    this.network = undefined;
+  }
+
+  /** Bring one building's record up to date before it is read. */
+  public sync(entity: SimulationEntity): void {
+    this.network?.sync(entity.id);
   }
 
   private list(): readonly SimulationEntity[] {
@@ -136,6 +143,7 @@ export class EnvironmentSystem {
   }
 
   public refreshTopology(): void {
+    this.release();
     this.invalidate();
     const current = this.state.connections;
     const automatic = this.state.automaticConnections;
@@ -201,284 +209,28 @@ export class EnvironmentSystem {
     return result();
   }
 
-  private output(entity: SimulationEntity): WaterBatch[] {
-    return entity.building!.buildingId === 'water-treatment'
-      ? entity.machine!.utility!.clean
-      : entity.machine!.utility!.water;
-  }
-
-  private eligibleWater(batches: readonly WaterBatch[], target: SimulationEntity): WaterBatch[] {
-    return batches.filter(
-      (b) => target.building!.buildingId !== 'greenhouse' || b.quality >= 100 - epsilon,
-    );
-  }
-
-  private overflow(entity: SimulationEntity, port: MaterialPort): boolean {
-    const direction = entity.machine!.utility!.overflow;
-    if (!direction) return false;
-    return direction === fluidPortCardinal(entity.building!, port);
-  }
-
-  private reachableSpace(
-    id: string,
-    batches: readonly WaterBatch[],
-    ordinary: readonly FlowRoute[],
-    visited = new Set<string>(),
-    reserved = new Map<string, number>(),
-  ): boolean {
-    const entity = this.context.get(id);
-    if (!entity?.machine?.utility || !entity.machine.enabled) return false;
-    const eligible = this.eligibleWater(batches, entity);
-    if (!eligible.some((b) => b.volume > 0)) return false;
-    // A converging route may reach the same buffer before or after treatment.
-    const key = JSON.stringify([
-      id,
-      eligible.some((b) => b.volume > 0 && b.quality >= 100 - epsilon),
-    ]);
-    if (visited.has(key)) return false;
-    visited.add(key);
-    if (waterSpace(entity) - (reserved.get(id) ?? 0) > epsilon) return true;
-    const downstream =
-      entity.building!.buildingId === 'water-treatment'
-        ? eligible.map((b) => ({ ...b, quality: 100 }))
-        : eligible;
-    return ordinary.some(
-      (e) => e.from === id && this.reachableSpace(e.to, downstream, ordinary, visited, reserved),
-    );
-  }
-
-  private flowRoutes(byId: ReadonlyMap<string, SimulationEntity>): FlowRoute[] {
-    const active = this.state.connections.filter(
-      ({ from, to }) => byId.get(from)?.machine!.enabled && byId.get(to)?.machine!.enabled,
-    );
-    const fixed = active.filter((edge) => !edge.bidirectional);
-    const neighbours = new Map<string, string[]>();
-    for (const edge of active) {
-      if (!edge.bidirectional) continue;
-      for (const [id, next] of [
-        [edge.from, edge.to],
-        [edge.to, edge.from],
-      ]) {
-        const connected = neighbours.get(id) ?? [];
-        connected.push(next);
-        neighbours.set(id, connected);
-      }
+  private connect(): WaterNetwork {
+    for (const entity of this.list()) {
+      const kind = entity.building!.buildingId;
+      if (kind === 'water-pump' || kind === 'water-return')
+        entity.machine!.utility!.source = this.sourceFor(entity);
     }
-
-    const distanceFrom = (starts: string[]): Map<string, number> => {
-      const queue = [...new Set(starts)];
-      const distance = new Map(queue.map((id) => [id, 0]));
-      for (const id of queue) {
-        for (const next of neighbours.get(id) ?? []) {
-          if (distance.has(next)) continue;
-          distance.set(next, distance.get(id)! + 1);
-          queue.push(next);
-        }
-      }
-      return distance;
-    };
-
-    const fromSupply = distanceFrom(
-      fixed
-        .filter((edge) => {
-          const source = byId.get(edge.from)!;
-          if (waterVolume(this.output(source)) > epsilon) return true;
-          const utility = source.machine!.utility!;
-          return (
-            source.building!.buildingId === 'water-pump' &&
-            this.state.sources.some((lake) => lake.id === utility.source && lake.volume > epsilon)
-          );
-        })
-        .map((edge) => edge.to),
+    return new WaterNetwork(
+      this.list(),
+      this.state.connections,
+      (lake) => this.lake(lake).volume > epsilon,
     );
-    const toDemand = distanceFrom(fixed.map((edge) => edge.from));
-    const routes: FlowRoute[] = [...fixed];
-    for (const edge of active) {
-      if (!edge.bidirectional) continue;
-      const from = byId.get(edge.from)!;
-      const to = byId.get(edge.to)!;
-      // Contiguous ordinary pipes already share a single water level.
-      if (from.building!.buildingId === 'pipe' && to.building!.buildingId === 'pipe') {
-        routes.push(
-          { ...edge, equalized: true },
-          {
-            id: edge.id,
-            from: edge.to,
-            output: edge.input,
-            to: edge.from,
-            input: edge.output,
-            equalized: true,
-          },
-        );
-        continue;
-      }
-      // A supplied line flows away from its feed. Stored water can instead run toward a consumer.
-      let direction =
-        (fromSupply.get(to.id) ?? 0) - (fromSupply.get(from.id) ?? 0) ||
-        (toDemand.get(from.id) ?? 0) - (toDemand.get(to.id) ?? 0);
-      let limit: number | undefined;
-      if (direction === 0) {
-        const fromCapacity = waterCapacity(from);
-        const toCapacity = waterCapacity(to);
-        direction =
-          waterVolume(this.output(from)) / fromCapacity - waterVolume(this.output(to)) / toCapacity;
-        limit = Math.abs(direction) / (1 / fromCapacity + 1 / toCapacity);
-        if (limit <= epsilon) continue;
-      }
-      routes.push(
-        direction > 0
-          ? { ...edge, limit }
-          : {
-              id: edge.id,
-              from: edge.to,
-              output: edge.input,
-              to: edge.from,
-              input: edge.output,
-              limit,
-            },
-      );
-    }
-    return routes;
   }
 
-  /** Contiguous plain pipe segments share level, with source fractions and quality intact. */
-  private equalize(): void {
-    const pipes = new Map(
-      this.list()
-        .filter((e) => e.building!.buildingId === 'pipe' && e.machine!.enabled)
-        .map((e) => [e.id, e]),
-    );
-    // Index neighbours once, in connection order, so group order stays deterministic.
-    const neighbours = new Map<string, SimulationEntity[]>();
-    for (const { from, to } of this.state.connections)
-      for (const [id, other] of [
-        [from, to],
-        [to, from],
-      ]) {
-        const next = pipes.get(other);
-        if (!next || !pipes.has(id)) continue;
-        const list = neighbours.get(id);
-        if (list) list.push(next);
-        else neighbours.set(id, [next]);
-      }
-    const seen = new Set<string>();
-    for (const start of pipes.values()) {
-      if (seen.has(start.id)) continue;
-      const group = [start];
-      seen.add(start.id);
-      for (const current of group)
-        for (const next of neighbours.get(current.id) ?? []) {
-          if (seen.has(next.id)) continue;
-          seen.add(next.id);
-          group.push(next);
-        }
-      if (group.length < 2) continue;
-      const pool: WaterBatch[] = [];
-      for (const entity of group) {
-        addWater(pool, entity.machine!.utility!.water);
-        entity.machine!.utility!.water = [];
-      }
-      const each = waterVolume(pool) / group.length;
-      for (let at = 0; at < group.length; at++)
-        group[at].machine!.utility!.water = takeWater(
-          pool,
-          at === group.length - 1 ? waterVolume(pool) : each,
-        );
-    }
+  private lake(id: string) {
+    return this.state.sources.find((source) => source.id === id)!;
   }
 
-  private flow(delta: number): void {
-    this.equalize();
-    const entities = this.list(),
-      byId = new Map(entities.map((e) => [e.id, e])),
-      available = new Map(entities.map((e) => [e.id, this.output(e).map((b) => ({ ...b }))])),
-      spaces = new Map(entities.map((e) => [e.id, waterSpace(e)])),
-      budgets = new Map(
-        entities.map((e) => [
-          e.id,
-          Math.min(waterVolume(this.output(e)), settings.pipeRate * delta),
-        ]),
-      ),
-      arrivals = new Map<string, WaterBatch[]>();
-    const links = this.flowRoutes(byId);
-    const limits = new Map(links.map((edge) => [edge.id, edge.limit ?? Infinity]));
-
-    const allocate = (edges: readonly FlowRoute[]): void => {
-      // Repeat after capacity clipping so unused shares reach other eligible ordinary routes.
-      for (;;) {
-        const counts = new Map<string, number>();
-        const routes = edges.flatMap((edge) => {
-          const from = byId.get(edge.from),
-            to = byId.get(edge.to);
-          if (
-            edge.equalized ||
-            !from?.machine!.enabled ||
-            !to?.machine!.enabled ||
-            budgets.get(from.id)! <= 0 ||
-            spaces.get(to.id)! <= epsilon
-          )
-            return [];
-          const eligible = this.eligibleWater(available.get(from.id)!, to),
-            volume = Math.min(waterVolume(eligible), limits.get(edge.id)!);
-          if (volume <= 0) return [];
-          counts.set(from.id, (counts.get(from.id) ?? 0) + 1);
-          return [{ edge, from, to, eligible, volume }];
-        });
-        const proposed = new Map<string, number>();
-        const offers = routes.map((route) => {
-          const amount =
-            Math.min(route.volume, budgets.get(route.from.id)!) / counts.get(route.from.id)!;
-          proposed.set(route.to.id, (proposed.get(route.to.id) ?? 0) + amount);
-          return { ...route, amount };
-        });
-        const fractions = new Map(
-          [...proposed].map(([id, amount]) => [id, Math.min(1, spaces.get(id)! / amount)]),
-        );
-        let moved = 0;
-        for (const offer of offers) {
-          const batches = takeWater(offer.eligible, offer.amount * fractions.get(offer.to.id)!),
-            volume = waterVolume(batches);
-          budgets.set(offer.from.id, Math.max(0, budgets.get(offer.from.id)! - volume));
-          limits.set(offer.edge.id, Math.max(0, limits.get(offer.edge.id)! - volume));
-          spaces.set(offer.to.id, Math.max(0, spaces.get(offer.to.id)! - volume));
-          const incoming = arrivals.get(offer.to.id) ?? [];
-          addWater(incoming, batches);
-          arrivals.set(offer.to.id, incoming);
-          moved += volume;
-        }
-        if (moved <= epsilon) break;
-      }
-    };
-
-    const normal = links.filter((edge) => {
-      const from = byId.get(edge.from);
-      return from && !this.overflow(from, edge.output);
-    });
-    allocate(normal);
-    const reserved = new Map(entities.map((e) => [e.id, waterSpace(e) - spaces.get(e.id)!]));
-    const overflow = links.filter((edge) => {
-      const from = byId.get(edge.from);
-      return (
-        from &&
-        this.overflow(from, edge.output) &&
-        !normal.some(
-          (e) =>
-            e.from === from.id &&
-            this.reachableSpace(e.to, available.get(from.id)!, normal, new Set(), reserved),
-        )
-      );
-    });
-    allocate(overflow);
-
-    // Commit only phase-start withdrawals before adding arrivals; no new litre crosses two edges.
-    for (const entity of entities) {
-      const remaining = available.get(entity.id)!.filter((b) => b.volume > 0);
-      if (entity.building!.buildingId === 'water-treatment')
-        entity.machine!.utility!.clean = remaining;
-      else entity.machine!.utility!.water = remaining;
-    }
-    for (const [id, batches] of arrivals) addWater(byId.get(id)!.machine!.utility!.water, batches);
-    this.equalize();
+  private polluted(): readonly WorldPosition[] {
+    return (this.pollution ??= [
+      ...this.list().filter((e) => e.machine!.utility!.negative > epsilon),
+      ...this.emitters(),
+    ].map((entity) => entity.building!.position));
   }
 
   /** Smelters and other non-utility machines that polluted since the last update, by ID. */
@@ -500,13 +252,7 @@ export class EnvironmentSystem {
   }
 
   public begin(delta: number): void {
-    if (this.landscape)
-      this.pollution = [
-        ...this.list().flatMap((entity) =>
-          entity.machine!.utility!.negative > epsilon ? [entity.building!.position] : [],
-        ),
-        ...this.emitters().map((entity) => entity.building!.position),
-      ];
+    this.pollution = undefined;
     if (!this.mixed) {
       for (const entity of this.list()) {
         const data = entity.machine!.utility!,
@@ -540,14 +286,9 @@ export class EnvironmentSystem {
       source.volume += refill;
       source.refilled += refill;
     }
-    for (const entity of this.list())
-      if (
-        entity.building!.buildingId === 'water-pump' ||
-        entity.building!.buildingId === 'water-return'
-      )
-        entity.machine!.utility!.source = this.sourceFor(entity);
-    this.flow(delta);
-    for (const entity of this.list()) {
+    this.network ??= this.connect();
+    this.network.flow(delta);
+    for (const entity of (this.processors ??= this.list().filter(processesWater))) {
       if (!entity.machine!.enabled) continue;
       const data = entity.machine!.utility!,
         kind = entity.building!.buildingId;
@@ -562,6 +303,7 @@ export class EnvironmentSystem {
         const clean = data.water.filter((b) => b.quality >= 100 - epsilon);
         const amount = Math.min(waterVolume(clean), this.treatmentLimit);
         this.bypassed.set(entity.id, amount);
+        if (!amount) continue;
         // A clean batch bypasses treatment with no electricity/work charge.
         const fraction = waterVolume(clean) ? amount / waterVolume(clean) : 0;
         for (const batch of clean) {
@@ -580,7 +322,7 @@ export class EnvironmentSystem {
     if (
       this.landscape &&
       (kind === 'greenhouse' || kind === 'air-scrubber') &&
-      !this.landscape.hasRoom(entity.id, entity.building!.position, kind, this.pollution)
+      !this.landscape.hasRoom(entity.id, entity.building!.position, kind, () => this.polluted())
     )
       return 0;
     if (kind === 'water-pump')
@@ -740,12 +482,20 @@ export class EnvironmentSystem {
       const work = this.influence(entity);
       if (work.positive || work.negative) this.state.detachedWork.push(work);
     }
-    const connected = new Set([entity.id]);
-    for (const id of connected)
-      for (const edge of this.state.connections) {
-        if (edge.from === id) connected.add(edge.to);
-        if (edge.to === id) connected.add(edge.from);
+    if (!entity.machine?.utility) return;
+    this.release();
+    const neighbours = new Map<string, string[]>();
+    for (const { from, to } of this.state.connections)
+      for (const [id, next] of [
+        [from, to],
+        [to, from],
+      ]) {
+        const joined = neighbours.get(id);
+        if (joined) joined.push(next);
+        else neighbours.set(id, [next]);
       }
+    const connected = new Set([entity.id]);
+    for (const id of connected) for (const next of neighbours.get(id) ?? []) connected.add(next);
     // Dismantling drains the affected connected system, including disabled branches.
     for (const id of connected) {
       const affected = this.context.get(id),
@@ -807,7 +557,6 @@ export class EnvironmentSystem {
       }
       for (const e of emitters) {
         e.machine!.emissions = 0;
-        this.context.mark(e, true);
       }
       this.state.nextUpdate = tick + settings.cadenceTicks;
       if (
@@ -820,7 +569,6 @@ export class EnvironmentSystem {
         this.state.completedTick = tick;
       }
     }
-    for (const e of this.list()) this.context.mark(e, true);
   }
 
   /** Each worker step credit runs one deterministic slice before the next gameplay tick. */
