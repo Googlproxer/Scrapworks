@@ -13,6 +13,8 @@ import type { InventoryData, ItemStack } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
 import {
   ANY_TRANSPORT_FILTER,
+  type BeltUnit,
+  type BeltView,
   type MaterialPort,
   type TransitUnit,
   type TransportData,
@@ -81,6 +83,8 @@ export class BeltNetwork {
   private readonly travel: Int32Array;
   private readonly unitBase: Int32Array;
   private readonly unitCount: Uint8Array;
+  /** Counts changes to what a belt holds and how it is set, for publishing only those. */
+  private readonly revisions: Uint32Array;
   /** Tick of the last offer that no sorter lane could take. */
   private readonly stalledAt: Int32Array;
   private readonly lastAnyLane: Int8Array;
@@ -138,6 +142,7 @@ export class BeltNetwork {
     this.travel = new Int32Array(size);
     this.unitBase = new Int32Array(size);
     this.unitCount = new Uint8Array(size);
+    this.revisions = new Uint32Array(size);
     this.stalledAt = new Int32Array(size).fill(NONE);
     this.lastAnyLane = new Int8Array(size).fill(NONE);
     this.filters = new Int32Array(size * OUTPUTS).fill(CLOSED);
@@ -240,6 +245,7 @@ export class BeltNetwork {
   private readNode(node: number): void {
     const transport = this.entities[node].transport;
     if (!transport) return;
+    this.revisions[node]++;
     for (let lane = 0; lane < OUTPUTS; lane++) {
       const filter = transport.filters[lane] ?? null;
       this.filters[node * OUTPUTS + lane] =
@@ -342,12 +348,34 @@ export class BeltNetwork {
     this.writeConnections();
   }
 
-  public segments(): ({ id: string } & TransportData)[] {
-    const segments: ({ id: string } & TransportData)[] = [];
-    for (let node = 0; node < this.entities.length; node++)
-      if (this.kind[node] <= SORTER)
-        segments.push({ id: this.entities[node].id, ...this.detach(node) });
-    return segments;
+  /** Steps since construction, the time that `belt` places its items in. */
+  public get clock(): number {
+    return this.now;
+  }
+
+  public revision(node: number): number {
+    return this.revisions[node];
+  }
+
+  /** One belt as the interface sees it, with times counted from the given tick. */
+  public belt(node: number, tick: number): BeltView {
+    const { id, transport } = this.entities[node];
+    const units: BeltUnit[] = [];
+    const base = this.unitBase[node];
+    for (let at = base; at < base + this.unitCount[node]; at++)
+      units.push({
+        item: this.items[this.unitItem[at]],
+        lane: this.unitLane[at],
+        arrives: tick + this.unitReady[at] - this.now,
+        ...(this.unitEntry[at] ? { entry: MATERIAL_PORTS[this.unitEntry[at] - 1] } : {}),
+      });
+    return {
+      id,
+      turn: transport!.turn,
+      filters: [...transport!.filters],
+      units,
+      status: this.status(node),
+    };
   }
 
   private cooldown(edge: number): number {
@@ -460,6 +488,7 @@ export class BeltNetwork {
     entry: number,
     origin: number,
   ): void {
+    this.revisions[node]++;
     const at = this.unitBase[node] + this.unitCount[node]++;
     this.unitItem[at] = item;
     this.unitLane[at] = lane;
@@ -504,6 +533,7 @@ export class BeltNetwork {
   }
 
   private removeUnit(node: number, at: number): void {
+    this.revisions[node]++;
     const last = this.unitBase[node] + --this.unitCount[node];
     for (; at < last; at++) {
       this.unitItem[at] = this.unitItem[at + 1];
@@ -702,7 +732,7 @@ export class BeltNetwork {
     this.storageSpent.clear();
   }
 
-  private status(node: number): TransportData['status'] {
+  public status(node: number): TransportData['status'] {
     if (this.stalledAt[node] === this.now) return 'incompatible';
     const count = this.unitCount[node];
     if (!count) return 'idle';

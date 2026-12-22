@@ -5,11 +5,12 @@ import { ReferenceTransport } from '../../tests/support/reference-transport';
 import { worldFixture } from '../../tests/support/world-fixture';
 import { buildingCells, buildingPort } from '../content/machinery-spatial';
 import { OPENING_RECIPES, OPENING_TECHNOLOGIES } from '../content/opening';
-import { emptyTransport, matchesTransportFilter } from '../content/transport';
+import { emptyTransport, matchesTransportFilter, transportTravelTicks } from '../content/transport';
 import type { MachineKind, PlaceableKind } from '../contracts/factory';
 import type { WorldResources } from '../contracts/simulation';
 import {
   ANY_TRANSPORT_FILTER,
+  type BeltView,
   type ConveyorTurn,
   type TransportCommand,
   type TransportFilters,
@@ -45,7 +46,8 @@ const LINES: readonly (readonly [MachineKind, MachineKind])[] = [
   ['recycler', 'item-storage'],
 ];
 
-type Transport = Pick<TransportSystem, 'command' | 'detach' | 'step' | 'summary'>;
+type Transport = Pick<TransportSystem, 'command' | 'detach' | 'step'> &
+  Partial<Pick<TransportSystem, 'sync' | 'syncConnections'>>;
 
 /** One factory with its own records, so both implementations can run the same script. */
 function factory(
@@ -101,6 +103,7 @@ function factory(
   return {
     transport,
     entities,
+    resources,
     add(kind: PlaceableKind, column: number, row: number, rotation: QuarterTurn, incline: boolean) {
       const id = context.allocateId('building');
       const flat = makeBuilding(definition, id, kind, { column, row }, rotation);
@@ -137,10 +140,14 @@ function factory(
       return { ...transport.command(command), inventory: player.inventory };
     },
     state() {
-      const { connections, segments } = structuredClone(transport.summary());
+      // The original keeps its records current. The flat arrays have to be written back first.
+      transport.syncConnections?.();
+      for (const entity of entities) transport.sync?.(entity);
       const state = {
-        connections,
-        segments,
+        connections: resources.factory!.transport!.connections,
+        segments: entities
+          .flatMap((e) => (e.transport ? [{ id: e.id, ...e.transport }] : []))
+          .sort((a, b) => (a.id < b.id ? -1 : 1)),
         cursors: { ...resources.factory!.transport!.cursors },
         nextEntityId: resources.nextEntityId,
         machines: entities.flatMap(({ id, machine }) =>
@@ -305,6 +312,7 @@ function compareFactories(seed: number): Record<string, number> {
   const actual = factory(
     (context, delivered) => (network.current = new TransportSystem(context, delivered)),
   );
+  const belts = new Map<string, BeltView>();
   const seen: Record<string, number> = { moves: 0, merges: 0, deliveries: 0, storage: 0 };
 
   const both = (change: Change | undefined, label: string) => {
@@ -331,8 +339,33 @@ function compareFactories(seed: number): Record<string, number> {
         both(randomStock(random, entity), `seed ${seed} stock before tick ${tick}`);
     expected.transport.step();
     actual.transport.step();
+    actual.resources.tick++;
+    const changes = network.current!.changes(tick === 0);
+    for (const id of changes.belts?.removed ?? []) belts.delete(id);
+    for (const belt of changes.belts?.set ?? []) belts.set(belt.id, belt);
     const state = expected.state();
     assert.deepEqual(actual.state(), state, `seed ${seed} tick ${tick}`);
+
+    // Belts that were not published again must still show their items where they are now.
+    const shown = expected.entities.flatMap(({ id, building, transport }) => {
+      if (!transport) return [];
+      const { turn, status, units } = belts.get(id)!;
+      const travel = transportTravelTicks(turn, 0.05, building!.rise);
+      return units.map(({ arrives, ...unit }) => ({
+        id,
+        status,
+        ...unit,
+        progress: travel - Math.max(0, arrives - actual.resources.tick),
+      }));
+    });
+    assert.deepEqual(
+      shown,
+      expected.entities.flatMap(({ id, transport }) =>
+        (transport?.units ?? []).map((unit) => ({ id, status: transport!.status, ...unit })),
+      ),
+      `seed ${seed} tick ${tick} published belts`,
+    );
+    assert.equal(belts.size, state.segments.length);
 
     const kinds = new Map(expected.entities.map((e) => [e.id, e.building!.buildingId]));
     for (const segment of state.segments) seen[segment.status] = (seen[segment.status] ?? 0) + 1;

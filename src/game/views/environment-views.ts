@@ -24,7 +24,7 @@ export class EnvironmentViews extends PresentationBehavior {
   private deposits?: WorldView['deposits'];
   private waterLines?: LinesMesh;
   private signature = '';
-  private linesKey = '';
+  private lineEdges?: readonly unknown[];
   private publication = -1;
   private generation = -1;
 
@@ -132,14 +132,14 @@ export class EnvironmentViews extends PresentationBehavior {
         this.surface.update(environment.health, occupied);
       }
     }
-    const linesKey = JSON.stringify(environment.connections);
-    if (linesKey !== this.linesKey) {
-      this.linesKey = linesKey;
+    if (environment.connections !== this.lineEdges) {
+      this.lineEdges = environment.connections;
+      const buildings = new Map(view.buildings.map((building) => [building.id, building]));
       this.waterLines?.dispose();
       this.waterLines = undefined;
       const lines = environment.connections.flatMap((edge) => {
-        const a = view.buildings.find((b) => b.id === edge.from),
-          b = view.buildings.find((b) => b.id === edge.to);
+        const a = buildings.get(edge.from),
+          b = buildings.get(edge.to);
         return a && b
           ? [
               [

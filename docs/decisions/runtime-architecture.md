@@ -32,7 +32,7 @@ Native physics snapshots use format 3. Restore validates world gravity/timestep,
 
 Ground items retain their drop position, including elevation, until collected. Rendering places each mesh above that position; capture/rebuild preserves it. Pickup and pile merging include vertical distance. Salvage reach retains its existing horizontal rule.
 
-Presentation DTOs are deeply read-only and separate from mutable records and editable detached captures. Cache maps are private. Deposits, buildings, ground items and physical bodies each retain their array identity until that collection changes or a full publication replaces it; moving physical bodies do not invalidate unchanged ground items. Angular writable signals are private and exposed as read-only signals/computed selectors. Development publication freezing detects mutation, reusing already frozen values rather than cloning the population each frame.
+Presentation DTOs are deeply read-only and separate from mutable records and editable detached captures. The factory summary travels as totals and list changes, which `FactoryCache` reassembles; belts are sent only near the player. Cache maps are private. Deposits, buildings, ground items and physical bodies each retain their array identity until that collection changes or a full publication replaces it; moving physical bodies do not invalidate unchanged ground items. Angular writable signals are private and exposed as read-only signals/computed selectors. Development publication freezing detects mutation, reusing already frozen values rather than cloning the population each frame.
 
 ## Presentation and authored features
 

@@ -662,7 +662,7 @@ export class Simulation {
         .map(([id]) => id),
       productionTotals: { ...this.resources.productionTotals },
       opening: this.opening.view(true),
-      factory: this.factory.summary(true, full, true),
+      factory: this.factory.publish(full),
       ...(groundWear ? { groundWear } : {}),
       ...(rotations.length ? { rotations: new Float64Array(rotations).buffer } : {}),
     };

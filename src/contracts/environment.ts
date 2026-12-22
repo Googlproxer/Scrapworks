@@ -149,6 +149,8 @@ export interface EnvironmentSummary {
   readonly restorationRate: number;
 }
 
+export type EnvironmentTotals = Omit<EnvironmentSummary, 'connections' | 'junctionOverflows'>;
+
 export interface FluidCommand {
   type: 'fluid-overflow';
   target: string;

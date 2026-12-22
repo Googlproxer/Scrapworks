@@ -46,9 +46,34 @@ export interface TransportResources {
   cursors: Record<string, string>;
 }
 
+/** A connection without the timers that change as it works. */
+export type MaterialRoute = Readonly<
+  Pick<MaterialConnection, 'id' | 'from' | 'output' | 'to' | 'input'>
+>;
+
+/** An item on a belt. Its place follows from the current tick, so a moving item is not a change. */
+export interface BeltUnit extends Readonly<Omit<TransitUnit, 'progress'>> {
+  /** The tick at which it reaches the exit, if nothing holds it there longer. */
+  readonly arrives: number;
+}
+
+export interface BeltView extends ReadonlyData<Pick<TransportData, 'turn' | 'filters' | 'status'>> {
+  readonly id: string;
+  readonly units: readonly BeltUnit[];
+}
+
+/** A belt or sorter holding an item that nothing downstream accepts. */
+export interface TransportJam {
+  readonly id: string;
+  readonly buildingId: string;
+}
+
 export interface TransportSummary {
-  readonly connections: readonly Readonly<MaterialConnection>[];
-  readonly segments: readonly ({ readonly id: string } & ReadonlyData<TransportData>)[];
+  readonly connections: readonly MaterialRoute[];
+  /** Belts and sorters. The game's own view holds only those near the player. */
+  readonly segments: readonly BeltView[];
+  /** Everywhere, near or not. A new one can take a second to be reported in a very large factory. */
+  readonly jams: readonly TransportJam[];
 }
 
 export type TransportCommand =

@@ -16,6 +16,9 @@ import { saveThroughUi } from './manual-save.ts';
 import { chooseFabricationRecipe } from './machine-interaction.ts';
 import type { ContentDefinition } from '../../src/contracts/simulation.ts';
 
+/** Sorter lanes run left, right, front. */
+const RIGHT_LANE = 1;
+
 interface TransportRoutePorts {
   site(column: number, row: number): BuildingView['cell'];
   content: ContentDefinition;
@@ -224,9 +227,9 @@ export async function checkTransportRoute(
   await awaitLink(last, recycler, lastOutput, 'back-2');
   await until(
     (v) =>
-      !!v.factory?.transport?.connections.find(
-        (c) => c.from === last.id && c.to === recycler.id && c.lastItem === 'scrap',
-      ),
+      !!v.factory?.transport?.segments
+        .find((belt) => belt.id === last.id)
+        ?.units.some(({ item }) => item === 'scrap'),
     'returned scrap traversed full loop',
   );
   await approach(basic.cell);
@@ -258,9 +261,9 @@ export async function checkTransportRoute(
   )!;
   await until(
     (v) =>
-      !!v.factory?.transport?.connections.some(
-        (c) => c.from === sorter.id && c.to === medium.id && c.lastItem === 'wire',
-      ),
+      !!v.factory?.transport?.segments
+        .find((belt) => belt.id === sorter.id)
+        ?.units.some(({ item, lane }) => item === 'wire' && lane === RIGHT_LANE),
     'sorted wire flows through the automatic link',
     180000,
   );

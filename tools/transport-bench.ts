@@ -126,7 +126,7 @@ try {
         captureMs,
         rebuildMs,
         snapshotBytes: Buffer.byteLength(JSON.stringify(capture)),
-        projectedUnits: packet.factory!.transport!.segments.reduce((n, s) => n + s.units.length, 0),
+        projectedUnits: packet.factory!.changes.belts!.set.reduce((n, s) => n + s.units.length, 0),
         details: packet.details.length,
       });
     } finally {

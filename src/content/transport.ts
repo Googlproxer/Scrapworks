@@ -1,4 +1,5 @@
 import type {
+  BeltUnit,
   ConveyorTurn,
   MaterialPort,
   TransportData,
@@ -140,6 +141,13 @@ export function transportTravelTicks(turn: ConveyorTurn, stepSeconds = 0.05, ris
   const metres = turn === 'straight' ? Math.hypot(1, rise) : Math.SQRT1_2;
   return Math.ceil(metres / (TRANSPORT_SETTINGS.speedMetresPerSecond * stepSeconds));
 }
+
+/** How far along its belt an item is, from zero to one. */
+export const transitProgress = (
+  { arrives }: Pick<BeltUnit, 'arrives'>,
+  travelTicks: number,
+  tick: number,
+): number => 1 - Math.max(0, arrives - tick) / travelTicks;
 
 export const transportCapacity = (kind: BuildingView['buildingId']): number =>
   kind === 'sorter' ? TRANSPORT_SETTINGS.sorterCapacity : TRANSPORT_SETTINGS.capacity;

@@ -2,7 +2,7 @@ import { ENVIRONMENT_SETTINGS as settings, energyRules } from '@content/environm
 import { FACTORY_SETTINGS } from '@content/factory';
 import { LEGACY_OPENING } from '@content/opening';
 import type { SimulationEntity } from './opening-context';
-import type { PowerNetworkSummary } from '@contracts/factory';
+import type { FactoryTotals } from '@contracts/factory';
 import type { FactoryContext } from './factory';
 import { EnvironmentSystem } from './environment';
 import type { PowerNetwork } from './power-network';
@@ -261,12 +261,10 @@ export class EnergySystem {
   }
 
   /** Settled per-network figures; wired groups without a power source are left out. */
-  public networks(): PowerNetworkSummary[] {
+  public networks(): FactoryTotals['networks'] {
     return this.plans
       .map(({ network }) => ({
         id: network.id!,
-        members: network.memberIds,
-        sources: network.sources,
         available: network.supply,
         requested: network.demand,
         used: network.used,

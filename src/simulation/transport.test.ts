@@ -10,7 +10,12 @@ import {
   validateOpeningCatalogue,
 } from '../content/opening';
 import { buildingCells } from '../content/machinery-spatial';
-import { emptyTransport, facingPorts, materialPorts } from '../content/transport';
+import {
+  emptyTransport,
+  facingPorts,
+  materialPorts,
+  transportTravelTicks,
+} from '../content/transport';
 import type { PlaceableKind, MachineKind } from '../contracts/factory';
 import { ANY_TRANSPORT_FILTER, type MaterialPort } from '../contracts/transport';
 import type { WorldResources, SimulationSnapshot } from '../contracts/simulation';
@@ -1135,7 +1140,13 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
       const state = restoredUnwired.view.factory!.transport!;
       assert.equal(state.connections[0].from, segments[0].id);
       assert.equal(state.connections[0].to, segments[1].id);
-      assert.deepEqual(state.segments[0].units, segments[0].transport!.units);
+      assert.deepEqual(
+        state.segments[0].units,
+        segments[0].transport!.units.map(({ progress, ...unit }) => ({
+          ...unit,
+          arrives: restoredUnwired.view.tick + transportTravelTicks('straight') - progress,
+        })),
+      );
     } finally {
       restoredUnwired.dispose();
     }

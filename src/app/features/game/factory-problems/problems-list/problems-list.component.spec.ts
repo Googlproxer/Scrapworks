@@ -129,7 +129,8 @@ describe('Problems list', () => {
           alerts,
           transport: {
             connections: [{ from: 'belt', to: 'near' }],
-            segments: [{ id: 'belt', status: 'incompatible' }],
+            segments: [],
+            jams: [{ id: 'belt', buildingId: 'conveyor' }],
           },
         },
       }) as unknown as WorldView;

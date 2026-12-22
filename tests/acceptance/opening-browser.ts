@@ -15,6 +15,7 @@ import {
   nextWorkerReply,
   workerVersion,
 } from './browser-events.ts';
+import { installFactoryMerge, type FactoryMergeScope } from './worker-factory.ts';
 import { checkFactoryRoute, type FactoryRouteProbe } from './factory-route.ts';
 import type { SaveSnapshot } from '../../src/contracts/save.ts';
 import { saveThroughUi, seedSave } from './manual-save.ts';
@@ -167,9 +168,10 @@ try {
   let worker = await created;
   await installWorkerEvents(worker);
 
-  const installProbe = async (target: Worker) =>
-    target.evaluate(() => {
-      const scope = globalThis as unknown as {
+  const installProbe = async (target: Worker) => {
+    await target.evaluate(installFactoryMerge);
+    await target.evaluate(() => {
+      const scope = globalThis as unknown as FactoryMergeScope & {
         openingProbe?: Probe;
         postMessage(message: RuntimeReply, transfer?: Transferable[]): void;
       };
@@ -200,13 +202,14 @@ try {
             position: message.packet.endpoints.at(-1)!.transform.position,
             moving: message.packet.endpoints.at(-1)!.transform.moving,
             production: message.packet.productionTotals,
-            factory: message.packet.factory,
+            factory: message.packet.factory && scope.mergeFactory(message.packet.factory),
             buildings: [...buildings.values()],
             details: message.packet.details,
           };
         return send(message, ...rest);
       };
     });
+  };
 
   await installProbe(worker);
   let probeReady = Promise.resolve();
