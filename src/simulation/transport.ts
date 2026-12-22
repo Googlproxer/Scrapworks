@@ -64,8 +64,47 @@ export class TransportSystem {
     return this.context.resources.factory!.transport!;
   }
 
+  private raw: SimulationEntity[] = [];
+  private sorted: SimulationEntity[] = [];
+  private byId = new Map<string, SimulationEntity>();
+  private edges?: readonly MaterialConnection[];
+  private sortedEdges: MaterialConnection[] = [];
+  private groups: [string, MaterialConnection[]][] = [];
+  private outgoingByEntity = new Map<string, MaterialConnection[]>();
+
+  /** Sort again only when the set of buildings changes. */
   private entities() {
-    return [...this.context.machines].filter((e) => e.building).sort((a, b) => compare(a.id, b.id));
+    let at = 0;
+    let same = true;
+    for (const entity of this.context.machines) {
+      if (!entity.building) continue;
+      if (this.raw[at++] === entity) continue;
+      same = false;
+      break;
+    }
+    if (same && at === this.raw.length) return this.sorted;
+    this.raw = [...this.context.machines].filter((e) => e.building);
+    this.sorted = [...this.raw].sort((a, b) => compare(a.id, b.id));
+    this.byId = new Map(this.sorted.map((e) => [e.id, e]));
+    return this.sorted;
+  }
+
+  /** Rebuild ordered edge groups only when the topology replaces its connection list. */
+  private refreshGroups() {
+    if (this.edges === this.state.connections && this.sortedEdges.length === this.edges.length) return;
+    this.edges = this.state.connections;
+    this.sortedEdges = [...this.edges].sort((a, b) => compare(a.id, b.id));
+    const groups = new Map<string, MaterialConnection[]>();
+    this.outgoingByEntity = new Map();
+    for (const edge of this.sortedEdges) {
+      const group = groups.get(edge.to);
+      if (group) group.push(edge);
+      else groups.set(edge.to, [edge]);
+      const outgoing = this.outgoingByEntity.get(edge.from);
+      if (outgoing) outgoing.push(edge);
+      else this.outgoingByEntity.set(edge.from, [edge]);
+    }
+    this.groups = [...groups].sort(([a], [b]) => compare(a, b));
   }
 
   public refreshTopology(entities: readonly SimulationEntity[] = this.entities()): void {
@@ -186,9 +225,10 @@ export class TransportSystem {
   }
 
   public step(): void {
-    const entities = this.entities(),
-      byId = new Map(entities.map((e) => [e.id, e]));
+    const entities = this.entities();
     this.refreshTopology(entities);
+    this.refreshGroups();
+    const { byId, outgoingByEntity } = this;
     const taken = new Set<TransitUnit>();
     const incoming = new Map<string, TransitUnit[]>();
     const sourceBags = new Map<string, InventoryData>();
@@ -207,17 +247,7 @@ export class TransportSystem {
     // Progress advances only on already-owned units. New arrivals cannot be offered this phase.
     for (const e of entities)
       for (const u of e.transport?.units ?? []) u.progress = Math.min(travel(e), u.progress + 1);
-    const groups = new Map<string, MaterialConnection[]>();
-    const outgoingByEntity = new Map<string, MaterialConnection[]>();
-    for (const edge of [...this.state.connections].sort((a, b) => compare(a.id, b.id))) {
-      edge.cooldown = Math.max(0, edge.cooldown - 1);
-      const group = groups.get(edge.to) ?? [];
-      group.push(edge);
-      groups.set(edge.to, group);
-      const outgoing = outgoingByEntity.get(edge.from) ?? [];
-      outgoing.push(edge);
-      outgoingByEntity.set(edge.from, outgoing);
-    }
+    for (const edge of this.sortedEdges) edge.cooldown = Math.max(0, edge.cooldown - 1);
 
     const sorterLanes = (sorter: SimulationEntity, item: string): number[] => {
       const lanes: number[] = [];
@@ -235,7 +265,10 @@ export class TransportSystem {
       return lanes;
     };
 
-    for (const [id, edges] of [...groups].sort(([a], [b]) => compare(a, b))) {
+    for (const [id, edges] of this.groups) {
+      // Empty feeders and cooling edges cannot offer anything this tick.
+      if (edges.every((edge) => edge.cooldown || byId.get(edge.from)!.transport?.units.length === 0))
+        continue;
       const last = edges.findIndex((e) => e.id === this.state.cursors[id]);
       const ordered = [...edges.slice(last + 1), ...edges.slice(0, last + 1)];
       const target = byId.get(id)!;
@@ -371,6 +404,13 @@ export class TransportSystem {
         if (spent) e.machine!.output = spent;
         if (received) e.machine!.input = received;
       }
+      if (
+        e.transport?.status === 'idle' &&
+        !e.transport.units.length &&
+        !incoming.has(e.id) &&
+        !stalledSorters.has(e.id)
+      )
+        continue;
       if (e.transport) {
         e.transport.units = [
           ...e.transport.units.filter((u) => !taken.has(u)),

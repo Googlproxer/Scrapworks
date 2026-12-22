@@ -80,8 +80,11 @@ export class EnergySystem {
       this.environment.forecastRenewable =
         0;
     const supplies = new Map<string, number>();
-    for (const id of new Set(roots.values())) {
-      const members = entities.filter((e) => roots.get(e.id) === id),
+    const groups = new Map<string, SimulationEntity[]>();
+    for (const id of roots.values()) if (!groups.has(id)) groups.set(id, []);
+    for (const entity of entities) groups.get(roots.get(entity.id)!)!.push(entity);
+    for (const [id, members] of groups) {
+      const
         batteries = members.filter(
           (e) => e.building!.buildingId === 'battery' && e.machine!.enabled,
         );
