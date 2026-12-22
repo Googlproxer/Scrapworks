@@ -12,6 +12,7 @@ import type {
 import { entityCollider } from '@core/world-collision';
 import { attachDebugDraw } from '../debug/draw/debug-draw';
 import type { DebugAttachment } from '../debug/draw/types';
+import { conveyorExitMarker, type ConveyorModels } from './conveyor-models';
 import { fitShorelineAttachment, machineGeometry } from './machine-geometry';
 import { isMachineKind } from '@content/factory';
 import { isTransportKind } from '@content/transport';
@@ -35,6 +36,8 @@ const SEALED_MIX = 0.7;
 /** A scene resource owner, identified by a detached simulation entity ID. */
 export class EntityView {
   public readonly mesh: AbstractMesh;
+  /** Set for conveyors: the marker that follows the side the belt exits from. */
+  public readonly exitMarker?: AbstractMesh;
   private readonly material?: StandardMaterial;
   private readonly depositColour?: Color3;
   private readonly debug: DebugAttachment;
@@ -46,11 +49,14 @@ export class EntityView {
     private readonly building: boolean,
     private readonly definition: WorldDefinition,
     template?: AbstractMesh | null,
+    conveyors?: ConveyorModels,
   ) {
     this.item = item;
     const kind = (item as Partial<BuildingView>).buildingId;
     const tint = building ? undefined : DEPOSIT_COLOURS[(item as Partial<DepositView>).kind!];
-    if (building) {
+    const shared = kind === 'conveyor' ? conveyors?.create(item.id) : undefined;
+    if (shared) this.exitMarker = conveyorExitMarker(shared);
+    else if (building) {
       this.material = new StandardMaterial(`building:${item.id}`, scene);
       const colours: Readonly<Record<string, string>> = {
         'solar-panel': '#416d91',
@@ -84,7 +90,8 @@ export class EntityView {
       this.material.specularColor = Color3.Black();
     }
     this.mesh =
-      building && (kind === 'test-building' || isMachineKind(kind) || isTransportKind(kind))
+      shared ??
+      (building && (kind === 'test-building' || isMachineKind(kind) || isTransportKind(kind))
         ? machineGeometry(
             scene,
             kind,
@@ -104,7 +111,7 @@ export class EntityView {
               scene,
             )
           : (template?.clone(`entity:${item.id}`, null) ??
-            MeshBuilder.CreateBox(`entity:${item.id}`, { size: 150 }, scene));
+            MeshBuilder.CreateBox(`entity:${item.id}`, { size: 150 }, scene)));
     if (this.material) {
       this.mesh.material = this.material;
     }

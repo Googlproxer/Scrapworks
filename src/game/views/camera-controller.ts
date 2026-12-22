@@ -146,7 +146,8 @@ export class CameraController extends PresentationBehavior {
     const mesh = hit?.hit ? hit.pickedMesh : null;
     if (mesh !== this.faded?.mesh) {
       this.restoreOcclusion();
-      if (mesh) {
+      // Instances share their source's visibility; a low conveyor stays solid instead of fading all.
+      if (mesh && !mesh.isAnInstance) {
         this.faded = { mesh, visibility: mesh.visibility };
         mesh.visibility = Math.min(mesh.visibility, 0.25);
       }

@@ -9,6 +9,7 @@ import type { BuildingView, WorldView } from '@contracts/world';
 import { makeBuilding } from '@simulation/construction';
 import { worldFixture } from '../../../tests/support/world-fixture';
 import { testScenePorts } from '../../testing/game-ports';
+import { ConveyorModels } from './conveyor-models';
 import { DeconstructionController } from './deconstruction-controller';
 import type { SelectionController } from './selection-controller';
 import { WorldFrame } from './world-frame';
@@ -115,6 +116,63 @@ describe('Deconstruct mode presentation', () => {
       expect(frame.deconstructing).toBe(false);
     } finally {
       probe.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+  it('tints only the targeted conveyor although every belt shares one model', () => {
+    const engine = new NullEngine(),
+      scene = new Scene(engine);
+    const definition = worldFixture();
+    const belts = [12, 13].map((row) =>
+      makeBuilding(definition, `belt-${row}`, 'conveyor', { column: 8, row }, 1),
+    );
+    const models = new ConveyorModels(scene);
+    const [body, other] = belts.map(({ id, position }) => {
+      const root = models.create(id);
+      root.position.set(position.x * 100, 0, position.z * 100);
+      return root;
+    });
+    const frame = new WorldFrame({
+      ...testScenePorts(),
+      deconstruction: { remove: () => undefined },
+      deconstructionFeedback: new BehaviorSubject<DeconstructionFeedback | null>(null),
+    });
+    frame.isCurrent = () => true;
+    frame.active = true;
+    frame.view = {
+      player: { position: belts[0].position, facing: 0, moving: false, sprinting: false },
+      buildings: belts,
+    } as unknown as WorldView;
+    const selection = { entity: belts[0].id } as SelectionController;
+    const probe = new Probe(new TransformNode('scripts', scene), definition, selection, frame);
+
+    const tick = (states: Record<string, ActionState> = {}) => {
+      frame.input = { context: 'gameplay', revision: 0, states };
+      probe.update();
+      probe.late();
+    };
+
+    const tinted = () => scene.meshes.filter((mesh) => mesh.renderOverlay);
+
+    try {
+      tick({ deconstruct: pressed });
+      expect(tinted()).toHaveLength(3);
+      expect(tinted().every((mesh) => mesh.isVisible && !mesh.isPickable)).toBe(true);
+      const copy = tinted().find((mesh) => mesh.name === `highlight:entity:${belts[0].id}`)!;
+      expect(copy.computeWorldMatrix(true).asArray()).toEqual(
+        body.computeWorldMatrix(true).asArray(),
+      );
+      expect(body.sourceMesh.renderOverlay).toBeFalsy();
+      expect(other.getChildMeshes().some((mesh) => mesh.renderOverlay)).toBe(false);
+
+      tick({ deconstruct: pressed });
+      expect(tinted()).toHaveLength(0);
+      expect(scene.meshes.some((mesh) => mesh.name.startsWith('highlight:'))).toBe(false);
+    } finally {
+      probe.dispose();
+      models.dispose();
       scene.dispose();
       engine.dispose();
     }
