@@ -22,7 +22,6 @@ import { emptyInventory, transact, quantity } from './domain/inventory';
 import { newMachine, FactorySystem, type FactoryContext } from './factory';
 import { newOpening } from './opening';
 import type { SimulationEntity } from './opening-context';
-import { TransportSystem } from './transport';
 import { materialEndpointsAlign } from './transport-topology';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
@@ -86,7 +85,7 @@ function fixture() {
     deposits: () => [],
   };
   const factory = new FactorySystem(context),
-    transport = new TransportSystem(context);
+    transport = factory.transport;
 
   const add = (kind: PlaceableKind, column: number, row: number, rotation: 0 | 1 | 2 | 3 = 0) => {
     const id = context.allocateId('building'),
@@ -128,10 +127,13 @@ function fixture() {
   };
 
   const tick = (n = 1) => {
+    // Fixtures add buildings and edit belt records directly, so rebuild before and release after.
+    transport.invalidate();
     for (let i = 0; i < n; i++) {
       transport.step();
       resources.tick++;
     }
+    transport.release();
   };
 
   const stock = (e: SimulationEntity, item: string, count: number) =>

@@ -1,32 +1,18 @@
 import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
-import { isMachineKind } from '@content/factory';
-import { acceptsMachineMaterial } from '@content/machine-materials';
 import {
-  lanePort,
-  materialPorts,
   matchesTransportFilter,
-  SORTER_OUTPUTS,
-  transportCapacity,
-  transportTravelTicks,
   uniqueTransportFilters,
   TRANSPORT_SETTINGS as settings,
 } from '@content/transport';
 import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
-import type {
-  MaterialConnection,
-  ConveyorTurn,
-  PortFacing,
-  TransitUnit,
-  TransportCommand,
-  TransportSummary,
-} from '@contracts/transport';
-import type { InventoryData, ItemStack } from '@contracts/simulation';
-import type { BuildingView, CommandResult } from '@contracts/world';
+import type { TransitUnit, TransportCommand, TransportSummary } from '@contracts/transport';
+import type { CommandResult } from '@contracts/world';
+import { BeltNetwork } from './belt-network';
 import { buildingDistance } from './construction';
 import type { FactoryContext } from './factory';
 import type { SimulationEntity } from './opening-context';
-import { planTransaction, transact } from './domain/inventory';
-import { automaticMaterialRoutes, materialRouteKey } from './transport-topology';
+import { transact } from './domain/inventory';
+import { automaticMaterialRoutes } from './transport-topology';
 
 const result = (reason: CommandResult['reason'] = null): CommandResult => ({
   accepted: reason === null,
@@ -35,17 +21,13 @@ const result = (reason: CommandResult['reason'] = null): CommandResult => ({
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-function outboundBag(entity: SimulationEntity): InventoryData | undefined {
-  return entity.building!.buildingId === 'item-storage'
-    ? entity.machine!.enabled
-      ? entity.machine!.input
-      : undefined
-    : entity.machine?.output;
-}
-
 /** Same worker/clock/stock authority as production. No renderer, storage, RxJS or wall clock. */
 export class TransportSystem {
-  private layout: { building: BuildingView; turn?: ConveyorTurn }[] = [];
+  /** Owns belt state between steps. Without one, the records do. */
+  private network?: BeltNetwork;
+  private stale = false;
+  /** Every building in ID order, as of the last topology refresh. */
+  private layout: readonly SimulationEntity[] = [];
   private readonly extractedFrom = new WeakMap<TransitUnit, string>();
 
   public constructor(
@@ -68,31 +50,46 @@ export class TransportSystem {
     return [...this.context.machines].filter((e) => e.building).sort((a, b) => compare(a.id, b.id));
   }
 
-  public refreshTopology(entities: readonly SimulationEntity[] = this.entities()): void {
-    if (
-      this.layout.length === entities.length &&
-      entities.every(
-        (entity, i) =>
-          this.layout[i].building === entity.building &&
-          this.layout[i].turn === entity.transport?.turn,
-      )
-    )
-      return;
+  /** Buildings or conveyor turns changed. The next step rebuilds the routes. */
+  public invalidate(): void {
+    this.stale = true;
+  }
 
-    this.layout = entities.map((entity) => ({
-      building: entity.building!,
-      turn: entity.transport?.turn,
-    }));
-    const previous = new Map(this.state.connections.map((edge) => [materialRouteKey(edge), edge]));
-    this.state.connections = automaticMaterialRoutes(entities).map(
-      (route) =>
-        previous.get(materialRouteKey(route)) ?? {
-          ...route,
-          id: this.context.allocateId('material'),
-          cooldown: settings.intervalTicks,
-          lastItem: null,
-        },
+  /** Write everything back to the entity and connection records, which then own the state. */
+  public release(): void {
+    this.network?.writeAll();
+    this.network = undefined;
+  }
+
+  /** Bring one belt's record up to date before it is read. */
+  public sync(entity: SimulationEntity): void {
+    if (entity.transport) this.network?.write(entity.id);
+  }
+
+  /** Bring the connection records up to date before they are saved. */
+  public syncConnections(): void {
+    this.network?.writeConnections();
+  }
+
+  public refreshTopology(): void {
+    this.release();
+    this.stale = false;
+    this.layout = this.entities();
+    // Each output has at most one connection, so an unchanged target means an unchanged route.
+    const previous = new Map(
+      this.state.connections.map((edge) => [`${edge.from}:${edge.output}`, edge]),
     );
+    this.state.connections = automaticMaterialRoutes(this.layout).map((route) => {
+      const edge = previous.get(`${route.from}:${route.output}`);
+      return edge?.to === route.to && edge.input === route.input
+        ? edge
+        : {
+            ...route,
+            id: this.context.allocateId('material'),
+            cooldown: settings.intervalTicks,
+            lastItem: null,
+          };
+    });
     const retained = new Set(this.state.connections.map((edge) => edge.id));
     for (const [target, edge] of Object.entries(this.state.cursors))
       if (!retained.has(edge)) delete this.state.cursors[target];
@@ -111,6 +108,8 @@ export class TransportSystem {
   }
 
   public detach(id: string): void {
+    this.release();
+    this.invalidate();
     const removed = this.state.connections.filter((c) => c.from === id || c.to === id);
     this.state.connections = this.state.connections.filter((c) => !removed.includes(c));
     for (const [target, edge] of Object.entries(this.state.cursors))
@@ -126,6 +125,7 @@ export class TransportSystem {
       (entry) => entry.id === target.building!.buildingId,
     )?.technology;
     if (!technology || !resources.research[technology]?.unlocked) return result('locked');
+    this.sync(target);
     const transport = target.transport;
     if (command.type === 'transport-configure') {
       if (
@@ -157,6 +157,7 @@ export class TransportSystem {
         )
       )
         return result('busy');
+      if (transport.turn !== command.turn) this.invalidate();
       transport.turn = command.turn;
       transport.filters = [...command.filters];
     } else {
@@ -166,262 +167,36 @@ export class TransportSystem {
         return result('capacity');
       transport.units = [];
     }
+    this.network?.read(target.id);
     this.context.mark(target, true);
     this.context.mark(player, true);
     return result();
   }
 
-  private accepts(target: SimulationEntity, item: string): boolean {
-    if (target.transport)
-      return (
-        target.building!.buildingId === 'conveyor' ||
-        target.transport.filters.some((filter) => matchesTransportFilter(filter, item))
-      );
-    const kind = target.building?.buildingId;
-    return (
-      !!target.machine &&
-      isMachineKind(kind) &&
-      acceptsMachineMaterial(kind, target.machine.recipe, this.catalogue, item)
-    );
-  }
-
   public step(): void {
-    const entities = this.entities(),
-      byId = new Map(entities.map((e) => [e.id, e]));
-    this.refreshTopology(entities);
-    const taken = new Set<TransitUnit>();
-    const incoming = new Map<string, TransitUnit[]>();
-    const sourceBags = new Map<string, InventoryData>();
-    const destBags = new Map<string, InventoryData>();
-    const storageArrivals = new Map<string, ItemStack[]>();
-    const served = new Set<string>();
-    const stalledSorters = new Set<string>();
-
-    const travel = (entity: SimulationEntity) =>
-      transportTravelTicks(
-        entity.transport!.turn,
-        this.context.resources.stepSeconds,
-        entity.building?.rise,
-      );
-
-    // Progress advances only on already-owned units. New arrivals cannot be offered this phase.
-    for (const e of entities)
-      for (const u of e.transport?.units ?? []) u.progress = Math.min(travel(e), u.progress + 1);
-    const groups = new Map<string, MaterialConnection[]>();
-    const outgoingByEntity = new Map<string, MaterialConnection[]>();
-    for (const edge of [...this.state.connections].sort((a, b) => compare(a.id, b.id))) {
-      edge.cooldown = Math.max(0, edge.cooldown - 1);
-      const group = groups.get(edge.to) ?? [];
-      group.push(edge);
-      groups.set(edge.to, group);
-      const outgoing = outgoingByEntity.get(edge.from) ?? [];
-      outgoing.push(edge);
-      outgoingByEntity.set(edge.from, outgoing);
-    }
-
-    const sorterLanes = (sorter: SimulationEntity, item: string): number[] => {
-      const lanes: number[] = [];
-      const exits = outgoingByEntity.get(sorter.id) ?? [];
-      const { filters, lastAnyLane = -1 } = sorter.transport!;
-      for (let offset = 1; offset <= SORTER_OUTPUTS.length; offset++) {
-        const lane = (lastAnyLane + offset) % SORTER_OUTPUTS.length;
-        const filter = filters[lane];
-        if (!matchesTransportFilter(filter, item)) continue;
-        const edge = exits.find((candidate) => candidate.output === lanePort(lane));
-        if (!edge || !this.accepts(byId.get(edge.to)!, item)) continue;
-        if (filter === ANY_TRANSPORT_FILTER) lanes.push(lane);
-        else lanes.unshift(lane);
-      }
-      return lanes;
-    };
-
-    for (const [id, edges] of [...groups].sort(([a], [b]) => compare(a, b))) {
-      const last = edges.findIndex((e) => e.id === this.state.cursors[id]);
-      const ordered = [...edges.slice(last + 1), ...edges.slice(0, last + 1)];
-      const target = byId.get(id)!;
-      const targetKind = target.building!.buildingId;
-      if (targetKind === 'item-storage' && !target.machine!.enabled) continue;
-
-      const isMerge = (edge: MaterialConnection) =>
-        targetKind === 'conveyor' &&
-        (edge.input === 'left' || edge.input === 'right') &&
-        byId.get(edge.from)?.building?.buildingId === 'conveyor';
-
-      const through = edges.some(isMerge)
-        ? ordered.find((edge) => edge.input === 'back')
-        : undefined;
-      if (through) ordered.unshift(...ordered.splice(ordered.indexOf(through), 1));
-      for (const edge of ordered) {
-        if (edge.cooldown) continue;
-        const source = byId.get(edge.from)!;
-        const stock = sourceBags.get(source.id) ?? outboundBag(source);
-        const candidates = source.transport
-          ? source.transport.units
-              .filter(
-                (u) =>
-                  u.progress >= travel(source) &&
-                  !taken.has(u) &&
-                  (source.building!.buildingId === 'conveyor' || lanePort(u.lane) === edge.output),
-              )
-              .map((u) => ({ item: u.item, unit: u }))
-          : [...new Set(stock?.slots.flatMap((s) => (s ? [s.item] : [])) ?? [])]
-              .sort(compare)
-              .map((item) => ({ item, unit: undefined }));
-        const lastItem = candidates.findIndex((c) => c.item === edge.lastItem);
-        // Keep each sorter lane in order, including when its input is a belt with mixed stock.
-        const offers =
-          source.building!.buildingId === 'sorter' ||
-          (source.building!.buildingId === 'conveyor' && targetKind === 'sorter')
-            ? candidates.slice(0, 1)
-            : [...candidates.slice(lastItem + 1), ...candidates.slice(0, lastItem + 1)];
-        for (const offer of offers) {
-          const lanes = targetKind === 'sorter' ? sorterLanes(target, offer.item) : [0];
-          if (!lanes.length || (targetKind !== 'sorter' && !this.accepts(target, offer.item))) {
-            if (targetKind === 'sorter') stalledSorters.add(target.id);
-            continue;
-          }
-          const bundle: ItemStack[] = [{ item: offer.item, quantity: 1 }];
-          let deduction: (ItemStack | null)[] | null = null;
-          if (stock) {
-            deduction = planTransaction(stock, bundle, [], this.catalogue.content);
-            if (!deduction) continue;
-          }
-          const arrivals = incoming.get(id) ?? [];
-          let lane = 0;
-          let addition: (ItemStack | null)[] | null = null;
-          if (target.transport) {
-            // Reserve the last slot for through traffic even while its edge is cooling down.
-            let reserved = 0;
-            if (through && isMerge(edge)) {
-              const feeder = byId.get(through.from)!;
-              const hasThroughStock = feeder.transport
-                ? feeder.transport.units.some(
-                    (u) =>
-                      !taken.has(u) &&
-                      (feeder.building!.buildingId === 'conveyor' ||
-                        lanePort(u.lane) === through.output),
-                  )
-                : (sourceBags.get(feeder.id) ?? outboundBag(feeder))?.slots.some(Boolean);
-              if (hasThroughStock) reserved = 1;
-            }
-            const held = [...target.transport.units, ...arrivals];
-            const capacity = transportCapacity(targetKind) - reserved;
-            lane =
-              lanes.find(
-                (candidate) => held.filter((u) => u.lane === candidate).length < capacity,
-              ) ?? -1;
-            if (lane < 0) continue;
-          } else {
-            const bag = destBags.get(id) ?? target.machine!.input;
-            addition = planTransaction(bag, [], bundle, this.catalogue.content);
-            if (!addition) continue;
-          }
-          if (deduction) sourceBags.set(source.id, { slots: deduction });
-          if (offer.unit) taken.add(offer.unit);
-          const scrapOrigin =
-            offer.item === 'scrap'
-              ? offer.unit
-                ? this.extractedFrom.get(offer.unit)
-                : source.building!.buildingId === 'extractor'
-                  ? source.id
-                  : undefined
-              : undefined;
-          if (target.transport) {
-            const unit: TransitUnit = { item: offer.item, lane, progress: 0 };
-            if (scrapOrigin) this.extractedFrom.set(unit, scrapOrigin);
-            if (targetKind === 'conveyor' && edge.input !== 'back')
-              unit.entry = edge.input as PortFacing;
-            arrivals.push(unit);
-            incoming.set(id, arrivals);
-            if (targetKind === 'sorter' && target.transport.filters[lane] === ANY_TRANSPORT_FILTER)
-              target.transport.lastAnyLane = lane;
-          } else {
-            destBags.set(id, { slots: addition! });
-            if (targetKind === 'item-storage') {
-              const received = storageArrivals.get(id) ?? [];
-              received.push(...bundle);
-              storageArrivals.set(id, received);
-            }
-            if (scrapOrigin && targetKind === 'recycler')
-              this.onExtractorDelivery?.(target, scrapOrigin);
-          }
-          edge.cooldown = settings.intervalTicks;
-          edge.lastItem = offer.item;
-          this.state.cursors[id] = edge.id;
-          served.add(`${source.id}:${edge.output}`);
-          break;
-        }
-      }
-    }
-    // All proposals read phase-start containers; commit deductions and additions together.
-    for (const e of entities) {
-      const spent = sourceBags.get(e.id),
-        received = destBags.get(e.id);
-      if (e.building!.buildingId === 'item-storage') {
-        // Reserve against phase-start stock and space, then commit both sides to one inventory.
-        if (spent && received)
-          e.machine!.input.slots = planTransaction(
-            spent,
-            [],
-            storageArrivals.get(e.id)!,
-            this.catalogue.content,
-          )!;
-        else if (spent || received) e.machine!.input = (spent ?? received)!;
-      } else {
-        if (spent) e.machine!.output = spent;
-        if (received) e.machine!.input = received;
-      }
-      if (e.transport) {
-        e.transport.units = [
-          ...e.transport.units.filter((u) => !taken.has(u)),
-          ...(incoming.get(e.id) ?? []),
-        ];
-        const outgoing = outgoingByEntity.get(e.id) ?? [];
-        const transport = e.transport;
-        const waiting = transport.units.filter((u) => u.progress >= travel(e));
-        const incompatible = waiting.some((u) => {
-          const port =
-            e.building!.buildingId === 'sorter'
-              ? lanePort(u.lane)
-              : materialPorts('conveyor', transport.turn).output[0];
-          const edge = outgoing.find((c) => c.output === port),
-            target = edge && byId.get(edge.to);
-          return (
-            target &&
-            (target.building!.buildingId === 'sorter'
-              ? sorterLanes(target, u.item).length === 0
-              : !this.accepts(target, u.item))
-          );
-        });
-        transport.status = stalledSorters.has(e.id)
-          ? 'incompatible'
-          : !transport.units.length
-            ? 'idle'
-            : !outgoing.length
-              ? 'disconnected'
-              : incompatible
-                ? 'incompatible'
-                : transport.units.some(
-                      (u) =>
-                        u.progress >= travel(e) &&
-                        !served.has(
-                          `${e.id}:${e.building!.buildingId === 'sorter' ? lanePort(u.lane) : materialPorts('conveyor', transport.turn).output[0]}`,
-                        ),
-                    )
-                  ? 'blocked'
-                  : 'moving';
-      }
-      if (e.transport || sourceBags.has(e.id) || destBags.has(e.id)) this.context.mark(e, true);
-    }
+    if (this.stale) this.refreshTopology();
+    this.network ??= new BeltNetwork({
+      entities: this.layout,
+      state: this.state,
+      catalogue: this.catalogue,
+      stepSeconds: this.context.resources.stepSeconds,
+      origins: this.extractedFrom,
+      onMachineChanged: (machine) => this.context.mark(machine, true),
+      onExtractorDelivery: this.onExtractorDelivery,
+    });
+    this.network.step();
   }
 
   public summary(): TransportSummary {
-    const entities = this.entities();
+    if (this.stale) this.release();
+    this.syncConnections();
     return {
       connections: this.state.connections.map((c) => ({ ...c })),
-      segments: entities.flatMap((e) =>
-        e.transport ? [{ id: e.id, ...structuredClone(e.transport) }] : [],
-      ),
+      segments:
+        this.network?.segments() ??
+        this.entities().flatMap((e) =>
+          e.transport ? [{ id: e.id, ...structuredClone(e.transport) }] : [],
+        ),
     };
   }
 }
