@@ -150,12 +150,15 @@ while (pending.length) {
   entries++;
   if (value && typeof value === 'object') for (const child of Object.values(value)) if (typeof value !== 'object' || !Array.isArray(value) || value.length < 1e5) pending.push(child);
 }
+const { assertSaveData } = await load<typeof import('../../src/persistence/save-codec')>('/src/persistence/save-codec.ts');
+let save = 'accepted';
+try { assertSaveData({ world: capture }); } catch (error) { save = (error as Error).message; }
 const jsonMB = +(JSON.stringify(capture).length / 1e6).toFixed(1);
 console.log(JSON.stringify({
   entities: built, counts, links, moving, states,
   made: capture.resources.productionTotals, stepMs: median(step), publishMs: median(publish),
   cloneMs: median(clone), applyMs: median(apply), physicsMs: Math.round(physicsMs), buildMs: Math.round(buildMs),
-  captureMs: Math.round(captureMs), collisionMs: Math.round(collision), entries, jsonMB, heapMB: Math.round((heap.heapUsed + heap.external) / 1e6),
+  captureMs: Math.round(captureMs), collisionMs: Math.round(collision), entries, save, jsonMB, heapMB: Math.round((heap.heapUsed + heap.external) / 1e6),
 }));
 sim.dispose();
 await modules.close();
