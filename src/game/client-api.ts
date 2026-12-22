@@ -59,6 +59,8 @@ export interface GameClient {
   setGraphicsSettings(settings: GraphicsSettings): GraphicsStatus;
   toggleInspector(): Promise<void>;
   toggleFreeCam(): void;
+  /** Whether any part of a placed building lies inside the gameplay camera's view. */
+  isBuildingOnScreen(id: string): boolean;
   prepareWorld?(
     definition: WorldDefinition,
     session: WorldSessionBridge,

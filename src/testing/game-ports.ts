@@ -46,6 +46,7 @@ export function clientNotifications() {
     debugDrawStatus$: new BehaviorSubject<DebugDrawStatus>({ available: false, categories: [] }),
     freeCamActive$: new BehaviorSubject(false),
     toggleFreeCam: (): void => undefined,
+    isBuildingOnScreen: (): boolean => true,
   };
 }
 

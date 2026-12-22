@@ -17,6 +17,7 @@ describe('Environmental inspection', () => {
     world,
     inspection,
     selectedEntityId: selected,
+    inspectionOutOfReach: signal(false),
     requestWorkExit: vi.fn((f: () => void) => f()),
     command: vi.fn(() => ({ status: 'queued' as const })),
   };
@@ -113,5 +114,10 @@ describe('Environmental inspection', () => {
     expect(panel.textContent).toContain('Overflow faces west.');
     expect(panel.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe('west');
     expect((await axe.run(panel)).violations).toEqual([]);
+    runtime.inspectionOutOfReach.set(true);
+    await fixture.whenStable();
+    const choices = [...panel.querySelectorAll<HTMLButtonElement>('.overflow-choices button')];
+    expect(choices.every((button) => button.disabled)).toBe(true);
+    runtime.inspectionOutOfReach.set(false);
   });
 });

@@ -41,6 +41,7 @@ describe('Factory overview', () => {
             command,
             locatedMachine: signal(null),
             machineDistance: () => null,
+            machineOnScreen: () => true,
           },
         },
         FactoryProblemsService,

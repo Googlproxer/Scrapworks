@@ -125,6 +125,9 @@ html {
     color: var(--sw-cream);
     --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
   }
+  button.sw-steel:disabled {
+    color: var(--sw-muted);
+  }
   .sw-tabs {
     display: flex;
     flex-wrap: wrap;

@@ -70,6 +70,11 @@
   user-select: none;
   --sw-item-sprite-size: min(80%, 36px);
 }
+.transfer-stack[aria-disabled='true'] {
+  cursor: default;
+  background-color: var(--sw-steel);
+  --sw-button-face: url('/assets/ui/kit/v1/plate-steel.svg');
+}
 .transfer-stack app-item-sprite {
   pointer-events: none;
 }

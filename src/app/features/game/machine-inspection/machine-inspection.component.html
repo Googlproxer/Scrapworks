@@ -144,7 +144,7 @@
               label="Fabrication recipes"
               [recipes]="eligibleRecipes()"
               [selected]="machine.recipe ?? ''"
-              [disabled]="!!machine.job"
+              [disabled]="!!machine.job || runtime.inspectionOutOfReach()"
               [showCategories]="false"
               (choose)="chooseRecipe($event)"
             />
@@ -170,7 +170,7 @@
   }
 </div>
 <p class="request-status" role="status" [attr.inert]="warningOpen() ? '' : null">
-  {{ lastRequest() }}
+  {{ reachNotice() || lastRequest() }}
 </p>
 @if (warningOpen()) {
   <app-handcraft-exit-warning />

@@ -2,6 +2,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { BuildingView, WorldDefinition, WorldView } from '@contracts/world';
 import { centredDeposit } from '@core/world-grid';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -50,6 +51,10 @@ export class EntityViews extends PresentationBehavior {
 
   public values(): IterableIterator<EntityView> {
     return this.entities.values();
+  }
+
+  public mesh(id: string): AbstractMesh | undefined {
+    return this.entities.get(id)?.mesh;
   }
 
   protected override onUpdate(): void {

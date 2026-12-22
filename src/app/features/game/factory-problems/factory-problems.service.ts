@@ -1,5 +1,4 @@
 import { computed, effect, inject, linkedSignal, Service, untracked } from '@angular/core';
-import { OPENING_SETTINGS } from '@content/opening';
 import { GameRuntimeService } from '../game-runtime.service';
 import {
   factoryProblems,
@@ -13,7 +12,8 @@ export interface ProblemRow extends FactoryProblem {
   readonly reason: string;
   /** Whole metres to the nearest cell of the building, or null when unknown. */
   readonly distance: number | null;
-  readonly inReach: boolean;
+  /** The camera shows the building, so it can be inspected from here. */
+  readonly onScreen: boolean;
   readonly located: boolean;
 }
 
@@ -52,7 +52,7 @@ export class FactoryProblemsService {
           ...problem,
           reason: PROBLEM_REASONS[problem.status],
           distance: metres === null ? null : Math.round(metres),
-          inReach: metres !== null && metres <= OPENING_SETTINGS.reach + 1e-9,
+          onScreen: this.runtime.machineOnScreen(problem.id),
           located: problem.id === located,
         };
       })

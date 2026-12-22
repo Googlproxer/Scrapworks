@@ -13,6 +13,7 @@
       [slots]="bag()"
       label="Player bag slots"
       [transferSource]="true"
+      [transferLocked]="runtime.inspectionOutOfReach()"
       [acceptedTransferItems]="acceptedItems()"
       (transferQuick)="quickTransfer('bag', $event)"
       (transferStart)="startDrag($event, 'bag')"
@@ -37,7 +38,11 @@
               {{ buffer === 'input' ? inputLabel() : 'Output' }}
             </h3>
             @if (buffer === 'output') {
-              <button type="button" [disabled]="!hasOutput()" (click)="collectOutput.emit()">
+              <button
+                type="button"
+                [disabled]="!hasOutput() || runtime.inspectionOutOfReach()"
+                (click)="collectOutput.emit()"
+              >
                 Collect all output
               </button>
             }
@@ -50,6 +55,7 @@
                 : 'Machine ' + buffer + ' slots'
             "
             [transferSource]="true"
+            [transferLocked]="runtime.inspectionOutOfReach()"
             (transferQuick)="quickTransfer(buffer, $event)"
             (transferStart)="startDrag($event, buffer)"
             (transferEnd)="endDrag()"
@@ -57,6 +63,12 @@
         </section>
       }
     </div>
-    <p class="move-hint sw-muted">Drag or Shift-click a stack to move it, or press Enter on it.</p>
+    <p class="move-hint sw-muted">
+      {{
+        runtime.inspectionOutOfReach()
+          ? 'Stacks can be moved once you are within reach.'
+          : 'Drag or Shift-click a stack to move it, or press Enter on it.'
+      }}
+    </p>
   </div>
 </div>

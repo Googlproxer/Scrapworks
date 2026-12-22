@@ -92,6 +92,7 @@
           <button
             type="button"
             class="sw-steel"
+            [disabled]="runtime.inspectionOutOfReach()"
             (click)="overflow(null)"
             [attr.aria-pressed]="utility.overflow === null"
           >
@@ -101,6 +102,7 @@
             <button
               type="button"
               class="sw-steel"
+              [disabled]="runtime.inspectionOutOfReach()"
               (click)="overflow(direction)"
               [attr.aria-pressed]="utility.overflow === direction"
             >

@@ -14,6 +14,7 @@ describe('Vehicle inspection', () => {
     world,
     inspection: signal(null),
     machineInspectionId: signal('vehicle-3'),
+    inspectionOutOfReach: signal(false),
     requestWorkExit: vi.fn((f: () => void) => f()),
     command: vi.fn(() => ({ status: 'queued' as const, sequence: 1, generation: 0 })),
   };
@@ -69,5 +70,9 @@ describe('Vehicle inspection', () => {
     buttons()[0].click();
     expect(runtime.command).toHaveBeenLastCalledWith({ type: 'vehicle-exit' });
     expect((await axe.run(panel)).violations).toEqual([]);
+    runtime.inspectionOutOfReach.set(true);
+    fixture.detectChanges();
+    expect(buttons().every((button) => button.disabled)).toBe(true);
+    runtime.inspectionOutOfReach.set(false);
   });
 });

@@ -20,6 +20,7 @@ import { SalvageProgressView } from './salvage-progress-view';
 import { LocateBeaconView } from './locate-beacon-view';
 import { SessionDriver } from './session-driver';
 import { WorldFrame } from './world-frame';
+import { entityOnScreen } from './entity-on-screen';
 import { attachDebugDraw, debugDrawForScene } from '../debug/draw/debug-draw';
 import type { DebugAttachment } from '../debug/draw/types';
 import { PLAYER_RADIUS } from '@simulation/world-rules';
@@ -151,6 +152,13 @@ export class WorldScene {
 
   public get initialized(): boolean {
     return this.scripts.every((script) => script.initialized);
+  }
+
+  /** Whether the active camera shows a placed building. */
+  public isBuildingOnScreen(id: string): boolean {
+    const camera = this.owner.getScene().activeCamera;
+    const mesh = this.entities.mesh(id);
+    return !!camera && !!mesh && entityOnScreen(camera, mesh);
   }
 
   public beginFrame(

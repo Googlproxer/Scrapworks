@@ -43,6 +43,7 @@ describe('Field kit opening UI', () => {
     locatedMachine: signal<string | null>(null),
     locateMachine: vi.fn(),
     machineDistance: () => null,
+    machineOnScreen: () => true,
     openMachineInspection: vi.fn(),
     subscribeActions: vi.fn((listener: (frame: ActionFrame) => void) => {
       emit = listener;

@@ -230,6 +230,13 @@ export class GameRuntimeService {
   public readonly inspection = this.inspectionValue.asReadonly();
   private readonly machineInspectionValue = signal<string | null>(null);
   public readonly machineInspectionId = this.machineInspectionValue.asReadonly();
+  /** The open inspector can be read from afar, but its controls wait until the player is close. */
+  public readonly inspectionOutOfReach = computed(() => {
+    const id = this.machineInspectionId();
+    if (!id) return false;
+    const distance = this.machineDistance(id);
+    return distance === null || distance > this.inspectionReach(id) + 1e-9;
+  });
   private readonly interactionMessages = new Subject<string>();
   public readonly interactionMessages$ = this.interactionMessages.asObservable();
   private unsubscribeInspection?: () => void;
@@ -264,11 +271,8 @@ export class GameRuntimeService {
     effect(() => {
       const id = this.machineInspectionId();
       if (!id) return;
-      this.world();
-      const distance = this.machineDistance(id);
       if (
-        distance === null ||
-        distance > this.inspectionReach(id) + 1e-9 ||
+        this.machineDistance(id) === null ||
         this.currentSceneKey() !== 'Game' ||
         !!this.errorMessage()
       )
@@ -576,7 +580,8 @@ export class GameRuntimeService {
           ) ||
             this.vehicleView(entityId))
         ) {
-          this.openMachineInspection(entityId);
+          // The player picked it in the world, so it is in view.
+          this.showMachineInspection(entityId);
           return;
         }
         // World interaction stays available after removing gathering from the field kit.
@@ -947,17 +952,23 @@ export class GameRuntimeService {
     this.openingUi.salvageNearby();
   }
 
+  /** Inspect a building the player can see; its controls stay locked until they are in reach. */
   public openMachineInspection(id: string): void {
-    const distance = this.machineDistance(id);
-    if (!this.gameplayAllowed() || distance === null) return;
-    if (distance > this.inspectionReach(id) + 1e-9) {
-      this.interactionMessages.next(
-        this.vehicleView(id)
-          ? 'Move next to the buggy to open its cargo hold.'
-          : 'Move within two metres to inspect this machine.',
-      );
+    if (!this.gameplayAllowed() || this.machineDistance(id) === null) return;
+    if (!this.machineOnScreen(id)) {
+      this.interactionMessages.next('Bring this machine into view to inspect it.');
       return;
     }
+    this.showMachineInspection(id);
+  }
+
+  /** Whether the world camera currently shows the building. */
+  public machineOnScreen(id: string): boolean {
+    return this.client?.isBuildingOnScreen(id) ?? false;
+  }
+
+  private showMachineInspection(id: string): void {
+    if (!this.gameplayAllowed() || this.machineDistance(id) === null) return;
     this.setUiFocused(true);
     const revision = ++this.inspectionRevision;
     const session = this.session;

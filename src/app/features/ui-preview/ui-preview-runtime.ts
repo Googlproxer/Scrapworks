@@ -25,11 +25,13 @@ type PreviewRuntimePort = Pick<
   | 'focusViewport'
   | 'freeCamActive'
   | 'inspection'
+  | 'inspectionOutOfReach'
   | 'isReady'
   | 'locatedMachine'
   | 'locateMachine'
   | 'machineDistance'
   | 'machineInspectionId'
+  | 'machineOnScreen'
   | 'openMachineInspection'
   | 'placementFeedback'
   | 'placementLabel'
@@ -56,6 +58,7 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
   private readonly inspected = signal<Inspection | null>(null);
   public readonly inspection = this.inspected.asReadonly();
   public readonly machineInspectionId = computed(() => this.inspection()?.id ?? null);
+  public readonly inspectionOutOfReach = computed(() => !!this.fixture()?.outOfReach);
   public readonly selectedEntityId = this.machineInspectionId;
   public readonly world = computed(() => this.fixture()?.world ?? null);
   public readonly toolbar = computed(() => {
@@ -120,6 +123,11 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
     if (!world || !building) return null;
     const { x, z } = world.player.position;
     return Math.hypot(building.position.x - x, building.position.z - z);
+  }
+
+  /** Previews draw no world, so every fixture building counts as visible. */
+  public machineOnScreen(): boolean {
+    return true;
   }
 
   public openMachineInspection(id: string): void {

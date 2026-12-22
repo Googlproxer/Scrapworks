@@ -503,6 +503,10 @@ export class BabylonGameClient implements GameClient {
     if (host) await this.inspector.toggle(this.currentScene, host);
   }
 
+  public isBuildingOnScreen(id: string): boolean {
+    return this.world?.isBuildingOnScreen(id) ?? false;
+  }
+
   public toggleFreeCam(): void {
     const scene = this.currentScene;
     const orbit = this.world?.camera.camera;

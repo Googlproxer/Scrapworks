@@ -19,9 +19,14 @@
         <button
           type="button"
           class="transfer-stack"
-          draggable="true"
+          [draggable]="!transferLocked()"
+          [attr.aria-disabled]="transferLocked() || null"
           [attr.aria-label]="name(slot.item) + ', ' + slot.quantity + ' in slot ' + ($index + 1)"
-          aria-description="Press Enter, Shift-click or drag to move this stack"
+          [attr.aria-description]="
+            transferLocked()
+              ? 'Move within reach to move this stack'
+              : 'Press Enter, Shift-click or drag to move this stack'
+          "
           (click)="clickTransfer($event, $index)"
           (dragstart)="transferStart.emit({ event: $event, index: $index })"
           (dragend)="transferEnd.emit()"

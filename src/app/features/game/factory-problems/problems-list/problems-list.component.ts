@@ -1,6 +1,6 @@
 import { Component, inject, output } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
-import { ITEM_NAMES, OPENING_SETTINGS } from '@content/opening';
+import { ITEM_NAMES } from '@content/opening';
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { FactoryProblemsService } from '../factory-problems.service';
 
@@ -19,7 +19,6 @@ export class ProblemsListComponent {
   public readonly rows = this.problems.rows;
   /** Emitted after Locate or Inspect, when the player's attention moves to the world. */
   public readonly acted = output();
-  protected readonly reach = OPENING_SETTINGS.reach;
 
   public label(buildingId: string): string {
     return ITEM_NAMES[buildingId] ?? buildingId;
