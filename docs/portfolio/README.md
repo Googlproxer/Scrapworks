@@ -1,8 +1,10 @@
 # Scrapworks local portfolio handoff
 
+This handoff records the Milestone 10 prototype of November 2026 on its original 20 by 20 map. The user completed the human playtest and accepted the milestone on 17 December 2026. The game has since moved to a larger map with regional progression; see the [roadmap](../plans/README.md) and the [current playtest build](https://googlproxer.github.io/Scrapworks/).
+
 Scrapworks is a browser-first factory and restoration prototype. Start empty-handed on a damaged small map, salvage and research useful equipment, build renewable-powered industry, automate supply and sorting, and bring clean water to greenhouses. Restore every land and water cell to full health once, then keep playing. Coal offers another production choice with local pollution and recoverable environmental costs; there is no game-over state.
 
-The original delivery uses procedural terrain/machines and the retained protagonist. The separate [asset plan](../plans/portfolio-assets-and-final-qualification.md) now has a completed [audit and selected asset decisions](../art/runtime-asset-decisions.md); world-art implementation and final presentation/performance approval remain open. The current checkout additionally replaces the old menu backdrop and legacy favicon and ships asset/software credits; the earlier ZIP below remains the historical pre-audit artifact. The target for a new player's first restoration run is 30–60 minutes; **human pacing remains provisional pending the user's later playtest**.
+The original delivery uses procedural terrain/machines and the retained protagonist. The separate [asset plan](../plans/portfolio-assets-and-final-qualification.md) now has a completed [audit and selected asset decisions](../art/runtime-asset-decisions.md); world-art implementation and final presentation/performance approval remain open. The current checkout additionally replaces the old menu backdrop and legacy favicon and ships asset/software credits; the earlier ZIP below remains the historical pre-audit artifact. The target for a new player's first restoration run is 30–60 minutes; **the user's playtest accepted the pacing on 17 December 2026**.
 
 ## Run the local artifact
 

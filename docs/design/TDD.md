@@ -1,6 +1,6 @@
 # Scrapworks Technical Design Document
 
-Updated 9 November 2026 for Milestone 8 implementation. Schema-1 saves wrap version-3 world/physics data with `restoration-1` content; SaveCoordinator, SaveRepository and prepared worker/renderer replacement implement the manual slot. The [local-save report](../reports/milestone-04/2026-11-08/README.md) and [factory report](../reports/milestone-06/2026-11-08/README.md) record their verification. Migration, opening and ECS performance evidence retain their dated scope.
+Updated 22 December 2026. Schema-2 saves wrap a version-5 landscape world (version 4 for flat fixtures) and format-3 physics; new games use `regional-progression-1` content. SaveCoordinator, SaveRepository and prepared worker/renderer replacement implement named runs, autosave and recovery; see [save resilience](save-resilience.md). The [local-save report](../reports/milestone-04/2026-11-08/README.md) and [factory report](../reports/milestone-06/2026-11-08/README.md) record their verification. Migration, opening and ECS performance evidence retain their dated scope.
 
 Scrapworks uses Angular for UI and Babylon.js with Babylon.js Editor for its 3D world. A plain authored-world definition and fixed-step simulation connect presentation to one authoritative ECS world. Opening, local saves, research, industry, transport and M8 water/restoration/energy execute in that world. The [factory catalogue](factory-catalogue.md) and [restoration catalogue](restoration-catalogue.md) record actual provisional values. The [GDD](GDD.md), [player progression design](player-progression.md) and [roadmap](../plans/README.md) retain their ownership.
 
@@ -24,7 +24,7 @@ The [runtime architecture decision](../decisions/runtime-architecture.md) define
 | Authoring           | Babylon.js Editor 5.5.3          | Saved inputs export/reload automatically; validated marker metadata compiles into a plain world definition.                                                                            |
 | Client subscription | RxJS in main-thread `GameClient` | Per-client replay, unsubscribe, mounting and asynchronous transition guards.                                                                                                           |
 | Gameplay            | Plain TypeScript                 | Private Miniplex authority, typed movement/opening/factory commands, deterministic 20 Hz personal work, wired power, recycling/fabrication/extraction and one shared field/lab research pass, with detached views. |
-| Persistence         | Dexie / IndexedDB                | Schema-1 manual gameplay slot, transaction/token checks, candidate worker/scene/UI restore and production IndexedDB reload acceptance. Separate controls settings store.                  |
+| Persistence         | Dexie / IndexedDB                | Schema-2 named runs with autosave and manual revisions, transaction/token checks, candidate worker/scene/UI restore and compatibility feedback. Separate controls settings store.         |
 
 The [cleanup record](../plans/3d-cleanup.md) defines current asset boundaries and retired-source recovery. The [Editor setup guide](../plans/babylon-editor-setup.md) owns export/MCP commands. The [Art Document](../art/README.md) owns camera and visual-production requirements.
 

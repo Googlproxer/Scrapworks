@@ -2,7 +2,7 @@
 
 Updated 23 October 2026. **Implementation Phases 1.5–6 are complete for the migration fixture. Phase 7 is documentation reconciliation only, and is the stopping point of this work.** The root route is Babylon; `/3d` redirects to `/` . The prior input/control-mapping and Phase 2 walkthrough work is integrated.
 
-The [validation report](../reports/migration/2026-10-23/README.md) records fresh tests, production checks, browser evidence, character budgets and measurement limits. Physical controllers and target-hardware performance remain unverified; automated controller coverage is not a substitute for those checks. Later gameplay milestones have not been implemented.
+The [validation report](../reports/migration/2026-10-23/README.md) records fresh tests, production checks, browser evidence, character budgets and measurement limits. Physical controllers and target-hardware performance remain unverified; automated controller coverage is not a substitute for those checks. Later gameplay milestones were outside this work and have since been completed; see the [roadmap](README.md).
 
 The separately requested [Controls and turning refinements](../reports/migration/2026-10-23/refinements.md) add smooth facing, spatial menu navigation and tabbed/localisable binding presentation. The supplied turn clips remain in the character asset, but runtime turn playback is disabled at the user's subsequent request; smooth rotation and Idle/Walk/Run remain active. These refinements do not resume later gameplay milestones.
 
@@ -29,7 +29,7 @@ The original pre-migration Phase 0 was skipped. Preserve dated evidence rather t
 - [x] Record fresh build/test/export results, deployment bytes, browser/viewport/display-scale information and runtime character budgets.
 - [ ] Qualify physical Xbox, DualShock and DualSense controllers and the intended physical GPU/browser combination.
 - [ ] Establish a target-hardware 60 FPS budget and representative growing-factory benchmark. These are not proved by software-rendered RAF samples.
-- [ ] Complete a clean dependency install with the pinned package manager and review/commit the working tree. This run used installed dependencies and did not create a commit.
+- [x] Complete a clean dependency install with the pinned package manager and review/commit the working tree. The migration run used installed dependencies; [Milestone 1](milestone-01-project-and-integration.md) later completed this, and CI runs an immutable install on every build.
 
 ## Phase 1 Babylon foundation
 

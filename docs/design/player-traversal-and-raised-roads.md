@@ -7,7 +7,7 @@
 
 ## 1. Design intent
 
-Reclamation Basin is now 512 × 512 m. Expansion beyond the starting factory makes repeated pedestrian journeys increasingly inconvenient. The player already has unlimited sprinting; early factories are intentionally compact and do not require personal mobility equipment. Do not add stamina, another sprint upgrade or factory traversal infrastructure as prerequisites.
+The active map, Release Basin, is 1,024 × 1,024 m. Expansion beyond the starting factory makes repeated pedestrian journeys increasingly inconvenient. The player already has unlimited sprinting; early factories are intentionally compact and do not require personal mobility equipment. Do not add stamina, another sprint upgrade or factory traversal infrastructure as prerequisites.
 
 The first significant traversal unlock should be a directly controlled personal buggy. It allows the player to explore freely, establish a second factory or remote resource outpost, and carry some construction materials. Frequent journeys organically create recognisable tracks across the terrain.
 

@@ -1,6 +1,6 @@
 # Scrapworks: Show, don't tell — UI/UX and onboarding overhaul
 
-**Status:** Proposed design, following successful opening progression playtest.  
+**Status:** Largely implemented; the [HUD layout](hud-layout.md) and [UI kit](../art/ui-kit.md) own the current interface, and later decisions there replace details below. A fresh human playtest of the opening remains open.  
 **Date:** 6 December 2026  
 **Platform:** Browser-based Scrapworks (Angular/TypeScript UI and worker-owned gameplay).  
 **Related:** [Opening progression and onboarding redesign](scrapworks-opening-progression-redesign.md).

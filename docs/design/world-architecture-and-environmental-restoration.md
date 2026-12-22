@@ -1,6 +1,8 @@
 # World architecture and environmental restoration
 
-**Phase 6 implemented · 12 December 2026**
+**Phase 6 implemented · 12 December 2026. Map status updated 22 December 2026.**
+
+The active map is now **Release Basin**, 1,024 × 1,024 m with three lakes, made in [Terrain Lab](standalone-world-authoring.md). It uses the systems described here. Descriptions of Reclamation Basin below, including its geography and size, record the 512 m map these systems were built on.
 
 Reclamation Basin supports persistent industrial and natural restoration. Regional objectives and long-range logistics remain future work. The [restoration catalogue](restoration-catalogue.md) records the active balance.
 
@@ -10,7 +12,7 @@ Originally recorded 6 December 2026.
 
 ## 1. Context and goals
 
-Scrapworks is a browser-first 3D factory-restoration game with an Angular UI, Babylon.js presentation and a TypeScript simulation worker. Reclamation Basin is the sole live world and spans 512 × 512 m. The original 40 m world is preserved on `codex/flat-world-milestone`. Small flat worlds serve as test fixtures. Reclamation Basin starts a new save lineage, and previous-world saves require the milestone version of the game.
+Scrapworks is a browser-first 3D factory-restoration game with an Angular UI, Babylon.js presentation and a TypeScript simulation worker. Reclamation Basin was the live world when this was written and spans 512 × 512 m. The original 40 m world is preserved on `codex/flat-world-milestone`. Small flat worlds serve as test fixtures. Reclamation Basin starts a new save lineage, and previous-world saves require the milestone version of the game.
 
 ### First playable world
 
@@ -43,8 +45,8 @@ Reclamation Basin spans 512 × 512 m. The 256 m fixture supports intermediate pr
 | --- | ---: | --- |
 | 40 m | 1× | Existing regression fixture |
 | 256 m | 40.96× | Intermediate development and profiling |
-| 512 m | 163.84× | Reclamation Basin |
-| 1,024 m | 655.36× | Larger world/rail experiments |
+| 512 m | 163.84× | Reclamation Basin, the previous map |
+| 1,024 m | 655.36× | Release Basin, the active map |
 | 2,048 m | 2,621.44× | Future scale stress test |
 
 Author geographically meaningful regions rather than uniformly scattering resources. A starting valley should contain accessible early salvage, water and adequate level building land, with a connected route to basic automation. More specialised and abundant deposits should encourage expansion into other regions without forcing long walks during the opening. Candidate geography includes a northern rocky ridge with ore, coal basin, western salvage field, central production valley, eastern lake basin, southern remote deposits and natural corridors suitable for future rail alignment. These names and positions are illustrative, not a prescribed map.
@@ -194,7 +196,7 @@ Phase numbers retain the original discussion's sequence. Each phase should be se
 | 2. World architecture | Implemented for the finite world | Independent spatial layers, chunk addresses and versioned world identity. |
 | 3. Terrain elevation | Implemented | Worker grounding, terrain-aware construction, level water and inclined transport on the shared surface. |
 | 4. Environmental refactor | Implemented | Area-based health, bounded work, sparse chunks and resumable scheduling. |
-| 5. Handcrafted world expansion | Reclamation Basin | 512 m playable world with distributed resources and distance-based presentation residency. The 256 m scale fixture remains available for environmental profiling. |
+| 5. Handcrafted world expansion | Implemented; superseded by Release Basin | 512 m playable world with distributed resources and distance-based presentation residency. The 256 m scale fixture remains available for environmental profiling. |
 | 6. Ecological recovery | Implemented | Habitat-dependent growth across one edge, persistent soil, tree clearance and local Field Kit feedback. |
 | 7. Regional objectives | Proposed | Regional health summaries, milestones, overlays and optional full finite-world recovery. |
 | 8. Long-range logistics | Deferred | Freight stations, trains and separate terrain-engineering design; bridges/tunnels later. |

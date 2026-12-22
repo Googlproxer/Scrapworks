@@ -1,6 +1,6 @@
 # Modular construction grid implementation
 
-The [grid resizing plan](<Grid resizing plan.md>) uses a 1 m construction grid over the existing authored world. The current shipped map exposes 40 × 40 construction cells over 20 × 20 authored 2 m cells. Both grids start at (−10, −10) m and cover 40 × 40 m. Construction commands carry integer anchors and quarter turns. Rendering converts world metres to Editor centimetres.
+The [grid resizing plan](<Grid resizing plan.md>) uses a 1 m construction grid over the existing authored world. The map shipped at the time, now a test fixture, exposes 40 × 40 construction cells over 20 × 20 authored 2 m cells. Both grids start at (−10, −10) m and cover 40 × 40 m. Construction commands carry integer anchors and quarter turns. Rendering converts world metres to Editor centimetres.
 
 ## Implementation decisions
 

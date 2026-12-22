@@ -1,6 +1,6 @@
 # Game data preloading implementation plan
 
-Recorded 10 November 2026. Status: **implemented and locally validated against the current worker architecture**. A separate agent is running the [split physics worker experiment](split-physics-worker-experiment.md) and will reconcile the preload changes with its results. This work makes no final decision about the future worker architecture.
+Recorded 10 November 2026. Status: **implemented and locally validated against the current worker architecture**. The separate [split physics worker experiment](split-physics-worker-experiment.md#outcome) has since concluded and kept the current worker architecture.
 
 ## Agreed behavior
 
