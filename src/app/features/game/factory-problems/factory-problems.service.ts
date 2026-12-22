@@ -1,7 +1,12 @@
 import { computed, effect, inject, linkedSignal, Service, untracked } from '@angular/core';
 import { OPENING_SETTINGS } from '@content/opening';
 import { GameRuntimeService } from '../game-runtime.service';
-import { factoryProblems, PROBLEM_REASONS, type FactoryProblem } from './factory-problems';
+import {
+  factoryProblems,
+  PROBLEM_REASONS,
+  withoutRepeatedJams,
+  type FactoryProblem,
+} from './factory-problems';
 import { NO_PROBLEMS, settleProblems, type SettledProblems } from './settled-problems';
 
 export interface ProblemRow extends FactoryProblem {
@@ -31,13 +36,17 @@ export class FactoryProblemsService {
         : NO_PROBLEMS,
   });
 
-  public readonly count = computed(() => this.tracked().settled.length);
+  private readonly problems = computed(() =>
+    withoutRepeatedJams(this.tracked().settled, this.runtime.world()),
+  );
+
+  public readonly count = computed(() => this.problems().length);
 
   /** Settled problems, nearest first; ties keep ID order so rows do not swap places. */
   public readonly rows = computed<ProblemRow[]>(() => {
     const located = this.runtime.locatedMachine();
-    return this.tracked()
-      .settled.map((problem) => {
+    return this.problems()
+      .map((problem) => {
         const metres = this.runtime.machineDistance(problem.id);
         return {
           ...problem,

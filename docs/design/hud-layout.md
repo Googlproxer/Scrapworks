@@ -37,7 +37,9 @@ Controls, Graphics and Save & load are in the pause menu during play. Save failu
 
 ## Alerts and the problems list
 
-`factoryProblems` (`src/app/features/game/factory-problems/`) combines `FactorySummary.alerts`, the placed machines whose status is `missing-input`, `no-power`, `blocked` or `depleted`, with conveyors and sorters whose status is `incompatible` (holding an item nothing downstream accepts). Blocked belts are left out because the full or stopped machine downstream raises its own alert, and a belt with no outgoing connection can be a deliberate pick-up point. A problem counts once its status has lasted five simulation seconds, so short gaps between deliveries do not flicker the count. Problems present when a world is first shown count at once.
+`factoryProblems` (`src/app/features/game/factory-problems/`) combines `FactorySummary.alerts`, the placed machines whose status is `missing-input`, `no-power`, `blocked` or `depleted`, with conveyors and sorters whose status is `incompatible` (holding an item nothing downstream accepts), which the player reads as "Jammed". Blocked belts are left out because the full or stopped machine downstream raises its own alert, and a belt with no outgoing connection can be a deliberate pick-up point. A problem counts once its status has lasted five simulation seconds, so short gaps between deliveries do not flicker the count. Problems present when a world is first shown count at once.
+
+A jammed conveyor is left out while the machine or sorter it feeds is itself listed, so one stoppage is one row (`withoutRepeatedJams`). This compares settled problems only: if the machine keeps running from another input, or its own alert has not settled, the conveyor stays listed. A jammed sorter always keeps its row because its filters are usually the fix.
 
 `FactoryProblemsService`, provided beside the game runtime, owns that settled list so the HUD count, its problems list and the Field Kit's Factory tab always agree, including while the Field Kit hides the strip.
 

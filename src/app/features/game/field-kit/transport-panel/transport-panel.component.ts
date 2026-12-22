@@ -14,7 +14,7 @@ const TRANSPORT_STATUS: Readonly<Record<TransportData['status'], string>> = {
   moving: 'Moving',
   blocked: 'Blocked',
   disconnected: 'Not connected',
-  incompatible: 'Item not accepted',
+  incompatible: 'Jammed',
 };
 
 @Component({
