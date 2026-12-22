@@ -4,17 +4,17 @@ Scrapworks is a browser-first 3D factory-restoration game built with Angular and
 
 The [player progression design](docs/design/player-progression.md) records the planned research-led opening, Mini Fabricator, renewable-first industry and peaceful terraforming. These are design requirements; the implementation status remains in the [roadmap](docs/plans/README.md).
 
-Babylon.js is the sole world renderer and Babylon.js Editor owns scene/world-layout authoring. The single Miniplex worker implements the empty-handed opening, manual local saves, shared research, renewable industry, transport and M8 restoration/water/expanded energy. The [restoration catalogue](docs/design/restoration-catalogue.md) records provisional rates, paid equipment, weather, batteries and optional coal. The current map is 20 by 20 cells with an eight-cell lake and generous scrap/coal. M8 local acceptance is complete; see the [roadmap](docs/plans/README.md) for evidence and limits.
+Babylon.js is the sole world renderer and Babylon.js Editor owns scene/world-layout authoring. The single Miniplex worker implements the empty-handed opening, named local saves with autosave, tiered shared research, renewable and coal industry, ore smelting, transport, restoration and water, and a drivable buggy. The [restoration catalogue](docs/design/restoration-catalogue.md) records provisional rates, paid equipment, weather, batteries and optional coal. The current map is Release Basin, a 1,024 × 1,024 m landscape with three lakes and deposits of every resource. The original ten milestones are complete; see the [roadmap](docs/plans/README.md) for evidence and limits.
 
 A playable test build of the latest `master` is at <https://googlproxer.github.io/Scrapworks/>. CI publishes it after each green master build; saves stay in that browser.
 
 Start with the [documentation index](docs/README.md), [3D cleanup record](docs/plans/3d-cleanup.md), and [implementation roadmap](docs/plans/README.md). Editable Blender projects, artwork, references and provenance are indexed in [art/](art/README.md); visual guidance remains in the [Art Document](docs/art/README.md).
 
-The [local portfolio handoff](docs/portfolio/README.md) explains the objective guide/field manual, controls, named runs/autosave/recovery/JSON transfer, static preview and portable Chromium/Firefox hardware diagnostic. It separates current-asset baseline evidence from later asset qualification and the user's pending human pacing playtest.
+The [local portfolio handoff](docs/portfolio/README.md) explains the objective guide/field manual, controls, named runs/autosave/recovery/JSON transfer, static preview and portable Chromium/Firefox hardware diagnostic. It separates current-asset baseline evidence from later asset qualification.
 
 ## Technology and ownership
 
-The [migration plan](docs/plans/3d-migration.md) records the current integration and validation work. At Phase 7, update milestone progress and stop; migration work does not authorize continuing the later gameplay milestones.
+The [migration plan](docs/plans/3d-migration.md) records the completed move to Babylon and its validation.
 
 | Responsibility        | Direction                                                                                                                                        |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -22,7 +22,7 @@ The [migration plan](docs/plans/3d-migration.md) records the current integration
 | World presentation    | Babylon.js 9: rendering, camera, picking, animation, effects, and input adaptation.                                                              |
 | Scene authoring       | One Babylon.js Editor project in this repository. Attached scripts handle presentation and scene bindings.                                       |
 | Gameplay              | Strict TypeScript 6, independent of Angular, Babylon, the DOM, and storage. A plain world/session owns fixed-step movement and footprint checks. |
-| Saves                 | Schema-1 manual local saves through Dexie/IndexedDB, with Continue, visible crafting resume and guarded world replacement.                       |
+| Saves                 | Schema-2 named runs through Dexie/IndexedDB, with autosave, revision history, recovery, JSON export/import and compatibility checks.               |
 | Tests                 | Vitest with Playwright/headless Chromium, plus separate lint-tooling checks.                                                                     |
 
 Keep gameplay rules and saved world state outside scene components. `GameClient` reports renderer lifecycle; it is not the world-state model.
@@ -106,7 +106,7 @@ CI prints separate Game and Tooling coverage tables in the Actions run summary a
 
 Normal CI validates the shipping application, production simulation/session correctness, built-worker messaging and dependency separation. It runs no ECS/worker benchmark or comparison commands. The existing separate [ECS investigation](.github/workflows/ecs-bench.yml) and [worker qualification](.github/workflows/simulation-worker-bench.yml) workflows are opt-in investigations; the browser diagnostics removed from CI remain local-only, including on manual CI dispatch. The build-graph audit under `tools/ecs-bench/verify-production.ts` is a production dependency check and launches no benchmark trials.
 
-CI exports authored scenes, then runs lint, tooling tests (including lint rules, scene export and world compilation), documentation checks, all Node game simulation/session tests, focused Chromium UI/accessibility/IndexedDB tests, a production build, architecture/dependency audits, a bounded compiled-worker fixture and built-asset validation. The worker fixture warms the real module worker/WASM and checks two simulation ticks, transferred rows, pause, capture/restore and disposal without Angular, Babylon rendering or gameplay progression. Successful runs retain the production build for seven days; focused browser failure artifacts are uploaded on failure. Real-renderer integration, production loading/stall profiles, save/research browser acceptance and development reload/recovery run through `yarn test:browser:diagnostics` locally. The workflow validates and packages the application; deployment remains a separate task.
+CI exports authored scenes, then runs lint, tooling tests (including lint rules, scene export and world compilation), documentation checks, all Node game simulation/session tests, focused Chromium UI/accessibility/IndexedDB tests, a production build, architecture/dependency audits, a bounded compiled-worker fixture and built-asset validation. The worker fixture warms the real module worker/WASM and checks two simulation ticks, transferred rows, pause, capture/restore and disposal without Angular, Babylon rendering or gameplay progression. Successful runs retain the production build for seven days; focused browser failure artifacts are uploaded on failure. Real-renderer integration, production loading/stall profiles, save/research browser acceptance and development reload/recovery run through `yarn test:browser:diagnostics` locally. After a green `master` build, a separate job publishes the same production build to the playtest site.
 
 [Dependabot](.github/dependabot.yml) checks Yarn dependencies and GitHub Actions every Monday at 09:00 Australia/Sydney. Related Angular, Babylon, navigation, React/Fluent UI, browser-test, and lint packages are grouped; other minor/patch updates share a group and other major updates get separate PRs. Angular framework, CLI/devkit, CDK, and Angular ESLint major-version updates are excluded from Dependabot version updates: perform these upgrades manually with `ng update` so package migrations run. Angular minor and patch updates remain enabled. Actions use major-version tags maintained by Dependabot. Review Babylon Editor compatibility when merging dependency updates; CI does not run upgrade migrations or automatically merge PRs. Keep the local Editor MCP package's pinned `jiti` loader aligned with the root development dependency when updating it.
 
@@ -118,7 +118,7 @@ The local Editor MCP package uses Yarn's `portal:` protocol so Windows and Linux
 
 | Path                               | Purpose                                                                            |
 | ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `src/app/`                         | Angular UI, routed page, scoped runtime, viewport, and current save experiment.    |
+| `src/app/`                         | Angular UI, routed page, scoped runtime, viewport, and save controls.              |
 | `src/contracts/`                   | Plain renderer lifecycle, client, and event contracts.                             |
 | `src/game/`                        | Active 3D presentation adapter and authored-scene loader.                          |
 | `src/simulation/`                  | Plain authoritative world, fixed movement and collision/placement rules.           |
@@ -136,7 +136,7 @@ Gameplay coordinates use metres on an X/Z ground plane; Editor coordinates use c
 
 ## Validation and current limits
 
-The [migration validation](docs/reports/migration/2026-10-23/README.md) and its refinements record the implemented lifecycle, input, world and character checks. The [28 October cleanup record](docs/plans/3d-cleanup.md) covers retirement of superseded tools and source assets. These checks do not establish factory progression, gameplay saves or target-device performance.
+The [migration validation](docs/reports/migration/2026-10-23/README.md) and its refinements record the implemented lifecycle, input, world and character checks. The [28 October cleanup record](docs/plans/3d-cleanup.md) covers retirement of superseded tools and source assets. Later milestone plans record factory and save checks. Target-device performance remains unqualified.
 
 Browser tests require real canvas/WebGL APIs. Reinstall the headless browser after Playwright upgrades. Failure screenshots are ignored under `.vitest/` .
 

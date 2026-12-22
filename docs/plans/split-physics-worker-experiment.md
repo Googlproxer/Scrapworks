@@ -1,6 +1,17 @@
 # Split physics worker experiment plan
 
-Recorded 10 November 2026. Coordination update: **a separate agent is running this experiment**, as confirmed by the user. That agent owns progress/results and will reconcile the [data preloading changes](game-data-preloading.md) with the experiment's findings. Both efforts proceed in parallel; this plan's protocol does not itself establish a production architecture decision.
+Recorded 10 November 2026. **Concluded 12 November 2026: keep physics in the current simulation worker.** The plan below is kept as the protocol that was followed.
+
+## Outcome
+
+The experiment ran on the `codex/split-physics-worker` branch, which preserves the tooling, the [execution record](https://github.com/Googlproxer/Scrapworks/blob/codex/split-physics-worker/docs/plans/split-physics-worker-execution.md) and the [full decision](https://github.com/Googlproxer/Scrapworks/blob/codex/split-physics-worker/docs/decisions/split-physics-worker-experiment.md).
+
+- The split version produced the same simulation results, but showed no repeatable gain in capacity.
+- No tested workload cleared every input-response check, and some Firefox cases were measurably slower.
+- Separately from the split, the save codec's limit of 1,000,000 plain-data entries stopped some high-load test worlds from loading or saving.
+- Physical controllers, a real 60 Hz display and other hardware were not tested.
+
+Any new attempt needs separate authorization and should address the save entry limit first.
 
 ## Purpose and decision
 
@@ -212,3 +223,5 @@ The final report must include the current controller baseline; matched latency d
 - [ ] Complete save, fault, pause, overload, soak and disposal checks.
 - [ ] Record headed hardware/gamepad evidence and explicit unresolved device limits.
 - [ ] Publish the decision with all failures and limitations; make any migration decision separately.
+
+These boxes were not ticked individually. The [outcome](#outcome) and the linked execution record state what was completed, failed or left unqualified.

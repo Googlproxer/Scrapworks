@@ -1,6 +1,6 @@
 # Scrapworks 3D cleanup record
 
-Updated 28 October 2026. The full 3D migration is complete through its documentation handoff. This cleanup follows the user's request to remove rejected design tools, obsolete 2D production material and other superseded project content. [Migration acceptance](3d-migration.md) remains the implementation checkpoint; later gameplay milestones remain pending.
+Updated 28 October 2026. The full 3D migration is complete through its documentation handoff. This cleanup follows the user's request to remove rejected design tools, obsolete 2D production material and other superseded project content. [Migration acceptance](3d-migration.md) remains the implementation checkpoint. The later gameplay milestones have since been completed; see the [roadmap](README.md).
 
 ## Removed from the working tree
 

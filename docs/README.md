@@ -1,10 +1,10 @@
 # Scrapworks documentation
 
-Updated 9 November 2026. Scrapworks is a browser-first 3D factory-restoration game. Angular owns UI, Babylon presentation and Editor markers authored layout. The single plain-TypeScript worker owns movement, the opening and first factory. Local saves, shared research and Milestone 6's manually supplied renewable-powered factory are implemented and locally verified through the empty-handed production/save/reload route. Transport, restoration, water, weather, batteries and optional coal are implemented; Milestone 8 local acceptance is complete.
+Updated 22 December 2026. Scrapworks is a browser-first 3D factory-restoration game. Angular owns UI, Babylon presentation and Editor markers authored layout. The single plain-TypeScript worker owns movement, the opening and first factory. Milestones 1–10 are complete: the opening, shared research, factories, transport, restoration, water, weather, coal and resilient local saves. Work since then follows playtest feedback, including regional resources with tiered research, coal and electric smelting, the buggy and its tracks, deconstruct mode and the UI layout overhaul.
 
 ## Design and planning
 
-- [Local portfolio handoff](portfolio/README.md): objective guide, controls, local artifact, resilient saves, portable Chromium/Firefox baseline and later human playtest.
+- [Local portfolio handoff](portfolio/README.md): objective guide, controls, local artifact, resilient saves, and portable Chromium/Firefox baseline.
 
 - [Game Design Document](design/GDD.md): opening, progression, environmental choices and prototype scope.
 - [Player progression](design/player-progression.md): agreed decisions, pacing, Mini Fabricator, research, recovery and open questions.
@@ -13,7 +13,7 @@ Updated 9 November 2026. Scrapworks is a browser-first 3D factory-restoration ga
 - [Restoration catalogue](design/restoration-catalogue.md): paid water/greenhouse/storage/coal equipment, numerical dispatch, weather, conservation and health rules.
 - [Progression expansion](design/progression-expansion.md): regional resources, restoration-gated deposits and the planned tiered research tree for larger worlds.
 - [Balance authoring history](design/balance/README.md): historical Fibery catalogue, whiteboards and import receipts (Fibery is discontinued).
-- [Implementation roadmap](plans/README.md): ten milestones with verified groundwork and outstanding gameplay tasks.
+- [Implementation roadmap](plans/README.md): ten completed milestones, work since then and what remains open.
 - [Fibery project tracking (historical)](plans/fibery-tracking.md): the discontinued task board's configuration and import receipt.
 - [Art Document](art/README.md): approved finish, identity, readability and 3D production guidance.
 - [Source art](../art/README.md): editable Blender sources, references, exact prompts and provenance.
@@ -26,7 +26,7 @@ Updated 9 November 2026. Scrapworks is a browser-first 3D factory-restoration ga
 - [Simulation worker investigation](plans/simulation-worker-investigation.md) and [lean results](reports/simulation-worker/2026-10-30/README.md): Miniplex and bitECS qualify with compact transferred views and bounded detail subscriptions; retain Miniplex. The [rich transport study](reports/simulation-worker/2026-10-29/README.md) remains historical. The single-worker production path is implemented; additional worker partitioning remains deferred.
 - [Production ECS/worker implementation plan](plans/ecs-worker-implementation.md): Step 0 is implemented and qualified, including production data/contracts, completed-tick presentation hooks, authored-world Retry and integrated acceptance checks. See the [implementation report](reports/ecs-worker-implementation/2026-10-30/README.md).
 - [Game data preloading](plans/game-data-preloading.md): existing-worker warmup, reusable source downloads, foreground overlap, non-blocking menu readiness and the experiment reconciliation handoff.
-- [Split physics worker experiment plan](plans/split-physics-worker-experiment.md): run by a separate agent, which owns reconciling preload changes with the controller-latency, scaling, save and lifecycle results.
+- [Split physics worker experiment](plans/split-physics-worker-experiment.md): concluded 12 November 2026 with a decision to keep physics in the simulation worker.
 - [3D migration](plans/3d-migration.md) and [acceptance checklist](plans/3d-implementation-checklist.md): completed migration scope and evidence.
 - [Runtime walkthrough](plans/3d-phase-2-walkthrough.md): lifecycle, input, native presentation behaviors and session ownership.
 - [Editor/MCP setup](plans/babylon-editor-setup.md): authoring, export and desktop tools.
@@ -38,7 +38,7 @@ Updated 9 November 2026. Scrapworks is a browser-first 3D factory-restoration ga
 
 ## Verified implementation
 
-Babylon is the sole renderer at `/`; `/3d` redirects to it. Angular owns menus, Controls, loading/errors and Retry. The Game scene supplies a 20 by 20 map with a connected eight-cell lake, three generous scrap deposits and a coal deposit, world markers, camera and neutral character binding. The plain simulation owns fixed-step movement, collision and development-fixture placement; new worlds have empty inventory, equipment and research.
+Babylon is the sole renderer at `/`; `/3d` redirects to it. Angular owns menus, Controls, loading/errors and Retry. The Game scene supplies Release Basin, a 1,024 × 1,024 m landscape with three lakes and deposits of scrap, coal, iron ore, copper ore, silica, lithium salt and tourmaline, together with world markers, camera and neutral character binding. The original 20 by 20 map remains as a test fixture. The plain simulation owns fixed-step movement, collision and development-fixture placement; new worlds have empty inventory, equipment and research.
 
 Saved markers compile into plain definitions and publish atomically with scene exports. `yarn dev` watches saved inputs and retains the last working export on failure. The host session supplies the sole 20 Hz clock to one private Miniplex worker. Its [foundation qualification](reports/ecs-worker-implementation/2026-10-30/README.md) remains dated evidence; the [Milestone 3 report](reports/milestone-03/2026-11-02/README.md) records the new inventory/salvage/research/handcraft/MiniFab loop, accessible UI and empty-handed opening route. Milestone 6 extends the same runtime with factories.
 

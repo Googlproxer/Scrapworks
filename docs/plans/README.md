@@ -1,8 +1,10 @@
 # Scrapworks Implementation Plan
 
-Updated 17 December 2026: **M1–M10 are complete.** The user completed the human playtest and [accepted Milestone 10](milestone-10-portfolio-prototype.md#completion--17-december-2026) against its initial plan; work since then follows playtest feedback. Fernwater Basin is a Terrain Lab test map, and a larger map is planned for the first release. As in many factory games there is no full win condition; regional goals remain a concept in development. The next focus is a UI layout overhaul.
+Updated 22 December 2026: **M1–M10 are complete.** The user completed the human playtest and [accepted Milestone 10](milestone-10-portfolio-prototype.md#completion--17-december-2026) against its initial plan; work since then follows playtest feedback. The active map is **Release Basin**, a 1,024 × 1,024 m landscape made in Terrain Lab that still needs tuning for the first release; Fernwater Basin was its test map. As in many factory games there is no full win condition; regional goals remain a concept in development.
 
-M10 delivered current-asset onboarding, Chromium/Firefox baseline and portable diagnostics, production verification and the [local portfolio handoff](../portfolio/README.md). The [asset audit](../art/runtime-asset-decisions.md) is complete. [Approved protagonist shading and graphics controls](stylized-rendering-and-quality.md) are integrated; other objects are undergoing separate asset updates. Selected world-asset work and the [final qualification plan](portfolio-assets-and-final-qualification.md) remain open. Final performance approval depends on settled assets and rendering. No hosted CI, public hosting or other-device qualification is claimed.
+Delivered since M10: the UI layout overhaul, regional resources and gated deposits, coal and electric smelting, the Advanced Fabricator and Survey kit ([progression expansion](../design/progression-expansion.md)), deconstruct mode, save compatibility feedback, and the scrap buggy with visible tracks ([player traversal](../design/player-traversal-and-raised-roads.md)). Open and planned feature work is tracked on a Trello board; these documents own the designs behind it.
+
+M10 delivered current-asset onboarding, Chromium/Firefox baseline and portable diagnostics, production verification and the [local portfolio handoff](../portfolio/README.md). The [asset audit](../art/runtime-asset-decisions.md) is complete. [Approved protagonist shading and graphics controls](stylized-rendering-and-quality.md) are integrated; other objects are undergoing separate asset updates. Selected world-asset work and the [final qualification plan](portfolio-assets-and-final-qualification.md) remain open. Final performance approval depends on settled assets and rendering. CI runs on GitHub Actions, and each green `master` build is published to the [playtest site](https://googlproxer.github.io/Scrapworks/). No other-device qualification is claimed.
 
 Build a browser-first 3D game with Angular UI, Babylon presentation, Editor-authored layout, a plain TypeScript simulation, and local Dexie/IndexedDB snapshots. The [GDD](../design/GDD.md), [player progression decisions](../design/player-progression.md), [TDD](../design/TDD.md), and [Art Document](../art/README.md) own their respective requirements.
 
@@ -20,7 +22,7 @@ The [production ECS/worker implementation plan](ecs-worker-implementation.md) es
 
 The [game data preloading implementation](game-data-preloading.md) warms the existing worker and downloads character/world data during the usable main menu, then overlaps simulation and presentation preparation after selection. It uses byte-source preloading with a reserved, non-blocking readiness status. The implementation record includes ownership boundaries and the separate experiment's reconciliation handoff.
 
-The [split physics worker experiment](split-physics-worker-experiment.md) is being run by a separate agent, which will reconcile the preload changes with its findings. It compares controller latency, separately scaled simulation/physics workloads, coherent saves and lifecycle/overload behavior. Both efforts proceed in parallel; the preload plan uses the current architecture as its reference and does not predetermine the experiment's outcome.
+The [split physics worker experiment](split-physics-worker-experiment.md#outcome) concluded on 12 November 2026. It compared controller latency, separately scaled simulation/physics workloads, coherent saves and lifecycle/overload behavior, and kept physics in the simulation worker.
 
 Manual salvage, recipe jobs, inventory interaction, background Field Research, the MiniFab, factory machines/labs and M7 transport/sorting are implemented. M8 restoration, water, weather, storage and optional coal are implemented; local acceptance is complete. Gameplay saves have their own repository and real production IndexedDB acceptance; controls settings remain separate.
 
@@ -28,7 +30,7 @@ Manual salvage, recipe jobs, inventory interaction, background Field Research, t
 
 The [modular construction grid implementation](grid-resizing-implementation.md) records the 1 m grid, provisional machinery specifications, local verification and performance measurements.
 
-This roadmap and the linked milestone plans are the project's task record. Fibery was discontinued in December 2026. The [historical tracker record](fibery-tracking.md) and older Fibery links in milestone plans are kept only as history.
+This roadmap and the linked milestone plans are the record of the original ten milestones. Fibery was discontinued in December 2026. The [historical tracker record](fibery-tracking.md) and older Fibery links in milestone plans are kept only as history.
 
 | Milestone                                                                           | Playable result                                                       | Current state                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,7 +45,7 @@ This roadmap and the linked milestone plans are the project's task record. Fiber
 | [9. Save resilience](milestone-09-save-resilience.md)                               | Name runs, autosave, recover and transfer progress                    | Complete and locally verified: 2-active-minute autosaves, 5 autosave/3 manual revisions per run, corrupt-head recovery, safe JSON import/export, storage-failure backup and schema-2 compatibility from M9 onward. Exact map binding retained.                  |
 | [10. Portfolio prototype](milestone-10-portfolio-prototype.md)                      | Understandable local demo with a 30–60 minute first restoration run   | Complete (17 December 2026): current-asset engineering and local handoff delivered; the user's human playtest accepted pacing. Asset/final qualification continues as a separate follow-up. Hosting and other hardware unqualified.                             |
 
-Use the linked milestone files as the detailed checklists rather than duplicating their tasks here. Keep one small authored map, adding one useful system at a time. Start empty-handed; accounts, cloud sync, remote control, combat, and a large technology tree remain deferred.
+Use the linked milestone files as the detailed checklists rather than duplicating their tasks here. Keep one small authored map, adding one useful system at a time. Start empty-handed; accounts, cloud sync, remote control and combat remain deferred. This was the milestone scope; the larger map and technology tree now follow the [progression expansion](../design/progression-expansion.md).
 
 The [Milestone 9 measurements](milestone-09-save-resilience.md#implementation-verification--9-november-2026) support retaining the current object save representation. [M10 Step 4](milestone-10-portfolio-prototype.md#step-4-measure-and-address-performance) records a representative **current-asset baseline** and portable test first. Freeze workloads/gates and record asset/build identities, renderer/input timing, memory, loading/payload costs and actual save/load interruptions. Reuse that protocol for **final qualification after the separate asset plan**, comparing baseline/final results without treating an early pass as final asset approval. Other hardware remains unqualified until available. Full/virtual gameplay and all benchmarks remain local/manual and outside CI/GitHub Actions.
 
@@ -83,7 +85,7 @@ scrapworks/
 
 Add simulation model/content/system modules as the next milestone needs them. Keep simulation, contracts, and core free of frameworks, renderers, storage, the DOM, and wall-clock reads. UI and scene adapters send commands and consume views; they do not own a second world.
 
-Editor markers compile into a versioned plain `WorldDefinition` for initial layout. `Simulation` owns private Miniplex component records and world resources; `GameState` describes renderer lifecycle. `GameSession` owns the accumulator and sampled movement. Gameplay coordinates use metres on X/Z, with centimetres converted at the Editor/presentation boundary. Plain captures and fresh-runtime rebuild now support schema-1 gameplay saves through SaveRepository and the manual save UI.
+Editor markers compile into a versioned plain `WorldDefinition` for initial layout. `Simulation` owns private Miniplex component records and world resources; `GameState` describes renderer lifecycle. `GameSession` owns the accumulator and sampled movement. Gameplay coordinates use metres on X/Z, with centimetres converted at the Editor/presentation boundary. Plain captures and fresh-runtime rebuild support schema-2 gameplay saves through SaveRepository, autosave and the save UI.
 
 ## Suggested simulation schedule
 
@@ -104,7 +106,7 @@ Milestone 6 implements [proportional allocation](milestone-06-first-working-mach
 
 ## Acceptance route and focused checks
 
-Perform this route locally and manually at the end of each relevant milestone and for the completed prototype. Never add full/virtual or accelerated-clock gameplay routes to CI/GitHub Actions. M10 separately records human real-time pacing/usability and automated correctness evidence:
+This route describes the original 20 by 20 prototype map, which remains as a test fixture. It was performed locally and manually at the end of each relevant milestone and for the completed prototype. Never add full/virtual or accelerated-clock gameplay routes to CI/GitHub Actions. M10 separately records human real-time pacing/usability and automated correctness evidence:
 
 1.  Start from the agreed empty-handed bootstrap, complete movement onboarding and find scrap promptly.
 2.  Research tools/material recovery, then handcraft safe components through both assembly branches. Warn/cancel/refund unfinished handcraft work on UI exit; keep completed units. Research and hand-assemble the MiniFab from plates, wire and both parts without factory electricity.

@@ -1,6 +1,6 @@
 # Progression expansion
 
-Updated 19 December 2026. This guide records the agreed direction for growing Scrapworks beyond the opening factory, what is built so far, and the planned research tree. The [resource catalogue](../../src/content/resources.ts) owns resource names and balance; the [world contract](../../src/contracts/world.ts) owns the list of resource IDs.
+Updated 22 December 2026. This guide records the agreed direction for growing Scrapworks beyond the opening factory, what is built so far, and the planned research tree. The [resource catalogue](../../src/content/resources.ts) owns resource names and balance; the [world contract](../../src/contracts/world.ts) owns the list of resource IDs.
 
 ## Direction
 
@@ -15,7 +15,7 @@ The playtest showed that a very small factory unlocks the whole research tree qu
 - Fun matters more than playtime targets; the design sets no time budgets.
 - Coal is not optional in the early and mid game (agreed 19 December 2026). It supplies large amounts of power and the carbon that turns iron ore into steel plates, at a heavy cost to restoration nearby. The Smelter itself is electric. Late-game research replaces coal as the carbon source and removes that pollution.
 
-Fernwater Basin is a test map and is not a constraint. A larger test map will host the new regions.
+The active map, Release Basin (1,024 × 1,024 m), hosts the regional resources. It replaced the smaller Fernwater Basin test map.
 
 ## Regional resources
 
@@ -31,7 +31,7 @@ Fernwater Basin is a test map and is not a constraint. A larger test map will ho
 
 Every resource is an ordinary item: it stacks in the bag and buffers, extractors and salvage produce it, and it counts towards extraction history. Solid values follow the material-conservation rule, so later recipes that consume these resources must preserve value. Values are provisional until the tiered recipes exist.
 
-Map authors place deposits of any resource as `Deposit` markers ([world markers](../../tools/world/README.md)) or with the Terrain Lab layout editor ([standalone authoring](standalone-world-authoring.md)). No current map places the new resources yet.
+Map authors place deposits of any resource as `Deposit` markers ([world markers](../../tools/world/README.md)) or with the Terrain Lab layout editor ([standalone authoring](standalone-world-authoring.md)). Release Basin places two deposits of each resource, and one of coal.
 
 ## Restoration-gated deposits
 
@@ -43,7 +43,7 @@ While a deposit is sealed:
 
 - Salvage is refused with "Restore the land around this deposit before salvaging it."
 - An extractor can still be built on it, so players can prepare the site. It waits with the **Needs restoration** status, which appears in the problems list, and the inspector explains that nearby greenhouses or scrubbers will open the deposit.
-- The renderer tints the deposit towards a dull grey; it returns to its resource colour when it opens. Deposit colours are placeholders until the resource art exists, and the new resources have no item sprites yet.
+- The renderer tints the deposit towards a dull grey; it returns to its resource colour when it opens. Deposit colours are placeholders until the resource art exists.
 
 ## Coal in the early and mid game
 
@@ -121,7 +121,7 @@ Simon answered the proposal's open questions on 20 December 2026:
 ## Open questions
 
 - Regions are provisional.
-- The 8 m radius, the 50% and 30% thresholds and the 10% trickle need playtesting on the larger map.
+- The 8 m radius, the 50% and 30% thresholds and the 10% trickle need playtesting on Release Basin.
 - Whether a canister is carried as an item, fitted as a tool or loaded only into vehicles.
 - How biochar is made: which restored-land material feeds it, and in which machine. Ceramics are assumed to need no coal.
 

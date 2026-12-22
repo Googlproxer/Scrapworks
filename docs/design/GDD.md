@@ -1,6 +1,6 @@
 # Scrapworks Game Design Document
 
-Reviewed 9 November 2026. The opening, local saves, shared research, renewable industry and item transport are implemented through Milestone 8; local acceptance is complete. The restoration/water/expanded-energy values are in the [numerical catalogue](restoration-catalogue.md). See the [roadmap](../plans/README.md) for dated evidence; catalogue numbers remain provisional playtest balance.
+Reviewed 22 December 2026. The original ten milestones are complete, and the [progression expansion](progression-expansion.md) now guides growth beyond the opening factory. The restoration/water/expanded-energy values are in the [numerical catalogue](restoration-catalogue.md). See the [roadmap](../plans/README.md) for dated evidence; catalogue numbers remain provisional playtest balance.
 
 Scrapworks is a web game about building an automated factory to terraform a damaged planet. The player balances industrial progress with the environmental impact of the machinery that enables it, in a peaceful experience without a fail state. This document records the overall gameplay direction; [Player progression and crafting](player-progression.md) records the detailed 27–28 October decisions and unresolved balance questions. Architecture and persistence are covered in the [Technical Design Document](TDD.md). Visual direction is covered in the [Art Document](../art/README.md).
 
@@ -28,9 +28,9 @@ Scrapworks is a web game about building an automated factory to terraform a dama
 - The prototype saves and loads progress locally in the browser. Accounts and cloud saves are future possibilities.
 - Remote control is a future possibility as the factory expands. It is outside the early prototype scope.
 
-## Proposed first playable milestone
+## First playable milestone
 
-The reviewed Milestone 8 map is 20 by 20 cells, with additional generous scrap deposits, one generous coal source and one connected eight-cell lake, plus space for researched greenhouses and industry. These are world features, not starting possessions; these features are authored and compiled into the current map.
+This section records the completed prototype. Its Milestone 8 map was 20 by 20 cells, with generous scrap deposits, one generous coal source and one connected eight-cell lake, plus space for researched greenhouses and industry. It remains as a test fixture. The game now uses Release Basin, a 1,024 × 1,024 m landscape with regional resources.
 
 The loop is: collect scrap, conduct field research, unlock basic crafting and tools, use a Mini Fabricator, establish renewable-powered recycling/fabrication, sort and automate supply, scale laboratory research, and build greenhouses to spread restoration.
 

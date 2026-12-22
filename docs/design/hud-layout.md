@@ -1,6 +1,6 @@
 # HUD layout and stability
 
-**Status:** Phase 1 (HUD), phase 2 (problems list), phase 3 (Field Kit Inventory & Crafting) and phase 4 ([Research](../art/ui-kit.md#research-layout)) implemented; factory overview and inspector phases follow.  
+**Status:** All phases implemented: HUD, problems list, Field Kit Inventory & Crafting, [Research](../art/ui-kit.md#research-layout), factory overview with Field Manual, and inspectors.  
 **Date:** 17 December 2026  
 **Related:** [UI/UX overhaul](scrapworks-ui-ux-overhaul.md)
 
