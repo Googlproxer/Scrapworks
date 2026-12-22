@@ -37,7 +37,7 @@ export interface PhysicsSnapshot {
   readonly format: 3;
   readonly engine: 'rapier3d';
   readonly engineVersion: string;
-  readonly bytes: readonly number[];
+  readonly bytes: Uint8Array;
   readonly bodyIds: readonly string[];
   readonly verticalVelocity: number;
 }

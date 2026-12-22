@@ -1,3 +1,5 @@
+import { savedCopy } from '../../tests/support/save-fixture.ts';
+import { MAX_ENTITIES, PRESENTATION_STRIDE } from '../contracts/simulation';
 const { rebuildPhysics } = await import('../../tools/testing/rebuild-physics.ts');
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -49,7 +51,7 @@ test('every command outcome survives one publication, repeated rejection and pau
 test('opening capture continues deterministically for 1000 steps and inspections are detached', () => {
   const a = new Simulation(worldFixture());
   a.step({ x: -0.5, z: 0.7, sprint: false });
-  const b = new Simulation(worldFixture(), { snapshot: JSON.parse(JSON.stringify(a.capture())) });
+  const b = new Simulation(worldFixture(), { snapshot: savedCopy(a.capture()) });
   for (let i = 0; i < 1000; i++) {
     const input = { x: (i % 3) - 1, z: ((i + 1) % 3) - 1, sprint: i % 5 === 0 };
     a.step(input);
@@ -203,6 +205,28 @@ test('real pickup removal and recycled slots preserve presentation generations',
   assert(mapping.generation > oldMapping.generation);
   cache.apply(reused, 1);
   assert.equal(cache.read().ground?.length, 1);
+  world.dispose();
+  cache.dispose();
+});
+
+test('publications accept entity slots past the old 250,000 limit and still refuse impossible ones', () => {
+  const world = new Simulation(worldFixture());
+
+  const moveTo = (slot: number) => {
+    const packet = structuredClone(world.publish(new Set(), true));
+    const rows = new Float64Array(packet.rows);
+    const last = packet.mappings.find((mapping) => mapping.kind === 'deposit')!;
+    for (let at = 0; at < rows.length; at += PRESENTATION_STRIDE)
+      if (rows[at] === last.slot) rows[at] = slot;
+    last.slot = slot;
+    return { packet, id: last.id };
+  };
+
+  const cache = new PresentationCache();
+  const far = moveTo(900_000);
+  cache.apply(far.packet, 1);
+  assert(cache.read().deposits.some((deposit) => deposit.id === far.id));
+  assert.throws(() => cache.apply(moveTo(MAX_ENTITIES).packet, 1), /Invalid/);
   world.dispose();
   cache.dispose();
 });

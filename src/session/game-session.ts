@@ -1,4 +1,5 @@
 import { Subject } from 'rxjs';
+import type { SavedWorld } from '@contracts/save';
 import type { RuntimeEvent, SessionEvent } from '@contracts/session-event';
 import type { GameTickContext, GameTickHandler } from '@contracts/game-tick';
 import type {
@@ -29,7 +30,8 @@ export interface SessionOptions {
   freezeViews?: boolean;
   portFactory?: SimulationPortFactory;
   capture?: SimulationCapture;
-  playerSave?: boolean;
+  /** Resume a durable player save; `capture` resumes a session with its command ledger. */
+  saved?: SavedWorld;
   onFailure?: (error: Error) => void;
 }
 
@@ -110,7 +112,7 @@ export class GameSession {
 
   constructor(definition: WorldDefinition, options: SessionOptions = {}) {
     this.definition = definition;
-    this.restoring = !!options.playerSave;
+    this.restoring = !!options.saved;
     this.cache = new PresentationCache(options.freezeViews);
     this.options = { developerFixture: options.developerFixture, onFailure: options.onFailure };
     this.port = (options.portFactory ?? (() => new WorkerSimulationPort()))();
@@ -123,7 +125,7 @@ export class GameSession {
         definition,
         developerFixture: options.developerFixture,
         capture: options.capture,
-        playerSave: options.playerSave,
+        saved: options.saved,
       });
       this.ready = Promise.resolve(result).then(
         () => {
@@ -512,6 +514,19 @@ export class GameSession {
   }
 
   public async capture(): Promise<SimulationCapture> {
+    const reply = await this.atBoundary('capture');
+    check(reply.capture, 'Missing capture');
+    return reply.capture;
+  }
+
+  /** Pack the settled world for storage. Queued commands stay with the session, not the save. */
+  public async save(): Promise<SavedWorld> {
+    const reply = await this.atBoundary('save');
+    check(reply.saved, 'Missing saved world');
+    return reply.saved;
+  }
+
+  private async atBoundary(operation: 'capture' | 'save'): Promise<RuntimeReply> {
     check(!this.capturing && !this.failed, 'Capture unavailable');
     this.capturing = true;
     // Commands arriving after this boundary remain in the host queue.
@@ -522,9 +537,7 @@ export class GameSession {
       const commands = this.captureCommands;
       this.captureCommands = [];
       if (commands.length) await this.request({ operation: 'advance', steps: 0, commands });
-      const reply = await this.request({ operation: 'capture' });
-      check(reply.capture, 'Missing capture');
-      return reply.capture;
+      return await this.request({ operation });
     } catch (error) {
       this.fail(error);
       throw error;

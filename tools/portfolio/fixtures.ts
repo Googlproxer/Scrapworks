@@ -11,7 +11,7 @@ import { emptyTransport } from '../../src/content/transport';
 import { cellCenter, centredDeposit } from '../../src/core/world-grid';
 import { openingCatalogue } from '../../src/content/opening';
 import { canFabricate } from '../../src/content/first-factory';
-import { saveFixture } from '../../tests/support/save-fixture.ts';
+import { objectSaveFixture } from '../../tests/support/object-save-fixture.ts';
 import { WorldPhysics } from '../../src/simulation/physics/world-physics';
 import { staticColliders } from '../../src/simulation/physics/collision-definitions';
 
@@ -236,7 +236,7 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
   const sim = new Simulation(definition, { snapshot: preparePlayerSave(snapshot) });
   try {
     for (let i = 0; i < 25; i++) sim.step({ x: 0, z: 0, sprint: false });
-    return saveFixture(
+    return objectSaveFixture(
       preparePlayerSave(sim.capture()),
       `portfolio-${workload}`,
       `portfolio-${workload}-baseline`,
@@ -246,7 +246,10 @@ export function portfolioFixture(definition: WorldDefinition, workload: Workload
   }
 }
 
-export function workloadCounts(world: SimulationSnapshot) {
+export function workloadCounts(
+  world: Pick<SimulationSnapshot, 'entities' | 'resources'>,
+  nativeBodies: number,
+) {
   const machines = world.entities.flatMap((e) => (e.machine ? [e.machine] : []));
   const statuses: Record<string, number> = {};
   const kinds: Record<string, number> = {};
@@ -264,7 +267,7 @@ export function workloadCounts(world: SimulationSnapshot) {
     powerConnections: world.resources.factory?.connections.length ?? 0,
     materialConnections: world.resources.factory?.transport?.connections.length ?? 0,
     waterConnections: world.resources.environment?.connections.length ?? 0,
-    nativeBodies: world.definition.bodies?.length ?? 0,
+    nativeBodies: nativeBodies,
     kinds,
     statuses,
     activeJobs: machines.filter((m) => m.job).length,

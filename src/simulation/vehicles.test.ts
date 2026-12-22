@@ -1,3 +1,4 @@
+import { savedCopy } from '../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import { REGIONAL_OPENING } from '../content/opening';
@@ -233,7 +234,7 @@ test('a save made while driving resumes with the player still seated and driving
   run(sim, 20);
   command(sim, { type: 'vehicle-enter', target: id });
   run(sim, 30, { ...still, drive: { throttle: 1, steer: 0 } });
-  const save = preparePlayerSave(JSON.parse(JSON.stringify(sim.capture())));
+  const save = preparePlayerSave(savedCopy(sim.capture()));
   const resumed = own(new Simulation(landscape(), { snapshot: save }));
   assert(resumed.view.vehicles![0].driven);
   const before = resumed.view.vehicles![0].position.z;

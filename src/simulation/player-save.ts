@@ -197,8 +197,8 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
     check(unlocked(opening.minifab.request.recipe), 'Locked MiniFab request.');
   if (opening.minifab.outputRecipe)
     check(unlocked(opening.minifab.outputRecipe), 'Locked MiniFab output.');
-  const copy = structuredClone(save),
-    owner = copy.entities.find((entity) => entity.id === copy.resources.playerId)!;
+  // Only the player is normalized; every other record is returned as it was given.
+  const owner = structuredClone(player);
   owner.opening!.toolbar ??= emptyToolbar();
   // Normalize only after validating the entire save; malformed queues must still be rejected.
   if (!validResearchQueue(opening.researchQueue, technologies, research)) {
@@ -214,5 +214,8 @@ export function preparePlayerSave(value: unknown): SimulationSnapshot {
   owner.opening!.salvage = null;
   owner.opening!.handcraftVisible = !!owner.opening!.handcraft;
   owner.opening!.handcraftSuspended = false;
-  return copy;
+  return {
+    ...save,
+    entities: save.entities.map((entity) => (entity === player ? owner : entity)),
+  };
 }

@@ -1,7 +1,7 @@
-import { SAVE_SCHEMA, type SaveMetadata } from '@contracts/save';
+import { OBJECT_SAVE_SCHEMA, SAVE_SCHEMA, type SaveMetadata } from '@contracts/save';
 import { RAPIER_VERSION } from '@contracts/physics';
 import { NEW_GAME_OPENING, openingCatalogue } from '@content/opening';
-import { PRE_GRID_CONTENT } from './save-codec';
+import { PRE_GRID_CONTENT } from './object-saves';
 
 /**
  * - `ready`: loads and plays with the current rules.
@@ -48,7 +48,7 @@ export function saveCompatibility(
   save: Pick<SaveMetadata, 'schema' | 'contentVersion' | 'physicsVersion' | 'mapKey'>,
   context: SaveCompatibilityContext = {},
 ): SaveCompatibility {
-  if (save.schema !== SAVE_SCHEMA)
+  if (save.schema !== SAVE_SCHEMA && save.schema !== OBJECT_SAVE_SCHEMA)
     return blocked('older format', 'This save uses a format this version cannot read.');
   if (PRE_GRID_CONTENT.has(save.contentVersion))
     return blocked('before the 1 m grid', 'This save was made before the 1 m construction grid.');

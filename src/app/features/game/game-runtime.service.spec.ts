@@ -1,4 +1,6 @@
 import { saveFixture } from '../../../../tests/support/save-fixture.ts';
+import { createSave } from '../../../persistence/save-codec';
+import { authoredMapKey } from '@core/authored-map';
 import { clientNotifications } from '../../../testing/game-ports';
 import '../../../testing/readonly-contracts';
 import { finalize } from 'rxjs';
@@ -581,9 +583,10 @@ describe('GameRuntimeService', () => {
     await bridge.initialize(definition);
     const before = render(bridge, 0, { x: 0, z: 0 }, false, true);
     const world = await service.captureForSave();
-    world.definition.terrain[0] = 'grass';
-    const save: SaveSnapshot = saveFixture(
-      world,
+    const changed = { ...structuredClone(definition), terrain: [...definition.terrain] };
+    changed.terrain[0] = 'grass';
+    const save: SaveSnapshot = createSave(
+      { ...world, mapKey: authoredMapKey(changed) },
       'map-test',
       'map-test',
       '2026-11-09T00:00:00.000Z',

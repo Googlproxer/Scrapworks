@@ -1,4 +1,4 @@
-import { saveFixture } from '../../tests/support/save-fixture.ts';
+import { savedCopy } from '../../tests/support/save-fixture.ts';
 import { SCRAP_RETURN_ROUTE, TRANSPORT_CONVEYOR_COUNT } from '../../tests/support/transport-layout';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -31,7 +31,6 @@ import { materialEndpointsAlign } from './transport-topology';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
 import { assertSnapshot } from './capture';
-import { decodeSave } from '../persistence/save-codec';
 import { validateFactoryPlacement } from './factory-placement';
 
 function fixture() {
@@ -407,10 +406,8 @@ test('basic logistics storage can be placed and reopened with intact stock in th
         },
       ]).commandResults[0].accepted,
     );
-    const durable = decodeSave(
-      saveFixture(sim.capture(), 'storage-test', 'token', '2026-12-12T00:00:00.000Z'),
-    );
-    const restored = new Simulation(definition, { snapshot: preparePlayerSave(durable.world) });
+    const durable = savedCopy(sim.capture());
+    const restored = new Simulation(definition, { snapshot: preparePlayerSave(durable) });
     try {
       const machine = restored.capture().entities.find((e) => e.id === target)!.machine!;
       assert.equal(machine.input.slots.length, 8);
@@ -1128,13 +1125,10 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
     }));
     capture.resources.factory!.transport!.cursors[segments[1].id] = 'material:3';
 
-    const durable = (world: SimulationSnapshot) =>
-      decodeSave(saveFixture(world, 'transport-test', 'token', '2026-11-09T00:00:00.000Z')).world;
-
     const unwired = structuredClone(capture);
     unwired.resources.factory!.transport = { connections: [], cursors: {} };
     const restoredUnwired = new Simulation(f.definition, {
-      snapshot: preparePlayerSave(durable(unwired)),
+      snapshot: preparePlayerSave(savedCopy(unwired)),
     });
     try {
       const state = restoredUnwired.view.factory!.transport!;
@@ -1157,7 +1151,7 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
     overflowSorter.units.push({ item: 'plate', progress: 2, lane: 2 });
     overflowSorter.lastAnyLane = 2;
     const restoredOverflow = new Simulation(f.definition, {
-      snapshot: preparePlayerSave(durable(overflow)),
+      snapshot: preparePlayerSave(savedCopy(overflow)),
     });
     try {
       const sorter = restoredOverflow.capture().entities.find((e) => e.id === segments[1].id)!;
@@ -1166,12 +1160,12 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
       restoredOverflow.dispose();
     }
 
-    const prepared = preparePlayerSave(durable(capture)),
+    const prepared = preparePlayerSave(savedCopy(capture)),
       a = new Simulation(f.definition, { snapshot: prepared });
     let b: Simulation | undefined;
     try {
       for (let n = 0; n < 7; n++) a.step({ x: 0, z: 0, sprint: false });
-      b = new Simulation(f.definition, { snapshot: preparePlayerSave(durable(a.capture())) });
+      b = new Simulation(f.definition, { snapshot: preparePlayerSave(savedCopy(a.capture())) });
       for (let n = 0; n < 40; n++) {
         a.step({ x: 0, z: 0, sprint: false });
         b.step({ x: 0, z: 0, sprint: false });
@@ -1250,7 +1244,7 @@ test('native capture/codec/Continue preserve partial transit and reject corrupt 
     ]) {
       const invalid = structuredClone(capture);
       corrupt(invalid);
-      assert.throws(() => preparePlayerSave(durable(invalid)));
+      assert.throws(() => preparePlayerSave(savedCopy(invalid)));
     }
     assertSnapshot(prepared, OPENING_CONTENT);
   } finally {

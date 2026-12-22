@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import type { RuntimeReply } from '../contracts/simulation';
+import { savedBuffers } from '../core/saved-world';
 import {
   isBootstrapMessage,
   isBootstrapVersion,
@@ -43,13 +44,15 @@ addEventListener('message', (event: MessageEvent<unknown>) => {
       const reply: RuntimeReply = runtime.handle(event.data);
       postMessage(
         reply,
-        reply.packet
-          ? [
-              reply.packet.rows,
-              reply.packet.removed,
-              ...(reply.packet.rotations ? [reply.packet.rotations] : []),
-            ]
-          : [],
+        reply.saved
+          ? savedBuffers(reply.saved)
+          : reply.packet
+            ? [
+                reply.packet.rows,
+                reply.packet.removed,
+                ...(reply.packet.rotations ? [reply.packet.rotations] : []),
+              ]
+            : [],
       );
     })
     .catch(fatal);

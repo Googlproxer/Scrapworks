@@ -24,8 +24,8 @@ Each step is its own pull request and leaves the game playable.
 2. **Belts.** Flat arrays, one belt at a time. Saves and the interface stay as they are. Done; see below.
 3. **Machines and power.** Machines sleep until something they wait for changes. Each power network keeps one work clock, so a shortage slows every job without visiting each machine. Done; see below.
 4. **Water and generators.** The remaining utility machines move and the old code is removed. Water is timed first, because it was never prototyped. Done; see below.
-5. **Send only changes.** Belts and machines that changed near the player, with totals and alerts for the rest. In review; see below.
-6. **Compact saves.** Binary data per map region. Existing saves stop working and the 250,000-entity cap is lifted.
+5. **Send only changes.** Belts and machines that changed near the player, with totals and alerts for the rest. Done; see below.
+6. **Compact saves.** Binary data per map region, and the 250,000-entity cap is lifted. In review; see below. The plan expected existing saves to stop working, but converting them proved simple, so they still load.
 
 Joining belts into lines can follow step 2 if it passes the same checks. Steps 2 and 3 should land before power pylons, depot storage and deep extraction, which change the same rules.
 
@@ -171,3 +171,34 @@ What is left:
 - The tick itself takes about 19 ms at 100,000 entities.
 - Building or removing anything still rebuilds belts, and now compares every connection as well.
 - The page still draws every building on the map, near or not.
+
+## Step 6 result
+
+A save used to be one large object. The worker built it, the browser copied it to the page and again into storage, and it held the whole authored map as well. The size check on loading refused anything from about 25,000 entities.
+
+- [`packed-data.ts`](../../src/core/packed-data.ts) turns plain data into compact bytes and back without changing a value. Repeated text and record shapes are written once.
+- [`saved-world.ts`](../../src/core/saved-world.ts) splits a world into the player, the world totals, the physics state and one part for each 64 m square of the map that has something in it. Each part can be read without the others, which later work on regions needs. A save holds the map's key and not the map.
+- The worker packs, unpacks and checks. The page only passes the bytes on.
+- IndexedDB keeps each square in its own row, because Chrome refuses a single value above about 128 MB.
+- A backup is one compressed `.scrapworks` file. JSON backups made before this step still import.
+- Saves from before this step are converted when they are read. The stored revision stays as it was until the game saves again, and exporting it gives the original JSON.
+- The entity limit is now 16.8 million (`MAX_ENTITIES`), which only guards against damaged data.
+
+Checking a save also compared every belt cursor with every other. At 100,000 entities that took 11 s of the load, and it is gone.
+
+Measured on 22 December 2026 in Node in a cloud container, single runs of a full belt factory:
+
+| Entities  | Pack   | Unpack | Check and rebuild | Stored | Backup file |
+| --------- | ------ | ------ | ----------------- | ------ | ----------- |
+| 20,000    | 0.10 s | 0.10 s | Not timed         | 2.6 MB | 0.5 MB      |
+| 100,000   | 0.5 s  | 0.4 s  | 3.1 s             | 14 MB  | 2.4 MB      |
+| 300,000   | 1.6 s  | 0.8 s  | 10 s              | 39 MB  | 6.5 MB      |
+| 1,000,000 | 9.2 s  | 6.3 s  | 58 s              | 129 MB | 21 MB       |
+
+Before this step, copying a 100,000-entity world out of the simulation and across to the page took about 2.5 s, against 0.5 s to pack it now. At 20,000 and 100,000 entities the original and the reloaded factory were identical after 50 more ticks. The production build in Chromium also imported, loaded, saved and exported a 100,000-entity factory on the Release Basin map.
+
+What is left:
+
+- The simulation waits while a save is packed. An autosave in a 100,000-entity factory is a pause of about half a second.
+- Loading is dominated by checking and rebuilding, not by the format. A million-entity factory takes about a minute.
+- The physics state is a single value. It reaches Chrome's limit at roughly 3 million entities.

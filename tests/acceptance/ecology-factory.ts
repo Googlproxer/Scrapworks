@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 import type { MachineKind } from '../../src/contracts/factory.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import { readJson } from '../../tools/shared.ts';
+import { objectSaveFixture } from '../support/object-save-fixture.ts';
 
 if (process.env.CI || process.env.GITHUB_ACTIONS) throw new Error('Local ecology review only');
 const world = await readJson<WorldDefinition>('dist/scrapworks/browser/scene/worlds/game.json');
@@ -39,9 +40,6 @@ try {
   const { openingCatalogue } = (await modules.ssrLoadModule(
     '/src/content/opening.ts',
   )) as typeof import('../../src/content/opening');
-  const { createSave, decodeSave } = (await modules.ssrLoadModule(
-    '/src/persistence/save-codec.ts',
-  )) as typeof import('../../src/persistence/save-codec');
   const initial = new Simulation(world);
   const layout = initial.capture();
   initial.dispose();
@@ -128,7 +126,7 @@ try {
     );
     assert(env.sources[0].consumed > 0 && !env.coalUsed && before[0]?.value >= 30);
     const capture = () =>
-      createSave(
+      objectSaveFixture(
         preparePlayerSave(sim.capture()),
         'ecology-basin',
         'renewable',
@@ -138,9 +136,12 @@ try {
     const result = sim.step(still, [{ type: 'factory-dismantle', target: greenhouse.id }]);
     assert(result.commandResults[0].accepted, JSON.stringify(result.commandResults));
     for (let i = 0; i < 246; i++) sim.step(still);
-    const save = JSON.stringify(capture());
+    const save = capture();
     const resumed = new Simulation(world, {
-      snapshot: preparePlayerSave(decodeSave(JSON.parse(save)).world),
+      snapshot: preparePlayerSave({
+        ...save.world,
+        physics: { ...save.world.physics, bytes: Uint8Array.from(save.world.physics.bytes) },
+      }),
     });
     try {
       for (let i = 0; i < 1400; i++) {
@@ -158,7 +159,7 @@ try {
       ticks: timings.length,
       stepP95Ms: timings[Math.floor(timings.length * 0.95)],
       maxStepMs: timings.at(-1),
-      saveBytes: Buffer.byteLength(save),
+      saveBytes: Buffer.byteLength(JSON.stringify(save)),
       waterLitres: env.sources[0].consumed,
       restoredArea: env.landscapeHealth!.restoredArea,
       before: before[0],

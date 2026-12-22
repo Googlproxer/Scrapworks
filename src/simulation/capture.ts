@@ -145,15 +145,11 @@ export function assertSnapshot(
       'Unsupported physics snapshot',
     );
     check(
-      Array.isArray(physics['bytes']) &&
-        physics['bytes'].length > 0 &&
-        physics['bytes'].length <= 64 * 1024 * 1024 &&
-        physics['bytes'].every((n) => Number.isInteger(n) && n >= 0 && n <= 255),
+      physics['bytes'] instanceof Uint8Array && physics['bytes'].length > 0,
       'Invalid physics snapshot bytes',
     );
     check(
       Array.isArray(physics['bodyIds']) &&
-        physics['bodyIds'].length <= 250000 &&
         physics['bodyIds'].every(
           (id) => typeof id === 'string' && id.length > 0 && id.length <= 512,
         ) &&
@@ -190,10 +186,7 @@ export function assertSnapshot(
       number(n, true);
     }
   }
-  check(
-    Array.isArray(s['entities']) && s['entities'].length > 0 && s['entities'].length <= 250000,
-    'Invalid entity population',
-  );
+  check(Array.isArray(s['entities']) && s['entities'].length > 0, 'Invalid entity population');
   const ids = new Set<string>();
   const entities: EntityData[] = [];
   for (const value of s['entities']) {

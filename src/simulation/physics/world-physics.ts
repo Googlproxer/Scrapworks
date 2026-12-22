@@ -89,7 +89,7 @@ export class WorldPhysics {
     this.restoring = !!snapshot;
     this.restoringActors = !!snapshot;
     this.world = snapshot
-      ? RAPIER.World.restoreSnapshot(Uint8Array.from(snapshot.bytes))
+      ? RAPIER.World.restoreSnapshot(snapshot.bytes)
       : new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     check(this.world, 'Invalid Rapier snapshot bytes');
     try {
@@ -842,7 +842,7 @@ export class WorldPhysics {
       format: 3,
       engine: 'rapier3d',
       engineVersion: PHYSICS_ENGINE_VERSION,
-      bytes: Array.from(this.world.takeSnapshot()),
+      bytes: this.world.takeSnapshot(),
       bodyIds,
       verticalVelocity: this.verticalVelocity,
     };

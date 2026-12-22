@@ -1,4 +1,4 @@
-import { saveFixture } from '../support/save-fixture.ts';
+import { objectSaveFixture, type ObjectSave } from '../support/object-save-fixture.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -17,7 +17,6 @@ import {
 } from './browser-events.ts';
 import { installFactoryMerge, type FactoryMergeScope } from './worker-factory.ts';
 import { checkFactoryRoute, type FactoryRouteProbe } from './factory-route.ts';
-import type { SaveSnapshot } from '../../src/contracts/save.ts';
 import { saveThroughUi, seedSave } from './manual-save.ts';
 
 type Probe = FactoryRouteProbe;
@@ -141,13 +140,13 @@ let lastProbe: Probe | null = null;
 try {
   await page.goto(`http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}/`);
   if (resumeSave) {
-    const source = await readJson<SaveSnapshot | { runId: string; world: SaveSnapshot['world'] }>(
+    const source = await readJson<ObjectSave | { runId: string; world: ObjectSave['world'] }>(
       path.resolve(root, resumeSave),
     );
-    const save: SaveSnapshot =
+    const save: ObjectSave =
       'schema' in source && source.schema === 2
         ? source
-        : saveFixture(
+        : objectSaveFixture(
             source.world,
             source.runId,
             'local-earned-transport-continuation',

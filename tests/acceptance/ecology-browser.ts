@@ -8,10 +8,9 @@ import type { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
-import type { SaveSnapshot } from '../../src/contracts/save.ts';
 import { terrainHeight } from '../../src/core/world-terrain.ts';
 import { seedSave } from './manual-save.ts';
-import { saveFixture } from '../support/save-fixture.ts';
+import { objectSaveFixture, type ObjectSave } from '../support/object-save-fixture.ts';
 import { staticPreview } from '../../tools/portfolio/serve.ts';
 import { readJson, type BuildMetadata } from '../../tools/shared.ts';
 
@@ -60,7 +59,7 @@ try {
   async function* fixtures() {
     if (factory) {
       for (const id of ['greenhouse', 'dismantled']) {
-        const save = await readJson<SaveSnapshot>(path.join(output, id + '.json'));
+        const save = await readJson<ObjectSave>(path.join(output, id + '.json'));
         yield { id, save, alpha: -2.1, name: id, health: undefined };
       }
       return;
@@ -90,7 +89,11 @@ try {
               const { chunk, slot } = environmentAddress(cell);
               (env.landscapeHealth![chunk] ??= {})[slot] = health;
             }
-        const save = saveFixture(preparePlayerSave(snapshot), 'ecology-' + id, 'preview-' + id);
+        const save = objectSaveFixture(
+          preparePlayerSave(snapshot),
+          'ecology-' + id,
+          'preview-' + id,
+        );
         yield { id, save, alpha, name, health };
       }
     }

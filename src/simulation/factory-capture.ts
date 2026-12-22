@@ -182,8 +182,7 @@ export function assertFactorySnapshot(
           finite(job.flow) &&
           job.flow >= MIN_DEPOSIT_FLOW &&
           job.flow < 1 &&
-          resourceGate(save.entities.find((e) => e.id === machine.deposit)!.deposit!.kind) !==
-            null),
+          resourceGate(deposits.get(machine.deposit!)!.kind) !== null),
       'Invalid extraction flow',
     );
     stock(content, job.inputs);
@@ -212,8 +211,7 @@ export function assertFactorySnapshot(
           job.remaining <= FACTORY_SETTINGS.extractionSeconds &&
           job.inputs.length === 0 &&
           job.outputs.length === 1 &&
-          job.outputs[0].item ===
-            save.entities.find((e) => e.id === machine.deposit)!.deposit!.kind &&
+          job.outputs[0].item === deposits.get(machine.deposit!)!.kind &&
           job.outputs[0].quantity <= FACTORY_SETTINGS.extractionQuantity,
         'Invalid extraction job',
       );
@@ -234,7 +232,7 @@ export function assertFactorySnapshot(
   }
   record(save.resources.factory, ['connections', 'transport']);
   const edges = save.resources.factory.connections;
-  check(Array.isArray(edges) && edges.length <= 250000, 'Invalid power graph');
+  check(Array.isArray(edges), 'Invalid power graph');
   const ids = new Set(save.entities.map((e) => e.id)),
     pairs = new Set<string>();
   for (const edge of edges) {

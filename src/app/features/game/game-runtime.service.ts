@@ -30,7 +30,8 @@ import { VEHICLE_REACH, vehicleDistance, vehicleHeading } from '@content/vehicle
 import { OPENING_SETTINGS } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import { environment } from '@environments/environment';
-import { assertSameAuthoredMap } from '@core/authored-map';
+import { assertSavedMap } from '@core/authored-map';
+import { savedPlayer } from '@core/saved-world';
 import { SaveIncompatibleError } from '../../../persistence/save-compatibility';
 import { MACHINERY_SPATIAL } from '@content/machinery-spatial';
 import { TOOLBAR_SLOTS } from '@contracts/toolbar';
@@ -1127,12 +1128,12 @@ export class GameRuntimeService {
   public async captureForSave() {
     const session = this.session;
     if (!session?.isReady) throw new Error('No ready game to save.');
-    const capture = await session.capture();
-    if (capture.world.entities.some((entity) => entity.building?.buildingId === 'test-building'))
+    if (session.readView().buildings.some((building) => building.buildingId === 'test-building'))
       throw new Error('Remove development test buildings before saving this world.');
+    const world = await session.save();
     if (this.session !== session || this.disposed)
       throw new Error('The game changed while saving.');
-    return capture.world;
+    return world;
   }
 
   public async replaceForSave(
@@ -1176,7 +1177,7 @@ export class GameRuntimeService {
     try {
       await this.session?.settled();
       const definition = await this.resources.definition(true);
-      if (save) assertSameAuthoredMap(save.world.definition, definition);
+      if (save) assertSavedMap(save.mapKey, definition);
       const ready = this.sessions
         .prepare(definition, save)
         .catch((error: unknown) => {
@@ -1217,8 +1218,7 @@ export class GameRuntimeService {
         throw new Error('The viewport changed while loading.');
       const staged = candidate!;
       const originalQueue =
-        save?.world.entities.find((entity) => entity.id === save.world.resources.playerId)?.opening
-          ?.researchQueue ?? [];
+        (save ? savedPlayer(save.world).opening?.researchQueue : undefined) ?? [];
       const restoredQueue = staged.readView().opening?.state.researchQueue ?? [];
       const removedResearch = originalQueue.filter((id) => !restoredQueue.includes(id));
       const craft = !!staged.readView().opening?.state.handcraft;
@@ -1263,7 +1263,7 @@ export class GameRuntimeService {
   /** Gameplay/native preflight without changing active simulation or presentation ownership. */
   public async validateForSave(save: SaveSnapshot): Promise<void> {
     const definition = await this.resources.definition(true);
-    assertSameAuthoredMap(save.world.definition, definition);
+    assertSavedMap(save.mapKey, definition);
     const candidate = await this.sessions
       .prepare(definition, save, 'validation')
       .catch((error: unknown) => {

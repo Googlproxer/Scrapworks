@@ -1,4 +1,5 @@
 import { saveFixture } from '../../tests/support/save-fixture.ts';
+import { objectSaveFixture } from '../../tests/support/object-save-fixture.ts';
 import { Dexie } from 'dexie';
 import { fromEvent, Subscription, take } from 'rxjs';
 import { Simulation } from '@simulation/ecs-runtime';
@@ -6,6 +7,7 @@ import { worldFixture } from '../../tests/support/world-fixture';
 import type { SaveSnapshot } from '@contracts/save';
 import { IndexedDbSaveRepository } from './indexeddb-save-repository';
 import { SaveConflictError } from './memory-save-repository';
+import { saveMetadata } from './save-codec';
 import { expectConsoleMessage } from '../testing/console-policy';
 
 describe('Gameplay IndexedDB transactions', () => {
@@ -19,14 +21,17 @@ describe('Gameplay IndexedDB transactions', () => {
     return { name, adapter };
   }
 
-  function snapshot(): SaveSnapshot {
+  function captured() {
     const sim = new Simulation(worldFixture());
     try {
-      const world = sim.capture();
-      return saveFixture(world, 'run-a', crypto.randomUUID(), new Date().toISOString());
+      return sim.capture();
     } finally {
       sim.dispose();
     }
+  }
+
+  function snapshot(): SaveSnapshot {
+    return saveFixture(captured(), 'run-a', crypto.randomUUID(), new Date().toISOString());
   }
 
   afterEach(async () => {
@@ -222,7 +227,7 @@ describe('Gameplay IndexedDB transactions', () => {
 
   it('retains independent per-run histories and detects a stale run deletion', async () => {
     const { name, adapter } = repository();
-    const world = snapshot().world;
+    const world = captured();
     let previous: SaveSnapshot | undefined;
     for (let n = 1; n <= 12; n++) {
       const kind = n % 2 ? ('auto' as const) : ('manual' as const);
@@ -256,6 +261,68 @@ describe('Gameplay IndexedDB transactions', () => {
     await adapter.save(saveFixture(world, 'run-b', 'another-run'), null);
     expect(new Set((await adapter.list()).map((m) => m.runId)).size).toBe(2);
     await expect(adapter.delete(next.token, 'revision')).rejects.toThrow(/latest/);
+  });
+
+  it('stores each map region as its own row, removes them with their revision and reports a missing one', async () => {
+    const { name, adapter } = repository();
+    const first = snapshot();
+    expect(first.world.regions.length).toBeGreaterThan(0);
+    await adapter.save(first, null);
+    let previous = first;
+    for (let sequence = 2; sequence <= 4; sequence++) {
+      const next = { ...snapshot(), sequence, previousToken: previous.token };
+      await adapter.save(next, previous.token);
+      previous = next;
+    }
+    const raw = new Dexie(name);
+    await raw.open();
+    try {
+      const tokens = async () =>
+        new Set(
+          // An explicit transaction completes before `close`, so cleanup is never blocked by it.
+          (
+            await raw.transaction('r', raw.table('regions'), () => raw.table('regions').toArray())
+          ).map((row: { token: string }) => row.token),
+        );
+
+      const retained = (await adapter.list()).map((revision) => revision.token);
+      expect(retained).not.toContain(first.token);
+      expect(await tokens()).toEqual(new Set(retained));
+      await raw.table('regions').where('token').equals(previous.token).delete();
+      await expect(adapter.load(previous.token)).rejects.toThrow(
+        /Part of this revision is missing/,
+      );
+      await adapter.delete(previous.token);
+      expect(await tokens()).toEqual(new Set());
+    } finally {
+      raw.close();
+    }
+  });
+
+  it('opens a database from before the binary format, upgrades a revision as it loads and exports it unchanged', async () => {
+    const name = 'gameplay-save-test-' + crypto.randomUUID();
+    const world = captured();
+    const older = objectSaveFixture(world, 'run-a', 'older-revision');
+    const metadata = saveMetadata(older);
+    const old = new Dexie(name);
+    old.version(2).stores({
+      slots: '&slot',
+      revisions: '&token,runId,slot',
+      payloads: '&token',
+      runs: '&runId',
+    });
+    await old.table('revisions').add(metadata);
+    await old.table('payloads').add({ token: older.token, payload: older });
+    await old.table('runs').add({ runId: older.runId, token: older.token, sequence: 1 });
+    old.close();
+    const { adapter } = repository(name);
+    expect(await adapter.catalog()).toEqual({ revisions: [metadata], issues: [] });
+    expect(await adapter.load(older.token)).toEqual(saveFixture(world, 'run-a', older.token));
+    expect(await adapter.original(older.token)).toEqual(older);
+    const next = { ...snapshot(), sequence: 2, previousToken: older.token };
+    await adapter.save(next, older.token);
+    expect(await adapter.load()).toEqual(next);
+    await expect(adapter.original(next.token)).rejects.toThrow(/missing/);
   });
 
   it('upgrades the database without deleting or claiming support for pre-M9 payloads', async () => {

@@ -5,6 +5,8 @@ import { Simulation } from '@simulation/ecs-runtime';
 import { MemorySaveRepository } from '../../../../persistence/memory-save-repository';
 import { worldFixture } from '../../../../../tests/support/world-fixture';
 import { saveFixture } from '../../../../../tests/support/save-fixture';
+import { objectSaveFixture } from '../../../../../tests/support/object-save-fixture';
+import { createBackup } from '../../../../persistence/save-backup';
 import { GameRuntimeService } from '../../game/game-runtime.service';
 import { GAMEPLAY_SAVE_REPOSITORY, GameplaySaveService } from '../gameplay-save.service';
 import { GameplaySavesComponent } from './gameplay-saves.component';
@@ -29,7 +31,7 @@ describe('Gameplay run history and backup controls', () => {
       },
       holdForSave: () => () => undefined,
       holdForSaveConfirmation: () => () => undefined,
-      captureForSave: async () => simulation.capture(),
+      captureForSave: async () => simulation.save(),
       validateForSave: vi.fn(async (): Promise<void> => undefined),
       replaceForSave: vi.fn(async () => undefined),
     };
@@ -107,7 +109,7 @@ describe('Gameplay run history and backup controls', () => {
       const original = (await h.repository.load())!;
       h.saves.importName.set({ name: 'Backup copy' });
       await h.saves.inspectFile(
-        new File([JSON.stringify(original)], 'backup.json', { type: 'application/json' }),
+        new File([(await createBackup(original)).data], 'backup.scrapworks'),
       );
       await h.saves.import();
       await h.fixture.whenStable();
@@ -139,7 +141,7 @@ describe('Gameplay run history and backup controls', () => {
     try {
       const file = new File(['{}'], 'large.json');
       Object.defineProperty(file, 'size', { value: 97 * 1024 * 1024 });
-      const read = vi.spyOn(file, 'text');
+      const read = vi.spyOn(file, 'arrayBuffer');
       await h.saves.inspectFile(file);
       expect(read).not.toHaveBeenCalled();
       expect(h.saves.status().message).toContain('too large');
@@ -216,7 +218,7 @@ describe('Gameplay run history and backup controls', () => {
       const input = element.querySelector<HTMLInputElement>('[data-save-import]')!;
       input.focus();
       const inspecting = h.saves.inspectFile(
-        new File([JSON.stringify(saveFixture(h.simulation.capture()))], 'backup.json'),
+        new File([JSON.stringify(objectSaveFixture(h.simulation.capture()))], 'backup.json'),
       );
       await waitForSignal(
         h.saves.status,
@@ -290,21 +292,24 @@ describe('Gameplay run history and backup controls', () => {
   it('a late file read cannot replace a newer inspection', async () => {
     const h = await setup();
     try {
-      const valid = saveFixture(h.simulation.capture());
-      let finish!: (text: string) => void;
+      const valid = objectSaveFixture(h.simulation.capture());
+      let finish!: (data: ArrayBuffer) => void;
       const file = new File([], 'slow.json');
-      vi.spyOn(file, 'text').mockImplementation(
-        () =>
-          new Promise((resolve) => {
+      const reading = new Promise<void>((entered) =>
+        vi.spyOn(file, 'arrayBuffer').mockImplementation(() => {
+          entered();
+          return new Promise((resolve) => {
             finish = resolve;
-          }),
+          });
+        }),
       );
       const slow = h.saves.inspectFile(file);
+      await reading;
       await h.saves.inspectFile(new File(['{'], 'newer-invalid.json'));
-      finish(JSON.stringify(valid));
+      finish(await new Blob([JSON.stringify(valid)]).arrayBuffer());
       await slow;
       expect(h.saves.status().inspected).toBeNull();
-      expect(h.saves.status().message).toContain('not valid JSON');
+      expect(h.saves.status().message).toContain('not a Scrapworks save');
     } finally {
       h.fixture.destroy();
       h.simulation.dispose();

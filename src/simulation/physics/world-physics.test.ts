@@ -1,3 +1,4 @@
+import { savedCopy } from '../../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { WorldDefinition } from '../../contracts/world.ts';
@@ -110,7 +111,7 @@ test('a supporting platform still carries the player through reversal and lets t
     for (let tick = 0; tick < 75; tick++) world.step(still);
     assert(world.view.player.position.x > 3.6);
     assert(Math.abs(world.view.player.position.y - 0.6) < 0.02);
-    restored = new Simulation(source, { snapshot: JSON.parse(JSON.stringify(world.capture())) });
+    restored = new Simulation(source, { snapshot: savedCopy(world.capture()) });
     for (let tick = 75; tick < 160; tick++) {
       world.step(still);
       restored.step(still);
@@ -138,7 +139,7 @@ test('releasing movement after touching a platform stays detached across capture
     for (let tick = 0; tick < 6; tick++) world.step({ x: 0, z: 1, sprint: false });
     const touching = world.view.player.position;
     assert(touching.z > -1.11 && touching.z < -1.09);
-    restored = new Simulation(source, { snapshot: JSON.parse(JSON.stringify(world.capture())) });
+    restored = new Simulation(source, { snapshot: savedCopy(world.capture()) });
     for (let tick = 0; tick < 320; tick++) {
       world.step(still);
       restored.step(still);
@@ -205,12 +206,12 @@ test('the real character controller pushes a dynamic crate while gravity and kin
   }
 });
 
-test('native physics capture survives JSON and continues contact, rotation and platform motion exactly for 1000 steps', () => {
+test('native physics capture survives a save and continues contact, rotation and platform motion exactly for 1000 steps', () => {
   const world = new Simulation(definition());
   let restored: InstanceType<typeof Simulation> | undefined;
   try {
     for (let tick = 0; tick < 45; tick++) world.step({ x: 0, z: 1, sprint: false });
-    const snapshot = JSON.parse(JSON.stringify(world.capture()));
+    const snapshot = savedCopy(world.capture());
     assertSnapshot(snapshot, NEW_GAME_OPENING.content);
     restored = new Simulation(definition(), { snapshot });
     assert.deepEqual(restored.view, world.view);
@@ -317,7 +318,7 @@ test('a physics snapshot with mismatched ECS poses is rejected without replacing
       true,
     );
     const corrupted = world.capture();
-    corrupted.physics = { ...corrupted.physics, bytes: [0, 1, 2] };
+    corrupted.physics = { ...corrupted.physics, bytes: Uint8Array.of(0, 1, 2) };
     const badBytes = runtime.handle({
       protocol: 2,
       id: 4,
@@ -385,7 +386,7 @@ test('native engine version and byte corruption fail validation and fresh world 
     assert.throws(
       () =>
         assertSnapshot(
-          { ...snapshot, physics: { ...snapshot.physics, bytes: [999] } },
+          { ...snapshot, physics: { ...snapshot.physics, bytes: new Uint8Array() } },
           NEW_GAME_OPENING.content,
         ),
       /bytes/,

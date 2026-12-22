@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createSave, decodeSave } from '../persistence/save-codec';
+import { savedCopy, saveFixture } from '../../tests/support/save-fixture.ts';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
 import { MAX_WADING_DEPTH, terrainHeight, terrainWaterAt } from '../core/world-terrain';
@@ -136,9 +136,10 @@ test('a small elevated world boots on authored ground and resumes a durable save
     const current = sim.view.player.position;
     expect(current.x).toBeLessThan(0);
     expect(current.y).toBeCloseTo(terrainHeight(definition, current.x, current.z), 1);
-    const save = createSave(sim.capture(), 'landscape', 'initial', '2026-12-10T00:00:00.000Z');
+    const captured = sim.capture();
+    const save = saveFixture(captured);
     expect(save.mapKey).toMatch(/^landscape-v2:[\da-f]{64}$/);
-    const world = preparePlayerSave(decodeSave(JSON.parse(JSON.stringify(save))).world);
+    const world = preparePlayerSave(savedCopy(captured));
     const resumed = new Simulation(definition, { snapshot: world });
     try {
       for (let step = 0; step < 40; step++) {

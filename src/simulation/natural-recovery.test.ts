@@ -4,7 +4,7 @@ import type { EnvironmentalWork, LandscapeHealthChunks } from '../contracts/envi
 import { landSample } from '../core/land-ecology';
 import { environmentAddress } from '../core/environment-grid';
 import { terrainHeight, terrainWaterAt } from '../core/world-terrain';
-import { createSave, decodeSave } from '../persistence/save-codec';
+import { savedCopy } from '../../tests/support/save-fixture.ts';
 import { Simulation } from './ecs-runtime';
 import { REVISED_OPENING } from '../content/opening';
 import { LandscapeHealth } from './landscape-health';
@@ -316,9 +316,8 @@ test('a legacy v5 save recovers without machines, persists suppression and resum
     advance(2);
     const partial = sim.capture();
     expect(partial.resources.environment!.epoch).toMatchObject({ visits: 2048, recovery: true });
-    const saved = createSave(partial, 'basin', 'revision', '2026-12-12T00:00:00.000Z');
     const resumed = new Simulation(definition, {
-      snapshot: preparePlayerSave(decodeSave(JSON.parse(JSON.stringify(saved))).world),
+      snapshot: preparePlayerSave(savedCopy(partial)),
     });
     try {
       for (let i = 0; i < 220; i++) {

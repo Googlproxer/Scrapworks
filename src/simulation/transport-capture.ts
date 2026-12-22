@@ -19,7 +19,8 @@ import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
 import { automaticMaterialRoutes, materialRouteKey } from './transport-topology';
 import { sameData } from '@core/data-equality';
 
-function record(value: unknown, keys: readonly string[]): void {
+/** Leave out `keys` for a lookup table keyed by ID. */
+function record(value: unknown, keys?: readonly string[]): void {
   check(
     !!value &&
       typeof value === 'object' &&
@@ -27,10 +28,7 @@ function record(value: unknown, keys: readonly string[]): void {
       [Object.prototype, null].includes(Object.getPrototypeOf(value)),
     'Invalid transport record',
   );
-  check(
-    Object.keys(value).every((k) => keys.includes(k)),
-    'Unknown transport field',
-  );
+  check(!keys || Object.keys(value).every((k) => keys.includes(k)), 'Unknown transport field');
 }
 
 const integer = (v: unknown, max: number) =>
@@ -118,7 +116,7 @@ export function assertTransportSnapshot(
     Array.isArray(state.connections) && state.connections.length <= save.entities.length * 4,
     'Invalid material graph',
   );
-  record(state.cursors, Object.keys(state.cursors));
+  record(state.cursors);
   const ids = new Set([
     ...save.entities.map((e) => e.id),
     ...(save.resources.factory?.connections.map((c) => c.id) ?? []),

@@ -37,7 +37,7 @@ Use named local runs, manual saves and two-active-minute autosaves. Each run ret
 
 Use **Save & load** to inspect revisions, recover a valid older one or validate/import JSON as a distinct run. Deliberate activation replaces play; simply inspecting a backup or history does not. **Download current progress** remains available when browser storage fails. Each browser profile and origin has separate IndexedDB data; export/import transfers a run and protects against cleared/evicted site data.
 
-The supported save baseline is M9 schema 2 with exact authored-map/native-physics compatibility. Unsupported or invalid data is rejected while preserving play and prior revisions. These UI changes do not change the authored map, content version, numeric balance or save schema.
+The supported save baseline is schema 3 (schema 2 is converted) with exact authored-map/native-physics compatibility. Unsupported or invalid data is rejected while preserving play and prior revisions. These UI changes do not change the authored map, content version, numeric balance or save schema.
 
 ## Rebuild from source
 

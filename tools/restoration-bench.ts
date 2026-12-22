@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
-import type { SaveSnapshot } from '../src/contracts/save';
+import type { ObjectSave } from '../tests/support/object-save-fixture';
 import type { SimulationSnapshot } from '../src/contracts/simulation';
 import type { WorldDefinition } from '../src/contracts/world';
 import type { EnvironmentalWork } from '../src/contracts/environment';
@@ -144,15 +144,21 @@ try {
 }
 
 async function profileSavedWorld(): Promise<void> {
-  const payload = JSON.parse(await fs.readFile(input, 'utf8')) as
-    SaveSnapshot | { world: SimulationSnapshot };
+  // A plain-object save, such as those written by the browser route and fixture scripts.
+  const { world: stored } = JSON.parse(await fs.readFile(input, 'utf8')) as Pick<
+    ObjectSave,
+    'world'
+  >;
   const { Simulation } = (await modules.ssrLoadModule(
     '/src/simulation/ecs-runtime.ts',
   )) as typeof import('../src/simulation/ecs-runtime');
   const { preparePlayerSave } = (await modules.ssrLoadModule(
     '/src/simulation/player-save.ts',
   )) as typeof import('../src/simulation/player-save');
-  const world = preparePlayerSave(payload.world),
+  const world = preparePlayerSave({
+      ...stored,
+      physics: { ...stored.physics, bytes: Uint8Array.from(stored.physics.bytes) },
+    }),
     frontierFixture = process.argv.includes('--frontier');
   if (frontierFixture) {
     assert(world.resources.environment);

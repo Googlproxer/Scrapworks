@@ -8,6 +8,7 @@ import { RAPIER_VERSION } from '../contracts/physics';
 import type { SaveSnapshot } from '../contracts/save';
 import { MemorySaveRepository } from './memory-save-repository';
 import { SaveCoordinator, type SaveHost } from './save-coordinator';
+import { createBackup } from './save-backup';
 import { saveCompatibility, SaveIncompatibleError } from './save-compatibility';
 
 const owned: { dispose(): void }[] = [];
@@ -92,7 +93,7 @@ test('a save for a changed map is explained before any world is built, and still
   assert.equal(h.coordinator.status.phase, 'error');
   assert.match(h.coordinator.status.message, /needs a New Game: The world map has changed/);
   assert.equal(vi.mocked(h.host.replace).mock.calls.length, 0);
-  assert.equal((await h.coordinator.backup(save.token))?.token, save.token);
+  assert.equal((await h.coordinator.backup(save.token))?.data.type, 'application/octet-stream');
   assert.equal(vi.mocked(h.host.validate).mock.calls.length, 0);
 });
 
@@ -116,7 +117,7 @@ test('a save the simulation refuses is remembered, explained and kept exportable
   await h.coordinator.load(save.token);
   assert.equal(vi.mocked(h.host.replace).mock.calls.length, 1);
   assert.match(h.coordinator.status.message, /could not load this save/);
-  assert.equal((await h.coordinator.backup(save.token))?.token, save.token);
+  assert.equal((await h.coordinator.backup(save.token))?.data.type, 'application/octet-stream');
 });
 
 test('a backup from another version is explained instead of failing strict decoding', async () => {
@@ -127,7 +128,7 @@ test('a backup from another version is explained instead of failing strict decod
     contentVersion: 'future-progression-9',
     world: { ...save.world, contentVersion: 'future-progression-9' },
   };
-  await h.coordinator.inspect(JSON.stringify(foreign));
+  await h.coordinator.inspect((await createBackup(foreign)).data);
   assert.match(h.coordinator.status.message, /backup needs a New Game.*future-progression-9/);
   assert.equal(h.coordinator.status.inspected, null);
 });

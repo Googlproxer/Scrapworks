@@ -8,8 +8,7 @@ import sharp from 'sharp';
 import type { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
-import type { SaveSnapshot } from '../../src/contracts/save.ts';
-import { saveFixture } from '../support/save-fixture.ts';
+import { objectSaveFixture, type ObjectSave } from '../support/object-save-fixture.ts';
 import { seedSave } from './manual-save.ts';
 import { staticPreview } from '../../tools/portfolio/serve.ts';
 import { readJson, type BuildMetadata } from '../../tools/shared.ts';
@@ -34,7 +33,7 @@ const modules = await createServer({
   server: { middlewareMode: true, hmr: false },
   logLevel: 'error',
 });
-const fixtures = new Map<string, SaveSnapshot>();
+const fixtures = new Map<string, ObjectSave>();
 try {
   const { Simulation } = (await modules.ssrLoadModule(
     '/src/simulation/ecs-runtime.ts',
@@ -67,7 +66,12 @@ try {
     environment.completedTick = health === 100 ? snapshot.resources.tick : null;
     preparePlayerSave(snapshot);
     fixtures.set(name, {
-      ...saveFixture(snapshot, `terrain-${name}`, `terrain-${name}`, '2026-11-13T00:00:00.000Z'),
+      ...objectSaveFixture(
+        snapshot,
+        `terrain-${name}`,
+        `terrain-${name}`,
+        '2026-11-13T00:00:00.000Z',
+      ),
       name: `Prepared terrain review: ${name}`,
     });
   }

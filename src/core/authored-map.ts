@@ -30,13 +30,22 @@ export function authoredMapKey(definition: WorldDefinition): string {
 
 export class PreviousWorldSaveError extends Error {}
 
+const PREVIOUS_WORLD =
+  'This save belongs to the previous Scrapworks world. Start a New Game in Reclamation Basin.';
+
+const CHANGED_MAP =
+  'This save is invalid because the map has changed. Delete the old save or start a New Game.';
+
+/** Compare a save's map identity with the shipped map. Only landscapes have a hashed identity. */
+export function assertSavedMap(mapKey: string, current: WorldDefinition): void {
+  const shipped = authoredMapKey(current);
+  if (mapKey === shipped) return;
+  if (current.landscape && mapKey.startsWith('{')) throw new PreviousWorldSaveError(PREVIOUS_WORLD);
+  throw new Error(CHANGED_MAP);
+}
+
 export function assertSameAuthoredMap(saved: WorldDefinition, current: WorldDefinition): void {
-  if (current.version === 2 && saved.version < 2)
-    throw new PreviousWorldSaveError(
-      'This save belongs to the previous Scrapworks world. Start a New Game in Reclamation Basin.',
-    );
-  if (authoredMapKey(saved) !== authoredMapKey(current))
-    throw new Error(
-      'This save is invalid because the map has changed. Delete the old save or start a New Game.',
-    );
+  if (saved === current) return;
+  if (current.version === 2 && saved.version < 2) throw new PreviousWorldSaveError(PREVIOUS_WORLD);
+  if (authoredMapKey(saved) !== authoredMapKey(current)) throw new Error(CHANGED_MAP);
 }
