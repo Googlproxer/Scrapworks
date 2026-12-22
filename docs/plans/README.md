@@ -22,6 +22,8 @@ The [production ECS/worker implementation plan](ecs-worker-implementation.md) es
 
 The [game data preloading implementation](game-data-preloading.md) warms the existing worker and downloads character/world data during the usable main menu, then overlaps simulation and presentation preparation after selection. It uses byte-source preloading with a reserved, non-blocking readiness status. The implementation record includes ownership boundaries and the separate experiment's reconciliation handoff.
 
+The [large factory engine plan](large-factory-engine.md) moves belts, machines and power into a flat-array TypeScript engine in six steps, aiming for 1 million active entities. Step 1, faster belt drawing, is implemented.
+
 The [split physics worker experiment](split-physics-worker-experiment.md#outcome) concluded on 12 November 2026. It compared controller latency, separately scaled simulation/physics workloads, coherent saves and lifecycle/overload behavior, and kept physics in the simulation worker.
 
 Manual salvage, recipe jobs, inventory interaction, background Field Research, the MiniFab, factory machines/labs and M7 transport/sorting are implemented. M8 restoration, water, weather, storage and optional coal are implemented; local acceptance is complete. Gameplay saves have their own repository and real production IndexedDB acceptance; controls settings remain separate.
