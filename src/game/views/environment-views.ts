@@ -7,12 +7,12 @@ import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { WorldDefinition, WorldView } from '@contracts/world';
 import type { WorldFrame } from './world-frame';
+import { terrainBlockedCells } from '@core/terrain-scatter';
 import { circleOverlapsCell, sceneToMetres } from '@core/world-grid';
 import { buildingCells, clearanceCells } from '@content/machinery-spatial';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
 import { LayeredTerrain } from '../rendering/terrain/layered-terrain';
 import { LandscapeTerrain } from '../rendering/terrain/landscape-terrain';
-import { terrainBlockedCells } from '../rendering/terrain/terrain-layout';
 
 /** Presentation only: layered land and CC0 scatter, retaining the existing water/fog rules. */
 export class EnvironmentViews extends PresentationBehavior {

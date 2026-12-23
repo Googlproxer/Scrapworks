@@ -32,6 +32,10 @@
   border-block-start: 1px solid var(--sw-line);
   padding: 6px 4px 0;
 }
+// Wide enough for either label, so the row holds still when the wording changes.
+.cancel-action {
+  min-inline-size: 9.5rem;
+}
 // The winding handle sits in a fixed strip under the request button: crank on
 // the left, speed and stored charge beside it. Its height never changes.
 .minifab-power {

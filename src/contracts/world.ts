@@ -111,6 +111,25 @@ export interface DepositView extends DepositDefinition {
   readonly sealed?: true;
 }
 
+/**
+ * Painted tree density as saved by Terrain Lab. `runs` covers every tile, lowest row first, as a
+ * length and a code: `n` unpainted, `f` dense forest, `m` meadow and `p` path (`"12n4f"`).
+ */
+export interface TreeAreaSource {
+  readonly columns: number;
+  readonly rows: number;
+  readonly runs: string;
+}
+
+/** A walking route in gameplay metres that trees keep clear of. */
+export type TreeCorridor = readonly { readonly x: number; readonly z: number }[];
+
+/** Where recovered land may grow trees. Outside the map identity, so repainting keeps saves valid. */
+export interface WorldTrees {
+  readonly corridors?: readonly TreeCorridor[];
+  readonly areas?: TreeAreaSource;
+}
+
 export interface WorldDefinition {
   readonly version: 1 | 2;
   readonly id: string;
@@ -121,6 +140,7 @@ export interface WorldDefinition {
   readonly deposits: readonly DepositDefinition[];
   readonly blockers: readonly WorldEntityDefinition[];
   readonly bodies?: readonly PhysicsBodyDefinition[];
+  readonly trees?: WorldTrees;
 }
 
 export interface BuildingView extends WorldEntityDefinition {

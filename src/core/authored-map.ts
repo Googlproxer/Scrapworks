@@ -19,7 +19,8 @@ export function authoredMapKey(definition: WorldDefinition): string {
     return value;
   };
 
-  const value = JSON.stringify(canonical(definition));
+  // Painted trees only change what grows, so repainting them keeps existing saves valid.
+  const value = JSON.stringify(canonical({ ...definition, trees: undefined }));
   if (!definition.landscape) return value;
   const hash = new Sha256();
   hash.update(value);

@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { test } from 'vitest';
+import { authoredMapKey } from '../../src/core/authored-map.ts';
 import { terrainHeight, terrainWaterAt, waterAtTile } from '../../src/core/world-terrain.ts';
 import { loadAuthoringLayout } from './authoring-layout.ts';
 import { compileWorld } from './compile.ts';
@@ -326,7 +327,12 @@ test('configures a new scene layout with a backup, then keeps edited placement o
     };
     const forest = await importTrees(treeAreas);
     assert.deepEqual(await areas(), treeAreas);
-    assert.deepEqual(forest.world, painted.world, 'painted trees keep existing saves valid');
+    assert.deepEqual(forest.world.trees?.areas, treeAreas);
+    assert.equal(
+      authoredMapKey(forest.world),
+      authoredMapKey(painted.world),
+      'painted trees keep existing saves valid',
+    );
     await configureImportScene(scene, layout, source, { ...options, authoredLayout });
     assert.deepEqual(await areas(), treeAreas, 'an older layout keeps the painted areas');
     await importTrees({ ...treeAreas, runs: `${columns * rows}n` });

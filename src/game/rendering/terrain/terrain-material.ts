@@ -3,7 +3,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector2 } from '@babylonjs/core/Maths/math.vector';
 import type { WorldDefinition } from '@contracts/world';
 import { featheredCell } from '../../../../art/shaders/protagonist-builtins/feathered-cell';
-import { terrainSeed } from './terrain-layout';
+import { terrainSeed } from '@core/terrain-scatter';
 
 /** Four continuously blended paint patterns; logical cell boundaries never affect colour. */
 export function terrainMaterial(scene: Scene, definition: WorldDefinition) {

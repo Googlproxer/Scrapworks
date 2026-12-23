@@ -5,13 +5,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { kaykitTree } from '../../../../art/world/kaykit-forest-v1/runtime/tree';
 import type { WorldDefinition } from '../../../contracts/world';
-import {
-  LandscapeTrees,
-  treeAreas,
-  treeSites,
-  treeCorridors,
-  treeObstructs,
-} from './landscape-trees';
+import { treeCorridors } from '../../../core/tree-areas';
+import { treeSites, TRUNK_RADIUS_SHARE } from '../../../core/tree-sites';
+import { LandscapeTrees, treeObstructs } from './landscape-trees';
 
 const world: WorldDefinition = {
   id: 'tree-fixture',
@@ -25,21 +21,21 @@ const world: WorldDefinition = {
 };
 
 test('tree sites respect corridors, slopes, water and chunk ownership with stable seeds', () => {
-  const clear = treeSites(world, 0, 0, []);
+  const clear = treeSites(world, 0, 0);
   expect(clear.length).toBeGreaterThan(10);
-  expect(treeSites(world, 0, 0, [])).toEqual(clear);
+  expect(treeSites(world, 0, 0)).toEqual(clear);
   const line = treeCorridors([
     [
       [0, clear[0].z * 100],
       [6400, clear[0].z * 100],
     ],
   ]);
-  const sites = treeSites(world, 0, 0, line);
+  const sites = treeSites({ ...world, trees: { corridors: line } }, 0, 0);
   expect(sites.length).toBeLessThan(clear.length);
   expect(sites.every((t) => Math.abs(t.z - clear[0].z) >= 2 + t.radius)).toBe(true);
-  expect(treeSites(world, 64, 0, []).every((t) => t.x >= 64)).toBe(true);
+  expect(treeSites(world, 64, 0).every((t) => t.x >= 64)).toBe(true);
   expect(
-    treeSites({ ...world, landscape: { ...world.landscape!, defaultElevation: 27 } }, 0, 0, []),
+    treeSites({ ...world, landscape: { ...world.landscape!, defaultElevation: 27 } }, 0, 0),
   ).toHaveLength(0);
   expect(
     treeSites(
@@ -58,9 +54,13 @@ test('tree sites respect corridors, slopes, water and chunk ownership with stabl
       },
       0,
       0,
-      [],
     ),
   ).toHaveLength(0);
+  // The simulation cannot read the model, so its trunk colliders repeat this measurement.
+  const base = kaykitTree.positions.flatMap((y, i, all) =>
+    i % 3 === 1 && Math.abs(y) < 0.01 ? [Math.hypot(all[i - 1], all[i + 1])] : [],
+  );
+  expect(Math.max(...base) / kaykitTree.height).toBeCloseTo(TRUNK_RADIUS_SHARE, 2);
   expect(kaykitTree.indices.length / 3).toBe(336);
   expect(kaykitTree.colours.length).toBe((kaykitTree.positions.length / 3) * 4);
   expect(new Set(kaykitTree.colours.filter((_, i) => i % 4 === 0)).size).toBe(3);
@@ -69,7 +69,8 @@ test('tree sites respect corridors, slopes, water and chunk ownership with stabl
 describe('painted tree areas', () => {
   const paint = (definition: WorldDefinition, code: string) => {
     const { columns, rows } = definition.grid;
-    return treeAreas(definition, { columns, rows, runs: `${columns * rows}${code}` });
+    const areas = { columns, rows, runs: `${columns * rows}${code}` };
+    return { ...definition, trees: { areas } };
   };
 
   const sites = (definition: WorldDefinition, code: string) =>
@@ -78,7 +79,7 @@ describe('painted tree areas', () => {
       [64, 0],
       [0, 64],
       [64, 64],
-    ].flatMap(([x, z]) => treeSites(definition, x, z, [], paint(definition, code)));
+    ].flatMap(([x, z]) => treeSites(paint(definition, code), x, z));
 
   const highland = {
     ...world,
@@ -87,7 +88,7 @@ describe('painted tree areas', () => {
 
   test('unpainted ground keeps its trees, forests add to them and paths thin them out', () => {
     const usual = sites(world, 'n');
-    expect(treeSites(world, 0, 0, [], paint(world, 'n'))).toEqual(treeSites(world, 0, 0, []));
+    expect(treeSites(paint(world, 'n'), 0, 0)).toEqual(treeSites(world, 0, 0));
     const forest = sites(world, 'f');
     const path = sites(world, 'p');
     expect(sites(world, 'm')).toHaveLength(0);
@@ -117,31 +118,32 @@ describe('painted tree areas', () => {
         ],
       },
     };
-    expect(treeSites(slope, 0, 0, [], paint(slope, 'f'))).toHaveLength(0);
+    expect(treeSites(paint(slope, 'f'), 0, 0)).toHaveLength(0);
   });
 
   test('a clearing ends exactly where its paint does, across patch seams', () => {
     // West half forest, then a 32 m meadow, on every row.
-    const areas = treeAreas(world, { columns: 64, rows: 64, runs: '32f16m16f'.repeat(64) });
-    const trees = [0, 64].flatMap((x) => treeSites(world, x, 0, [], areas));
+    const areas = { columns: 64, rows: 64, runs: '32f16m16f'.repeat(64) };
+    const trees = [0, 64].flatMap((x) => treeSites({ ...world, trees: { areas } }, x, 0));
     expect(trees.some((t) => t.x < 64)).toBe(true);
     expect(trees.some((t) => t.x >= 96)).toBe(true);
     expect(trees.filter((t) => t.x >= 64 && t.x < 96)).toHaveLength(0);
   });
 
   test('rejects areas painted for another terrain size', () => {
-    expect(treeAreas(world, undefined)).toBeUndefined();
-    expect(() => treeAreas(world, { columns: 8, rows: 8, runs: '64f' })).toThrow('64 × 64');
+    const areas = { columns: 8, rows: 8, runs: '64f' };
+    expect(() => treeSites({ ...world, trees: { areas } }, 0, 0)).toThrow('64 × 64');
   });
 
   test('draws every tree of a forest that fills the visible patches', () => {
     const engine = new NullEngine(),
       scene = new Scene(engine),
       parent = new TransformNode('trees', scene);
-    const wide = { ...world, grid: { ...world.grid, columns: 96, rows: 96 } };
-    const settings = new TransformNode(wide.id, scene);
-    settings.id = wide.id;
-    settings.metadata = { treeAreas: { columns: 96, rows: 96, runs: '9216f' } };
+    const wide = {
+      ...world,
+      grid: { ...world.grid, columns: 96, rows: 96 },
+      trees: { areas: { columns: 96, rows: 96, runs: '9216f' } },
+    };
     const layer = new LandscapeTrees(parent, wide);
     try {
       let count = 0;
