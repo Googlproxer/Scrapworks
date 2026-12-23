@@ -105,8 +105,10 @@ export class GroundWear {
       for (const [cell, wear] of Object.entries(cells)) {
         if (wear >= ESTABLISHED_WEAR) continue;
         changed = true;
-        if (wear <= 1) delete cells[cell];
-        else cells[cell] = Math.round((wear - 1) * 100) / 100;
+        // Judge the rounded result: wear just above one point rounds to nothing as well.
+        const faded = Math.round((wear - 1) * 100) / 100;
+        if (faded > 0) cells[cell] = faded;
+        else delete cells[cell];
       }
       if (!changed) continue;
       this.dirty.add(key);
@@ -125,7 +127,10 @@ export class GroundWear {
   }
 }
 
-/** Validate saved wear before a simulation adopts it. */
+/**
+ * Validate saved wear before a simulation adopts it. Zero is allowed: earlier versions could round
+ * a fading mark down to it, and the next fade removes such a cell.
+ */
 export function validGroundWear(value: unknown): value is GroundWearChunks {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const chunks = Object.entries(value as Record<string, unknown>);
@@ -142,7 +147,7 @@ export function validGroundWear(value: unknown): value is GroundWearChunks {
           Number(cell) < GROUND_WEAR_CELLS * GROUND_WEAR_CELLS &&
           typeof wear === 'number' &&
           Number.isFinite(wear) &&
-          wear > 0 &&
+          wear >= 0 &&
           wear <= MAX_GROUND_WEAR,
       ),
   );
