@@ -530,6 +530,28 @@ test('rain-led refill reserves outstanding return space, clamps capacity and has
   assert(source.volume <= 2000);
   assert(Math.abs(source.volume - 1992.02) < 1e-8);
 });
+test('a corner pipe meets the ports on either side across a short foundation step', () => {
+  const f = fixture();
+  const source = f.add('water-tank', 2, 2);
+  const pipe = f.add('pipe', 4, 2);
+  const target = f.add('pipe-junction', 4, 1);
+  pipe.building = {
+    ...pipe.building!,
+    rotation: 1,
+    pipeTurn: 'right',
+    position: { ...pipe.building!.position, y: 0.2 },
+  };
+  target.building = {
+    ...target.building!,
+    position: { ...target.building!.position, y: 0.4 },
+  };
+  f.environment.refreshTopology();
+  const linked = f.resources.environment!.connections.map(({ from, to }) => [from, to].sort());
+  assert.deepEqual(
+    linked.sort(),
+    [[source.id, pipe.id].sort(), [pipe.id, target.id].sort()].sort(),
+  );
+});
 test('clean water bypasses treatment without power; dirty water waits for actual allocated work', () => {
   const f = fixture(),
     treatment = f.add('water-treatment', 2, 2);

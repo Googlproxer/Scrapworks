@@ -237,6 +237,28 @@ it('keeps every item when a belt network outgrows its first buffer', () => {
   }
 });
 
+it('draws exit arrows and waiting marks at the height of the ground under each belt', () => {
+  const { scene, views, view, transport, dispose } = network();
+  try {
+    transport.segments[0].status = 'disconnected';
+    views.sync(view);
+
+    const heights = () => ({
+      arrows: arrows(scene).map(({ points }) => [points[1], points[4]]),
+      marks: marks(scene).map(({ points }) => points[1]),
+    });
+
+    const level = heights();
+    for (const building of view.buildings) building.position.y = 68;
+    views.sync(structuredClone(view));
+    const raised = heights();
+    expect(raised.arrows.flat().map((y) => y - 6800)).toEqual(level.arrows.flat());
+    expect(raised.marks.map((y) => y - 6800)).toEqual(level.marks);
+  } finally {
+    dispose();
+  }
+});
+
 it('recolours arrows for status changes without uploading their shape again', () => {
   const { scene, views, view, transport, dispose } = network();
   try {

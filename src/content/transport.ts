@@ -8,7 +8,7 @@ import type {
 } from '../contracts/transport';
 import type { BuildingView, GridCell, QuarterTurn } from '../contracts/world';
 import { ANY_TRANSPORT_FILTER } from '../contracts/transport';
-import { buildingPort, PORT_DIRECTIONS, portFacing } from './machinery-spatial';
+import { buildingPort, MAX_PORT_STEP, PORT_DIRECTIONS, portFacing } from './machinery-spatial';
 import { rotateOffset } from '@core/world-grid';
 
 /** One metre of travel at 4 m/s, with a separate 2 items/s edge cadence. */
@@ -125,6 +125,7 @@ export function portDirection(
   return { column, row };
 }
 
+/** Whether two ports meet across a shared edge, allowing for the step between their foundations. */
 export function facingPorts(
   a: BuildingView,
   output: MaterialPort,
@@ -142,7 +143,7 @@ export function facingPorts(
     from.cell.row + from.direction.row === to.cell.row &&
     from.direction.column === -to.direction.column &&
     from.direction.row === -to.direction.row &&
-    Math.abs(from.position.y - to.position.y) < 1e-9
+    Math.abs(from.position.y - to.position.y) < MAX_PORT_STEP + 1e-9
   );
 }
 

@@ -102,7 +102,7 @@ Extractors must retain their resource attachment point, including the vertical r
 
 Use horizontal, ascending and descending sections with adjustable supports. Keep the repeatable, minimal-ground-contact visual language from the approved conveyor concepts.
 
-- Connections must agree in horizontal position, vertical elevation and facing direction.
+- Connections must agree in horizontal position and facing direction. Straight belts slope to meet their neighbours. Corner belts, sorters and machines stay level, and bridge the step between neighbouring foundations (up to 0.5 m).
 - Enforce a maximum gradient and reject routes that intersect terrain or incompatible machinery.
 - Use actual three-dimensional path length when calculating physical transport speed or transit duration; preserve intended throughput independently.
 - Keep sloped bends and transitions predictable. Prototype the simplest viable supported section types before adding more elaborate routing.

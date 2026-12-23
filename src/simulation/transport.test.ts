@@ -209,6 +209,23 @@ test('aligned machines transfer automatically before conveyor research and respe
   assert.deepEqual(f.resources.extractionTotals, {});
 });
 
+test('items cross a short foundation step on and off a corner belt', () => {
+  const f = fixture();
+  const source = f.add('extractor', 4, 2);
+  const corner = f.add('conveyor', 5, 5);
+  const sink = f.add('recycler', 6, 5);
+  corner.transport!.turn = 'right';
+  corner.building = {
+    ...corner.building!,
+    position: { ...corner.building!.position, y: 0.3 },
+  };
+  f.expectLink(source, corner);
+  f.expectLink(corner, sink, 'right', 'left');
+  f.stock(source, 'scrap', 4);
+  f.tick(60);
+  assert.equal(quantity(sink.machine!.input, 'scrap'), 4);
+});
+
 test('machines can side-load a belt, which keeps going past inputs until its exit faces them', () => {
   const f = fixture();
   const source = f.add('extractor', 4, 2);
