@@ -121,12 +121,12 @@ export class VehicleRig {
     }
   }
 
-  public update(seconds: number, exclude: RAPIER.Collider): void {
+  public update(seconds: number, ignores: (collider: RAPIER.Collider) => boolean): void {
     this.controller.updateVehicle(
       seconds,
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       undefined,
-      (collider) => collider.handle !== exclude.handle,
+      (collider) => !ignores(collider),
     );
     this.speed = this.controller.currentVehicleSpeed();
   }

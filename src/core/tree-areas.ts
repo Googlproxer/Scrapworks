@@ -1,3 +1,7 @@
+import type { TreeAreaSource, TreeCorridor } from '../contracts/world.ts';
+
+export type { TreeAreaSource } from '../contracts/world.ts';
+
 /** Side of one painted tile. Terrain Lab paints on the 2 m terrain grid, from the world origin. */
 export const TREE_AREA_METRES = 2;
 
@@ -5,14 +9,17 @@ const areaCodes = { f: 'forest', m: 'meadow', p: 'path' } as const;
 
 export type TreeArea = (typeof areaCodes)[keyof typeof areaCodes];
 
-/**
- * Painted tree density as saved by Terrain Lab. `runs` covers every tile, lowest row first, as a
- * length and a code: `n` unpainted, `f` dense forest, `m` meadow and `p` path (`"12n4f"`).
- */
-export interface TreeAreaSource {
-  readonly columns: number;
-  readonly rows: number;
-  readonly runs: string;
+/** Corridors saved on the Editor settings node: world-space `[x, z]` polylines in centimetres. */
+export function treeCorridors(value: unknown): TreeCorridor[] {
+  if (!Array.isArray(value)) throw new Error('Expected tree corridor polylines');
+  return value.map((line: unknown) => {
+    if (!Array.isArray(line) || line.length < 2) throw new Error('Invalid tree corridor');
+    return line.map((pair: unknown) => {
+      if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isFinite))
+        throw new Error('Expected a tree corridor point in centimetres');
+      return { x: pair[0] / 100, z: pair[1] / 100 };
+    });
+  });
 }
 
 /** Painted areas on a world. Unpainted ground and positions outside the map have no area. */

@@ -13,13 +13,13 @@ Paint tree density with the **Trees** brushes in Terrain Lab's authoring tool (`
 | Thinned path | About 0.25, and half that on shorelines | Any painted ground, highlands included |
 | Meadow | None | Any painted ground |
 
-Water and ground steeper than about 20° stay bare whatever is painted. The runs cover the 2 m terrain tiles from the south-west corner. A layout replaces the scene's painted areas, a layout saved before the tree brushes keeps them, and a terrain import of another size removes them. Painted areas stay outside the map fingerprint, so repainting keeps existing saves valid.
+Water and ground steeper than about 20° stay bare whatever is painted. The runs cover the 2 m terrain tiles from the south-west corner. A layout replaces the scene's painted areas, a layout saved before the tree brushes keeps them, and a terrain import of another size removes them. The compiled world carries them as `trees.areas`, which the renderer and the simulation both read. They stay outside the map fingerprint, so repainting keeps existing saves valid.
 
-To author tree corridors, set `metadata.treeCorridorsCm` on the [Game world settings node](../../assets/game.scene/nodes/terrain-lab-world.json) in the Babylon Editor. Keep this property beside `metadata.scrapworks` and keep the node ID equal to the world ID. Each entry is a polyline with at least two finite world-space `[x, z]` points in centimetres. This presentation metadata travels with the scene and stays outside the compiled gameplay fingerprint.
+To author tree corridors, set `metadata.treeCorridorsCm` on the [Game world settings node](../../assets/game.scene/nodes/terrain-lab-world.json) in the Babylon Editor. Keep this property beside `metadata.scrapworks` and keep the node ID equal to the world ID. Each entry is a polyline with at least two finite world-space `[x, z]` points in centimetres. Export converts them to metres as `trees.corridors` in the compiled world, outside the map fingerprint.
 
 Tree crowns leave at least 2 m on each side of a corridor centreline. Corridors reserve no construction cells. Check authored routes from the walking camera and Free Cam after export.
 
-Use `node tools/scenes/check-export.ts --build` after the production build. Compare `public/scene/worlds/game.json` before and after a presentation edit. Habitat and clearance changes require no new gameplay fields in the authored world.
+Use `node tools/scenes/check-export.ts --build` after the production build. Compare `public/scene/worlds/game.json` before and after a presentation edit. Changes to painted areas and corridors appear only under `trees`. Habitat changes require no new gameplay fields in the authored world.
 
 ## Legacy version 1 physics fixture
 

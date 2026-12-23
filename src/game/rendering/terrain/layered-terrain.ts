@@ -7,14 +7,10 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { WorldDefinition } from '@contracts/world';
+import { scatterFits } from '@core/terrain-scatter';
 import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes';
 import { featheredCell } from '../../../../art/shaders/protagonist-builtins/feathered-cell';
-import {
-  cornerHealth,
-  createTerrainScatter,
-  scatterFits,
-  type ScatterCandidate,
-} from './terrain-layout';
+import { cornerHealth, createTerrainScatter, type ScatterCandidate } from './terrain-layout';
 import { terrainMaterial } from './terrain-material';
 
 interface ScatterBatch {

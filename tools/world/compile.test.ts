@@ -322,3 +322,33 @@ test('imported layout deposits carry collision matching the deposit mesh', () =>
     collision: DEPOSIT_COLLISION_CM,
   });
 });
+
+test('painted trees and tree corridors on the settings node reach the world in metres', () => {
+  const markers = fixtureMarkers();
+  assert.equal(compileMarkers(markers).trees, undefined);
+  const settings = markers.find(({ metadata }) => metadata.scrapworks.kind === 'WorldSettings')!;
+  const { columns, rows, cellSizeCm } = settings.metadata.scrapworks;
+  const across = (columns! * cellSizeCm!) / 200,
+    down = (rows! * cellSizeCm!) / 200;
+  const treeAreas = { columns: across, rows: down, runs: `${across * down}f` };
+  const treeCorridorsCm = [
+    [
+      [-100, 250],
+      [300, 250],
+    ],
+  ];
+  Object.assign(settings.metadata, { treeAreas, treeCorridorsCm });
+  assert.deepEqual(compileMarkers(markers).trees, {
+    corridors: [
+      [
+        { x: -1, z: 2.5 },
+        { x: 3, z: 2.5 },
+      ],
+    ],
+    areas: treeAreas,
+  });
+  Object.assign(settings.metadata, { treeAreas: { ...treeAreas, rows: down + 1 } });
+  assert.throws(() => compileMarkers(markers), /must cover/);
+  Object.assign(settings.metadata, { treeAreas, treeCorridorsCm: [[[0, 0]]] });
+  assert.throws(() => compileMarkers(markers), /Invalid tree corridor/);
+});
