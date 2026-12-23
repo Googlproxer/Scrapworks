@@ -61,8 +61,8 @@ vec3 swGroundColour(vec2 p, float health) {
   float tile=mix(swTerrainPattern(local,variant),swTerrainPattern(local,min(variant+1.,3.)),
                  smoothstep(0.2,0.8,fract(choice)));
   float smallPlanes = mix(-0.035,0.035,step(0.42,tile))+0.025*step(0.67,tile);
-  float macro = swTerrainNoise(p/5.3+vec2(3.71,-2.13))*0.72 + swTerrainNoise(p/11.7)*0.28;
-  float coverage = smoothstep(macro-0.055,macro+0.055,health*0.67+0.02)*smoothstep(0.0,0.06,health);
+  float broad = swTerrainNoise(p/5.3+vec2(3.71,-2.13))*0.72 + swTerrainNoise(p/11.7)*0.28;
+  float coverage = smoothstep(broad-0.055,broad+0.055,health*0.67+0.02)*smoothstep(0.0,0.06,health);
   float broadShade = (floor(swTerrainNoise(p/2.7)*3.0)-1.0)*0.022;
   vec3 soil = vec3(0.70,0.51,0.29) + (smallPlanes+broadShade)*vec3(1.,0.76,0.45);
   vec3 green = vec3(0.49,0.53,0.26) + (smallPlanes+broadShade)*vec3(0.7,0.8,0.35);
