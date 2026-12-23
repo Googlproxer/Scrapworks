@@ -40,6 +40,7 @@ export function factory(
   const width = Math.ceil(Math.sqrt(count * (mix === 'belts' ? 1 : 2.7)));
   const lines = Math.ceil(width / rowDepth);
   let id = 0;
+
   const add = (kind: BuildingView['buildingId'], column: number, row: number) => {
     if (buildings.length < count)
       buildings.push(
@@ -52,6 +53,7 @@ export function factory(
         ),
       );
   };
+
   for (let line = 0, next = 0; buildings.length < count && line < lines * 3; line++) {
     const row = line * rowDepth;
     for (let column = 0; column < width; column++) add('conveyor', column, row);

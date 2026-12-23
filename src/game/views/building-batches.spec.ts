@@ -35,7 +35,7 @@ const building = (
 
 const bodies = () =>
   scene.meshes.filter(
-    (mesh): mesh is Mesh => !!(mesh.metadata as { buildingBatch?: true } | null)?.buildingBatch,
+    (mesh): mesh is Mesh => mesh.name.startsWith('buildings:') && !mesh.name.endsWith(':ports'),
   );
 
 /** Every drawn instance's position, rounded so the order of slots does not matter. */
@@ -135,7 +135,7 @@ it('lifts one building out of its batch while anything still holds it', () => {
   const [first, second] = [batches.lift('belt-4')!, batches.lift('belt-4')!];
   expect(drawn()).toEqual([at(belts[1])]);
   expect(second.meshes).toBe(first.meshes);
-  expect(first.meshes[0].metadata).toEqual({ worldEntity: 'belt-4' });
+  expect(first.meshes[0].metadata).toEqual({ buildingBatch: true });
   expect(first.meshes[0].material).toBe(bodies()[0].material);
   expect(batches.pick(down(belts[0]))?.id).toBe('belt-4');
 

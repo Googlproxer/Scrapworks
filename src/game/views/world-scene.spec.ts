@@ -407,7 +407,7 @@ describe('WorldScene with the exported character and authored scene', () => {
     expect(scene.getMeshByName('placement-preview:water-both-back')).toBeTruthy();
     expect(scene.getMeshByName('placement-preview:water-both-right')).toBeTruthy();
     expect(scene.getMeshByName('placement-preview:water-both-front')).toBeNull();
-    expect(scene.getMeshByName('feeder:water-both-front')).toBeTruthy();
+    expect(world.entities.batches.get('feeder')?.pipeTurn).toBe('straight');
     expect(place).toHaveBeenCalledWith(cell, 1);
   });
 

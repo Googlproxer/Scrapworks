@@ -326,11 +326,12 @@ export class BuildingBatches {
     const meshes = this.meshes(model, `entity:${building.id}`);
     const { x, y, z } = building.position;
     for (const mesh of meshes) {
-      mesh.metadata = { worldEntity: building.id };
       mesh.position.set(x * 100, y * 100, z * 100);
       mesh.rotation.y = (building.rotation * Math.PI) / 2;
       inclineSegment(mesh, building.rise);
     }
+    // Not a `worldEntity`: `pick` already covers lifted buildings, so scene rays must skip them.
+    meshes[0].metadata = { buildingBatch: true };
     return meshes;
   }
 

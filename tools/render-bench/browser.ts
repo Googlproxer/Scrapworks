@@ -13,7 +13,6 @@ import { loadEditorScene } from '../../src/game/assets/load-editor-scene';
 import { loadCharacter } from '../../src/game/assets/load-character';
 import { WorldScene } from '../../src/game/views/world-scene';
 import { Feed, factory } from './fixture';
-import { batchBuildings } from './batches';
 
 /** The same game scene, drawn by the backend the game uses today or by a WebGPU candidate. */
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-fast';
@@ -22,12 +21,10 @@ export interface Case {
   readonly backend: Backend;
   readonly buildings: number;
   readonly mix: 'belts' | 'mixed';
-  readonly batched: boolean;
   readonly frames?: number;
   /** 1920 x 1080 unless a slow software renderer needs less. */
   readonly width?: number;
   readonly settle?: number;
-  readonly keepEmptyLights?: boolean;
 }
 
 export interface Result extends Case {
@@ -53,11 +50,13 @@ const median = (values: readonly number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 const channel = new MessageChannel();
+
 const nextTask = () =>
   new Promise<void>((resolve) => {
     channel.port1.onmessage = () => resolve();
     channel.port2.postMessage(null);
   });
+
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 async function createEngine(canvas: HTMLCanvasElement, backend: Backend): Promise<AbstractEngine> {
@@ -100,7 +99,9 @@ export async function run(host: HTMLElement, options: Case): Promise<Result> {
   const WIDTH = options.width ?? 1920;
   const HEIGHT = Math.round((WIDTH * 9) / 16);
   const errors: string[] = [];
+
   const report = (event: ErrorEvent) => errors.push(event.message);
+
   window.addEventListener('error', report);
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
@@ -122,12 +123,9 @@ export async function run(host: HTMLElement, options: Case): Promise<Result> {
     const assets = await loadEditorScene(scene, 'Game');
     assets.addAllToScene();
     // The Editor loader adds an empty clustered-light container. Babylon binds nothing for it, which
-    // WebGPU rejects in GLSL materials, so it is left out of both sides.
-    if (!options.keepEmptyLights)
-      for (const light of scene.lights.filter(
-        (l) => l.getClassName() === 'ClusteredLightContainer',
-      ))
-        light.dispose();
+    // WebGPU rejects in GLSL materials, so it is left out for every backend.
+    for (const light of scene.lights.filter((l) => l.getClassName() === 'ClusteredLightContainer'))
+      light.dispose();
     const feed = new Feed(definition, factory(definition, options.buildings, options.mix));
     let view: WorldView = feed.next();
     world = await WorldScene.create(
@@ -149,6 +147,7 @@ export async function run(host: HTMLElement, options: Case): Promise<Result> {
       loadCharacter,
     );
     const current = world;
+
     const render = () => {
       current.beginFrame(
         { context: null, revision: 0, states: {} },
@@ -163,13 +162,13 @@ export async function run(host: HTMLElement, options: Case): Promise<Result> {
       engine.endFrame();
       current.endFrame();
     };
+
     await scene.whenReadyAsync();
     render();
     // Zoomed out as far as the game allows, looking down enough to keep the whole factory in view.
     const camera = current.camera.camera;
     camera.radius = 4800;
     camera.beta = 0.75;
-    if (options.batched) batchBuildings(scene, feed.buildings, (id) => current.entities.mesh(id));
     // Terrain chunks stream in over the first frames, and shaders compile in the background.
     for (let i = 0; i < (options.settle ?? 90); i++) {
       if (i % FRAMES_PER_TICK === 0) view = feed.next();

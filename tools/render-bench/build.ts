@@ -16,7 +16,7 @@ await build({
   tsconfig: path.join(root, 'tsconfig.json'),
   logLevel: 'warning',
 });
-for (const file of ['index.html', 'run.mjs'])
+for (const file of ['index.html', 'run.ts'])
   await fs.copyFile(path.join(import.meta.dirname, file), path.join(output, file));
 await fs.cp(path.join(root, 'public/scene'), path.join(output, 'scene'), { recursive: true });
 await fs.mkdir(path.join(output, 'assets/models'), { recursive: true });
