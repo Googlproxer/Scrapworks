@@ -1,8 +1,6 @@
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { WorldDefinition, WorldView } from '@contracts/world';
 import { OPENING_SETTINGS } from '@content/opening';
@@ -10,6 +8,7 @@ import { VEHICLE_REACH, vehicleDistance, vehicleHeading } from '@content/vehicle
 import { buildingDistance } from '@simulation/construction';
 import { actionPressed } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
+import type { BuildingBatches, LiftedBuilding } from './building-batches';
 import type { SelectionController } from './selection-controller';
 import type { WorldFrame } from './world-frame';
 
@@ -23,9 +22,9 @@ const OUT_OF_REACH = Color3.FromHexString('#f4ce72');
  */
 export class DeconstructionController extends PresentationBehavior {
   private active = false;
-  private highlighted: AbstractMesh[] = [];
-  /** Instances share one overlay, so a highlighted conveyor is drawn once more as its own mesh. */
-  private readonly copies: Mesh[] = [];
+  private highlighted: readonly AbstractMesh[] = [];
+  /** A batch shares one overlay, so a highlighted building is drawn on its own meanwhile. */
+  private lifted?: LiftedBuilding;
   private highlightKey = '';
   private feedbackKey = '';
 
@@ -34,6 +33,7 @@ export class DeconstructionController extends PresentationBehavior {
     private readonly definition: WorldDefinition,
     private readonly selection: SelectionController,
     private readonly frame: WorldFrame,
+    private readonly batches?: BuildingBatches,
   ) {
     super(node, node.getScene(), frame.scriptOptions, 'DeconstructionController');
   }
@@ -123,33 +123,24 @@ export class DeconstructionController extends PresentationBehavior {
     this.clearHighlight();
     if (!id || !view) return;
     const color = reachable ? REMOVABLE : OUT_OF_REACH;
-    const parts = this.scene.meshes.filter(
-      (mesh) => (mesh.metadata as { worldEntity?: string } | null)?.worldEntity === id,
-    );
-    for (const part of parts) {
-      const mesh = part instanceof InstancedMesh ? this.copy(part) : part;
+    this.lifted = this.batches?.lift(id);
+    this.highlighted =
+      this.lifted?.meshes ??
+      this.scene.meshes.filter(
+        (mesh) => (mesh.metadata as { worldEntity?: string } | null)?.worldEntity === id,
+      );
+    for (const mesh of this.highlighted) {
       mesh.overlayColor = color;
       mesh.overlayAlpha = 0.55;
       mesh.renderOverlay = true;
-      this.highlighted.push(mesh);
     }
-  }
-
-  private copy(instance: InstancedMesh): Mesh {
-    const mesh = instance.sourceMesh.clone(`highlight:${instance.name}`, instance, true);
-    mesh.position.setAll(0);
-    mesh.rotation.setAll(0);
-    mesh.isPickable = false;
-    mesh.isVisible = true;
-    this.copies.push(mesh);
-    return mesh;
   }
 
   private clearHighlight(): void {
     for (const mesh of this.highlighted) if (!mesh.isDisposed()) mesh.renderOverlay = false;
-    for (const mesh of this.copies) mesh.dispose();
     this.highlighted = [];
-    this.copies.length = 0;
+    this.lifted?.release();
+    this.lifted = undefined;
   }
 
   protected override onDestroy(): void {

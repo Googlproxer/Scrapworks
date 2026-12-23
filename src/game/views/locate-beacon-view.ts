@@ -1,9 +1,12 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
+import type { BuildingBatches } from './building-batches';
 import type { WorldFrame } from './world-frame';
 
 /** Scene centimetres. */
@@ -99,6 +102,7 @@ export class LocateBeaconView extends PresentationBehavior {
     node: TransformNode,
     private readonly frame: WorldFrame,
     private readonly player?: TransformNode,
+    private readonly batches?: BuildingBatches,
   ) {
     super(node, node.getScene(), frame.scriptOptions, 'LocateBeaconView');
     this.material = new StandardMaterial('locate-beacon', this.scene);
@@ -130,8 +134,8 @@ export class LocateBeaconView extends PresentationBehavior {
 
   protected override onLateUpdate(): void {
     const target = this.frame.isCurrent() ? (this.frame.options.located?.() ?? null) : null;
-    const mesh = target ? this.scene.getMeshByName(`entity:${target}`) : null;
-    if (!target || !mesh) {
+    const centre = target ? this.centreOf(target) : undefined;
+    if (!target || !centre) {
       this.root.setEnabled(false);
       this.pointerRoot.setEnabled(false);
       this.target = null;
@@ -139,9 +143,10 @@ export class LocateBeaconView extends PresentationBehavior {
     }
     if (target !== this.target) {
       this.target = target;
-      this.top = mesh.getHierarchyBoundingVectors(true).max.y;
+      this.top =
+        this.batches?.bounds(target)?.boundingBox.maximumWorld.y ??
+        this.entityMesh(target)!.getHierarchyBoundingVectors(true).max.y;
     }
-    const centre = mesh.getAbsolutePosition();
     this.root.position.set(centre.x, this.top, centre.z);
     this.root.setEnabled(true);
     const view = this.frame.view?.player.position;
@@ -155,6 +160,16 @@ export class LocateBeaconView extends PresentationBehavior {
     this.pointerRoot.position.set(feet.x, feet.y + 6, feet.z);
     this.pointerRoot.rotation.y = Math.atan2(centre.x - feet.x, centre.z - feet.z);
     this.pointerRoot.setEnabled(true);
+  }
+
+  private centreOf(id: string): Vector3 | undefined {
+    const position = this.batches?.get(id)?.position;
+    if (position) return new Vector3(position.x * 100, position.y * 100, position.z * 100);
+    return this.entityMesh(id)?.getAbsolutePosition();
+  }
+
+  private entityMesh(id: string): AbstractMesh | null {
+    return this.scene.getMeshByName(`entity:${id}`);
   }
 
   protected override onDestroy(): void {

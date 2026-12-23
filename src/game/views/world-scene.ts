@@ -20,7 +20,6 @@ import { SalvageProgressView } from './salvage-progress-view';
 import { LocateBeaconView } from './locate-beacon-view';
 import { SessionDriver } from './session-driver';
 import { WorldFrame } from './world-frame';
-import { entityOnScreen } from './entity-on-screen';
 import { attachDebugDraw, debugDrawForScene } from '../debug/draw/debug-draw';
 import type { DebugAttachment } from '../debug/draw/types';
 import { PLAYER_RADIUS } from '@simulation/world-rules';
@@ -79,20 +78,21 @@ export class WorldScene {
           }),
         );
       this.entities = own(new EntityViews(this.owner, definition, this.frame));
-      this.camera = own(new CameraController(this.owner, player, this.frame, definition));
+      const { batches } = this.entities;
+      this.camera = own(new CameraController(this.owner, player, this.frame, definition, batches));
       this.playerController = own(new PlayerController(player, this.frame, this.camera));
       this.player = own(new PlayerView(player, character, this.frame));
-      this.selection = own(new SelectionController(this.owner, definition, this.frame));
+      this.selection = own(new SelectionController(this.owner, definition, this.frame, batches));
       this.placement = own(
         new PlacementController(this.owner, definition, this.selection, this.frame),
       );
       const deconstruction = own(
-        new DeconstructionController(this.owner, definition, this.selection, this.frame),
+        new DeconstructionController(this.owner, definition, this.selection, this.frame, batches),
       );
       const vehicles = own(new VehicleController(this.owner, this.frame));
       const tracks = own(new GroundWearViews(this.owner, definition, this.frame));
       const salvage = own(new SalvageProgressView(this.owner, this.frame));
-      const beacon = own(new LocateBeaconView(this.owner, this.frame, player));
+      const beacon = own(new LocateBeaconView(this.owner, this.frame, player, batches));
       const driver = own(new SessionDriver(this.owner, this.frame));
       const environment = own(
         new EnvironmentViews(this.owner, definition, this.frame, this.camera.camera),
@@ -157,8 +157,7 @@ export class WorldScene {
   /** Whether the active camera shows a placed building. */
   public isBuildingOnScreen(id: string): boolean {
     const camera = this.owner.getScene().activeCamera;
-    const mesh = this.entities.mesh(id);
-    return !!camera && !!mesh && entityOnScreen(camera, mesh);
+    return !!camera && this.entities.isOnScreen(id, camera);
   }
 
   public beginFrame(

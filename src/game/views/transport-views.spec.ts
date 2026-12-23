@@ -12,7 +12,8 @@ import { machineGeometry, syncJunctionDirections } from './machine-geometry';
 function fixture() {
   const engine = new NullEngine(),
     scene = new Scene(engine),
-    views = new TransportViews(scene, (id) => scene.getMeshByName(`${id}:output-port-front`)!);
+    turns: [string, string][] = [],
+    views = new TransportViews(scene, (id, turn) => turns.push([id, turn]));
   const sim = new Simulation({
     version: 1,
     id: 'transport-view',
@@ -45,6 +46,7 @@ function fixture() {
     scene,
     views,
     view,
+    turns,
     dispose: () => {
       views.dispose();
       scene.dispose();
@@ -127,23 +129,12 @@ it('projects bounded transit with directional cues and clears resources after wo
   }
 });
 
-it('moves the outgoing port arrow to the configured side of a bent conveyor', () => {
-  const { scene, views, view, dispose } = fixture();
+it('reports the turn of every published belt', () => {
+  const { views, view, turns, dispose } = fixture();
   try {
-    const root = machineGeometry(scene, 'conveyor', 'belt', new StandardMaterial('belt', scene));
-    root.rotation.y = Math.PI / 2;
-    const outlet = scene.getMeshByName('belt:output-port-front')!;
     view.factory!.transport!.segments[0].turn = 'left';
     views.sync(view);
-    expect(outlet.position.x).toBe(-26);
-    expect(outlet.position.y).toBeCloseTo(28);
-    expect(outlet.position.z).toBe(0);
-    expect(outlet.rotation.y).toBeCloseTo(-Math.PI / 2);
-    view.factory!.transport!.segments[0].turn = 'right';
-    views.sync(view);
-    expect(outlet.position.x).toBe(26);
-    expect(outlet.position.z).toBe(0);
-    expect(outlet.rotation.y).toBeCloseTo(Math.PI / 2);
+    expect(turns).toEqual([['belt', 'left']]);
   } finally {
     dispose();
   }

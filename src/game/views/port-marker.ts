@@ -26,6 +26,9 @@ interface PortEndpoint {
   direction: GridCell;
 }
 
+/** One unlit material shared by every port marker. */
+export const PORT_MARKER_MATERIAL = 'logistics-port-markers';
+
 const plate = Color3.FromHexString('#17252d');
 const materialIn = Color3.FromHexString('#6de7d2');
 const materialOut = Color3.FromHexString('#ffbf68');
@@ -45,16 +48,25 @@ export function positionConveyorExit(marker: AbstractMesh, turn: ConveyorTurn): 
   );
 }
 
-/** Inset the marker onto its own side of the shared edge. The actual port stays on the edge. */
+/** Inset a marker onto its own side of the shared edge. The actual port stays on the edge. */
+export function portMarkerPosition(
+  { position, direction }: PortEndpoint,
+  lateral = 0,
+): { x: number; y: number; z: number } {
+  const { x, y, z } = metresToScene(position);
+  const { column, row } = direction;
+  return { x: x - column * 24 + row * lateral, y, z: z - row * 24 - column * lateral };
+}
+
 export function positionPortMarker(
   marker: AbstractMesh,
-  { position, direction }: PortEndpoint,
+  endpoint: PortEndpoint,
   flow: PortFlow,
   lateral = 0,
 ): void {
-  const { x, y, z } = metresToScene(position);
-  const { column, row } = direction;
-  marker.position.set(x - column * 24 + row * lateral, y, z - row * 24 - column * lateral);
+  const { x, y, z } = portMarkerPosition(endpoint, lateral);
+  const { column, row } = endpoint.direction;
+  marker.position.set(x, y, z);
   marker.rotation.y = Math.atan2(column, row) + (flow === 'input' ? Math.PI : 0);
 }
 
@@ -69,10 +81,9 @@ function markerGeometry(
   const marker = new Mesh(name, scene);
   marker.parent = root;
 
-  const sharedName = 'logistics-port-markers';
-  let material = scene.getMaterialByName(sharedName);
+  let material = scene.getMaterialByName(PORT_MARKER_MATERIAL);
   if (!material) {
-    const unlit = new StandardMaterial(sharedName, scene);
+    const unlit = new StandardMaterial(PORT_MARKER_MATERIAL, scene);
     unlit.disableLighting = true;
     unlit.emissiveColor = Color3.White();
     unlit.specularColor = Color3.Black();

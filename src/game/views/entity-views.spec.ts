@@ -1,13 +1,14 @@
 import { testScenePorts } from '../../testing/game-ports';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
 import { emptyTransport } from '@content/transport';
 import type { BuildingView, WorldDefinition, WorldView } from '@contracts/world';
 import { GameSession } from '../../session/game-session';
 import { InlineSimulationPort } from '../../../tools/testing/inline-simulation-port';
 import { EntityViews } from './entity-views';
+import { materialMarkerPoint } from './machine-geometry';
 import { WorldFrame } from './world-frame';
 
 class ProjectionViews extends EntityViews {
@@ -89,15 +90,17 @@ describe('EntityViews completed publication changes', () => {
     });
     views.pulse();
 
-    const mesh = (name: string) => scene.getMeshByName(name) as InstancedMesh;
+    const drawn = () =>
+      scene.meshes
+        .filter((mesh) => mesh.name.startsWith('buildings:conveyor') && mesh.metadata)
+        .map((mesh) => [mesh.name.split(/[:@]/)[2], (mesh as Mesh).thinInstanceCount]);
 
-    const bodies = belts.map(({ id }) => mesh(`entity:${id}`));
-    expect(new Set(bodies.map((body) => body.sourceMesh)).size).toBe(1);
-    expect(bodies.map((body) => body.position.x)).toEqual([50, 150, 250]);
-    expect(bodies[1].metadata.worldEntity).toBe('b');
-    expect(mesh('a:output-port-front').position.x).toBe(0);
-    expect(mesh('b:output-port-front').position.x).toBe(-26);
-    expect(scene.materials.filter((m) => m.name.startsWith('building:'))).toHaveLength(0);
+    expect(drawn()).toEqual([
+      ['straight', 2],
+      ['left', 1],
+    ]);
+    expect(views.batches.bounds('b')!.boundingBox.centerWorld.x).toBeCloseTo(150);
+    expect(scene.getMeshByName('entity:a')).toBeNull();
 
     frame.view = view({
       publication: 5,
@@ -106,9 +109,8 @@ describe('EntityViews completed publication changes', () => {
       factory: factory('straight'),
     });
     views.pulse();
-    expect(mesh('b:output-port-front').position.x).toBe(0);
-    expect(bodies[2].isDisposed()).toBe(true);
-    expect(bodies[0].sourceMesh.instances).toHaveLength(2);
+    expect(drawn()).toEqual([['straight', 2]]);
+    expect(views.batches.get('c')).toBeUndefined();
   });
 
   it('presents distinct machine geometry and wires from completed state and disposes removed connections', () => {
@@ -133,23 +135,16 @@ describe('EntityViews completed publication changes', () => {
     });
     const before = JSON.stringify(frame.view);
     views.pulse();
-    expect(scene.getMeshByName('wind:mast')).toBeTruthy();
-    expect(scene.getMeshByName('recycler:hopper')).toBeTruthy();
-    const rearPorts = ['back', 'back-2'].map((port) =>
-      scene.getMeshByName(`recycler:input-port-${port}`)!,
-    );
-    const outlet = scene.getMeshByName('recycler:output-port-front')!;
-    expect(rearPorts.map((port) => port.position.x)).toEqual([100, 0]);
-    expect(rearPorts[0].position.z).toBe(-26);
-    expect(Math.cos(rearPorts[0].rotation.y)).toBeCloseTo(1);
-    expect(Math.cos(outlet.rotation.y)).toBeCloseTo(1);
-    expect(outlet.position.z).toBe(126);
-    expect(rearPorts[0].getVerticesData('color')).not.toEqual(outlet.getVerticesData('color'));
-    expect(scene.getMeshByName('recycler:outlet')).toBeNull();
+    for (const kind of ['wind-turbine', 'recycler'])
+      expect(scene.getMeshByName(`buildings:${kind}@0,0`)).toBeTruthy();
+    // The first material marker of each side sits just inside the machine's edge.
+    expect(materialMarkerPoint(b, 'input')!.subtractFromFloats(500, 0, 300).asArray()).toEqual([
+      100, 23, -26,
+    ]);
+    expect(materialMarkerPoint(b, 'output')!.z).toBeCloseTo(300 + 126);
     const wire = scene.getMeshByName('power:wire')!;
     expect(wire).toBeTruthy();
     expect(wire.isPickable).toBe(false);
-    expect(scene.getMeshByName('wind:mast')!.metadata.worldEntity).toBe('wind');
     expect(JSON.stringify(frame.view)).toBe(before);
     frame.view = {
       ...frame.view,

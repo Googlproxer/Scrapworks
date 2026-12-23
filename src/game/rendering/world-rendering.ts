@@ -139,7 +139,11 @@ export class WorldRendering extends PresentationBehavior {
       let entity = false;
       for (let node: Node | null = mesh; node; node = node.parent) {
         const metadata: unknown = node.metadata;
-        if (metadata && typeof metadata === 'object' && 'worldEntity' in metadata) {
+        if (
+          metadata &&
+          typeof metadata === 'object' &&
+          ('worldEntity' in metadata || 'buildingBatch' in metadata)
+        ) {
           entity = true;
           break;
         }

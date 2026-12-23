@@ -9,7 +9,7 @@ import type { BuildingView, WorldView } from '@contracts/world';
 import { makeBuilding } from '@simulation/construction';
 import { worldFixture } from '../../../tests/support/world-fixture';
 import { testScenePorts } from '../../testing/game-ports';
-import { ConveyorModels } from './conveyor-models';
+import { BuildingBatches } from './building-batches';
 import { DeconstructionController } from './deconstruction-controller';
 import type { SelectionController } from './selection-controller';
 import { WorldFrame } from './world-frame';
@@ -128,12 +128,9 @@ describe('Deconstruct mode presentation', () => {
     const belts = [12, 13].map((row) =>
       makeBuilding(definition, `belt-${row}`, 'conveyor', { column: 8, row }, 1),
     );
-    const models = new ConveyorModels(scene);
-    const [body, other] = belts.map(({ id, position }) => {
-      const root = models.create(id);
-      root.position.set(position.x * 100, 0, position.z * 100);
-      return root;
-    });
+    const batches = new BuildingBatches(scene);
+    for (const belt of belts) batches.set(belt);
+    batches.flush();
     const frame = new WorldFrame({
       ...testScenePorts(),
       deconstruction: { remove: () => undefined },
@@ -146,7 +143,13 @@ describe('Deconstruct mode presentation', () => {
       buildings: belts,
     } as unknown as WorldView;
     const selection = { entity: belts[0].id } as SelectionController;
-    const probe = new Probe(new TransformNode('scripts', scene), definition, selection, frame);
+    const probe = new Probe(
+      new TransformNode('scripts', scene),
+      definition,
+      selection,
+      frame,
+      batches,
+    );
 
     const tick = (states: Record<string, ActionState> = {}) => {
       frame.input = { context: 'gameplay', revision: 0, states };
@@ -158,21 +161,24 @@ describe('Deconstruct mode presentation', () => {
 
     try {
       tick({ deconstruct: pressed });
-      expect(tinted()).toHaveLength(3);
-      expect(tinted().every((mesh) => mesh.isVisible && !mesh.isPickable)).toBe(true);
-      const copy = tinted().find((mesh) => mesh.name === `highlight:entity:${belts[0].id}`)!;
-      expect(copy.computeWorldMatrix(true).asArray()).toEqual(
-        body.computeWorldMatrix(true).asArray(),
-      );
-      expect(body.sourceMesh.renderOverlay).toBeFalsy();
-      expect(other.getChildMeshes().some((mesh) => mesh.renderOverlay)).toBe(false);
+      expect(tinted().map((mesh) => mesh.name)).toEqual([
+        `entity:${belts[0].id}`,
+        `entity:${belts[0].id}:ports`,
+      ]);
+      expect(tinted()[0].position.x).toBeCloseTo(belts[0].position.x * 100);
+
+      // The next belt along takes over, and leaving the mode puts both back in their batch.
+      selection.entity = belts[1].id;
+      tick();
+      expect(tinted()[0].name).toBe(`entity:${belts[1].id}`);
+      expect(tinted()).toHaveLength(2);
 
       tick({ deconstruct: pressed });
       expect(tinted()).toHaveLength(0);
-      expect(scene.meshes.some((mesh) => mesh.name.startsWith('highlight:'))).toBe(false);
+      expect(scene.meshes.some((mesh) => mesh.name.startsWith('entity:'))).toBe(false);
     } finally {
       probe.dispose();
-      models.dispose();
+      batches.dispose();
       scene.dispose();
       engine.dispose();
     }

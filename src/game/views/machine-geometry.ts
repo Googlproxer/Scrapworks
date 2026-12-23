@@ -23,8 +23,36 @@ import {
   CONVEYOR_PORT_MARKER_HEIGHT,
   createNorthMarker,
   createPortMarker,
+  portMarkerPosition,
   positionPortMarker,
 } from './port-marker';
+
+const COLOURS: Readonly<Partial<Record<BuildingView['buildingId'], string>>> = {
+  'solar-panel': '#416d91',
+  'wind-turbine': '#d6d9c8',
+  recycler: '#b9854e',
+  'basic-fabricator': '#628a75',
+  'medium-fabricator': '#477d91',
+  'advanced-fabricator': '#5b6f96',
+  'coal-smelter': '#5e4a3f',
+  smelter: '#7d5a48',
+  extractor: '#ac9a54',
+  laboratory: '#6b9290',
+  'water-pump': '#648b9c',
+  pipe: '#729fa9',
+  'pipe-junction': '#729fa9',
+  'water-treatment': '#77a9b4',
+  'water-tank': '#688c9d',
+  'item-storage': '#9b7048',
+  'water-return': '#77a9b4',
+  greenhouse: '#72965b',
+  battery: '#a59554',
+  'coal-generator': '#53534c',
+  'air-scrubber': '#8fa98a',
+};
+
+export const buildingColour = (kind?: BuildingView['buildingId']): string =>
+  (kind && COLOURS[kind]) ?? '#384a4d';
 
 const shoreAttachments = new WeakMap<AbstractMesh, { arm: Mesh; tip: Mesh; mount: Vector3 }>();
 const junctionMarkers = new WeakMap<
@@ -83,6 +111,30 @@ export function fitShorelineAttachment(
   tip.position.copyFrom(Vector3.Center(elbow, end));
   tip.scaling.y = elbow.y - end.y;
   tip.setEnabled(true);
+}
+
+/** Water and material markers on the same side move apart by this much, in scene centimetres. */
+const SHARED_SIDE_OFFSET = 23;
+
+function portMarkerHeight(kind: BuildingView['buildingId']): number {
+  if (kind === 'sorter') return 1.12;
+  if (kind === 'conveyor') return CONVEYOR_PORT_MARKER_HEIGHT;
+  return isPipe(kind) ? 0.28 : 0.23;
+}
+
+/** Scene position of the first material port marker a placed building shows in one direction. */
+export function materialMarkerPoint(
+  building: BuildingView,
+  direction: 'input' | 'output',
+): Vector3 | undefined {
+  const { buildingId: kind, pipeTurn } = building;
+  const port = materialPorts(kind)[direction].at(0);
+  const endpoint = port && buildingPort(building, port, portMarkerHeight(kind));
+  if (!endpoint) return;
+  const fluids = fluidPorts(kind, pipeTurn);
+  const shared = [...fluids.input, ...fluids.output].some((side) => side === port);
+  const { x, y, z } = portMarkerPosition(endpoint, shared ? -SHARED_SIDE_OFFSET : 0);
+  return new Vector3(x, y, z);
 }
 
 /** Original editable procedural prototype silhouettes; centimetres, presentation only. */
@@ -298,14 +350,7 @@ export function machineGeometry(
   const fluids = fluidPorts(kind, pipeTurn);
   const waterSides = new Set([...fluids.input, ...fluids.output]);
   const materialSides = new Set([...ports.input, ...ports.output]);
-  const markerHeight =
-    kind === 'sorter'
-      ? 1.12
-      : kind === 'conveyor'
-        ? CONVEYOR_PORT_MARKER_HEIGHT
-        : isPipe(kind)
-          ? 0.28
-          : 0.23;
+  const markerHeight = portMarkerHeight(kind);
   for (const direction of ['input', 'output'] as const)
     for (const port of ports[direction])
       createPortMarker(
@@ -314,7 +359,7 @@ export function machineGeometry(
         buildingPort(layout, port, markerHeight)!,
         direction,
         'material',
-        waterSides.has(port) ? -23 : 0,
+        waterSides.has(port) ? -SHARED_SIDE_OFFSET : 0,
       );
   const waterMarkers = new Map<MaterialPort, Mesh>();
   for (const port of waterSides) {
@@ -329,7 +374,7 @@ export function machineGeometry(
       buildingPort(layout, port, markerHeight)!,
       flow,
       'water',
-      materialSides.has(port) ? 23 : 0,
+      materialSides.has(port) ? SHARED_SIDE_OFFSET : 0,
     );
     if (kind === 'pipe-junction') waterMarkers.set(port, marker);
   }

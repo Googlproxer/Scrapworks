@@ -1,13 +1,11 @@
 import type { Scene } from '@babylonjs/core/scene';
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { BuildingView, WorldView } from '@contracts/world';
-import type { BeltView, MaterialPort, TransportSummary } from '@contracts/transport';
+import type { BeltView, ConveyorTurn, MaterialPort, TransportSummary } from '@contracts/transport';
 import { lanePort, materialPorts, transitProgress, transportTravelTicks } from '@content/transport';
 import { buildingPort } from '@content/machinery-spatial';
 import { LineBatch } from './line-batch';
-import { positionConveyorExit } from './port-marker';
 import { TransitItems } from './transit-items';
 
 interface Arrow {
@@ -43,8 +41,8 @@ export class TransportViews {
 
   public constructor(
     scene: Scene,
-    /** The marker on a conveyor's exit, which moves to the side its belt turns towards. */
-    private readonly exitMarker: (id: string) => AbstractMesh | undefined = () => undefined,
+    /** Told which way each belt near the player turns, so its exit marker can follow. */
+    private readonly turnBelt: (id: string, turn: ConveyorTurn) => void = () => undefined,
   ) {
     this.items = new TransitItems(scene);
     this.arrows = new LineBatch('transport-arrows', scene, 5, [0, 1, 1, 2, 2, 3, 3, 4]);
@@ -63,10 +61,7 @@ export class TransportViews {
       const b = buildings.get(segment.id);
       if (!b) continue;
       const sorter = b.buildingId === 'sorter';
-      if (!sorter) {
-        const marker = this.exitMarker(segment.id);
-        if (marker) positionConveyorExit(marker, segment.turn);
-      }
+      if (!sorter) this.turnBelt(segment.id, segment.turn);
       this.syncItems(b, segment, view);
 
       const blocked = ['blocked', 'disconnected', 'incompatible'].includes(segment.status);
