@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { hasTreeAreas, type TreeAreaSource } from '../../src/core/tree-areas.ts';
 import { hasCode } from '../shared.ts';
 import {
   createLayoutMarker,
@@ -25,6 +26,9 @@ const markerKinds = new Set([
 ]);
 const authoredKinds = new Set(['PlayerSpawn', 'Deposit']);
 const kind = (node: MarkerNode) => node.metadata?.scrapworks?.kind ?? '';
+/** Areas painted for another terrain size no longer line up with the ground. */
+const fitsTerrain = (areas: TreeAreaSource, { columns, rows }: TerrainSource) =>
+  areas.columns === columns && areas.rows === rows;
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
 interface MeshFile {
@@ -217,6 +221,10 @@ export async function configureImportScene(
     elevationSpacingCm: 200,
     terrainSource: reference,
   });
+  const painted = authoredLayout?.treeAreas ?? node.metadata!.treeAreas;
+  if (painted && hasTreeAreas(painted) && fitsTerrain(painted, source))
+    node.metadata!.treeAreas = painted;
+  else delete node.metadata!.treeAreas;
   node.id = id;
   next.set(settingsFile, json(node));
 

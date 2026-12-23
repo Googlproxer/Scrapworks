@@ -1,11 +1,17 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { kaykitTree } from '../../../../art/world/kaykit-forest-v1/runtime/tree';
 import type { WorldDefinition } from '../../../contracts/world';
-import { LandscapeTrees, treeSites, treeCorridors, treeObstructs } from './landscape-trees';
+import {
+  LandscapeTrees,
+  treeAreas,
+  treeSites,
+  treeCorridors,
+  treeObstructs,
+} from './landscape-trees';
 
 const world: WorldDefinition = {
   id: 'tree-fixture',
@@ -58,6 +64,103 @@ test('tree sites respect corridors, slopes, water and chunk ownership with stabl
   expect(kaykitTree.indices.length / 3).toBe(336);
   expect(kaykitTree.colours.length).toBe((kaykitTree.positions.length / 3) * 4);
   expect(new Set(kaykitTree.colours.filter((_, i) => i % 4 === 0)).size).toBe(3);
+});
+
+describe('painted tree areas', () => {
+  const paint = (definition: WorldDefinition, code: string) => {
+    const { columns, rows } = definition.grid;
+    return treeAreas(definition, { columns, rows, runs: `${columns * rows}${code}` });
+  };
+
+  const sites = (definition: WorldDefinition, code: string) =>
+    [
+      [0, 0],
+      [64, 0],
+      [0, 64],
+      [64, 64],
+    ].flatMap(([x, z]) => treeSites(definition, x, z, [], paint(definition, code)));
+
+  const highland = {
+    ...world,
+    landscape: { ...world.landscape!, defaultElevation: 27 },
+  };
+
+  test('unpainted ground keeps its trees, forests add to them and paths thin them out', () => {
+    const usual = sites(world, 'n');
+    expect(treeSites(world, 0, 0, [], paint(world, 'n'))).toEqual(treeSites(world, 0, 0, []));
+    const forest = sites(world, 'f');
+    const path = sites(world, 'p');
+    expect(sites(world, 'm')).toHaveLength(0);
+    expect(forest.length).toBeGreaterThan(usual.length * 8);
+    expect(forest).toEqual(expect.arrayContaining(usual));
+    expect(path.length).toBeGreaterThan(0);
+    expect(path.length).toBeLessThan(usual.length * 0.6);
+    expect(usual).toEqual(expect.arrayContaining(path));
+  });
+
+  test('high ground is bare until it is painted, and steep ground stays bare', () => {
+    expect(sites(highland, 'n')).toHaveLength(0);
+    expect(sites(highland, 'f')).toHaveLength(sites(world, 'f').length);
+    expect(sites(highland, 'p').length).toBeGreaterThan(0);
+    const slope: WorldDefinition = {
+      ...world,
+      landscape: {
+        ...world.landscape!,
+        elevation: [
+          {
+            column: 0,
+            row: 0,
+            columns: 32,
+            rows: 32,
+            heights: Array.from({ length: 33 * 33 }, (_, i) => (i % 33) * 2),
+          },
+        ],
+      },
+    };
+    expect(treeSites(slope, 0, 0, [], paint(slope, 'f'))).toHaveLength(0);
+  });
+
+  test('a clearing ends exactly where its paint does, across patch seams', () => {
+    // West half forest, then a 32 m meadow, on every row.
+    const areas = treeAreas(world, { columns: 64, rows: 64, runs: '32f16m16f'.repeat(64) });
+    const trees = [0, 64].flatMap((x) => treeSites(world, x, 0, [], areas));
+    expect(trees.some((t) => t.x < 64)).toBe(true);
+    expect(trees.some((t) => t.x >= 96)).toBe(true);
+    expect(trees.filter((t) => t.x >= 64 && t.x < 96)).toHaveLength(0);
+  });
+
+  test('rejects areas painted for another terrain size', () => {
+    expect(treeAreas(world, undefined)).toBeUndefined();
+    expect(() => treeAreas(world, { columns: 8, rows: 8, runs: '64f' })).toThrow('64 × 64');
+  });
+
+  test('draws every tree of a forest that fills the visible patches', () => {
+    const engine = new NullEngine(),
+      scene = new Scene(engine),
+      parent = new TransformNode('trees', scene);
+    const wide = { ...world, grid: { ...world.grid, columns: 96, rows: 96 } };
+    const settings = new TransformNode(wide.id, scene);
+    settings.id = wide.id;
+    settings.metadata = { treeAreas: { columns: 96, rows: 96, runs: '9216f' } };
+    const layer = new LandscapeTrees(parent, wide);
+    try {
+      let count = 0;
+      for (let column = 0; column < 3; column++)
+        for (let row = 0; row < 3; row++) {
+          const trees = layer.sites(column * 64, row * 64);
+          count += trees.length;
+          layer.update(`${column},${row}`, trees, () => 1, new Set());
+        }
+      layer.frame(undefined, { x: 0, y: 0, z: 0 }, 0);
+      const mesh = scene.getMeshByName('landscape-trees') as Mesh;
+      expect(count).toBeGreaterThan(9 * 8 * 8);
+      expect(mesh.thinInstanceCount).toBeGreaterThan(count * 0.95);
+    } finally {
+      layer.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
 });
 
 test('only obstructing trees fade, clear on camera rotation and Free Cam, and regrow after dismantling', () => {

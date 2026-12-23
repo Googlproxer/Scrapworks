@@ -3,9 +3,17 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { LandHabitat } from '@contracts/environment';
 import type { WorldDefinition, WorldPosition } from '@contracts/world';
 import { environmentCell } from '@core/environment-grid';
 import { landSample, terrainProfile } from '@core/land-ecology';
+import {
+  assertTreeAreas,
+  TREE_AREA_METRES,
+  treeAreaMap,
+  type TreeArea,
+  type TreeAreaMap,
+} from '@core/tree-areas';
 import { terrainHeight, terrainWaterAt, WORLD_CHUNK_METRES } from '@core/world-terrain';
 import { SCENE_UNITS_PER_METRE as units } from '@core/world-grid';
 import { kaykitTree } from '../../../../art/world/kaykit-forest-v1/runtime/tree';
@@ -46,73 +54,125 @@ function distance(p: Point, a: Point, b: Point, t: number): number {
   return Math.hypot(p.x - a.x - (b.x - a.x) * t, p.z - a.z - (b.z - a.z) * t);
 }
 
+/** Painted tree areas on the Editor settings node, beside the corridors. */
+export function treeAreas(world: WorldDefinition, value: unknown): TreeAreaMap | undefined {
+  if (value === undefined) return undefined;
+  const { columns, rows, metresPerCell, origin } = world.grid;
+
+  const tiles = (cells: number) => (cells * metresPerCell) / TREE_AREA_METRES;
+
+  assertTreeAreas(value, tiles(columns), tiles(rows));
+  return treeAreaMap(value, origin);
+}
+
+/** Trees stand in 10 m squares: one anywhere, plus one in each of 3 × 3 plots in a painted forest. */
+const SQUARE = 10;
+const PLOTS = 3;
+const PLOT = SQUARE / PLOTS;
+const SQUARES_PER_PATCH = Math.ceil(WORLD_CHUNK_METRES / SQUARE) + 1;
+const MAX_TREES_PER_PATCH = SQUARES_PER_PATCH ** 2 * (1 + PLOTS ** 2);
+/** Trunks closer than this read as one tree. */
+const FOREST_SPACING = 2;
+
+/** The share of candidates that grow. Painted areas also take trees onto high ground. */
+function treeChance(habitat: LandHabitat, area: TreeArea | undefined): number {
+  const shoreline = habitat === 'shoreline';
+  switch (area) {
+    case 'forest':
+      return 0.9;
+    case 'path':
+      return shoreline ? 0.1 : 0.2;
+    case 'meadow':
+      return 0;
+    default:
+      return habitat === 'highland' ? 0 : shoreline ? 0.22 : 0.5;
+  }
+}
+
 export function treeSites(
   world: WorldDefinition,
   left: number,
   bottom: number,
   corridors: readonly TreeCorridor[],
+  areas?: TreeAreaMap,
 ): TreeSite[] {
   const seed = terrainSeed(world.id);
   const { origin } = world.grid;
   const sites: TreeSite[] = [];
-  // One jittered candidate per 10 m square. Only its owning patch can render it.
+
+  /** Only the patch that owns a position can grow a tree there. */
+  function grow(x: number, z: number, random: (i: number) => number) {
+    if (
+      x < left ||
+      x >= left + WORLD_CHUNK_METRES ||
+      z < bottom ||
+      z >= bottom + WORLD_CHUNK_METRES
+    )
+      return;
+    const land = landSample(world, environmentCell(world, x, z));
+    if (!land || random(2) >= treeChance(land.habitat, areas?.at(x, z))) return;
+    const height = 2 + random(3),
+      radius = height * 0.45;
+    if (
+      Math.hypot(x - world.spawn.x, z - world.spawn.z) < radius + 2 ||
+      terrainProfile(world, x, z).length > 1.065 ||
+      terrainWaterAt(world, x, z) ||
+      !scatterFits({ x, z, radius }, world, empty)
+    )
+      return;
+    const p = { x, z };
+    if (
+      corridors.some((line) =>
+        line.some((b, i) => {
+          if (!i) return false;
+          const a = line[i - 1];
+          return distance(p, a, b, Math.max(0, Math.min(1, projection(p, a, b)))) < 2 + radius;
+        }),
+      )
+    )
+      return;
+    sites.push({
+      x,
+      z,
+      y: terrainHeight(world, x, z),
+      radius,
+      height,
+      yaw: random(4) * Math.PI * 2,
+      opacity: 1,
+    });
+  }
+
   for (
-    let row = Math.floor((bottom - origin.z) / 10);
-    row * 10 + origin.z < bottom + WORLD_CHUNK_METRES;
+    let row = Math.floor((bottom - origin.z) / SQUARE);
+    row * SQUARE + origin.z < bottom + WORLD_CHUNK_METRES;
     row++
   ) {
     for (
-      let col = Math.floor((left - origin.x) / 10);
-      col * 10 + origin.x < left + WORLD_CHUNK_METRES;
+      let col = Math.floor((left - origin.x) / SQUARE);
+      col * SQUARE + origin.x < left + WORLD_CHUNK_METRES;
       col++
     ) {
       const random = (i: number) => terrainHash(col, row, seed ^ (31337 + i * 7919));
 
-      const x = origin.x + col * 10 + 1.5 + random(0) * 7,
-        z = origin.z + row * 10 + 1.5 + random(1) * 7;
-      if (
-        x < left ||
-        x >= left + WORLD_CHUNK_METRES ||
-        z < bottom ||
-        z >= bottom + WORLD_CHUNK_METRES
-      )
-        continue;
-      const land = landSample(world, environmentCell(world, x, z));
-      if (
-        !land ||
-        land.habitat === 'highland' ||
-        random(2) >= (land.habitat === 'shoreline' ? 0.22 : 0.5)
-      )
-        continue;
-      const height = 2 + random(3),
-        radius = height * 0.45;
-      if (
-        Math.hypot(x - world.spawn.x, z - world.spawn.z) < radius + 2 ||
-        terrainProfile(world, x, z).length > 1.065 ||
-        terrainWaterAt(world, x, z) ||
-        !scatterFits({ x, z, radius }, world, empty)
-      )
-        continue;
-      const p = { x, z };
-      if (
-        corridors.some((line) =>
-          line.some((b, i) => {
-            if (!i) return false;
-            const a = line[i - 1];
-            return distance(p, a, b, Math.max(0, Math.min(1, projection(p, a, b)))) < 2 + radius;
-          }),
+      const x = origin.x + col * SQUARE + 1.5 + random(0) * 7,
+        z = origin.z + row * SQUARE + 1.5 + random(1) * 7;
+      grow(x, z, random);
+      if (!areas) continue;
+
+      for (let plot = 0; plot < PLOTS ** 2; plot++) {
+        const plotColumn = col * PLOTS + (plot % PLOTS),
+          plotRow = row * PLOTS + Math.floor(plot / PLOTS);
+
+        const forest = (i: number) => terrainHash(plotColumn, plotRow, seed ^ (60493 + i * 7919));
+
+        const plotX = origin.x + (plotColumn + 0.24 + forest(0) * 0.52) * PLOT,
+          plotZ = origin.z + (plotRow + 0.24 + forest(1) * 0.52) * PLOT;
+        if (
+          areas.at(plotX, plotZ) === 'forest' &&
+          Math.hypot(plotX - x, plotZ - z) >= FOREST_SPACING
         )
-      )
-        continue;
-      sites.push({
-        x,
-        z,
-        y: terrainHeight(world, x, z),
-        radius,
-        height,
-        yaw: random(4) * Math.PI * 2,
-        opacity: 1,
-      });
+          grow(plotX, plotZ, forest);
+      }
     }
   }
   return sites;
@@ -150,17 +210,20 @@ export class LandscapeTrees {
   private readonly material;
   private readonly visible = new Map<string, { tree: TreeSite; growth: number }[]>();
   private instances: { tree: TreeSite; growth: number }[] = [];
-  private readonly matrices = new Float32Array(9 * 8 * 8 * 16);
-  private readonly colours = new Float32Array(9 * 8 * 8 * 4).fill(1);
+  private readonly matrices = new Float32Array(9 * MAX_TREES_PER_PATCH * 16);
+  private readonly colours = new Float32Array(9 * MAX_TREES_PER_PATCH * 4).fill(1);
   private dirty = false;
-  public readonly corridors: TreeCorridor[];
+  private readonly corridors: TreeCorridor[];
+  private readonly areas: TreeAreaMap | undefined;
 
   public constructor(
     owner: TransformNode,
     private readonly world: WorldDefinition,
   ) {
     const scene = owner.getScene();
-    this.corridors = treeCorridors(scene.getTransformNodeById(world.id)?.metadata?.treeCorridorsCm);
+    const settings = scene.getTransformNodeById(world.id)?.metadata;
+    this.corridors = treeCorridors(settings?.treeCorridorsCm);
+    this.areas = treeAreas(world, settings?.treeAreas);
     const mesh = (this.mesh = new Mesh('landscape-trees', scene));
     mesh.parent = owner;
     mesh.metadata = { environmentScatter: true, kind: 'tree' };
@@ -184,6 +247,10 @@ export class LandscapeTrees {
     mesh.thinInstanceSetBuffer('color', this.colours, 4, false);
     mesh.thinInstanceCount = 0;
     mesh.setEnabled(false);
+  }
+
+  public sites(left: number, bottom: number): TreeSite[] {
+    return treeSites(this.world, left, bottom, this.corridors, this.areas);
   }
 
   public update(

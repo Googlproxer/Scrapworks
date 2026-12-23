@@ -27,7 +27,7 @@ import { featheredCell } from '../../../../art/shaders/protagonist-builtins/feat
 import { createTerrainScatter, scatterFits, type ScatterCandidate } from './terrain-layout';
 import { terrainMaterial } from './terrain-material';
 import { landSample, terrainProfile } from '@core/land-ecology';
-import { LandscapeTrees, treeSites, type TreeSite } from './landscape-trees';
+import { LandscapeTrees, type TreeSite } from './landscape-trees';
 
 type HealthChunks = LandscapeHealthUpdate['chunks'];
 
@@ -256,7 +256,7 @@ export class LandscapeTerrain {
   }
 
   private addScatter(patch: Patch): void {
-    patch.treeSites = treeSites(this.definition, patch.x, patch.z, this.trees.corridors);
+    patch.treeSites = this.trees.sites(patch.x, patch.z);
     const groups = new Map<number, ScatterCandidate[]>();
     for (const candidate of createTerrainScatter(this.definition, {
       minX: patch.x,

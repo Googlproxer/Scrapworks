@@ -4,6 +4,17 @@
 
 The active Game scene compiles the 1,024 m Terrain Lab basin into a version 2 world. The [Basin roadmap](../../docs/design/world-architecture-and-environmental-restoration.md) describes its separate 1 m construction grid, 2 m terrain and 4 m environmental samples. Keep the existing elevation and authored water runs authoritative. [Land suitability](../../src/core/land-ecology.ts) gives dry edges touching water shoreline priority, uses a centre rock factor of at least 0.35 for remaining highlands and treats other dry ground as valley. Each dry edge can link two neighbouring samples or contribute length to a bank. Check both sides of a chunk boundary when moving a shore.
 
+Paint tree density with the **Trees** brushes in Terrain Lab's authoring tool (`npm run author` in that repository). Its Scrapworks layout carries the painted tiles, and the importer below saves them as `metadata.treeAreas` on the world settings node. [`tree-areas.ts`](../../src/core/tree-areas.ts) describes the format. Fully restored ground then grows:
+
+| Area | Trees per 100 m² | Where |
+| --- | --- | --- |
+| Unpainted | About 0.5 in valleys, fewer on shorelines, none on rocky highlands | The game's own scattering |
+| Dense forest | About 6 to 8 | Any painted ground, highlands included |
+| Thinned path | About 0.25, and half that on shorelines | Any painted ground, highlands included |
+| Meadow | None | Any painted ground |
+
+Water and ground steeper than about 20° stay bare whatever is painted. The runs cover the 2 m terrain tiles from the south-west corner. A layout replaces the scene's painted areas, a layout saved before the tree brushes keeps them, and a terrain import of another size removes them. Painted areas stay outside the map fingerprint, so repainting keeps existing saves valid.
+
 To author tree corridors, set `metadata.treeCorridorsCm` on the [Game world settings node](../../assets/game.scene/nodes/terrain-lab-world.json) in the Babylon Editor. Keep this property beside `metadata.scrapworks` and keep the node ID equal to the world ID. Each entry is a polyline with at least two finite world-space `[x, z]` points in centimetres. This presentation metadata travels with the scene and stays outside the compiled gameplay fingerprint.
 
 Tree crowns leave at least 2 m on each side of a corridor centreline. Corridors reserve no construction cells. Check authored routes from the walking camera and Free Cam after export.
@@ -86,7 +97,7 @@ Use the offline importer to install a terrain source and its gameplay layout in 
    node tools/world/import-terrain.ts --profile "L:/Angular/terrain lab/libreterrain/Fernwater Basin import.json" --scene assets/game.scene
    ```
 
-   `yarn world:import-terrain` accepts the same arguments. The importer writes the terrain, updates `WorldSettings` to the imported dimensions and 2 m spacing, and installs the profile's gameplay markers when switching maps. It removes the prior map's gameplay and terrain markers from the selected scene and preserves presentation assets. When the world ID matches the selected scene, rebaking keeps the scene's saved gameplay placements and tree corridors.
+   `yarn world:import-terrain` accepts the same arguments. The importer writes the terrain, updates `WorldSettings` to the imported dimensions and 2 m spacing, and installs the profile's gameplay markers when switching maps. It removes the prior map's gameplay and terrain markers from the selected scene and preserves presentation assets. When the world ID matches the selected scene, rebaking keeps the scene's saved gameplay placements, tree corridors and painted tree areas.
 
    Interactive terminals show green status labels, yellow warnings and red errors. Set `NO_COLOR=1` for plain-text output.
 
@@ -94,7 +105,7 @@ Use the offline importer to install a terrain source and its gameplay layout in 
 
 ### Prepare a layout for a new map
 
-`sceneMarkers` points to a folder of saved Editor node JSON files. Supply one `WorldSettings` and one dry `PlayerSpawn`, plus any deposits, blockers, or physics bodies for the map. The layout supplies the initial world ID and origin. `WorldSettings.position` is the minimum X/Z corner in Editor centimetres, so `[-12800, 0, -12800]` centres a 256 m map. LibreTerrain's horizontal Y maps to gameplay Z. Marker Y values are ground-relative offsets in Editor centimetres. Place deposits at 2 m tile centres, with a dry footprint plus a 1 m margin and a maximum grade of 10°. Use `metadata.treeCorridorsCm` on WorldSettings for walking clearances. The importer uses `terrain/landscape.json` unless the marker supplies a `terrainSource` in the scene's `terrain/` directory.
+`sceneMarkers` points to a folder of saved Editor node JSON files. Supply one `WorldSettings` and one dry `PlayerSpawn`, plus any deposits, blockers, or physics bodies for the map. The layout supplies the initial world ID and origin. `WorldSettings.position` is the minimum X/Z corner in Editor centimetres, so `[-12800, 0, -12800]` centres a 256 m map. LibreTerrain's horizontal Y maps to gameplay Z. Marker Y values are ground-relative offsets in Editor centimetres. Place deposits at 2 m tile centres, with a dry footprint plus a 1 m margin and a maximum grade of 10°. Use `metadata.treeCorridorsCm` on WorldSettings for walking clearances, or paint paths and meadows in Terrain Lab. The importer uses `terrain/landscape.json` unless the marker supplies a `terrainSource` in the scene's `terrain/` directory.
 
 ### Convert or restore files separately
 
