@@ -77,6 +77,23 @@ test('light marks fade away while established tracks stay', () => {
   assert.equal(resources.groundWear?.['0,1'], undefined);
 });
 
+test('a mark that fades to nothing is removed, never kept as zero wear', () => {
+  const resources: { groundWear?: GroundWearChunks } = {
+    groundWear: { '0,0': { '1': 1.001, '2': 1.004, '3': 1.006, '4': 2 }, '1,0': { '5': 1.004 } },
+  };
+  const wear = new GroundWear(definition, resources);
+  wear.step(FADE_INTERVAL_TICKS);
+  assert.deepEqual(resources.groundWear, { '0,0': { '3': 0.01, '4': 1 } });
+  assert.equal(wear.publication(false, true)!.chunks['1,0'], null);
+});
+
+test('zero wear from an earlier version loads and clears at the next fade', () => {
+  const resources = { groundWear: { '0,0': { '1': 0, '2': 50 } } };
+  assert(validGroundWear(resources.groundWear));
+  new GroundWear(definition, resources).step(FADE_INTERVAL_TICKS);
+  assert.deepEqual(resources.groundWear, { '0,0': { '2': 50 } });
+});
+
 test('saved wear is validated', () => {
   assert(validGroundWear({ '0,0': { '5': 12.5 } }));
   for (const value of [
@@ -84,7 +101,7 @@ test('saved wear is validated', () => {
     { x: {} },
     { '0,0': { '-1': 1 } },
     { '0,0': { [GROUND_WEAR_CELLS * GROUND_WEAR_CELLS]: 1 } },
-    { '0,0': { '1': 0 } },
+    { '0,0': { '1': -0.01 } },
     { '0,0': { '1': MAX_GROUND_WEAR + 1 } },
     { '0,0': { '1': '4' } },
   ])
