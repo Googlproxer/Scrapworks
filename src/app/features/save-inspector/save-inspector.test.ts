@@ -162,16 +162,6 @@ describe('save inspector', () => {
     const [port] = portViews(step, step.byId.get(extractor.id)!);
     assert.deepEqual([port.linked, port.target], [false, first.id]);
 
-    // A side feed needs a belt behind the one it joins.
-    const side = world();
-    place(side, 'conveyor', 4, 5, { rotation: 1 });
-    place(side, 'conveyor', 5, 5);
-    connect(side);
-    assert.match(
-      readFactory(inspect(saveFixture(side))).findings[0].detail,
-      /only takes items from a belt at its side/,
-    );
-
     const lost = world();
     place(lost, 'extractor', 2, 2);
     place(lost, 'conveyor', 3, 5);

@@ -8,7 +8,7 @@ import type { MaterialPort } from '@contracts/transport';
 import type { BuildingView, GridCell, WorldPosition } from '@contracts/world';
 import { cellKey } from '@core/world-grid';
 import { automaticFluidRoutes, fluidPairKey } from '@simulation/fluid-topology';
-import { automaticMaterialRoutes, materialEndpointsAlign } from '@simulation/transport-topology';
+import { automaticMaterialRoutes } from '@simulation/transport-topology';
 import { MACHINE_STATUS } from '../game/field-kit/machine-advice';
 import { messageOf, type InspectedSave } from './inspected-save';
 
@@ -270,10 +270,7 @@ function unlinkedPorts(save: InspectedSave, links: readonly SavedLink[]): Unlink
         input: target.port,
         reason: belongs(from, to)
           ? 'This version of the game links these, so loading the save will connect them.'
-          : medium === 'water' ||
-              !materialEndpointsAlign(source.entity, source.port, target.entity, target.port)
-            ? `Their heights differ by ${metres(gap)}, so the game does not link them.`
-            : 'A belt only takes items from a belt at its side when another feeds it from behind and it leads somewhere.',
+          : `Their heights differ by ${metres(gap)}, so the game does not link them.`,
       });
     }
   };

@@ -352,6 +352,50 @@ describe('WorldScene with the exported character and authored scene', () => {
     expect(place).toHaveBeenCalledWith(cell, 1);
   });
 
+  it('turns a belt between two facing outputs through four exits, one for each press', () => {
+    const cell = { column: 12, row: 11 };
+    const footprint = { width: 1, depth: 1 };
+
+    const feeder = (id: string, row: number, rotation: 0 | 2) => ({
+      id,
+      buildingId: 'conveyor' as const,
+      cell: { column: 12, row },
+      rotation,
+      footprint,
+      position: cellCenter(constructionGrid(definition.grid), { column: 12, row }),
+    });
+
+    vi.spyOn(bridge, 'frame').mockReturnValue(
+      view({
+        inventory: { conveyor: 1 },
+        buildings: [feeder('below', 10, 0), feeder('above', 12, 2)],
+      }),
+    );
+    const pick = world.selection.pick.bind(world.selection);
+    vi.spyOn(world.selection, 'pick').mockImplementation((x, y) => {
+      pick(x, y);
+      world.selection.cell = cell;
+    });
+    placement.current = () => ({ key: 'conveyor', footprint });
+    const place = vi.spyOn(placement, 'place').mockImplementation(() => undefined);
+    const pressed = { kind: 'button', held: true, pressed: true, released: false } as const;
+    render(frame({}), 0);
+    const shown: number[] = [];
+    for (let press = 0; press < 5; press++) {
+      render(
+        frame({
+          confirm: pressed,
+          ...(press ? { rotatePlacement: pressed } : { build: pressed }),
+        }),
+        0,
+      );
+      const { y } = scene.getMeshByName('placement-preview')!.rotation;
+      shown.push(Math.round((y * 2) / Math.PI));
+    }
+    expect(place.mock.calls.map(([, rotation]) => rotation)).toEqual([0, 1, 2, 3, 0]);
+    expect(shown).toEqual([0, 1, 2, 3, 0]);
+  });
+
   function connectionFixture() {
     const buildings = [
       {
