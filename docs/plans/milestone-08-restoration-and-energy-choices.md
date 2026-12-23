@@ -116,4 +116,4 @@ Full gameplay and profiling stayed local/manual; CI workflows are unchanged. Bal
 - [Gameplay interaction diagram](../design/TDD.md#gameplay-system-interactions)
 - [Suggested simulation schedule](README.md#suggested-simulation-schedule)
 - [Energy and environmental restoration](../design/GDD.md#energy-and-environmental-restoration)
-- [Environmental art transition](../art/README.md#environmental-restoration)
+- [Environmental art transition](../art/art-bible.md#the-land-and-its-recovery)

@@ -8,7 +8,7 @@ Open the [review gallery](index.html) for every full-size image, or use the [gam
 
 ## Finish and shader ownership
 
-The user clarified that the flat finish requires **renderer/shader work as well as 3D assets**. These images are a shared target for geometry, textures, stylised lighting, material response and shaders. Replacing meshes or painting textures alone will not produce this result. This clarification is also recorded in the authoritative [Art Document](../../../docs/art/README.md#camera-and-painted-finish) and project memory.
+The user clarified that the flat finish requires **renderer/shader work as well as 3D assets**. These images are a shared target for geometry, textures, stylised lighting, material response and shaders. Replacing meshes or painting textures alone will not produce this result. This clarification is also recorded in the authoritative [Art Document](../../../docs/art/art-bible.md#painted-finish) and project memory.
 
 Use broad base/shadow planes, restrained highlights, readable working cavities and a coherent cream/navy/blue-steel/coral palette. Terrain and foliage remain quieter than the protagonist and working equipment. Restoration changes ground coverage, low plants, water clarity and shape cues; it does not automatically upgrade machine technology.
 

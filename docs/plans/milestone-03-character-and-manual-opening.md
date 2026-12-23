@@ -176,5 +176,5 @@ Record implementation notes here:
 - [Gameplay interaction diagram](../design/TDD.md#gameplay-system-interactions)
 - [Core class diagram](../design/TDD.md#core-class-diagram)
 - [Opening progression](../design/GDD.md#proposed-opening-progression)
-- [Camera and art finish](../art/README.md#camera-and-painted-finish)
-- [Character readability](../art/README.md#character-readability)
+- [Camera and art finish](../art/art-bible.md#camera-and-scale)
+- [Character readability](../art/art-bible.md#character-readability)

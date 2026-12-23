@@ -228,7 +228,7 @@ Install the locked dependencies/matching browsers and build with `--stats-json` 
 - [Restoration catalogue and objective](../design/restoration-catalogue.md)
 - [Application interaction diagram](../design/TDD.md#application-system-interaction-diagram)
 - [Module dependency diagram](README.md#module-dependency-diagram)
-- [Preferred art finish](../art/README.md#preferred-finish-across-all-artwork)
+- [Preferred art finish](../art/art-bible.md#painted-finish)
 - [Prototype scope](../design/GDD.md#prototype-scope-and-later-possibilities)
 
 ## Sequencing revision before implementation — 10 November 2026

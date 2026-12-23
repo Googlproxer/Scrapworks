@@ -18,7 +18,7 @@ Pending: add `logistics-components-overview.png` manually once the concept is ac
 
 ## References and status
 
-- [Machinery design language](../../../docs/art/README.md#machinery-progression)
+- [Machinery design language](../../../docs/art/art-bible.md#machines)
 - [Original M10 conveyor reference](../m10-2026-11-12/assets/conveyor.png)
 
 The conveyor overview was generated with ChatGPT image generation and accepted as a working concept reference. It is not a dimensionally authoritative model sheet or runtime asset. No gameplay changes are implied. Reconcile the concept with the existing gameplay and connection contracts during modelling.

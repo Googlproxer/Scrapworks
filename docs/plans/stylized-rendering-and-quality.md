@@ -6,7 +6,7 @@ Researched and implemented 12 November 2026 against Babylon.js 9.35.0. **The use
 
 **Visual selection:** the user judged G very close, requested slightly blended levels, then selected I. The [H/I/J experiment](../../art/shaders/protagonist-builtins/band-softening.md) preserves the three transition widths and the zero-width control that matches stock G pixel-for-pixel in the tested views.
 
-The [art direction](../art/README.md#camera-and-painted-finish), [asset audit](../art/runtime-asset-decisions.md) and [gameplay/asset concepts](../../art/concepts/m10-2026-11-12/README.md) supply the target: broad painted colours, a small number of shadow tones, restrained highlights and clear silhouettes. The concept images are references, not evidence that a particular shader will reproduce them.
+The [art direction](../art/art-bible.md#painted-finish), [asset audit](../art/runtime-asset-decisions.md) and [gameplay/asset concepts](../../art/concepts/m10-2026-11-12/README.md) supply the target: broad painted colours, a small number of shadow tones, restrained highlights and clear silhouettes. The concept images are references, not evidence that a particular shader will reproduce them.
 
 ## Recommendation
 

@@ -1,5 +1,7 @@
 # Runtime asset decisions
 
+> **Historical audit.** It explains why early assets were kept or replaced in November 2026. For what is in the game now, use the [asset list](asset-list.md). The ground, water, plants and interface have changed since, and the game has more machines and larger footprints.
+
 Audited 11–12 November 2026 for [M10 Step A](../plans/portfolio-assets-and-final-qualification.md#step-a-audit-and-choose-asset-work), starting from `9e2a7dc`. **The audit is complete; the selected world-art work and final qualification remain open.** The user additionally requested removal of the old menu backdrop; its replacement and asset credits were implemented during this audit.
 
 The complete local [report](../reports/asset-audit/2026-11-11/README.md), [screenshot gallery](../reports/asset-audit/2026-11-11/index.html), [machine contact sheet](../reports/asset-audit/2026-11-11/machine-contact-sheet.png), inventories, hashes and camera metadata stay ignored under `docs/reports/`. This document retains the decisions needed for subsequent implementation.
@@ -14,7 +16,7 @@ The subsequent [shader and graphics-quality implementation](../plans/stylized-re
 - Chromium: default follow camera plus catalogue targets at the normal 12 m radius, quarter-turn orbit views, supported 6/24 m zoom, and a 390 × 844 viewport. The catalogue pins the presentation camera target without moving the player. Pitch remains 45 degrees; extreme pitches were not qualified.
 - Firefox: default production views of the same three prepared states. The complete orbit/catalogue matrix was reviewed in Chromium, not duplicated in Firefox.
 - Prepared resources, research, buildings and health are visual fixtures, not earned gameplay, pacing evidence or final performance acceptance. These diagnostics remain local/manual and outside CI.
-- Compared with the [approved flat finish](README.md#preferred-finish-across-all-artwork), retained world/machinery concepts and the recent UI sprite set. Older world concepts inform composition; their heavier shading is not the target finish. The sprite set still awaits user approval.
+- Compared with the [approved flat finish](art-bible.md#painted-finish), retained world/machinery concepts and the recent UI sprite set. Older world concepts inform composition; their heavier shading is not the target finish. The sprite set still awaits user approval.
 
 ## Decisions by asset group
 

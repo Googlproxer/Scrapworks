@@ -70,4 +70,4 @@ Coordinates are (X, Y, Z) in metres relative to the occupied anchor. Material ID
 
 The power terminal ID is `power` at local (−0.48, 1.0, −0.48) m for powered machine bodies. The renderer draws the wire between the same transformed points used by the 12 m reach check. Conveyors, sorters, straight pipes and pipe junctions have no visible power terminal.
 
-The [runtime catalogue](../../src/content/machinery-spatial.ts) defines the occupied cells, attachment and collision geometry. [Material ports](../../src/content/transport.ts) and [fluid ports](../../src/content/environment.ts) define network eligibility. The [approved art references](../art/README.md#machinery-progression) govern appearance.
+The [runtime catalogue](../../src/content/machinery-spatial.ts) defines the occupied cells, attachment and collision geometry. [Material ports](../../src/content/transport.ts) and [fluid ports](../../src/content/environment.ts) define network eligibility. The [approved art references](../art/art-bible.md#machines) govern appearance.
