@@ -5,18 +5,15 @@ import {
   transportTravelTicks,
   TRANSPORT_STATUSES,
 } from '@content/transport';
-import type { MachineData } from '@contracts/factory';
 import type { SavedWorld } from '@contracts/save';
 import type { SavedBelts, SavedList, SaveFollow, SaveFrame } from '@contracts/save-frame';
-import {
-  requireInvariant as check,
-  type EntityData,
-  type WorldResources,
-} from '@contracts/simulation';
+import { requireInvariant as check, type EntityData } from '@contracts/simulation';
 import type { MaterialConnection, MaterialRoute, TransitUnit } from '@contracts/transport';
 import { packData, unpackData } from '@core/packed-data';
 import { packWorld } from '@core/saved-world';
+import { MachineReader } from './machine-copy';
 import type { FollowedParts } from './save-follower';
+import { unpackTotals } from './totals-copy';
 
 /** Rebuilds belt records from the copied arrays, visiting belts in the same order as the network. */
 class BeltReader {
@@ -144,7 +141,7 @@ export class SaveAssembler {
     for (const number of frame.removed) this.removed.add(number);
     for (const name of LISTS) this.order[name] = frame.order[name] ?? this.order[name];
     const { buildings, lists } = this.open();
-    const totals = unpackData(frame.resources) as WorldResources;
+    const totals = unpackTotals(frame.resources);
 
     const cursors: Record<string, string> = {};
     const routes = [...lists.routes.values()] as MaterialRoute[];
@@ -161,20 +158,19 @@ export class SaveAssembler {
     const held = [...buildings.values()].sort(({ record: a }, { record: b }) =>
       a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
     );
-    const machines = unpackData(frame.machines) as MachineData[];
+    const machines = new MachineReader(frame.machines);
     const reader = new BeltReader(belts, totals.stepSeconds);
-    let machine = 0;
     const entities = unpackData(frame.others) as EntityData[];
     for (const building of held) {
       const transport = reader.next(building.record);
       entities.push({
         ...building.record,
-        ...(building.machine ? { machine: machines[machine++] } : {}),
+        ...(building.machine ? { machine: machines.next() } : {}),
         ...(transport ? { transport } : {}),
       });
     }
     check(
-      reader.visited === belts.counts.length && machine === machines.length,
+      reader.visited === belts.counts.length && machines.done,
       'The buildings do not match the save.',
     );
     return packWorld({
@@ -184,7 +180,7 @@ export class SaveAssembler {
       resources: {
         ...totals,
         environment: {
-          ...totals.environment!,
+          ...totals.environment,
           connections: [...lists.pipes.values()] as never,
         },
         factory: {

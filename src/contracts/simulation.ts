@@ -11,7 +11,12 @@ import type {
 import type { OpeningData, OpeningView } from './opening';
 import type { OpeningEvent, RuntimeEvent } from './session-event';
 import type { ReadonlyData, EditableData } from './readonly-data';
-import type { PhysicsBodyDefinition, PhysicsSnapshot, WorldRotation } from './physics';
+import type {
+  NativePhysicsSnapshot,
+  PhysicsBodyDefinition,
+  PhysicsSnapshot,
+  WorldRotation,
+} from './physics';
 import type { FactoryResources, FactoryUpdate, MachineData } from './factory';
 import type { TransportData } from './transport';
 import type { EnvironmentResources } from './environment';
@@ -95,7 +100,7 @@ export interface SimulationSnapshot {
   definition: EditableData<WorldDefinition>;
   resources: WorldResources;
   entities: EntityData[];
-  physics: PhysicsSnapshot;
+  physics: PhysicsSnapshot | NativePhysicsSnapshot;
 }
 
 export interface EntityMapping {

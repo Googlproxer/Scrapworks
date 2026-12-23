@@ -1,6 +1,5 @@
 import type { SaveFrame } from '@contracts/save-frame';
-import { packData } from '@core/packed-data';
-import type { FollowedWorld, SaveFollower } from './save-follower';
+import { BuildingChanges, type FollowedWorld, type SaveFollower } from './save-follower';
 import { machineRunsRecipe, RESEARCH_LAB_RULES } from '@content/first-factory';
 import {
   FACTORY_SETTINGS as settings,
@@ -134,6 +133,7 @@ export class FactorySystem {
   public collisionChanged = false;
   private schedule?: MachineSchedule;
   private stale = false;
+  private readonly changes = new BuildingChanges();
   /** The networks that last ran, which hold the power figures until the next step. */
   private networks: readonly PowerNetwork[] = [];
   /** Conveyor feeds by target, for tracing a recycler back to its extractor. */
@@ -201,15 +201,21 @@ export class FactorySystem {
 
   /** Bring one building's record up to date before it is read. */
   public sync(entity: SimulationEntity): void {
-    if (entity.machine?.utility) this.environment.sync(entity);
+    if (entity.machine?.utility) this.environment.sync(entity.id);
     if (entity.machine) this.schedule?.sync(entity.id);
     else this.transport.sync(entity);
+  }
+
+  /** Copy some of what changed, so that less is left for the next save. */
+  public prepareSave(): void {
+    this.currentSchedule().prepareCopy();
   }
 
   /** The lasting parts of the factory, which the save worker is sent ahead of a save. */
   public followed(): FollowedWorld {
     return {
       buildings: this.context.machines,
+      changes: this.changes,
       lists: {
         routes: this.state.transport!.connections,
         cables: this.state.connections,
@@ -224,16 +230,12 @@ export class FactorySystem {
   ): Pick<SaveFrame, 'follow' | 'removed' | 'order' | 'belts' | 'machines'> {
     // First, because settling the belts after a load can replace their routes.
     const belts = this.transport.copy();
-    const machines = this.stale || !this.schedule ? this.list() : this.schedule.entities;
+    const schedule = this.currentSchedule();
+    this.environment.syncAll();
     return {
       ...follower.finish(this.followed()),
       belts,
-      machines: packData(
-        machines.map((entity) => {
-          this.sync(entity);
-          return entity.machine!;
-        }),
-      ),
+      machines: schedule.copy(),
     };
   }
 
@@ -332,8 +334,11 @@ export class FactorySystem {
     const { player, resources, definition } = this.context;
     if (player.opening!.handcraft) return result('busy');
     if (command.type === 'fluid-overflow') return this.environment.command(command);
-    if (command.type === 'transport-configure' || command.type === 'transport-collect')
+    if (command.type === 'transport-configure' || command.type === 'transport-collect') {
+      const belt = this.context.get(command.target);
+      if (belt) this.changes.change(belt);
       return this.transport.command(command);
+    }
     if (command.type === 'factory-place-active') {
       const toolbar = player.opening!.toolbar;
       const equipment = toolbar?.slots[toolbar.active];
@@ -388,6 +393,7 @@ export class FactorySystem {
           ? { transport: { ...emptyTransport(), turn: placement.turn! } }
           : { machine: newMachine(command.equipment, id, placement.deposit ?? null) }),
       });
+      this.changes.change(this.context.get(id)!);
       this.construction.add(building);
       this.layoutChanged();
       if (isUtilityKind(command.equipment)) this.environment.refreshTopology();
@@ -469,6 +475,7 @@ export class FactorySystem {
           return result('capacity');
         this.transport.detach(target.id);
         this.environment.detach(target);
+        this.changes.remove(target);
         this.context.remove(target.id);
         this.layoutChanged();
         this.construction.remove(target.building!);
@@ -572,6 +579,7 @@ export class FactorySystem {
         this.state.connections = this.state.connections.filter((c) => !edges.includes(c));
         this.transport.detach(target.id);
         this.environment.detach(target);
+        this.changes.remove(target);
         this.context.remove(target.id);
         this.layoutChanged();
         this.construction.remove(target.building!);

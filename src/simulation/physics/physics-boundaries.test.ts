@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { WorldDefinition } from '../../contracts/world.ts';
 import type { SimulationSnapshot } from '../../contracts/simulation.ts';
+import { nativePhysics } from '../../../tests/support/native-physics.ts';
 import { worldFixture } from '../../../tests/support/world-fixture.ts';
 const { Simulation } = await import('../ecs-runtime.ts');
 const { SimulationRuntime } = await import('../../session/runtime.ts');
 const { PresentationCache } = await import('../../session/presentation-cache.ts');
-const { RAPIER } = await import('./rapier.ts');
 const { rebuildPhysics } = await import('../../../tools/testing/rebuild-physics.ts');
 const { NEW_GAME_OPENING } = await import('../../content/opening.ts');
 const capture = await import('../capture.ts');
@@ -30,171 +30,65 @@ function physicalWorld(): WorldDefinition {
   };
 }
 
-function editNative(
-  snapshot: SimulationSnapshot,
-  edit: (
-    world: InstanceType<typeof RAPIER.World>,
-    bodies: ReadonlyMap<string, InstanceType<typeof RAPIER.RigidBody>>,
-  ) => void,
-): void {
-  const world = RAPIER.World.restoreSnapshot(snapshot.physics.bytes);
+test('a save with physics that does not fit its world is rejected before replacing the active one', () => {
+  const setup = new Simulation(physicalWorld());
+  setup.step(still);
+  const saved = setup.capture();
+  setup.dispose();
+  assert(saved.physics.format === 4);
+  const { physics } = saved;
+  const { player } = physics;
+  const native = nativePhysics(saved);
+  const mismatches: Record<string, SimulationSnapshot['physics']> = {
+    'unknown body': { ...physics, moving: [{ ...physics.moving[0], id: 'missing' }] },
+    'player elsewhere': { ...physics, player: { ...player, x: player.x + 1 } },
+    'missing engine body': { ...native, bodyIds: native.bodyIds.slice(1) },
+    'extra engine body': { ...native, bodyIds: [...native.bodyIds, 'entity:missing'] },
+    'damaged engine bytes': { ...native, bytes: Uint8Array.of(0, 1, 2) },
+  };
+  const runtime = new SimulationRuntime();
+  let id = 0;
   try {
-    const bodies = new Map<string, InstanceType<typeof RAPIER.RigidBody>>();
-    let index = 0;
-    world.forEachRigidBody((body) => bodies.set(snapshot.physics.bodyIds[index++], body));
-    edit(world, bodies);
-    snapshot.physics = { ...snapshot.physics, bytes: world.takeSnapshot() };
-  } finally {
-    world.free();
-  }
-}
-
-const mismatches: { name: string; edit: (snapshot: SimulationSnapshot) => void }[] = [
-  {
-    name: 'declared dimensions',
-    edit: (snapshot) => {
-      snapshot.definition.bodies![0].collision = {
-        shape: 'box',
-        width: 0.2,
-        height: 0.9,
-        depth: 0.9,
-      };
-      snapshot.entities.find((e) => e.physics)!.physics = structuredClone(
-        snapshot.definition.bodies![0],
-      );
-    },
-  },
-  {
-    name: 'declared mass',
-    edit: (snapshot) => {
-      snapshot.definition.bodies![0].mass = 2;
-      snapshot.entities.find((e) => e.physics)!.physics = structuredClone(
-        snapshot.definition.bodies![0],
-      );
-    },
-  },
-  {
-    name: 'declared motion',
-    edit: (snapshot) => {
-      snapshot.definition.bodies![0].motion = 'kinematic';
-      snapshot.entities.find((e) => e.physics)!.physics = structuredClone(
-        snapshot.definition.bodies![0],
-      );
-    },
-  },
-  {
-    name: 'gravity',
-    edit: (snapshot) =>
-      editNative(snapshot, (world) => {
-        world.gravity.y = 0;
-      }),
-  },
-  {
-    name: 'timestep',
-    edit: (snapshot) =>
-      editNative(snapshot, (world) => {
-        world.timestep = 0.1;
-      }),
-  },
-  {
-    name: 'floor',
-    edit: (snapshot) =>
-      editNative(snapshot, (_, bodies) => {
-        bodies
-          .get('floor')!
-          .collider(0)
-          .setShape(new RAPIER.HalfSpace({ x: 1, y: 0, z: 0 }));
-      }),
-  },
-  {
-    name: 'boundary',
-    edit: (snapshot) =>
-      editNative(snapshot, (_, bodies) => {
-        bodies.get('boundary:west')!.setTranslation({ x: 0, y: 5, z: 0 }, false);
-      }),
-  },
-  {
-    name: 'static motion',
-    edit: (snapshot) =>
-      editNative(snapshot, (_, bodies) => {
-        bodies.get('solid:entity:blocker')!.setBodyType(RAPIER.RigidBodyType.Dynamic, false);
-      }),
-  },
-  {
-    name: 'player capsule',
-    edit: (snapshot) =>
-      editNative(snapshot, (_, bodies) => {
-        bodies.get('player:player')!.collider(0).setShape(new RAPIER.Capsule(0.5, 0.1));
-      }),
-  },
-  {
-    name: 'disabled collisions',
-    edit: (snapshot) =>
-      editNative(snapshot, (_, bodies) => {
-        bodies.get('entity:crate')!.collider(0).setSensor(true);
-      }),
-  },
-  {
-    name: 'local collider offset',
-    edit: (snapshot) =>
-      editNative(snapshot, (_, bodies) => {
-        bodies.get('entity:crate')!.collider(0).setTranslationWrtParent({ x: 1, y: 0, z: 0 });
-      }),
-  },
-];
-
-for (const mismatch of mismatches) {
-  test(`restoration rejects inconsistent ${mismatch.name} before replacing the active world`, () => {
-    const setup = new Simulation(physicalWorld());
-    const snapshot = setup.capture();
-    setup.dispose();
-    mismatch.edit(snapshot);
-    assertSnapshot(snapshot, NEW_GAME_OPENING.content);
-    const runtime = new SimulationRuntime();
-    try {
-      assert.equal(
-        runtime.handle({
-          protocol: 2,
-          id: 1,
-          generation: 1,
-          revision: 0,
-          operation: 'initialize',
-          definition: physicalWorld(),
-        }).ok,
-        true,
-      );
+    const initial = {
+      protocol: 2,
+      id: ++id,
+      generation: 1,
+      revision: 0,
+      operation: 'initialize',
+      definition: physicalWorld(),
+    };
+    assert(runtime.handle(initial).ok);
+    for (const [name, mismatch] of Object.entries(mismatches)) {
+      const world = { ...saved, physics: mismatch };
+      assertSnapshot(world, NEW_GAME_OPENING.content);
       const rejected = runtime.handle({
-        protocol: 2,
-        id: 2,
+        ...initial,
+        id: ++id,
         generation: 2,
-        revision: 0,
-        operation: 'initialize',
-        definition: snapshot.definition,
         capture: {
-          world: snapshot,
+          world,
           ledger: { accepted: 0, applied: 0, cancelled: 0, lastApplied: 0 },
           pending: [],
         },
       });
-      assert.equal(rejected.ok, false, mismatch.name);
-      if (!rejected.ok) assert.match(rejected.error, /Physics snapshot\//);
-      assert.equal(
+      assert(!rejected.ok, name);
+      assert.match(rejected.error!, /physics|Rapier/i);
+      assert(
         runtime.handle({
           protocol: 2,
-          id: 3,
+          id: ++id,
           generation: 1,
           revision: 0,
           operation: 'advance',
           steps: 1,
         }).ok,
-        true,
         'The original world remains usable',
       );
-    } finally {
-      runtime.dispose();
     }
-  });
-}
+  } finally {
+    runtime.dispose();
+  }
+});
 
 test('terrain and authored colliders cannot alias and their capture continues exactly', () => {
   const source = worldFixture();
@@ -208,8 +102,6 @@ test('terrain and authored colliders cannot alias and their capture continues ex
   let restored: InstanceType<typeof Simulation> | undefined;
   try {
     const snapshot = world.capture();
-    assert(snapshot.physics.bodyIds.includes('solid:entity:water:0:0'));
-    assert(snapshot.physics.bodyIds.includes('solid:terrain:water:0:0'));
     restored = new Simulation(definition, { snapshot: savedCopy(snapshot) });
     for (let tick = 0; tick < 60; tick++) {
       world.step({ x: 1, z: 0, sprint: true });

@@ -1,10 +1,14 @@
 import type { WorldDefinition, WorldPosition } from '@contracts/world';
-import type { PhysicsBodyDefinition, PhysicsSnapshot, WorldRotation } from '@contracts/physics';
+import type {
+  BodyMotion,
+  PhysicsBodyDefinition,
+  PhysicsSnapshot,
+  WorldRotation,
+} from '@contracts/physics';
 import { requireInvariant as check } from '@contracts/simulation';
 import type { WorldCollider } from '@core/world-collision';
 import { FIXED_STEP_SECONDS, PLAYER_RADIUS } from '../world-rules';
-import { PHYSICS_ENGINE_VERSION, RAPIER } from './rapier';
-import { assertFixedPose, assertRestoredBody } from './snapshot-validation';
+import { bodyMotion, PHYSICS_ENGINE_VERSION, plainVector, RAPIER } from './rapier';
 import { wadingBarrier } from './wading-barrier';
 import {
   chunkAt,
@@ -29,6 +33,7 @@ const STEP = FIXED_STEP_SECONDS / PHYSICS_SUBSTEPS;
 // Rapier 0.21's character controller predicts platform contacts beyond its offset.
 const PLATFORM_CONTACT_PREDICTION = 0.05;
 const identity = { x: 0, y: 0, z: 0, w: 1 };
+const still = { x: 0, y: 0, z: 0 };
 
 export type NamedCollider = WorldCollider & {
   readonly source: 'entity' | 'terrain';
@@ -51,6 +56,13 @@ export interface VehiclePose {
   readonly sleeping: boolean;
 }
 
+/** Where a loose body or vehicle was when its world was saved. */
+export interface RestoredPose {
+  readonly id: string;
+  readonly position: WorldPosition;
+  readonly rotation: WorldRotation;
+}
+
 /** Where a seated player's feet sit, relative to the chassis centre. */
 const SEAT_DROP = 0.25;
 
@@ -70,8 +82,6 @@ export class WorldPhysics {
   private readonly playerCollider: RAPIER.Collider;
   private verticalVelocity = 0;
   private disposed = false;
-  private restoring = false;
-  private restoringActors = false;
   private readonly playerKey: string;
   private readonly vehicles = new Map<string, VehicleRig>();
   private driving: string | null = null;
@@ -86,36 +96,9 @@ export class WorldPhysics {
     driving?: string,
   ) {
     this.playerKey = `player:${playerId}`;
-    this.restoring = !!snapshot;
-    this.restoringActors = !!snapshot;
-    this.world = snapshot
-      ? RAPIER.World.restoreSnapshot(snapshot.bytes)
-      : new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-    check(this.world, 'Invalid Rapier snapshot bytes');
+    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     try {
-      if (snapshot) {
-        check(
-          snapshot.format === 3 && snapshot.engineVersion === PHYSICS_ENGINE_VERSION,
-          'Unsupported Rapier snapshot version',
-        );
-        let index = 0;
-        this.world.forEachRigidBody((body) => {
-          const id = snapshot.bodyIds[index++];
-          check(id && !this.bodies.has(id), 'Invalid physics body identity');
-          this.bodies.set(id, body);
-          this.bodyKeys.set(body.handle, id);
-          if (id.startsWith('entity:')) this.terrainActors.add(id);
-        });
-        check(index === snapshot.bodyIds.length, 'Physics snapshot population mismatch');
-        this.verticalVelocity = snapshot.verticalVelocity;
-        check(
-          this.world.gravity.x === 0 &&
-            Math.abs(this.world.gravity.y + 9.81) < 0.00001 &&
-            this.world.gravity.z === 0 &&
-            Math.abs(this.world.timestep - STEP) < 0.000001,
-          'Physics snapshot/world configuration mismatch',
-        );
-      } else this.world.timestep = STEP;
+      this.world.timestep = STEP;
       const { origin, columns, rows, metresPerCell } = definition.grid;
       const width = columns * metresPerCell;
       const depth = rows * metresPerCell;
@@ -138,39 +121,30 @@ export class WorldPhysics {
           { x, y: definition.landscape ? 49 : 5, z },
           RAPIER.ColliderDesc.cuboid(w / 2, definition.landscape ? 51 : 5, d / 2),
         );
-      if (!snapshot) {
-        const player = this.world.createRigidBody(
-          RAPIER.RigidBodyDesc.kinematicPositionBased()
-            .setTranslation(position.x, position.y + PLAYER_HEIGHT / 2 + 0.01, position.z)
-            .lockRotations(),
-        );
-        this.bodies.set(`player:${playerId}`, player);
-        this.bodyKeys.set(player.handle, `player:${playerId}`);
-        this.world.createCollider(
-          RAPIER.ColliderDesc.capsule(PLAYER_HEIGHT / 2 - PLAYER_RADIUS, PLAYER_RADIUS),
-          player,
-        );
-      }
-      const player = this.bodies.get(`player:${playerId}`);
-      check(player && player.numColliders() === 1, 'Missing physics player');
-      this.player = player;
-      this.playerCollider = player.collider(0);
+      const centre = snapshot?.player ?? {
+        ...position,
+        y: position.y + PLAYER_HEIGHT / 2 + 0.01,
+      };
+      this.player = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.kinematicPositionBased()
+          .setTranslation(centre.x, centre.y, centre.z)
+          .lockRotations(),
+      );
+      this.bodies.set(this.playerKey, this.player);
+      this.bodyKeys.set(this.player.handle, this.playerKey);
+      this.playerCollider = this.world.createCollider(
+        RAPIER.ColliderDesc.capsule(PLAYER_HEIGHT / 2 - PLAYER_RADIUS, PLAYER_RADIUS),
+        this.player,
+      );
+      check(
+        Math.abs(centre.x - position.x) < 0.00001 &&
+          Math.abs(centre.z - position.z) < 0.00001 &&
+          Math.abs(centre.y - PLAYER_HEIGHT / 2 - COLLISION_SKIN - position.y) < 0.02,
+        'Physics snapshot/player pose mismatch',
+      );
+      this.verticalVelocity = snapshot?.verticalVelocity ?? 0;
       this.driving = driving ?? null;
-      if (snapshot) {
-        assertRestoredBody(
-          player,
-          RAPIER.RigidBodyType.KinematicPositionBased,
-          RAPIER.ColliderDesc.capsule(PLAYER_HEIGHT / 2 - PLAYER_RADIUS, PLAYER_RADIUS),
-          false,
-          !!driving,
-        );
-        const rotation = player.rotation();
-        check(
-          Math.hypot(rotation.x, rotation.y, rotation.z) < 0.00001 &&
-            Math.abs(rotation.w - 1) < 0.00001,
-          'Physics snapshot/player rotation mismatch',
-        );
-      }
+      this.playerCollider.setEnabled(!this.driving);
       this.controller = this.world.createCharacterController(COLLISION_SKIN);
       this.controller.setSlideEnabled(true);
       this.controller.setCharacterMass(70);
@@ -254,12 +228,6 @@ export class WorldPhysics {
   }
 
   private fixed(id: string, position: WorldPosition, shape: RAPIER.ColliderDesc): void {
-    if (this.restoring) {
-      const body = this.bodies.get(id);
-      assertRestoredBody(body, RAPIER.RigidBodyType.Fixed, shape);
-      assertFixedPose(body, position);
-      return;
-    }
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed().setTranslation(position.x, position.y, position.z),
     );
@@ -275,19 +243,7 @@ export class WorldPhysics {
       const key = `entity:${source.id}`;
       retained.add(key);
       if (source.motion === 'kinematic') this.kinematics.set(source.id, source);
-      if (this.bodies.has(key)) {
-        if (this.restoringActors)
-          assertRestoredBody(
-            this.bodies.get(key),
-            source.motion === 'dynamic'
-              ? RAPIER.RigidBodyType.Dynamic
-              : RAPIER.RigidBodyType.KinematicVelocityBased,
-            this.shape(source.collision).setMass(source.mass).setFriction(0.6),
-            source.motion === 'dynamic',
-          );
-        continue;
-      }
-      check(!this.restoringActors, 'Physics snapshot/body component mismatch');
+      if (this.bodies.has(key)) continue;
       const descriptor =
         source.motion === 'dynamic'
           ? RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true)
@@ -308,16 +264,12 @@ export class WorldPhysics {
     }
     for (const [key, body] of this.bodies)
       if (key.startsWith('entity:') && !retained.has(key)) {
-        check(!this.restoringActors, 'Unexpected physics snapshot body');
         this.bodyKeys.delete(body.handle);
         this.world.removeRigidBody(body);
         this.bodies.delete(key);
         this.kinematics.delete(key.slice('entity:'.length));
         this.previousActive.delete(key.slice('entity:'.length));
       }
-    if (this.restoringActors)
-      for (const key of retained) this.previousActive.add(key.slice('entity:'.length));
-    this.restoringActors = false;
     this.terrainActors = retained;
     this.syncTerrain(this.player.translation());
     this.world.propagateModifiedBodyPositionsToColliders();
@@ -331,7 +283,6 @@ export class WorldPhysics {
       const signature = JSON.stringify(collider);
       check(!retained.has(key), 'Duplicate static collider identity');
       retained.add(key);
-      if (this.restoring) this.fixed(key, collider.center, this.shape(collider));
       if (this.fixedKeys.has(key) && this.fixedKeys.get(key) !== signature) {
         this.bodyKeys.delete(this.bodies.get(key)!.handle);
         this.world.removeRigidBody(this.bodies.get(key)!);
@@ -342,62 +293,38 @@ export class WorldPhysics {
     }
     for (const [key, body] of this.bodies)
       if (key.startsWith('solid:') && !retained.has(key)) {
-        check(!this.restoring, 'Unexpected physics snapshot solid');
         this.bodyKeys.delete(body.handle);
         this.world.removeRigidBody(body);
         this.bodies.delete(key);
         this.fixedKeys.delete(key);
       }
     this.world.propagateModifiedBodyPositionsToColliders();
-    this.restoring = false;
   }
 
-  public assertRestoredState(
-    position: WorldPosition,
-    poses: readonly { id: string; position: WorldPosition; rotation: WorldRotation }[],
-  ): void {
-    const expected = new Set([
-      'floor',
-      'boundary:west',
-      'boundary:east',
-      'boundary:south',
-      'boundary:north',
-      this.playerKey,
-      ...this.terrainKeys,
-      ...this.fixedKeys.keys(),
-      ...poses.map((pose) => `entity:${pose.id}`),
-      ...Array.from(this.vehicles.keys(), (id) => `vehicle:${id}`),
-    ]);
-    check(
-      this.bodies.size === expected.size &&
-        this.world.colliders.len() === expected.size &&
-        Array.from(this.bodies.keys()).every((id) => expected.has(id)),
-      'Physics snapshot identity mismatch',
-    );
-    const p = this.player.translation();
-    check(
-      Math.abs(p.x - position.x) < 0.00001 &&
-        Math.abs(p.z - position.z) < 0.00001 &&
-        Math.abs(p.y - PLAYER_HEIGHT / 2 - COLLISION_SKIN - position.y) < 0.02,
-      'Physics snapshot/player pose mismatch',
-    );
-    for (const expectedPose of poses) {
-      const actual = this.pose(expectedPose.id);
-      check(
-        Math.hypot(
-          actual.position.x - expectedPose.position.x,
-          actual.position.y - expectedPose.position.y,
-          actual.position.z - expectedPose.position.z,
-        ) < 0.00001 &&
-          Math.hypot(
-            actual.rotation.x - expectedPose.rotation.x,
-            actual.rotation.y - expectedPose.rotation.y,
-            actual.rotation.z - expectedPose.rotation.z,
-            actual.rotation.w - expectedPose.rotation.w,
-          ) < 0.00001,
-        'Physics snapshot/entity pose mismatch',
-      );
+  /** Put every loose body of a loaded world back where its entity is, moving as it was. */
+  public restoreMotion(snapshot: PhysicsSnapshot, poses: readonly RestoredPose[]): void {
+    const moving = new Map(snapshot.moving.map((motion) => [motion.id, motion]));
+    const loose = poses.map(({ id, position, rotation }) => {
+      const body = this.bodies.get(`entity:${id}`) ?? this.bodies.get(`vehicle:${id}`);
+      check(body, 'Missing physics body');
+      body.setTranslation(position, false);
+      body.setRotation(rotation, false);
+      return { id, body };
+    });
+    this.syncTerrain(this.player.translation());
+    this.world.propagateModifiedBodyPositionsToColliders();
+    // A step that takes no time lets the first real one find what is already touching.
+    this.world.timestep = 0;
+    this.world.step();
+    this.world.timestep = STEP;
+    // Bodies at rest fall asleep again by themselves. Rapier lets a body put to sleep here sink.
+    for (const { id, body } of loose) {
+      const motion = moving.get(id);
+      moving.delete(id);
+      body.setLinvel(motion?.linear ?? still, true);
+      body.setAngvel(motion?.angular ?? still, true);
     }
+    check(!moving.size, 'Physics snapshot/body component mismatch');
   }
 
   public assertClearance(): void {
@@ -553,17 +480,12 @@ export class WorldPhysics {
       const key = `vehicle:${source.id}`;
       retained.add(source.id);
       if (this.vehicles.has(source.id)) continue;
-      let body = this.bodies.get(key);
-      if (body)
-        assertRestoredBody(body, RAPIER.RigidBodyType.Dynamic, chassisCollider(source.model), true);
-      else {
-        body = this.world.createRigidBody(
-          chassisBody(source.model, source.position, source.rotation),
-        );
-        this.world.createCollider(chassisCollider(source.model), body);
-        this.bodies.set(key, body);
-        this.bodyKeys.set(body.handle, key);
-      }
+      const body = this.world.createRigidBody(
+        chassisBody(source.model, source.position, source.rotation),
+      );
+      this.world.createCollider(chassisCollider(source.model), body);
+      this.bodies.set(key, body);
+      this.bodyKeys.set(body.handle, key);
       this.vehicles.set(source.id, new VehicleRig(this.world, body, source.model));
     }
     for (const [id, rig] of this.vehicles) {
@@ -831,20 +753,23 @@ export class WorldPhysics {
 
   public capture(): PhysicsSnapshot {
     check(!this.disposed, 'Disposed physics world');
-    const ids = new Map(Array.from(this.bodies, ([id, body]) => [body.handle, id]));
-    const bodyIds: string[] = [];
-    this.world.forEachRigidBody((body) => {
-      const id = ids.get(body.handle);
-      check(id, 'Missing stable physics identity');
-      bodyIds.push(id);
-    });
+    const moving: BodyMotion[] = [];
+
+    const record = (id: string, body: RAPIER.RigidBody) => {
+      const motion = bodyMotion(id, body);
+      if (motion) moving.push(motion);
+    };
+
+    for (const key of this.terrainActors)
+      record(key.slice('entity:'.length), this.bodies.get(key)!);
+    for (const [id, rig] of this.vehicles) record(id, rig.body);
     return {
-      format: 3,
+      format: 4,
       engine: 'rapier3d',
       engineVersion: PHYSICS_ENGINE_VERSION,
-      bytes: this.world.takeSnapshot(),
-      bodyIds,
+      player: plainVector(this.player.translation()),
       verticalVelocity: this.verticalVelocity,
+      moving,
     };
   }
 

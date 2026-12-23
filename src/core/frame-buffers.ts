@@ -6,9 +6,8 @@ export function frameBuffers(frame: SaveFrame): ArrayBuffer[] {
     frame.follow,
     frame.resources,
     frame.others,
-    frame.machines,
-    frame.physics.bytes,
     ...Object.values(frame.order),
+    ...Object.values(frame.machines),
     ...Object.values(frame.belts),
   ].flatMap((value: unknown) => (ArrayBuffer.isView(value) ? [value.buffer as ArrayBuffer] : []));
 }

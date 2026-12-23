@@ -1,4 +1,5 @@
 import type { EntityData, SimulationSnapshot } from '@contracts/simulation';
+import type { NativePhysicsSnapshot } from '@contracts/physics';
 import { CONSTRUCTION_GRID_NEW_GAME, requireInvariant as check } from '@contracts/simulation';
 import { SAVE_SCHEMA } from '@contracts/save';
 import { assertWorldDefinition } from '@contracts/world';
@@ -79,7 +80,7 @@ export function assertObjectSave(input: unknown): void {
 interface ObjectSave {
   readonly mapKey: unknown;
   readonly world: Omit<SimulationSnapshot, 'physics'> & {
-    readonly physics: Omit<SimulationSnapshot['physics'], 'bytes'> & {
+    readonly physics: Omit<NativePhysicsSnapshot, 'bytes'> & {
       readonly bytes: readonly number[];
     };
   };

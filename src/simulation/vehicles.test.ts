@@ -243,6 +243,19 @@ test('a save made while driving resumes with the player still seated and driving
   assert.deepEqual(command(resumed, { type: 'vehicle-exit' }), { accepted: true, reason: null });
 });
 
+test('a parked buggy stays parked after a load', () => {
+  const sim = own(new Simulation(landscape(), { snapshot: vehicleSave() }));
+  deploy(sim);
+  run(sim, 60);
+  const [parked] = sim.view.vehicles!;
+  const save = preparePlayerSave(savedCopy(sim.capture()));
+  const resumed = own(new Simulation(landscape(), { snapshot: save }));
+  run(resumed, 60);
+  const { position } = resumed.view.vehicles![0];
+  for (const axis of ['x', 'y', 'z'] as const)
+    assert(Math.abs(position[axis] - parked.position[axis]) < 0.02, `${axis} ${position[axis]}`);
+});
+
 test('the buggy is researched early and assembled by hand or MiniFab', () => {
   const technology = catalogue.technologies.find((entry) => entry.id === 'personal-transport')!;
   assert.deepEqual(technology.requires, ['basic-fabrication', 'electrical-assembly']);

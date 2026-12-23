@@ -1,6 +1,5 @@
 import type { SavedRegion, SavedWorld } from '../contracts/save';
 import type { EntityData, SimulationSnapshot, WorldResources } from '../contracts/simulation';
-import type { PhysicsSnapshot } from '../contracts/physics';
 import type { WorldDefinition } from '../contracts/world';
 import { authoredMapKey } from './authored-map';
 import { packData, unpackData } from './packed-data';
@@ -103,6 +102,6 @@ export function unpackWorld(world: SavedWorld, definition: WorldDefinition): Sim
     definition: definition as SimulationSnapshot['definition'],
     resources: unpackData(world.resources) as WorldResources,
     entities,
-    physics: unpackData(world.physics) as PhysicsSnapshot,
+    physics: unpackData(world.physics) as SimulationSnapshot['physics'],
   };
 }
