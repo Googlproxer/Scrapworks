@@ -30,6 +30,7 @@ import type {
   DepositView,
   WorldCommand,
   WorldDefinition,
+  WorldTrees,
   WorldView,
 } from '@contracts/world';
 import { assertWorldDefinition } from '@contracts/world';
@@ -55,6 +56,7 @@ import { FIXED_STEP_SECONDS } from './world-rules';
 import { FactorySystem } from './factory';
 import { isFactoryCommand } from '@contracts/factory';
 import { GroundWear } from './ground-wear';
+import { TREE_CHECK_TICKS, TreeCollision } from './tree-collision';
 import { VehicleSystem } from './vehicles';
 import { isVehicleCommand } from '@contracts/vehicle';
 
@@ -96,6 +98,7 @@ export class Simulation {
   private readonly factory: FactorySystem;
   private readonly vehicles: VehicleSystem;
   private readonly groundWear: GroundWear;
+  private readonly trees?: TreeCollision;
   private readonly ids = new Map<string, SimulationEntity>();
   private readonly slots: (SimulationEntity | undefined)[] = [];
   private readonly generations: number[] = [];
@@ -134,7 +137,14 @@ export class Simulation {
     assertWorldDefinition(definition);
     if (options.snapshot) assertSameAuthoredMap(options.snapshot.definition, definition);
     // Keep saved authored records aligned with their immutable entity copies on later saves.
-    this.definition = structuredClone(options.snapshot?.definition ?? definition);
+    const authoredMap = structuredClone(
+      options.snapshot?.definition ?? definition,
+    ) as EditableData<WorldDefinition>;
+    // Trees may be repainted under an existing save, and the presentation draws the current ones.
+    if (definition.trees)
+      authoredMap.trees = structuredClone(definition.trees) as EditableData<WorldTrees>;
+    else delete authoredMap.trees;
+    this.definition = authoredMap;
     this.authoredDeposits = new Map(
       this.definition.deposits.map((deposit) => [deposit.id, deposit]),
     );
@@ -253,6 +263,8 @@ export class Simulation {
       this.physics.dispose();
       throw error;
     }
+    if (this.definition.landscape)
+      this.trees = new TreeCollision(this.definition, () => this.factory.construction);
     this.playerMotor = new PlayerMotor(player.transform, this.physics);
     this.groundWear = new GroundWear(this.definition, this.resources);
     this.context = {
@@ -306,6 +318,8 @@ export class Simulation {
       },
       remove: (id) => this.remove(id),
     });
+    this.trees?.setDeposits(this.readDeposits());
+    this.growTrees();
     this.rememberPlayer();
   }
 
@@ -419,7 +433,8 @@ export class Simulation {
 
   private rebuildCollision(): void {
     const buildings = Array.from(this.buildingsQuery, (e) => e.building);
-    this.physics.syncStatic(staticColliders(this.definition, buildings, this.readDeposits()));
+    const deposits = this.readDeposits();
+    this.physics.syncStatic(staticColliders(this.definition, buildings, deposits));
     this.physics.syncBodies(Array.from(this.bodiesQuery, (entity) => entity.physics));
     this.physics.syncVehicles(
       Array.from(this.vehiclesQuery, (entity) => ({
@@ -429,6 +444,18 @@ export class Simulation {
         rotation: entity.transform.rotation!,
       })),
     );
+    this.trees?.setDeposits(deposits);
+    this.growTrees();
+  }
+
+  /** Match the solid trunks near moving things to the trees standing there now. */
+  private growTrees(): void {
+    if (!this.trees) return;
+    const movers = [this.ids.get(this.resources.playerId)!.transform!.position];
+    for (const { transform } of [...this.vehiclesQuery, ...this.bodiesQuery])
+      if (transform.moving) movers.push(transform.position);
+    const health = this.resources.environment?.landscapeHealth ?? {};
+    this.physics.syncTrees(this.trees.near(movers, health));
   }
 
   private rememberPlayer(): void {
@@ -511,6 +538,7 @@ export class Simulation {
         }
       }
       if (constructionChanged) this.rebuildCollision();
+      else if (this.resources.tick % TREE_CHECK_TICKS === 0) this.growTrees();
       if (!this.vehicles.step(movement, this.resources.tick))
         this.playerMotor.step(movement, this.resources.tick);
       this.vehicles.publish();

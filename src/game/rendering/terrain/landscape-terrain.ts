@@ -7,12 +7,8 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { LandscapeHealthUpdate } from '@contracts/environment';
 import type { ChunkCoordinate, WorldDefinition, WorldPosition } from '@contracts/world';
-import {
-  ENVIRONMENT_SAMPLE_METRES,
-  UNIFORM_LAND_SLOT,
-  environmentAddress,
-  environmentCell,
-} from '@core/environment-grid';
+import { ENVIRONMENT_SAMPLE_METRES, sampleHealth, environmentCell } from '@core/environment-grid';
+import { scatterFits } from '@core/terrain-scatter';
 import {
   chunkAt,
   chunkSurface,
@@ -24,10 +20,10 @@ import {
 } from '@core/world-terrain';
 import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes';
 import { featheredCell } from '../../../../art/shaders/protagonist-builtins/feathered-cell';
-import { createTerrainScatter, scatterFits, type ScatterCandidate } from './terrain-layout';
+import { createTerrainScatter, type ScatterCandidate } from './terrain-layout';
 import { terrainMaterial } from './terrain-material';
 import { landSample, terrainProfile } from '@core/land-ecology';
-import { LandscapeTrees, type TreeSite } from './landscape-trees';
+import { LandscapeTrees, type DrawnTree } from './landscape-trees';
 
 type HealthChunks = LandscapeHealthUpdate['chunks'];
 
@@ -49,7 +45,7 @@ interface Patch {
   readonly x: number;
   readonly z: number;
   readonly positions: Float32Array;
-  treeSites?: TreeSite[];
+  treeSites?: DrawnTree[];
   scatterHealth?: HealthChunks[string];
   health?: readonly HealthChunks[string][];
   clearanceChanged?: boolean;
@@ -113,9 +109,7 @@ export class LandscapeTerrain {
   }
 
   private healthAt(health: HealthChunks, x: number, z: number, source?: string): number {
-    const address = environmentAddress(environmentCell(this.definition, x, z), source);
-    const chunk = health[address.chunk];
-    return (chunk?.[address.slot] ?? (!source ? (chunk?.[UNIFORM_LAND_SLOT] ?? 0) : 0)) / 100;
+    return sampleHealth(health, environmentCell(this.definition, x, z), source) / 100;
   }
 
   private blendedHealth(health: HealthChunks, x: number, z: number): number {

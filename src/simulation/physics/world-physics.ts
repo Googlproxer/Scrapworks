@@ -6,6 +6,7 @@ import type {
   WorldRotation,
 } from '@contracts/physics';
 import { requireInvariant as check } from '@contracts/simulation';
+import { TRUNK_RADIUS_SHARE, type TreeSite } from '@core/tree-sites';
 import type { WorldCollider } from '@core/world-collision';
 import { FIXED_STEP_SECONDS, PLAYER_RADIUS } from '../world-rules';
 import { bodyMotion, PHYSICS_ENGINE_VERSION, plainVector, RAPIER } from './rapier';
@@ -66,6 +67,9 @@ export interface RestoredPose {
 /** Where a seated player's feet sit, relative to the chassis centre. */
 const SEAT_DROP = 0.25;
 
+/** How far a trunk reaches into the ground, so slopes leave no gap under it. */
+const TRUNK_ROOT = 0.3;
+
 /** One simulation-owned physics backend. Native handles never leave this module. */
 export class WorldPhysics {
   private readonly world: RAPIER.World;
@@ -74,6 +78,7 @@ export class WorldPhysics {
   private readonly kinematics = new Map<string, PhysicsBodyDefinition>();
   private previousActive = new Set<string>();
   private readonly fixedKeys = new Map<string, string>();
+  private readonly trunkKeys = new Set<string>();
   private readonly terrainKeys = new Set<string>();
   private terrainActors = new Set<string>();
   private terrainAnchor = '';
@@ -301,6 +306,45 @@ export class WorldPhysics {
     this.world.propagateModifiedBodyPositionsToColliders();
   }
 
+  /** Make exactly these trees solid. One that somebody stands in waits until they have left. */
+  public syncTrees(trees: readonly TreeSite[]): void {
+    check(!this.disposed, 'Disposed physics world');
+    const retained = new Set<string>();
+    let changed = false;
+    for (const tree of trees) {
+      const key = `tree:${tree.x},${tree.z}`;
+      retained.add(key);
+      if (this.trunkKeys.has(key)) continue;
+      const height = tree.height + TRUNK_ROOT;
+      const centre = { x: tree.x, y: tree.y + height / 2 - TRUNK_ROOT, z: tree.z };
+      const trunk = RAPIER.ColliderDesc.cylinder(height / 2, tree.height * TRUNK_RADIUS_SHARE);
+      if (this.touchesMover(trunk.shape, centre)) continue;
+      this.fixed(key, centre, trunk);
+      this.trunkKeys.add(key);
+      changed = true;
+    }
+    for (const key of this.trunkKeys) {
+      if (retained.has(key)) continue;
+      const body = this.bodies.get(key)!;
+      this.bodyKeys.delete(body.handle);
+      this.world.removeRigidBody(body);
+      this.bodies.delete(key);
+      this.trunkKeys.delete(key);
+      changed = true;
+    }
+    if (changed) this.world.propagateModifiedBodyPositionsToColliders();
+  }
+
+  /** The player on foot, a vehicle or a loose body overlaps this upright shape. */
+  private touchesMover(shape: RAPIER.Shape, centre: WorldPosition): boolean {
+    const movers = [...this.terrainActors].map((key) => this.bodies.get(key)!);
+    for (const rig of this.vehicles.values()) movers.push(rig.body);
+    if (!this.driving) movers.push(this.player);
+    return movers.some((body) =>
+      body.collider(0).contactShape(shape, centre, identity, COLLISION_SKIN),
+    );
+  }
+
   /** Put every loose body of a loaded world back where its entity is, moving as it was. */
   public restoreMotion(snapshot: PhysicsSnapshot, poses: readonly RestoredPose[]): void {
     const moving = new Map(snapshot.moving.map((motion) => [motion.id, motion]));
@@ -420,13 +464,18 @@ export class WorldPhysics {
     }
   }
 
+  /** Wheels never ride up on the player or on a trunk beside them; the chassis meets those. */
+  private readonly wheelIgnores = (collider: RAPIER.Collider): boolean =>
+    collider.handle === this.playerCollider.handle ||
+    !!this.bodyKeys.get(collider.parent()?.handle ?? -1)?.startsWith('tree:');
+
   /** Suspension, drive and parking brakes; a parked vehicle that fell asleep costs nothing. */
   private stepVehicles(input: DriveInput | null): void {
     for (const [id, rig] of this.vehicles) {
       const driven = id === this.driving;
       if (!driven && rig.body.isSleeping()) continue;
       rig.control(driven ? input : null, STEP);
-      rig.update(STEP, this.playerCollider);
+      rig.update(STEP, this.wheelIgnores);
       this.recordContacts(rig);
     }
   }

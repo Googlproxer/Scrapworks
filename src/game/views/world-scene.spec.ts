@@ -23,13 +23,9 @@ import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { FreeCam } from '../debug/free-cam';
-import {
-  LandscapeTrees,
-  treeCorridors,
-  treeSites,
-  type TreeCorridor,
-} from '../rendering/terrain/landscape-trees';
+import { LandscapeTrees } from '../rendering/terrain/landscape-trees';
 import { environmentAddress, environmentCell } from '@core/environment-grid';
+import { treeSites } from '@core/tree-sites';
 import { chunkAt, WORLD_CHUNK_METRES } from '@core/world-terrain';
 import { editableView } from '../../testing/editable-view';
 import { makeBuilding } from '@simulation/construction';
@@ -1063,13 +1059,13 @@ describe('WorldScene with the exported character and authored scene', () => {
     let patch: ChunkCoordinate;
 
     /** Trees far enough inside one patch that its neighbours cannot matter. */
-    function sitesIn({ column, row }: ChunkCoordinate, corridors: readonly TreeCorridor[] = []) {
+    function sitesIn({ column, row }: ChunkCoordinate) {
       const { origin } = definition.grid;
       const left = origin.x + column * WORLD_CHUNK_METRES;
       const bottom = origin.z + row * WORLD_CHUNK_METRES;
       const right = left + WORLD_CHUNK_METRES;
       const top = bottom + WORLD_CHUNK_METRES;
-      return treeSites(definition, left, bottom, corridors).filter(
+      return treeSites(definition, left, bottom).filter(
         ({ x, z }) => Math.min(x - left, z - bottom, right - x, top - z) > 6,
       );
     }
@@ -1094,16 +1090,14 @@ describe('WorldScene with the exported character and authored scene', () => {
     beforeAll(() => {
       openDefinition = () => fixture.definition();
       prepareScene = () => {
-        // Author one short route through a known tree on the Editor settings node.
+        // Author one short route through a known tree.
         patch = woodedPatch();
         route = sitesIn(patch)[0];
-        const settings = scene.getTransformNodeById(definition.id)!;
-        settings.metadata.treeCorridorsCm = [
-          [
-            [route.x * 100 - 100, route.z * 100],
-            [route.x * 100 + 100, route.z * 100],
-          ],
+        const corridor = [
+          { x: route.x - 1, z: route.z },
+          { x: route.x + 1, z: route.z },
         ];
+        definition = { ...definition, trees: { corridors: [corridor] } };
       };
     });
 
@@ -1133,11 +1127,8 @@ describe('WorldScene with the exported character and authored scene', () => {
     }, 60000);
 
     it('keeps authored routes clear and updates mature trees during walking, construction and Free Cam', async () => {
-      const routes = treeCorridors(
-        scene.getTransformNodeById(definition.id)!.metadata.treeCorridorsCm,
-      );
-      expect(routes).toHaveLength(1);
-      const sites = sitesIn(patch, routes);
+      expect(definition.trees!.corridors).toHaveLength(1);
+      const sites = sitesIn(patch);
       expect(sites.some((t) => t.x === route.x && t.z === route.z)).toBe(false);
       const site = sites[0];
       expect(site).toBeDefined();

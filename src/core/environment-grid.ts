@@ -29,6 +29,17 @@ export function environmentAddress({ column, row }: GridCell, source?: string) {
   };
 }
 
+/** Health from 0 to 100 of one land or water sample. Samples without a record are barren. */
+export function sampleHealth(
+  chunks: Readonly<Record<string, Readonly<Record<string, number>> | null>>,
+  cell: GridCell,
+  source?: string,
+): number {
+  const { chunk, slot } = environmentAddress(cell, source);
+  const samples = chunks[chunk];
+  return samples?.[slot] ?? (source ? 0 : (samples?.[UNIFORM_LAND_SLOT] ?? 0));
+}
+
 export function environmentCellFromAddress(chunk: string, slot: string) {
   const [column, row] = chunk.split(',').map(Number);
   const split = slot.indexOf('/');

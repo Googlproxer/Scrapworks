@@ -33,7 +33,7 @@ As restoration reaches those routes, established tracks can slow or halt ecologi
 
 Only the buggy is needed for the initial traversal milestone. Other classes are candidate later additions, not an obligation to implement all at once. Distinct vehicle roles should remain useful rather than simply replacing one another with faster tiers. Use the existing scrap-to-refined industrial aesthetic. Exact unlock requirements, recipes, dimensions, handling, speed, storage, energy consumption and upgrade counts remain open.
 
-An electric drivetrain, battery, local charging and cargo storage are promising options. Evaluate charging friction against short trips on the current map. Direct control should include comfortable steering, reversing, braking and entering/exiting the vehicle. Preserve player agency and off-road play; avoid forcing vehicles to follow generated routes. Provide a recovery mechanism for a stuck or overturned vehicle, with its cost and controls to be decided.
+An electric drivetrain, battery, local charging and cargo storage are promising options. Evaluate charging friction against short trips on the current map. Direct control should include comfortable steering, reversing, braking and entering/exiting the vehicle. Preserve player agency and off-road play; avoid forcing vehicles to follow generated routes. Provide a recovery mechanism for a stuck or overturned vehicle, with its cost and controls to be decided. Grown trees are solid, so a restored forest has to be driven around.
 
 ## 3. Organic track formation
 

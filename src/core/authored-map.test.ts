@@ -30,3 +30,13 @@ test('authored map compatibility ignores object key order and rejects changed da
     );
   }
 });
+
+test('painting trees keeps the map identity, so existing saves still load', () => {
+  const original = worldFixture();
+  const { columns, rows } = original.grid;
+  const painted = {
+    ...original,
+    trees: { areas: { columns, rows, runs: `${columns * rows}f` }, corridors: [] },
+  };
+  assert.equal(authoredMapKey(painted), authoredMapKey(original));
+});

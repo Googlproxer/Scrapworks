@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorldDefinition } from '../../../contracts/world.ts';
-import {
-  createTerrainScatter,
-  cornerHealth,
-  scatterFits,
-  terrainBlockedCells,
-} from './terrain-layout.ts';
+import { scatterFits, terrainBlockedCells } from '../../../core/terrain-scatter.ts';
+import { createTerrainScatter, cornerHealth } from './terrain-layout.ts';
 import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes.ts';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 
