@@ -82,7 +82,8 @@ function colourOf({ type, entity }: SavedThing): string {
   if (!entity.building) return MAP_COLOURS.other.colour;
   if (isTransportKind(type)) return MAP_COLOURS.belt.colour;
   if (type === 'item-storage') return MAP_COLOURS.storage.colour;
-  if ((POWER_SOURCE_KINDS as readonly string[]).includes(type)) return MAP_COLOURS.power.colour;
+  if (type === 'power-pylon' || (POWER_SOURCE_KINDS as readonly string[]).includes(type))
+    return MAP_COLOURS.power.colour;
   const { input, output } = fluidPorts(type);
   return input.length || output.length || type === 'air-scrubber'
     ? MAP_COLOURS.water.colour

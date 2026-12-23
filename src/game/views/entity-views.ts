@@ -21,7 +21,7 @@ import { entityOnScreen } from './entity-on-screen';
 import type { WorldFrame } from './world-frame';
 import { PhysicsBodyViews } from './physics-body-views';
 import { VehicleViews } from './vehicle-views';
-import { powerTerminal, powerWirePoints } from './power-wire';
+import { powerWire } from './power-wire';
 import { TransportViews } from './transport-views';
 import { buildingColliders, buildingPort } from '@content/machinery-spatial';
 import { FLUID_PORT_HEIGHT } from '@content/environment';
@@ -301,9 +301,7 @@ export class EntityViews extends PresentationBehavior {
       if (!a || !b) continue;
       const wire = MeshBuilder.CreateLines(
         `power:${edge.id}`,
-        {
-          points: powerWirePoints(powerTerminal(a), powerTerminal(b)),
-        },
+        { points: powerWire(a, b) },
         this.scene,
       );
       wire.color = new Color3(0.88, 0.75, 0.42);

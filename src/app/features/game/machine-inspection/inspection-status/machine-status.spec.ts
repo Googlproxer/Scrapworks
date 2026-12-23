@@ -2,7 +2,7 @@ import { newMachine } from '@simulation/factory';
 import type { PowerNetworkSummary } from '@contracts/factory';
 import type { Inspection } from '@contracts/simulation';
 import type { MachineKind, MachineData } from '@contracts/factory';
-import { machineNetwork, machineStatusLine } from './machine-status';
+import { machineNetwork, machinesOnNetwork, machineStatusLine } from './machine-status';
 
 const network = (id: string, members: string[]): PowerNetworkSummary => ({
   id,
@@ -41,6 +41,13 @@ describe('machineNetwork', () => {
     expect(machineNetwork(networks, 'loose')).toBeNull();
     expect(machineNetwork(undefined, 'machine-1')).toBeNull();
   });
+
+  it('counts the machines on a network without the pylons between them', () => {
+    const pylon = { ...entity('power-pylon').building!, id: 'pylon' };
+    const line = network('a', ['solar-a', 'pylon', 'machine-1']);
+    expect(machinesOnNetwork(line, [pylon, entity('recycler').building!])).toBe(2);
+    expect(machinesOnNetwork(line)).toBe(3);
+  });
 });
 
 describe('machineStatusLine', () => {
@@ -64,6 +71,17 @@ describe('machineStatusLine', () => {
     expect(
       machineStatusLine(entity('water-pump', { status: 'blocked' }), null, undefined, name).reason,
     ).toBe('water buffers full');
+  });
+
+  it('says whether a pylon is connected to a power source', () => {
+    const wired = machineNetwork([network('a', ['machine-1'])], 'machine-1');
+    const pylon = entity('power-pylon');
+    expect(machineStatusLine(pylon, wired, undefined, name).label).toBe('Connected');
+    expect(machineStatusLine(pylon, null, undefined, name)).toEqual({
+      label: 'Not connected',
+      reason: 'no power source on this line',
+      tone: 'idle',
+    });
   });
 
   it('marks running, idle, disabled and storage states without alerting', () => {

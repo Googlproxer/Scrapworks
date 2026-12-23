@@ -15,6 +15,7 @@ import {
   hasPowerTerminal,
   MACHINERY_SPATIAL,
   powerTerminalPosition,
+  PYLON_SPAN_HEIGHT,
   shorelinePosition,
 } from '@content/machinery-spatial';
 import { metresToScene, rotateOffset } from '@core/world-grid';
@@ -30,6 +31,7 @@ import {
 const COLOURS: Readonly<Partial<Record<BuildingView['buildingId'], string>>> = {
   'solar-panel': '#416d91',
   'wind-turbine': '#d6d9c8',
+  'power-pylon': '#8c9a9b',
   recycler: '#b9854e',
   'basic-fabricator': '#628a75',
   'medium-fabricator': '#477d91',
@@ -282,6 +284,24 @@ export function machineGeometry(
       const blade = box('cross-blade', 120, 14, 8, 0, 165, 12);
       blade.rotation.z = 0.5;
       cylinder('hub', 25, 22, 0, 165, 12).rotation.x = Math.PI / 2;
+      break;
+    }
+    case 'power-pylon': {
+      const top = PYLON_SPAN_HEIGHT * 100;
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) {
+          const leg = box(`leg-${x}-${z}`, 8, top - 20, 8, x * 19, top / 2 + 5, z * 19);
+          // Splayed at the foot and meeting near the crossarm.
+          leg.rotation.set((-z * 14) / top, 0, (x * 14) / top);
+        }
+      for (let height = 90; height < top - 60; height += 120) {
+        const width = 50 - (28 * height) / top;
+        box(`brace-${height}`, width, 6, width, 0, height, 0);
+      }
+      box('crossarm', 190, 12, 12, 0, top - 30, 0);
+      box('head', 24, 24, 24, 0, top - 24, 0);
+      cylinder('insulator', 12, 24, 0, top - 6, 0);
+      box('junction-box', 16, 80, 16, -40, 50, -40);
       break;
     }
     case 'recycler':

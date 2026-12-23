@@ -310,7 +310,14 @@ const ADVANCED_FABRICATOR_BLUEPRINT: EquipmentBlueprint = {
   technology: 'advanced-fabrication',
   inputs: [stack('plate', 8), stack('mechanical-part', 4), stack('electrical-part', 4)],
 };
+const POWER_PYLON_BLUEPRINT: EquipmentBlueprint = {
+  id: 'power-pylon',
+  name: 'Power pylon',
+  technology: 'power-pylons',
+  inputs: [stack('plate', 4), stack('mechanical-part', 1)],
+};
 const REGIONAL_BLUEPRINTS = [
+  POWER_PYLON_BLUEPRINT,
   COAL_SMELTER_BLUEPRINT,
   ADVANCED_FABRICATOR_BLUEPRINT,
   SMELTER_BLUEPRINT,
@@ -324,6 +331,7 @@ const regionalNames: Readonly<Record<string, string>> = {
 /** Tier 1 kit technologies cost more Basic kits; each kit carries 10 s of field work. */
 const BASIC_KIT_COSTS: Readonly<Record<string, number>> = {
   'sorting-logistics': 10,
+  'power-pylons': 10,
   storage: 15,
   'water-treatment': 20,
   greenhouse: 30,
@@ -366,6 +374,11 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
         'laboratory-research',
       ]),
       ELECTRIC_SMELTING,
+      // Early enough to reach the first distant lake, which Water treatment needs power for.
+      kitTechnology('power-pylons', 'Power pylons', [
+        'electrical-engineering',
+        'laboratory-research',
+      ]),
     ];
   return [balanced];
 });

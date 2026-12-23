@@ -20,7 +20,14 @@ function categoryFor(recipe: OpeningRecipe): Category {
   if (item === 'item-storage' || isTransportKind(item)) return 'Transport';
   if (
     item &&
-    ['power-connection', 'solar-panel', 'wind-turbine', 'battery', 'coal-generator'].includes(item)
+    [
+      'power-connection',
+      'power-pylon',
+      'solar-panel',
+      'wind-turbine',
+      'battery',
+      'coal-generator',
+    ].includes(item)
   )
     return 'Power';
   if (

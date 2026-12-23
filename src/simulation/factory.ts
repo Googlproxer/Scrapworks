@@ -39,7 +39,7 @@ import type { OpeningContext, SimulationEntity } from './opening-context';
 import { validateIndexedPlacement } from './factory-placement';
 import { buildingDistance, ConstructionIndex } from './construction';
 import { acceptsMachineMaterial } from '@content/machine-materials';
-import { validatePowerConnection } from './power-connection';
+import { nearestPylon, validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
 import { emptyTransport, isTransportKind } from '@content/transport';
 import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/environment';
@@ -320,6 +320,27 @@ export class FactorySystem {
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
+  /** Spend one carried cable on a connection already known to be valid. */
+  private wire(from: string, to: string): boolean {
+    if (
+      !transact(this.bag, [{ item: 'power-connection', quantity: 1 }], [], this.catalogue.content)
+    )
+      return false;
+    // Published lists count as unchanged while they are the same array.
+    this.state.connections = [
+      ...this.state.connections,
+      {
+        id: this.context.allocateId('connection'),
+        from,
+        fromPort: POWER_TERMINAL_ID,
+        to,
+        toPort: POWER_TERMINAL_ID,
+      },
+    ];
+    this.rewire();
+    return true;
+  }
+
   private near(entity: SimulationEntity): boolean {
     const building = entity.building;
     const player = this.context.player.transform!.position;
@@ -398,6 +419,14 @@ export class FactorySystem {
       this.layoutChanged();
       if (isUtilityKind(command.equipment)) this.environment.refreshTopology();
       this.collisionChanged = true;
+      if (command.equipment === 'power-pylon') {
+        const neighbour = nearestPylon(
+          this.list().map((entity) => entity.building!),
+          building,
+        );
+        // Without a cable in the bag the pylon still stands, to be wired later.
+        if (neighbour) this.wire(neighbour.id, id);
+      }
     } else if (command.type === 'factory-connect' || command.type === 'factory-connect-active') {
       if (command.type === 'factory-connect-active') {
         const toolbar = player.opening!.toolbar;
@@ -419,22 +448,7 @@ export class FactorySystem {
       if (!validation.valid)
         return result(validation.reason === 'already-connected' ? 'busy' : 'out-of-reach');
       if (!resources.research['electrical-engineering']?.unlocked) return result('locked');
-      if (
-        !transact(this.bag, [{ item: 'power-connection', quantity: 1 }], [], this.catalogue.content)
-      )
-        return result('missing-input');
-      // Published lists count as unchanged while they are the same array.
-      this.state.connections = [
-        ...this.state.connections,
-        {
-          id: this.context.allocateId('connection'),
-          from: from.id,
-          fromPort: POWER_TERMINAL_ID,
-          to: to.id,
-          toPort: POWER_TERMINAL_ID,
-        },
-      ];
-      this.rewire();
+      if (!this.wire(from.id, to.id)) return result('missing-input');
     } else if (command.type === 'factory-disconnect') {
       const connection = this.state.connections.find((c) => c.id === command.connection);
       if (

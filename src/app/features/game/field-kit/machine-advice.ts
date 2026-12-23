@@ -34,6 +34,8 @@ export const MACHINE_ADVICE = {
     'Choose a researched recipe supported by this fabricator’s input count, then supply its required materials.',
   renewable:
     'Renewable generation follows daylight and wind. Connect power cables to consumers; unused generation is curtailed automatically.',
+  pylon:
+    'Carries power up to 40 metres to another pylon. Wire machines within 12 metres to its base with power connections.',
   battery:
     'Connect this battery to the power network. It stores surplus generation and discharges during shortages; inspect its stored charge below.',
   coal: 'Supply coal and piped water, then connect power consumers. Forecast demand controls the slow start/stop ramp; sufficient renewable supply can keep coal off.',
@@ -90,6 +92,8 @@ export function machineAdvice(
     case 'solar-panel':
     case 'wind-turbine':
       return MACHINE_ADVICE.renewable;
+    case 'power-pylon':
+      return MACHINE_ADVICE.pylon;
     case 'battery':
       return MACHINE_ADVICE.battery;
     case 'coal-generator':

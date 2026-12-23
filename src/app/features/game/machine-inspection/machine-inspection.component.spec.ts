@@ -249,6 +249,18 @@ describe('Factory controls', () => {
     },
   );
 
+  it('opens a pylon beside the world with its network and no switch', async () => {
+    inspectMachine('power-pylon');
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.classList.contains('sw-side-panel')).toBe(true);
+    expect(root.querySelector('.toggle')).toBeNull();
+    expect(root.querySelector('[data-machine-status]')?.textContent).toContain('Not connected');
+    expect(root.querySelector('[data-machine-advice]')?.textContent).toContain('40 metres');
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+
   it('leads with a status header naming the reason, the wired network and its power draw', async () => {
     inspectMachine('recycler', { status: 'blocked', requested: 120, allocated: 60 });
     const view = editableView(world()!);

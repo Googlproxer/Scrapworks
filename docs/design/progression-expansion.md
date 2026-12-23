@@ -93,7 +93,19 @@ The regional catalogue adds the first tiered kit. **Advanced fabrication** (Medi
 
 Copper itself needs no coal (decided 19 December 2026); only the coal-fired Smelter burns coal to make it faster. Electric smelting is the first technology that spends Survey kits; more tier 2 technologies arrive with the reach tools.
 
-Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15 and Advanced fabrication 20. Older saves keep their prices.
+Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15, Advanced fabrication 20 and Power pylons 10. Older saves keep their prices.
+
+## Power pylons
+
+**Power pylons** (Electrical engineering and Laboratory research, 10 Basic kits) carries power across the map. It sits in tier 1 because water treatment and the first greenhouse already send the player to a distant lake.
+
+- A pylon is 1 × 1 m, built from 4 plates and 1 mechanical part. It uses no power and has no switch.
+- A cable between two pylons reaches 40 m, measured between the mastheads 6 m up. Any other cable, including one from a pylon to a machine, keeps the 12 m reach.
+- Placing a pylon with a power connection in the bag joins it to the nearest pylon in reach and spends that connection. Build mode previews the cable first. Without a connection, or with no pylon in reach, the pylon still stands and can be wired by hand.
+- Deconstructing a pylon returns it and one power connection for each cable.
+- Terrain does not block a cable. In 4,000 random 36 m spans on Release Basin, one touched the ground.
+
+The reach, height, recipe and price are provisional.
 
 ## Planned research tree
 
@@ -102,7 +114,7 @@ The full proposal grows the tree from 20 to about 56 technologies across four ti
 1. **Resources and gated deposits** (done).
 2. **Coal and smelting** (done): the `regional-progression-1` content version, regional coal rules, the coal-fired and Electric Smelters, and restricted flow from damaged deposits.
 3. **Tiered kits and tree.** Done so far: the Advanced Fabricator, its parts and the Survey kit, and the higher tier 1 kit prices. Still to come: the Nursery (grown seedling trays), ceramics, and the Ecology and Expedition kits, each needing materials from another region, and planned technologies shown in the Research tab with layout positions for the new tree.
-4. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades.
+4. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades. Done so far: [power pylons](#power-pylons).
 5. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
 
 The water ladder runs from pipes, to carried canisters for early outposts, to rail tank wagons for dry regions at scale.
