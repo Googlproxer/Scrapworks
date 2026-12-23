@@ -240,7 +240,9 @@ describe('Babylon game page integration', () => {
     await waitForState('Game', 'error');
     fixture.detectChanges();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
+      // A notification may also be showing; the recovery screen names what failed to load.
+      (fixture.nativeElement as HTMLElement).querySelector('app-loading-screen [role="alert"]')
+        ?.textContent,
     ).toContain('missing-game.babylon');
     expect(button('New Game')).toBeUndefined();
     await expectAccessible();

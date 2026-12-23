@@ -9,6 +9,7 @@ import { Scene } from '@babylonjs/core/scene';
 import type { WorldSessionBridge } from '@contracts/game-client';
 import type { ActionFrame, ActionState } from '@contracts/input';
 import type { WorldDefinition, WorldView } from '@contracts/world';
+import { worldFixture } from '../../../tests/support/world-fixture';
 import { AuthoredWorldFixture } from '../testing/authored-world-fixture';
 import { WorldScene } from './world-scene';
 import { debugDrawForScene } from '../debug/draw/debug-draw';
@@ -17,12 +18,19 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { GameSession } from '../../../tools/testing/inline-game-session';
 import { cellCenter, constructionGrid } from '@core/world-grid';
 import { machineAtCell, validatePowerConnection } from '@simulation/power-connection';
-import type { GridCell } from '@contracts/world';
+import type { ChunkCoordinate, GridCell } from '@contracts/world';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { FreeCam } from '../debug/free-cam';
-import { LandscapeTrees, treeCorridors, treeSites } from '../rendering/terrain/landscape-trees';
+import {
+  LandscapeTrees,
+  treeCorridors,
+  treeSites,
+  type TreeCorridor,
+} from '../rendering/terrain/landscape-trees';
 import { environmentAddress, environmentCell } from '@core/environment-grid';
+import { chunkAt, WORLD_CHUNK_METRES } from '@core/world-terrain';
 import { editableView } from '../../testing/editable-view';
 import { makeBuilding } from '@simulation/construction';
 
@@ -38,6 +46,26 @@ describe('WorldScene with the exported character and authored scene', () => {
   let session: GameSession;
   let bridge: WorldSessionBridge;
   let placement: PlacementPort;
+  // Behaviour is measured on the fixed 20 by 20 m map, so retuning the shipped map cannot move it.
+  let openDefinition: () => WorldDefinition = flatWorld;
+  let prepareScene: () => void = addFlatWorldMeshes;
+
+  function flatWorld(): WorldDefinition {
+    const world = worldFixture();
+    // Match the placeholder mesh, as the world importer does for shipped deposits.
+    const collision = { shape: 'cylinder', radius: 0.25, height: 1.7 } as const;
+    return { ...world, deposits: world.deposits.map((deposit) => ({ ...deposit, collision })) };
+  }
+
+  /** The shipped scene has neither a flat ground to pick on nor a blocker mesh, so author both. */
+  function addFlatWorldMeshes(): void {
+    const { columns, rows, metresPerCell } = definition.grid;
+    const width = columns * metresPerCell * 100;
+    const height = rows * metresPerCell * 100;
+    MeshBuilder.CreateGround('ground', { width, height }, scene);
+    // The default collider of a one-tile blocker is 2 m square and 1.2 m high.
+    MeshBuilder.CreateBox('obstacle', { width: 200, height: 120, depth: 200 }, scene);
+  }
 
   beforeAll(async () => {
     fixture = await AuthoredWorldFixture.load();
@@ -62,7 +90,8 @@ describe('WorldScene with the exported character and authored scene', () => {
     scene = new Scene(engine);
     assets = await fixture.loadScene(scene);
     assets.addAllToScene();
-    definition = fixture.definition();
+    definition = openDefinition();
+    prepareScene();
     session = new GameSession(definition, { developerFixture: true });
     bridge = {
       initialize: async () => undefined,
@@ -146,94 +175,6 @@ describe('WorldScene with the exported character and authored scene', () => {
       world.endFrame();
     }
   }
-
-  it('keeps the entire authored landscape within the far plane and loads its distant ground and water', () => {
-    const { columns, rows, metresPerCell } = definition.grid;
-    expect(camera.maxZ).toBeGreaterThan(100 * Math.hypot(columns, rows) * metresPerCell);
-    // Let the two-patch-per-frame terrain queue fill without walking away from spawn.
-    for (let index = 0; index < 32; index++) render(frame({}), 0, false);
-    const ground = scene.meshes.filter((mesh) => mesh.name.startsWith('environment-cells:'));
-    expect(ground).toHaveLength(64);
-    expect(scene.getMeshByName('environment-cells:7,7')).not.toBeNull();
-    expect(scene.meshes.some((mesh) => mesh.name.startsWith('environment-water:'))).toBe(true);
-    expect(scene.meshes.some((mesh) => mesh.name.startsWith('landscape-scatter:7,7:'))).toBe(false);
-  });
-
-  it('keeps Basin routes clear and updates mature trees during walking, construction and Free Cam', async () => {
-    const routes = treeCorridors(
-      scene.getTransformNodeById(definition.id)!.metadata.treeCorridorsCm,
-    );
-    expect(routes.length).toBe(4);
-    const site = treeSites(definition, -64, 0, routes).find(
-      (t) => t.x > -22 && t.z < 15 && t.z > 3,
-    )!;
-    expect(site).toBeDefined();
-    const { chunk, slot } = environmentAddress(environmentCell(definition, site.x, site.z));
-    const prepared = editableView(session.view);
-    prepared.factory!.environment!.landscapeHealth!.chunks = { [chunk]: { [slot]: 100 } };
-    prepared.player.position = { x: site.x - 1.7, y: site.y, z: site.z };
-    prepared.player.moving = true;
-    prepared.tick++;
-    vi.spyOn(bridge, 'frame').mockReturnValue(prepared);
-    const updates = vi.spyOn(LandscapeTrees.prototype, 'update');
-    camera.alpha = 0;
-    camera.beta = 1.27;
-    camera.radius = 900;
-
-    const advance = () => {
-      for (let i = 0; i < 8; i++) render(frame({}), 0.1);
-    };
-
-    advance();
-    await scene.whenReadyAsync();
-    const tree = updates.mock.calls
-      .flatMap((call) => call[1])
-      .find((t) => t.x === site.x && t.z === site.z)!;
-    const mesh = scene.getMeshByName('landscape-trees') as Mesh;
-    expect(mesh.isEnabled()).toBe(true);
-    expect(tree.opacity).toBeCloseTo(0.25);
-    const count = mesh.thinInstanceCount;
-    const free = new FreeCam(camera, canvas);
-    try {
-      scene.activeCamera = free.camera;
-      render(frame({}), 0.05, false, true);
-      expect(tree.opacity).toBe(1);
-      free.camera.position.x += 18000;
-      render(frame({}), 0.05, false, true);
-      expect(mesh.isEnabled()).toBe(false);
-    } finally {
-      scene.activeCamera = camera;
-      free.dispose();
-    }
-    camera.alpha = Math.PI;
-    prepared.tick++;
-    prepared.player.position.x -= 0.25;
-    advance();
-    expect(mesh.thinInstanceCount).toBe(count);
-    expect(
-      updates.mock.calls
-        .flatMap((call) => call[1])
-        .reverse()
-        .find((t) => t.x === site.x && t.z === site.z)?.opacity,
-    ).toBe(1);
-    const grid = constructionGrid(definition.grid);
-    const cell = {
-      column: Math.floor(site.x - grid.origin.x),
-      row: Math.floor(site.z - grid.origin.z),
-    };
-    prepared.buildings = [makeBuilding(definition, 'pipe-test', 'pipe', cell, 0)];
-    updates.mockClear();
-    render(frame({}), 0.05);
-    expect(mesh.thinInstanceCount).toBeLessThan(count);
-    expect(updates.mock.calls.length).toBeLessThan(9);
-    updates.mockClear();
-    prepared.buildings = [...prepared.buildings];
-    render(frame({}), 0.05);
-    expect(updates).not.toHaveBeenCalled();
-    prepared.buildings = [];
-    render(frame({}), 0.05);
-    expect(mesh.thinInstanceCount).toBe(count);
-  }, 30000);
 
   it('settles into animated idle with UI input ownership and freezes clips only for a pausing UI', () => {
     const moving = frame({ move: { kind: 'vector2', value: { x: 1, y: 0 } } });
@@ -601,7 +542,7 @@ describe('WorldScene with the exported character and authored scene', () => {
     try {
       const otherAssets = await fixture.loadScene(otherScene);
       otherAssets.addAllToScene();
-      const otherDefinition = fixture.definition();
+      const otherDefinition = openDefinition();
       const otherSession = new GameSession(otherDefinition, { developerFixture: true });
       otherWorld = await WorldScene.create(
         otherScene,
@@ -670,7 +611,7 @@ describe('WorldScene with the exported character and authored scene', () => {
       expect(otherMesh.isDisposed()).toBe(false);
       expect(otherScene.skeletons).toHaveLength(1);
       expect(otherAnimation.animatables[0].weight).toBeGreaterThanOrEqual(0);
-      expect(fixture.definition()).toEqual(otherDefinition);
+      expect(openDefinition()).toEqual(otherDefinition);
     } finally {
       otherWorld?.dispose();
       otherEngine.dispose();
@@ -960,7 +901,7 @@ describe('WorldScene with the exported character and authored scene', () => {
       expect(world.selection.cell).toEqual({ column: 13, row: 13 });
       expect(scene.getMeshByName('cell-selection')!.position.asArray()).toEqual([350, 1, 350]);
 
-      const blocker = scene.getMeshByName('entity:blocker-1')!;
+      const blocker = scene.getMeshByName('entity:blocker')!;
       const entityScreen = project(blocker.position);
       const ghost = blocker.clone('test-placement-ghost', null)!;
       ghost.position.copyFrom(Vector3.Lerp(blocker.position, camera.position, 0.2));
@@ -968,11 +909,11 @@ describe('WorldScene with the exported character and authored scene', () => {
       ghost.isPickable = false;
       ghost.computeWorldMatrix(true);
       world.selection.pick(entityScreen.x, entityScreen.y);
-      expect(world.selection.entity).toBe('blocker-1');
+      expect(world.selection.entity).toBe('blocker');
       ghost.isPickable = true;
       ghost.setEnabled(false);
       world.selection.pick(entityScreen.x, entityScreen.y);
-      expect(world.selection.entity).toBe('blocker-1');
+      expect(world.selection.entity).toBe('blocker');
       ghost.dispose();
       world.selection.pick(-100000, -100000);
       expect(world.selection.cell).toBeNull();
@@ -1060,7 +1001,7 @@ describe('WorldScene with the exported character and authored scene', () => {
   it('fades an obstructing world entity and restores it once the view is clear', () => {
     present(view(), 0.05, false);
     scene.render();
-    const blocker = scene.getMeshByName('entity:blocker-1')!;
+    const blocker = scene.getMeshByName('entity:blocker')!;
     const target = new Vector3(100, 85, 100);
     blocker.position.copyFrom(Vector3.Lerp(camera.position, target, 0.5));
     blocker.computeWorldMatrix(true);
@@ -1071,5 +1012,158 @@ describe('WorldScene with the exported character and authored scene', () => {
     world.camera.follow(0);
     expect(blocker.visibility).toBe(1);
     expect(scene.getMeshByName('ground')!.visibility).toBe(1);
+  });
+
+  describe('on the shipped landscape', () => {
+    let route: { x: number; z: number };
+    let patch: ChunkCoordinate;
+
+    /** Trees far enough inside one patch that its neighbours cannot matter. */
+    function sitesIn({ column, row }: ChunkCoordinate, corridors: readonly TreeCorridor[] = []) {
+      const { origin } = definition.grid;
+      const left = origin.x + column * WORLD_CHUNK_METRES;
+      const bottom = origin.z + row * WORLD_CHUNK_METRES;
+      const right = left + WORLD_CHUNK_METRES;
+      const top = bottom + WORLD_CHUNK_METRES;
+      return treeSites(definition, left, bottom, corridors).filter(
+        ({ x, z }) => Math.min(x - left, z - bottom, right - x, top - z) > 6,
+      );
+    }
+
+    /** The closest patch to spawn with one tree to clear for a route and others to keep. */
+    function woodedPatch(): ChunkCoordinate {
+      const { origin, columns, rows, metresPerCell } = definition.grid;
+      const spawn = chunkAt(definition.spawn.x, definition.spawn.z, origin);
+      const patches: ChunkCoordinate[] = [];
+      for (let row = 0; row * WORLD_CHUNK_METRES < rows * metresPerCell; row++)
+        for (let column = 0; column * WORLD_CHUNK_METRES < columns * metresPerCell; column++)
+          patches.push({ column, row });
+
+      const distance = ({ column, row }: ChunkCoordinate) =>
+        Math.hypot(column - spawn.column, row - spawn.row);
+
+      return patches
+        .sort((a, b) => distance(a) - distance(b))
+        .find((candidate) => sitesIn(candidate).length > 2)!;
+    }
+
+    beforeAll(() => {
+      openDefinition = () => fixture.definition();
+      prepareScene = () => {
+        // Author one short route through a known tree on the Editor settings node.
+        patch = woodedPatch();
+        route = sitesIn(patch)[0];
+        const settings = scene.getTransformNodeById(definition.id)!;
+        settings.metadata.treeCorridorsCm = [
+          [
+            [route.x * 100 - 100, route.z * 100],
+            [route.x * 100 + 100, route.z * 100],
+          ],
+        ];
+      };
+    });
+
+    afterAll(() => {
+      openDefinition = flatWorld;
+      prepareScene = addFlatWorldMeshes;
+    });
+
+    it('keeps the entire authored landscape within the far plane and loads its distant ground and water', () => {
+      const { columns, rows, metresPerCell } = definition.grid;
+      expect(camera.maxZ).toBeGreaterThan(100 * Math.hypot(columns, rows) * metresPerCell);
+      const across = Math.ceil((columns * metresPerCell) / WORLD_CHUNK_METRES);
+      const down = Math.ceil((rows * metresPerCell) / WORLD_CHUNK_METRES);
+
+      const ground = () =>
+        scene.meshes.filter((mesh) => mesh.name.startsWith('environment-cells:'));
+
+      // Let the two-patch-per-frame terrain queue fill without walking away from spawn.
+      for (let index = 0; index < (across * down) / 2; index++) render(frame({}), 0, false);
+      expect(ground()).toHaveLength(across * down);
+      const far = `${across - 1},${down - 1}`;
+      expect(scene.getMeshByName(`environment-cells:${far}`)).not.toBeNull();
+      expect(scene.meshes.some((mesh) => mesh.name.startsWith('environment-water:'))).toBe(true);
+      expect(scene.meshes.some((mesh) => mesh.name.startsWith(`landscape-scatter:${far}:`))).toBe(
+        false,
+      );
+    }, 60000);
+
+    it('keeps authored routes clear and updates mature trees during walking, construction and Free Cam', async () => {
+      const routes = treeCorridors(
+        scene.getTransformNodeById(definition.id)!.metadata.treeCorridorsCm,
+      );
+      expect(routes).toHaveLength(1);
+      const sites = sitesIn(patch, routes);
+      expect(sites.some((t) => t.x === route.x && t.z === route.z)).toBe(false);
+      const site = sites[0];
+      expect(site).toBeDefined();
+      const { chunk, slot } = environmentAddress(environmentCell(definition, site.x, site.z));
+      const prepared = editableView(session.view);
+      prepared.factory!.environment!.landscapeHealth!.chunks = { [chunk]: { [slot]: 100 } };
+      prepared.player.position = { x: site.x - 1.7, y: site.y, z: site.z };
+      prepared.player.moving = true;
+      prepared.tick++;
+      vi.spyOn(bridge, 'frame').mockReturnValue(prepared);
+      const updates = vi.spyOn(LandscapeTrees.prototype, 'update');
+      camera.alpha = 0;
+      camera.beta = 1.27;
+      camera.radius = 900;
+
+      const advance = () => {
+        for (let i = 0; i < 8; i++) render(frame({}), 0.1);
+      };
+
+      advance();
+      await scene.whenReadyAsync();
+      const tree = updates.mock.calls
+        .flatMap((call) => call[1])
+        .find((t) => t.x === site.x && t.z === site.z)!;
+      const drawn = updates.mock.calls.flatMap((call) => call[1]);
+      expect(drawn.some((t) => t.x === route.x && t.z === route.z)).toBe(false);
+      const mesh = scene.getMeshByName('landscape-trees') as Mesh;
+      expect(mesh.isEnabled()).toBe(true);
+      expect(tree.opacity).toBeCloseTo(0.25);
+      const count = mesh.thinInstanceCount;
+      const free = new FreeCam(camera, canvas);
+      try {
+        scene.activeCamera = free.camera;
+        render(frame({}), 0.05, false, true);
+        expect(tree.opacity).toBe(1);
+        free.camera.position.x += 18000;
+        render(frame({}), 0.05, false, true);
+        expect(mesh.isEnabled()).toBe(false);
+      } finally {
+        scene.activeCamera = camera;
+        free.dispose();
+      }
+      camera.alpha = Math.PI;
+      prepared.tick++;
+      prepared.player.position.x -= 0.25;
+      advance();
+      expect(mesh.thinInstanceCount).toBe(count);
+      expect(
+        updates.mock.calls
+          .flatMap((call) => call[1])
+          .reverse()
+          .find((t) => t.x === site.x && t.z === site.z)?.opacity,
+      ).toBe(1);
+      const grid = constructionGrid(definition.grid);
+      const cell = {
+        column: Math.floor(site.x - grid.origin.x),
+        row: Math.floor(site.z - grid.origin.z),
+      };
+      prepared.buildings = [makeBuilding(definition, 'pipe-test', 'pipe', cell, 0)];
+      updates.mockClear();
+      render(frame({}), 0.05);
+      expect(mesh.thinInstanceCount).toBeLessThan(count);
+      expect(updates.mock.calls.length).toBeLessThan(9);
+      updates.mockClear();
+      prepared.buildings = [...prepared.buildings];
+      render(frame({}), 0.05);
+      expect(updates).not.toHaveBeenCalled();
+      prepared.buildings = [];
+      render(frame({}), 0.05);
+      expect(mesh.thinInstanceCount).toBe(count);
+    }, 30000);
   });
 });
