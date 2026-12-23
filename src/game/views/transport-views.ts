@@ -69,13 +69,18 @@ export class TransportViews {
         waiting.add(segment.id);
         this.syncWaiting(b);
       }
-      const { x, z } = b.position;
+      const { x, y, z } = b.position;
       for (const port of materialPorts(b.buildingId, segment.turn).output) {
         const id = `${segment.id}:${port}`;
         const end = endpoint(b, port);
         end.y += sorter ? 120 : 20;
         arrows.add(id);
-        this.syncArrow(id, new Vector3(x * 100, sorter ? 155 : 55, z * 100), end, blocked);
+        this.syncArrow(
+          id,
+          new Vector3(x * 100, y * 100 + (sorter ? 155 : 55), z * 100),
+          end,
+          blocked,
+        );
       }
     }
     this.items.end();
@@ -153,7 +158,7 @@ export class TransportViews {
     if (this.marked.get(b.id) === b) return;
     this.marked.set(b.id, b);
     const x = b.position.x * 100;
-    const y = b.buildingId === 'sorter' ? 180 : 80;
+    const y = b.position.y * 100 + (b.buildingId === 'sorter' ? 180 : 80);
     const z = b.position.z * 100;
     this.waiting.set(
       b.id,

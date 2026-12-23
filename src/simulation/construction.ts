@@ -10,6 +10,7 @@ import {
   buildingPort,
   clearanceCells,
   MACHINERY_SPATIAL,
+  MAX_PORT_STEP,
   shorelinePosition,
 } from '@content/machinery-spatial';
 import {
@@ -30,7 +31,6 @@ import {
   waterAtTile,
 } from '@core/world-terrain';
 
-const MAX_FOUNDATION_RISE = 0.5;
 const MAX_FOUNDATION_GRADE = Math.tan((10 * Math.PI) / 180);
 const PREFERRED_INTAKE_DEPTH = 0.12;
 
@@ -50,8 +50,7 @@ export function buildingFoundation(definition: WorldDefinition, building: Buildi
   const height = Math.max(...supports.map((support) => support.maximum));
   const invalid = supports
     .filter(
-      ({ minimum, grade }) =>
-        height - minimum > MAX_FOUNDATION_RISE || grade > MAX_FOUNDATION_GRADE,
+      ({ minimum, grade }) => height - minimum > MAX_PORT_STEP || grade > MAX_FOUNDATION_GRADE,
     )
     .map(({ cell }) => cell);
   return { height, invalid };

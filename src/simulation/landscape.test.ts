@@ -5,12 +5,15 @@ import { preparePlayerSave } from './player-save';
 import { MAX_WADING_DEPTH, terrainHeight, terrainWaterAt } from '../core/world-terrain';
 import { environmentAddress, environmentAreas } from '../core/environment-grid';
 import { LandscapeHealth } from './landscape-health';
-import type { WorldDefinition } from '../contracts/world';
+import type { PlaceableKind } from '../contracts/factory';
+import type { ConveyorTurn } from '../contracts/transport';
+import type { QuarterTurn, WorldDefinition } from '../contracts/world';
 import { assertSameAuthoredMap, PreviousWorldSaveError } from '../core/authored-map';
 import { worldFixture } from '../../tests/support/world-fixture';
-import { validateFactoryPlacement } from './factory-placement';
+import { validateFactoryPlacement, validateIndexedPlacement } from './factory-placement';
 import { buildingPort, shorelinePosition } from '../content/machinery-spatial';
-import { landscapeShoreline } from './construction';
+import { ConstructionIndex, landscapeShoreline, makeBuilding } from './construction';
+import { automaticMaterialRoutes } from './transport-topology';
 
 const shoreline: WorldDefinition = {
   version: 2,
@@ -193,6 +196,92 @@ test('a sloped straight belt keeps its ports on the ramp and the same slope reje
       buildingPort(belt.building!, 'back')!.position.y,
   ).toBeCloseTo(0.25);
   expect(validateFactoryPlacement(definition, view, 'sorter', cell, 0).reason).toBe('terrain');
+});
+
+test('a belt run with corners at both ends joins its machines on gently sloping ground', () => {
+  const definition: WorldDefinition = {
+    version: 2,
+    id: 'gentle-slope-fixture',
+    grid: { origin: { x: 0, z: 0 }, columns: 10, rows: 10, metresPerCell: 2 },
+    terrain: [],
+    landscape: {
+      elevationSpacing: 2,
+      defaultElevation: 0,
+      water: [],
+      elevation: [
+        {
+          column: 0,
+          row: 0,
+          columns: 10,
+          rows: 10,
+          heights: Array.from(
+            { length: 121 },
+            (_, i) => 60 + (i % 11) * 0.12 + Math.floor(i / 11) * 0.08,
+          ),
+        },
+      ],
+    },
+    spawn: { x: 8.5, y: 60.9, z: 5.5 },
+    deposits: [],
+    blockers: [],
+  };
+  const player = { position: definition.spawn, facing: 0, moving: false, sprinting: false };
+  const extractor = makeBuilding(definition, 'extractor', 'extractor', { column: 4, row: 4 }, 0);
+  const index = new ConstructionIndex(definition, [extractor]);
+  const turns = new Map<string, ConveyorTurn>();
+
+  const place = (
+    id: string,
+    kind: PlaceableKind,
+    column: number,
+    row: number,
+    exit: QuarterTurn,
+  ) => {
+    const site = validateIndexedPlacement(
+      index,
+      player,
+      kind,
+      { column, row },
+      exit,
+      () => false,
+      20,
+      (belt) => turns.get(belt) ?? 'straight',
+    );
+    expect(site.reason).toBeNull();
+    const building = { ...site.building!, id };
+    turns.set(id, site.turn!);
+    index.add(building);
+    return { id, building, transport: { turn: site.turn! } };
+  };
+
+  const recycler = place('recycler', 'recycler', 8, 8, 0);
+  const belts = [
+    place('belt-1', 'conveyor', 5, 7, 1),
+    place('belt-2', 'conveyor', 6, 7, 1),
+    place('belt-3', 'conveyor', 7, 7, 1),
+    place('belt-4', 'conveyor', 8, 7, 1),
+    place('belt-5', 'conveyor', 9, 7, 0),
+  ];
+  expect(belts.map(({ transport }) => transport.turn)).toEqual([
+    'right',
+    'straight',
+    'straight',
+    'straight',
+    'left',
+  ]);
+  const routes = automaticMaterialRoutes([
+    { id: 'extractor', building: extractor },
+    recycler,
+    ...belts,
+  ]);
+  expect(routes.map(({ from, to }) => `${from} to ${to}`).sort()).toEqual([
+    'belt-1 to belt-2',
+    'belt-2 to belt-3',
+    'belt-3 to belt-4',
+    'belt-4 to belt-5',
+    'belt-5 to recycler',
+    'extractor to belt-1',
+  ]);
 });
 
 test('an epoch resumes from its saved visit cursor with the same health and timing', () => {

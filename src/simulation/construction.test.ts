@@ -6,6 +6,7 @@ import {
   buildingColliders,
   buildingPort,
   clearanceCells,
+  MAX_PORT_STEP,
   placementAnchor,
   placementCursor,
 } from '../content/machinery-spatial';
@@ -68,9 +69,12 @@ test('the asymmetric footprint, compound collision and separate back ports rotat
   const source = makeBuilding(world, 'belt', 'conveyor', { column: 9, row: 11 }, 0);
   const target = makeBuilding(world, 'recycler', 'recycler', anchor, 0);
   assert(facingPorts(source, 'front', target, 'back'));
-  assert(
-    !facingPorts(source, 'front', { ...target, position: { ...target.position, y: 0.1 } }, 'back'),
-  );
+
+  const raised = (y: number) => ({ ...target, position: { ...target.position, y } });
+
+  assert(facingPorts(source, 'front', raised(MAX_PORT_STEP), 'back'));
+  assert(facingPorts(raised(-MAX_PORT_STEP), 'back', source, 'front'));
+  assert(!facingPorts(source, 'front', raised(MAX_PORT_STEP + 0.01), 'back'));
 });
 
 test('same-tick placement and recovery release and reclaim cells without spending rejected stock', () => {

@@ -216,7 +216,7 @@ export class EntityViews extends PresentationBehavior {
     for (const edge of environment?.connections ?? []) {
       const from = buildings.get(edge.from);
       const to = buildings.get(edge.to);
-      if (!from || !to || from.buildingId === 'pipe' || to.buildingId === 'pipe') continue;
+      if (!from || !to) continue;
       const a = buildingPort(from, edge.output, FLUID_PORT_HEIGHT)?.position;
       const b = buildingPort(to, edge.input, FLUID_PORT_HEIGHT)?.position;
       if (!a || !b || Math.abs(a.y - b.y) < 1e-9) continue;

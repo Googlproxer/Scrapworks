@@ -4,6 +4,12 @@ import type { BuildingView, GridCell, QuarterTurn, WorldPosition } from '@contra
 import type { WorldCollider } from '@core/world-collision';
 import { cellKey, rotateOffset, transformOffset } from '@core/world-grid';
 
+/**
+ * The most a level foundation can stand above the ground beneath it, in metres. Neighbours share an
+ * edge, so their ports can differ by this much and no more, and must still connect.
+ */
+export const MAX_PORT_STEP = 0.5;
+
 /** Rows run south to north (+Z), with the occupied anchor at the first cell. */
 const layouts = {
   'test-building': ['XXXX', 'XXXX'],

@@ -1,5 +1,5 @@
-import { FLUID_PORT_HEIGHT, fluidPorts, WATER_COUPLER_RISE } from '@content/environment';
-import { buildingPort, PORT_DIRECTIONS } from '@content/machinery-spatial';
+import { FLUID_PORT_HEIGHT, fluidPorts } from '@content/environment';
+import { buildingPort, MAX_PORT_STEP, PORT_DIRECTIONS } from '@content/machinery-spatial';
 import type { FluidConnection } from '@contracts/environment';
 import type { SimulationSnapshot } from '@contracts/simulation';
 import type { GridCell, QuarterTurn, BuildingView } from '@contracts/world';
@@ -24,7 +24,6 @@ export function automaticFluidRoutes(buildings: readonly BuildingView[]): FluidL
     string,
     {
       id: string;
-      pipe: boolean;
       port: MaterialPort;
       input: boolean;
       output: boolean;
@@ -38,7 +37,6 @@ export function automaticFluidRoutes(buildings: readonly BuildingView[]): FluidL
       if (!placement) continue;
       faces.set(faceKey(placement.cell, placement.direction), {
         id: building.id,
-        pipe: building.buildingId === 'pipe',
         port: id,
         input: ports.input.includes(id),
         output: ports.output.includes(id),
@@ -56,8 +54,7 @@ export function automaticFluidRoutes(buildings: readonly BuildingView[]): FluidL
       ),
     );
     if (!next || face.id === next.id) continue;
-    const riseLimit = face.pipe || next.pipe ? 0 : WATER_COUPLER_RISE;
-    if (Math.abs(position.y - next.placement.position.y) >= riseLimit + 1e-9) continue;
+    if (Math.abs(position.y - next.placement.position.y) >= MAX_PORT_STEP + 1e-9) continue;
     if (!face.output || !next.input) continue;
     const bidirectional = face.input && next.output;
     if (bidirectional && face.id > next.id) continue;

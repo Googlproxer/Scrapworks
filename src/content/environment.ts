@@ -13,9 +13,6 @@ import {
 
 export const FLUID_PORT_HEIGHT = 0.25;
 
-/** Short built-in couplers can bridge the foundation step between fixed water ports. */
-export const WATER_COUPLER_RISE = 0.5;
-
 export function fluidPortCardinal(
   building: Pick<BuildingView, 'rotation'>,
   port: MaterialPort,
