@@ -761,6 +761,32 @@ describe('WorldScene with the exported character and authored scene', () => {
     expect(camera.movement.input.resolveInteraction('wheel')?.interaction).toBe('zoom');
   });
 
+  it('frames the player on the zero-second frame drawn before the world is revealed', () => {
+    // Stand well away from the authored camera target, as a loaded save does.
+    const started = view({
+      worldGeneration: 7,
+      player: { ...view().player, position: { x: 5, y: 1, z: -4 } },
+    });
+    vi.spyOn(bridge, 'frame').mockReturnValue(started);
+    const { alpha, beta, radius } = camera;
+
+    const expectFramed = () => {
+      const target = camera.getTarget();
+      expect(target.x).toBeCloseTo(500);
+      expect(target.y).toBeCloseTo(185);
+      expect(target.z).toBeCloseTo(-400);
+    };
+
+    render({ context: null, revision: 0, states: {} }, 0, false);
+    expectFramed();
+    expect(camera.alpha).toBeCloseTo(alpha);
+    expect(camera.beta).toBeCloseTo(beta);
+    expect(camera.radius).toBeCloseTo(radius);
+
+    render({ context: null, revision: 0, states: {} }, 0.05, false);
+    expectFramed();
+  });
+
   it('follows translated player positions without changing the selected orbit or zoom', () => {
     camera.alpha = 0.63;
     camera.beta = 1.15;
