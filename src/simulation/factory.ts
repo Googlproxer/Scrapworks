@@ -1,3 +1,6 @@
+import type { SaveFrame } from '@contracts/save-frame';
+import { packData } from '@core/packed-data';
+import type { FollowedWorld, SaveFollower } from './save-follower';
 import { machineRunsRecipe, RESEARCH_LAB_RULES } from '@content/first-factory';
 import {
   FACTORY_SETTINGS as settings,
@@ -52,7 +55,7 @@ import { depositFlow, depositSealed, RESOURCE_GATE_RADIUS, resourceGate } from '
 
 export interface FactoryContext extends OpeningContext {
   readonly definition: WorldDefinition;
-  readonly machines: Iterable<SimulationEntity>;
+  readonly machines: readonly SimulationEntity[];
   readonly resources: WorldResources;
   deposits(): DepositView[];
 }
@@ -201,6 +204,37 @@ export class FactorySystem {
     if (entity.machine?.utility) this.environment.sync(entity);
     if (entity.machine) this.schedule?.sync(entity.id);
     else this.transport.sync(entity);
+  }
+
+  /** The lasting parts of the factory, which the save worker is sent ahead of a save. */
+  public followed(): FollowedWorld {
+    return {
+      buildings: this.context.machines,
+      lists: {
+        routes: this.state.transport!.connections,
+        cables: this.state.connections,
+        pipes: this.environment.state.connections,
+      },
+    };
+  }
+
+  /** Copy what changes as the factory runs, and whatever the save worker still lacks. */
+  public save(
+    follower: SaveFollower,
+  ): Pick<SaveFrame, 'follow' | 'removed' | 'order' | 'belts' | 'machines'> {
+    // First, because settling the belts after a load can replace their routes.
+    const belts = this.transport.copy();
+    const machines = this.stale || !this.schedule ? this.list() : this.schedule.entities;
+    return {
+      ...follower.finish(this.followed()),
+      belts,
+      machines: packData(
+        machines.map((entity) => {
+          this.sync(entity);
+          return entity.machine!;
+        }),
+      ),
+    };
   }
 
   private currentSchedule(): MachineSchedule {

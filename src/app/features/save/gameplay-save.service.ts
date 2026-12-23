@@ -15,11 +15,12 @@ import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom, fromEvent, Subscription, timer, finalize } from 'rxjs';
 import type { SaveMetadata, SaveRepository } from '@contracts/save';
 import { saveCompatibility, type SaveCompatibility } from '../../../persistence/save-compatibility';
-import { SaveCoordinator } from '../../../persistence/save-coordinator';
+import { SaveCoordinator, type SaveStatus } from '../../../persistence/save-coordinator';
 import { GameRuntimeService } from '../game/game-runtime.service';
 import { SaveConfirmationComponent } from './save-confirmation/save-confirmation.component';
 import { MAX_BACKUP_BYTES } from '../../../persistence/save-backup';
 import { UiDialogRegistry } from '../ui/ui-dialog-registry';
+import type { NotificationRef } from '../ui/notifications';
 import { UiService } from '../ui/ui.service';
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 
@@ -37,6 +38,9 @@ export class GameplaySaveService {
   private confirmation?: DialogRef<boolean, SaveConfirmationComponent>;
   private cancelStage?: () => void;
   private fileReadSerial = 0;
+  /** The player tried to leave during a save, and is told when it is done. */
+  private leaving = false;
+  private waitNotice?: NotificationRef;
   private readonly coordinator = new SaveCoordinator(
     inject(GAMEPLAY_SAVE_REPOSITORY),
     {
@@ -69,6 +73,7 @@ export class GameplaySaveService {
     this.status().revisions.filter((m) => m.runId === this.status().slot?.runId),
   );
   public readonly status = this.statusValue.asReadonly();
+  private readonly saving = computed(() => this.status().phase === 'saving');
   public readonly loadAdjustment = computed(() => {
     const removed = this.status().removedResearch;
     if (!removed.length) return '';
@@ -105,6 +110,7 @@ export class GameplaySaveService {
   public constructor() {
     const subscription = this.coordinator.changes$.subscribe((status) => {
       this.statusValue.set(status);
+      const told = this.reportWhileLeaving(status.phase);
       // The in-game HUD no longer shows save status text, so failures surface as notices.
       if (status.phase === 'error')
         this.ui?.openNotification({
@@ -113,7 +119,7 @@ export class GameplaySaveService {
           message: status.message,
           tone: 'error',
         });
-      else if (status.message === 'Game saved.')
+      else if (status.message === 'Game saved.' && !told)
         this.ui?.openNotification({ key: 'save-result', message: 'Game saved.', tone: 'success' });
       if (status.removedResearch.length)
         this.ui?.openNotification({
@@ -154,13 +160,17 @@ export class GameplaySaveService {
     const ownerWindow = ownerDocument.defaultView;
     if (ownerWindow)
       effect((onCleanup) => {
-        if (!this.hasSession()) return;
+        // A save outlives the session it copied.
+        if (!this.saving() && !this.hasSession()) return;
         const warning = fromEvent<BeforeUnloadEvent>(ownerWindow, 'beforeunload').subscribe(
           (event) => {
+            const saving = this.coordinator.status.phase === 'saving';
             // Commands can be pending before the next published view reaches Angular.
-            if (!this.coordinator.dirty) return;
+            if (!saving && !this.coordinator.dirty) return;
             event.preventDefault();
             event.returnValue = true;
+            // Seen when the player chooses to stay in the browser's own prompt.
+            if (saving) this.askToWait();
           },
         );
         onCleanup(() => warning.unsubscribe());
@@ -174,6 +184,35 @@ export class GameplaySaveService {
       this.lifetime.unsubscribe();
       this.coordinator.dispose();
     });
+  }
+
+  private askToWait(): void {
+    this.leaving = true;
+    this.waitNotice = this.ui?.openNotification({
+      key: 'save-result',
+      title: 'Still saving',
+      message: 'Keep this page open. You will be told when the save is finished.',
+      tone: 'warning',
+      timeout: 0,
+    });
+  }
+
+  /** Replaces the notice of `askToWait`, or removes it when a failure has its own. */
+  private reportWhileLeaving(phase: SaveStatus['phase']): boolean {
+    if (!this.leaving || phase === 'saving') return false;
+    this.leaving = false;
+    if (phase === 'error') this.waitNotice?.dismiss();
+    else
+      this.ui?.openNotification({
+        key: 'save-result',
+        title: 'Save finished',
+        message: this.coordinator.dirty
+          ? 'You can close this page now. Play since the save started is not in it.'
+          : 'You can close this page now.',
+        tone: 'success',
+        timeout: 0,
+      });
+    return true;
   }
 
   private operation(work: () => Promise<void>): Promise<void> {

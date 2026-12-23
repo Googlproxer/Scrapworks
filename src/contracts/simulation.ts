@@ -1,3 +1,4 @@
+import type { SaveFollow, SaveFrame } from './save-frame';
 import type { GroundWearChunks, GroundWearUpdate } from './ground-wear';
 import type {
   BuildingView,
@@ -213,7 +214,9 @@ type RequestData =
       preserveWork?: boolean;
     }
   | { operation: 'watch' | 'inspect'; watch: string[] }
-  | { operation: 'capture' | 'save' | 'resync' | 'dispose' };
+  /** A new save worker holds nothing, so `restart` asks for everything again. */
+  | { operation: 'save'; restart?: boolean }
+  | { operation: 'capture' | 'resync' | 'dispose' };
 
 type CompleteFields<T, K extends PropertyKey> = T extends unknown
   ? T & Partial<Record<Exclude<K, keyof T>, never>>
@@ -225,6 +228,7 @@ export type RuntimeRequestBody = CompleteFields<
   | 'developerFixture'
   | 'capture'
   | 'saved'
+  | 'restart'
   | 'preserveWork'
   | 'steps'
   | 'active'
@@ -238,11 +242,12 @@ export type RuntimeRequest = Envelope & RuntimeRequestBody;
 
 type ReplyData =
   | { operation: 'initialize' | 'resync'; packet: PresentationPacket }
-  | { operation: 'advance' | 'activity'; packet?: PresentationPacket }
+  | { operation: 'advance'; packet?: PresentationPacket; follow?: SaveFollow }
+  | { operation: 'activity'; packet?: PresentationPacket }
   | { operation: 'watch'; watch: string[]; details: Inspection[] }
   | { operation: 'inspect'; details: Inspection[] }
   | { operation: 'capture'; capture: SimulationCapture }
-  | { operation: 'save'; saved: SavedWorld }
+  | { operation: 'save'; frame: SaveFrame }
   | { operation: 'dispose' };
 
 type ResultData =
@@ -256,7 +261,10 @@ export type RuntimeReply = Envelope & {
   appliedInput: number;
   /** Session-local durable changes, independent of presentation publications and transient input. */
   stateRevision: number;
-} & CompleteFields<ResultData, 'packet' | 'watch' | 'details' | 'capture' | 'saved' | 'error'>;
+} & CompleteFields<
+    ResultData,
+    'packet' | 'watch' | 'details' | 'capture' | 'frame' | 'follow' | 'error'
+  >;
 
 export const PRESENTATION_STRIDE = 8;
 
@@ -363,7 +371,7 @@ export function assertRuntimeReply(value: unknown): asserts value is RuntimeRepl
       check(!!reply.capture, 'Missing capture');
       break;
     case 'save':
-      check(!!reply.saved, 'Missing saved world');
+      check(!!reply.frame, 'Missing save frame');
       break;
     case 'advance':
     case 'activity':

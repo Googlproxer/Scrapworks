@@ -48,7 +48,11 @@ import type { LoadingStatus } from '@contracts/loading';
 import { SIMULATION_PORT_FACTORY } from './simulation-port-factory';
 import type { DebugDrawSettings, DebugDrawStatus } from '@contracts/debug-draw';
 import type { SaveSnapshot } from '@contracts/save';
-import type { SaveBinding, SaveReplacementResult } from '../../../persistence/save-coordinator';
+import type {
+  SaveBinding,
+  SaveCapture,
+  SaveReplacementResult,
+} from '../../../persistence/save-coordinator';
 import type { WorldSessionBridge } from '@contracts/game-client';
 import { filter, firstValueFrom, Subject } from 'rxjs';
 
@@ -1125,15 +1129,19 @@ export class GameRuntimeService {
     };
   }
 
-  public async captureForSave() {
+  /** Resolves as soon as the world is copied. Play goes on while the copy is packed. */
+  public async captureForSave(): Promise<SaveCapture> {
     const session = this.session;
     if (!session?.isReady) throw new Error('No ready game to save.');
     if (session.readView().buildings.some((building) => building.buildingId === 'test-building'))
       throw new Error('Remove development test buildings before saving this world.');
-    const world = await session.save();
-    if (this.session !== session || this.disposed)
+    const { packed } = await session.save();
+    // Whoever takes the copy may still give up before waiting for it.
+    void packed.catch(() => undefined);
+    const boundary = this.saveBinding();
+    if (this.session !== session || this.disposed || !boundary)
       throw new Error('The game changed while saving.');
-    return world;
+    return { boundary, packed };
   }
 
   public async replaceForSave(

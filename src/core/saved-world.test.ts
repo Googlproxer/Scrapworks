@@ -24,10 +24,9 @@ const pile = (id: string, x: number, z: number): EntityData => ({
   pile: { item: 'scrap', quantity: 1 },
 });
 
-test('a live world packs the same bytes as its capture and unpacks to that capture', () => {
-  const { simulation, world } = captured();
-  assert.deepEqual(simulation.save(), packWorld(world));
-  assert.deepEqual(unpackWorld(simulation.save(), world.definition), world);
+test('a packed world unpacks to its capture', () => {
+  const { world } = captured();
+  assert.deepEqual(unpackWorld(packWorld(world), world.definition), world);
 });
 
 test('entities are grouped by map region, with the player apart, and return in ID order', () => {

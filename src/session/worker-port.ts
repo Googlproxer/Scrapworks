@@ -1,5 +1,6 @@
 import type { RuntimeReply, RuntimeRequest } from '@contracts/simulation';
 import type { SimulationPort } from './port';
+import { WorkerSavePacker, type SavePacker } from './save-packer';
 import { fromEvent, ReplaySubject, Subscription } from 'rxjs';
 import {
   isBootstrapMessage,
@@ -114,6 +115,10 @@ export class WorkerSimulationPort implements SimulationPort {
         this.fail(error instanceof Error ? error : new Error(String(error)));
       }
     });
+  }
+
+  public createPacker(): SavePacker {
+    return new WorkerSavePacker();
   }
 
   public subscribeFailure(listener: (error: Error) => void): () => void {

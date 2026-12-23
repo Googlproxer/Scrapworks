@@ -2,7 +2,7 @@
 
 Accepted 2 November 2026 as part of the [architecture modernization](../plans/architecture-modernization.md).
 
-Angular owns UI and preferences. Babylon owns world presentation and its existing frame source. Editor scenes own authored layout. One application session owns one Miniplex simulation worker. Deterministic contracts, core utilities and simulation rules have no Angular, Babylon, RxJS, storage, DOM or wall-clock dependencies.
+Angular owns UI and preferences. Babylon owns world presentation and its existing frame source. Editor scenes own authored layout. One application session owns one Miniplex simulation worker, and a save worker that packs copies of the world without any authority over it. Deterministic contracts, core utilities and simulation rules have no Angular, Babylon, RxJS, storage, DOM or wall-clock dependencies.
 
 ## Composition and lifetimes
 

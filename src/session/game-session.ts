@@ -23,6 +23,8 @@ import {
 import type { WorldCommand, WorldDefinition, WorldView } from '@contracts/world';
 import type { SimulationPort, SimulationPortFactory } from './port';
 import { WorkerSimulationPort } from './worker-port';
+import type { SavePacker } from './save-packer';
+import type { SaveFollow } from '@contracts/save-frame';
 import { PresentationCache, PublicationGapError } from './presentation-cache';
 
 export interface SessionOptions {
@@ -79,6 +81,8 @@ export class GameSession {
   public droppedSeconds = 0;
   public appliedInput = 0;
   private readonly port: SimulationPort;
+  private packer?: SavePacker;
+  private packerLost = false;
   private readonly unsubscribeFailure?: () => void;
   private requestSerial = 0;
   private revision = 0;
@@ -217,6 +221,7 @@ export class GameSession {
       'Stale/disposed session reply',
     );
     check(reply.ok, reply.error ?? 'Simulation failed');
+    if (reply.follow) this.follow(reply.follow);
     this.stateRevisionValue = Math.max(this.stateRevisionValue, reply.stateRevision);
     this.nextCommand = Math.max(this.nextCommand, reply.ledger.accepted);
     this.runtimePending = reply.ledger.accepted - reply.ledger.applied - reply.ledger.cancelled;
@@ -328,6 +333,7 @@ export class GameSession {
     this.notifications = [];
     this.eventBuffer = [];
     this.port.dispose();
+    this.packer?.retire();
     this.options.onFailure?.(this.failure);
   }
 
@@ -519,14 +525,36 @@ export class GameSession {
     return reply.capture;
   }
 
-  /** Pack the settled world for storage. Queued commands stay with the session, not the save. */
-  public async save(): Promise<SavedWorld> {
-    const reply = await this.atBoundary('save');
-    check(reply.saved, 'Missing saved world');
-    return reply.saved;
+  /**
+   * Copy the settled world, then pack it while play goes on. This resolves once the copy is taken,
+   * and `packed` finishes even if the session ends first. Queued commands stay with the session.
+   */
+  public async save(): Promise<{ readonly packed: Promise<SavedWorld> }> {
+    this.replaceFailedPacker();
+    const restart = this.packerLost;
+    const reply = await this.atBoundary('save', restart);
+    check(reply.frame, 'Missing save frame');
+    if (restart) this.packerLost = false;
+    this.packer ??= this.port.createPacker?.();
+    check(this.packer, 'This session cannot be saved.');
+    return { packed: this.packer.save(reply.frame) };
   }
 
-  private async atBoundary(operation: 'capture' | 'save'): Promise<RuntimeReply> {
+  /** A failed packer lost the parts it held, so the next save sends everything to a new one. */
+  private replaceFailedPacker(): void {
+    if (!this.packer?.failed) return;
+    this.packer = undefined;
+    this.packerLost = true;
+  }
+
+  private follow(follow: SaveFollow): void {
+    this.replaceFailedPacker();
+    if (this.packerLost) return;
+    this.packer ??= this.port.createPacker?.();
+    this.packer?.follow(follow);
+  }
+
+  private async atBoundary(operation: 'capture' | 'save', restart = false): Promise<RuntimeReply> {
     check(!this.capturing && !this.failed, 'Capture unavailable');
     this.capturing = true;
     // Commands arriving after this boundary remain in the host queue.
@@ -537,7 +565,9 @@ export class GameSession {
       const commands = this.captureCommands;
       this.captureCommands = [];
       if (commands.length) await this.request({ operation: 'advance', steps: 0, commands });
-      return await this.request({ operation });
+      return await this.request(
+        operation === 'save' ? { operation, ...(restart ? { restart } : {}) } : { operation },
+      );
     } catch (error) {
       this.fail(error);
       throw error;
@@ -609,6 +639,7 @@ export class GameSession {
     this.eventSource.complete();
     this.unsubscribeFailure?.();
     this.port.dispose();
+    this.packer?.retire();
     this.cache.dispose();
     this.registrations.clear();
     this.detailListeners.clear();

@@ -23,6 +23,15 @@ export const MATERIAL_PORTS: readonly PortFacing[] = ['front', 'right', 'back', 
 
 export const SORTER_OUTPUTS = ['left', 'right', 'front'] as const;
 
+/** Belt states in the order a save frame numbers them. */
+export const TRANSPORT_STATUSES = [
+  'idle',
+  'moving',
+  'blocked',
+  'disconnected',
+  'incompatible',
+] as const;
+
 export const CONVEYOR_TURNS: readonly ConveyorTurn[] = ['straight', 'left', 'right'];
 
 export const isTransportKind = (value: unknown): value is TransportKind =>

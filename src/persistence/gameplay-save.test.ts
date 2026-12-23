@@ -145,17 +145,23 @@ test('restored pause and full resync remain clean, but steps, pending commands a
     portFactory: () => new InlineSimulationPort(),
   });
   let serial = 0;
+
+  const binding = (): SaveBinding => ({
+    runId: 'run-a',
+    generation: session.generation,
+    version: session.stateRevision,
+    pending: session.hasPendingInput,
+  });
+
   const coordinator = new SaveCoordinator(
     repository,
     {
-      binding: () => ({
-        runId: 'run-a',
-        generation: session.generation,
-        version: session.stateRevision,
-        pending: session.hasPendingInput,
-      }),
+      binding,
       hold: () => session.hold(),
-      capture: () => session.save(),
+      capture: async () => {
+        const { packed } = await session.save();
+        return { boundary: binding(), packed };
+      },
       validate: async () => undefined,
       replace: async (save) => {
         session.dispose();
@@ -247,7 +253,10 @@ function harness(repository = new MemorySaveRepository(), approve = true) {
         holds--;
       };
     },
-    capture: async () => sim.save(),
+    capture: async () => ({
+      boundary: { runId, generation, version, pending: false },
+      packed: Promise.resolve(packWorld(sim.capture())),
+    }),
     validate: async (save) => {
       const candidate = new Simulation(sim.definition, {
         snapshot: preparePlayerSave(opened(save, sim.definition)),
@@ -452,7 +461,7 @@ test('fresh player sessions exclude queued commands and load pause/resume does n
   assert.equal(capture.pending.length, 1);
   const playerLoad = new GameSession(capture.world.definition, {
     portFactory: () => new InlineSimulationPort(),
-    saved: await session.save(),
+    saved: await (await session.save()).packed,
   });
   owned.push(playerLoad);
   await playerLoad.ready;
@@ -537,6 +546,46 @@ test('committed save status belongs to the captured boundary, not later progress
   assert.equal((await h.repository.load())!.tick, h.current().tick - 1);
   await h.coordinator.save();
   assert.equal(h.coordinator.dirty, false);
+});
+
+test('play and even the end of the session can go on while a copy is packed', async () => {
+  const h = harness();
+  const capture = h.host.capture;
+
+  /** Start a save and hold it after the copy, before it is packed. */
+  const packing = async () => {
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => (finish = resolve));
+    const copied = new Promise<void>((resolve) => {
+      vi.spyOn(h.host, 'capture').mockImplementationOnce(async () => {
+        const { boundary, packed } = await capture();
+        resolve();
+        return { boundary, packed: gate.then(() => packed) };
+      });
+    });
+    const operation = h.coordinator.save();
+    await copied;
+    return { operation, finish };
+  };
+
+  h.coordinator.name = 'At the copy';
+  const first = await packing();
+  const { tick } = h.current();
+  h.tick();
+  h.coordinator.name = 'Later';
+  first.finish();
+  await first.operation;
+  const saved = (await h.repository.load())!;
+  assert.deepEqual([saved.tick, saved.name], [tick, 'At the copy']);
+  assert(h.coordinator.dirty, 'The step after the copy is not saved');
+
+  const second = await packing();
+  await h.host.replace(null);
+  second.finish();
+  await second.operation;
+  assert.equal((await h.repository.load())!.tick, tick + 1);
+  assert(h.coordinator.dirty, 'The new game is not saved');
+  assert.match(h.coordinator.status.message, /Previous game saved/);
 });
 
 test('failed candidate/read/write keeps current handcraft and last committed save; all guards release', async () => {
