@@ -415,6 +415,36 @@ describe('BabylonGameClient in the browser', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   }, 45000);
 
+  it('keeps the world running without input while visible but unfocused, and suspends it once hidden', async () => {
+    const { render, bridge, scene } = await createPlayableWorld();
+    const suspend = vi.spyOn(bridge, 'suspend');
+    const frame = vi.mocked(bridge.frame);
+    vi.spyOn(FrameClock.prototype, 'sample').mockReturnValue(0.1);
+    const canvas = host.querySelector('canvas')!;
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', cancelable: true }));
+    render();
+    const [, moving, , playing] = frame.mock.lastCall!;
+    expect(playing).toBe(true);
+    expect(Math.hypot(moving.x, moving.z)).toBeGreaterThan(0);
+
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    window.dispatchEvent(new Event('blur'));
+    const drawn = scene.getFrameId();
+    render();
+    expect(suspend).not.toHaveBeenCalled();
+    expect(frame).toHaveBeenLastCalledWith(0.1, { x: 0, z: 0 }, false, false, true);
+    expect(scene.getFrameId()).toBeGreaterThan(drawn);
+    expect(states.at(-1)?.phase).toBe('ready');
+
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    frame.mockClear();
+    render();
+    expect(suspend).toHaveBeenCalled();
+    expect(frame).not.toHaveBeenCalled();
+    expect(states.at(-1)?.phase).toBe('paused');
+  }, 45000);
+
   it('aborts later scripts and drawing when a tick callback transfers gameplay ownership', async () => {
     const { scene, render, session } = await createPlayableWorld();
     const before = session.view;

@@ -22,4 +22,4 @@ The [browser client tests](../../src/game/babylon-game-client.spec.ts) and focus
 
 ## Implementation boundary
 
-The user authorized the runtime migration on 23 October, ending at Phase 7. A separate 2 November authorization delivered the Milestone 3 inventory/salvage/research/handcraft/MiniFab opening on the same worker. UI focus now blocks world input while allowing simulation work; window focus/visibility loss and menus still suspend. Machinery, transport, restoration and gameplay persistence remain later work in this phase's scope.
+The user authorized the runtime migration on 23 October, ending at Phase 7. A separate 2 November authorization delivered the Milestone 3 inventory/salvage/research/handcraft/MiniFab opening on the same worker. UI focus now blocks world input while allowing simulation work; visibility loss and menus still suspend. An unfocused but visible window has kept simulating since 23 December 2026. Machinery, transport, restoration and gameplay persistence remain later work in this phase's scope.

@@ -236,9 +236,6 @@ export class BabylonGameClient implements GameClient {
       this.subscriptions.add(
         this.browserActivity.visibleObs.subscribe(() => this.reconcileActivity()),
       );
-      this.subscriptions.add(
-        this.browserActivity.hasFocusObs.subscribe(() => this.reconcileActivity()),
-      );
       this.subscriptions.add(this.inputManager.enabledObs.subscribe(() => this.attachCamera()));
       this.subscriptions.add(
         fromBabylonObservable(this.engine.onContextLostObservable).subscribe(() => {
@@ -731,7 +728,6 @@ export class BabylonGameClient implements GameClient {
         if (state.phase !== 'paused') this.stateSubject.next({ ...state, phase: 'paused' });
       }
     }
-    if (!this.browserActivity.hasFocus) this.suspendWorld();
   }
 
   private attachCamera(): void {
@@ -849,7 +845,8 @@ export class BabylonGameClient implements GameClient {
             this.currentScene === scene &&
             this.canRender() &&
             this.inputManager.isCurrent(frame),
-          this.browserActivity.hasFocus,
+          // Losing window focus only releases input; a visible world keeps simulating.
+          true,
         );
       }
       if (this.stateSubject.value.phase !== 'ready') this.engine.resize();
