@@ -142,8 +142,13 @@ export class EnvironmentSystem {
   }
 
   /** Bring one building's record up to date before it is read. */
-  public sync(entity: SimulationEntity): void {
-    this.network?.sync(entity.id);
+  public sync(id: string): void {
+    this.network?.sync(id);
+  }
+
+  /** Bring every building's record up to date. */
+  public syncAll(): void {
+    this.network?.release();
   }
 
   private list(): readonly SimulationEntity[] {

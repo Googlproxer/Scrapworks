@@ -1,4 +1,5 @@
 import { saveFixture } from '../../tests/support/save-fixture.ts';
+import { nativePhysics } from '../../tests/support/native-physics.ts';
 import { objectSaveFixture } from '../../tests/support/object-save-fixture.ts';
 import { Dexie } from 'dexie';
 import { fromEvent, Subscription, take } from 'rxjs';
@@ -317,7 +318,9 @@ describe('Gameplay IndexedDB transactions', () => {
     old.close();
     const { adapter } = repository(name);
     expect(await adapter.catalog()).toEqual({ revisions: [metadata], issues: [] });
-    expect(await adapter.load(older.token)).toEqual(saveFixture(world, 'run-a', older.token));
+    expect(await adapter.load(older.token)).toEqual(
+      saveFixture({ ...world, physics: nativePhysics(world) }, 'run-a', older.token),
+    );
     expect(await adapter.original(older.token)).toEqual(older);
     const next = { ...snapshot(), sequence: 2, previousToken: older.token };
     await adapter.save(next, older.token);

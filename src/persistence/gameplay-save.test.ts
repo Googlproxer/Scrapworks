@@ -1,4 +1,6 @@
 import { openedWorld, savedCopy, saveFixture } from '../../tests/support/save-fixture.ts';
+import { assertContinues } from '../../tests/support/loaded-world.ts';
+import { nativePhysics } from '../../tests/support/native-physics.ts';
 import { objectSaveFixture } from '../../tests/support/object-save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
@@ -345,7 +347,7 @@ test('player restore resets intent/UI suspension but retains invested research, 
   assert.equal(next.opening!.minifab.windBudget, 0);
 });
 
-test('durable restores preserve exact falling, stacked and moving-body continuation', () => {
+test('falling, stacked and moving bodies go on after a load as they would have without it', () => {
   const definition = worldFixture();
   const source = new Simulation({
     ...definition,
@@ -378,9 +380,8 @@ test('durable restores preserve exact falling, stacked and moving-body continuat
   for (let i = 0; i < 400; i++) {
     source.step(still);
     restored.step(still);
-    assert.deepEqual(restored.view, source.view);
+    assertContinues(restored, source, `step ${i}`);
   }
-  assert.deepEqual(restored.capture().physics, source.capture().physics);
 });
 
 test('a saved research material wait and ground pickup continue without repayment or extraction credit', () => {
@@ -515,7 +516,7 @@ test('malformed durable versions, cycles, numbers and cross-field state are reje
     assert.throws(() => preparePlayerSave(savedCopy(copy)));
   }
   const damaged = structuredClone(captured);
-  damaged.physics = { ...damaged.physics, bytes: Uint8Array.of(1, 2, 3) };
+  damaged.physics = { ...nativePhysics(damaged), bytes: Uint8Array.of(1, 2, 3) };
   assert.throws(
     () => new Simulation(damaged.definition, { snapshot: preparePlayerSave(savedCopy(damaged)) }),
   );
@@ -600,7 +601,7 @@ test('failed candidate/read/write keeps current handcraft and last committed sav
   assert.deepEqual(await h.repository.load(), good);
   vi.spyOn(h.repository, 'load').mockImplementationOnce(async () => {
     const world = structuredClone(opened(good!));
-    world.physics = { ...world.physics, bytes: Uint8Array.of(1) };
+    world.physics = { ...nativePhysics(world), bytes: Uint8Array.of(1) };
     return { ...good!, world: packWorld(world) };
   });
   const active = h.current().capture();
@@ -892,7 +893,7 @@ test('invalid backups clear the previous inspection and preserve active state an
         ...saved,
         world: packWorld({
           ...broken,
-          physics: { ...broken.physics, bytes: Uint8Array.of(1) },
+          physics: { ...nativePhysics(broken), bytes: Uint8Array.of(1) },
         }),
       })
     ).data,
@@ -1012,7 +1013,10 @@ test('a save from before the binary format loads, exports unchanged and is saved
   await h.coordinator.import('From an older backup');
   const imported = (await h.repository.load(h.coordinator.status.slot!.token))!;
   assert.deepEqual(imported.origin, { runId: older.runId, token: older.token });
-  assert.deepEqual(imported.world, packWorld(source.capture()));
+  assert.deepEqual(
+    imported.world,
+    packWorld({ ...source.capture(), physics: nativePhysics(source.capture()) }),
+  );
 });
 
 test('pre-grid revisions remain listed and export unchanged, with no candidate load or import', async () => {

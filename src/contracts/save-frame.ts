@@ -27,6 +27,18 @@ export interface SavedBelts {
   readonly latest: Uint8Array;
 }
 
+/** Machine records as numbers. */
+export interface SavedMachines {
+  /** Item, recipe and source names by code. Code zero is nothing. */
+  readonly texts: readonly (string | null)[];
+  /** Codes, quantities and other whole numbers. */
+  readonly whole: Int32Array;
+  readonly exact: Float64Array;
+  /** Where each machine's numbers start, in building ID order. */
+  readonly wholeStart: Int32Array;
+  readonly exactStart: Int32Array;
+}
+
 /**
  * Everything that may have changed since the last save, copied between two ticks. Together with the
  * parts the save worker already holds, it is one complete world.
@@ -47,8 +59,7 @@ export interface SaveFrame {
   readonly resources: Uint8Array;
   /** Packed records of everything that is not a building. */
   readonly others: Uint8Array;
-  /** Packed machine records in building ID order. */
-  readonly machines: Uint8Array;
+  readonly machines: SavedMachines;
   readonly belts: SavedBelts;
   readonly physics: import('./physics').PhysicsSnapshot;
 }

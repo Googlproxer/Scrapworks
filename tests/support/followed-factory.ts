@@ -4,7 +4,8 @@ import { packData, unpackData } from '@core/packed-data';
 import type { FactorySystem } from '@simulation/factory';
 import type { SimulationEntity } from '@simulation/opening-context';
 import { SaveAssembler } from '@simulation/save-assembler';
-import { packTotals, SaveFollower } from '@simulation/save-follower';
+import { SaveFollower } from '@simulation/save-follower';
+import { packTotals } from '@simulation/totals-copy';
 
 const COMPONENTS = ['transform', 'building', 'machine', 'transport'] as const;
 
@@ -21,6 +22,7 @@ export class FollowedFactory {
   private readonly assembler = new SaveAssembler();
 
   public follow(system: FactorySystem): void {
+    system.prepareSave();
     const follow = this.follower.advance(system.followed());
     if (follow) this.assembler.follow(follow);
   }
@@ -48,12 +50,12 @@ export class FollowedFactory {
       others: packData([{ id: player.id, kind: player.kind, transform: player.transform }]),
       ...structuredClone(system.save(this.follower)),
       physics: {
-        format: 3,
+        format: 4,
         engine: 'rapier3d',
         engineVersion: 'test',
-        bytes: new Uint8Array(),
-        bodyIds: [],
+        player: { x: 0, y: 0, z: 0 },
         verticalVelocity: 0,
+        moving: [],
       },
     });
     const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);

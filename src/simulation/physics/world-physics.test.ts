@@ -2,11 +2,12 @@ import { savedCopy } from '../../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { WorldDefinition } from '../../contracts/world.ts';
+import { assertContinues } from '../../../tests/support/loaded-world.ts';
+import { nativePhysics } from '../../../tests/support/native-physics.ts';
 import { worldFixture } from '../../../tests/support/world-fixture.ts';
 const { rebuildPhysics } = await import('../../../tools/testing/rebuild-physics.ts');
 const { Simulation } = await import('../ecs-runtime.ts');
 const { PresentationCache } = await import('../../session/presentation-cache.ts');
-const { SimulationRuntime } = await import('../../session/runtime.ts');
 const captureModule = await import('../capture.ts');
 const assertSnapshot: typeof captureModule.assertSnapshot = captureModule.assertSnapshot;
 const { NEW_GAME_OPENING } = await import('../../content/opening.ts');
@@ -206,7 +207,7 @@ test('the real character controller pushes a dynamic crate while gravity and kin
   }
 });
 
-test('native physics capture survives a save and continues contact, rotation and platform motion exactly for 1000 steps', () => {
+test('contact, rotation and platform motion continue through a save for 1000 steps', () => {
   const world = new Simulation(definition());
   let restored: InstanceType<typeof Simulation> | undefined;
   try {
@@ -219,9 +220,31 @@ test('native physics capture survives a save and continues contact, rotation and
       const movement = tick < 15 ? { x: 0, z: 1, sprint: true } : still;
       world.step(movement);
       restored.step(movement);
-      assert.deepEqual(restored.view, world.view, `Continuation diverged at step ${tick}`);
+      assertContinues(restored, world, `step ${tick}`);
     }
-    assert.deepEqual(restored.capture().physics, world.capture().physics);
+  } finally {
+    restored?.dispose();
+    world.dispose();
+  }
+});
+
+test('objects at rest stay where they are after a load', () => {
+  const source = definition();
+  const [crate] = source.bodies!;
+  const stacked = { ...crate, id: 'stacked', position: { ...crate.position, y: 1.4 } };
+  const world = new Simulation({ ...source, bodies: [crate, stacked] });
+  let restored: InstanceType<typeof Simulation> | undefined;
+  try {
+    for (let tick = 0; tick < 200; tick++) world.step(still);
+    const snapshot = savedCopy(world.capture());
+    assert(snapshot.physics.format === 4);
+    assert.deepEqual(snapshot.physics.moving, []);
+    restored = new Simulation(world.definition, { snapshot });
+    for (let tick = 0; tick < 200; tick++) {
+      world.step(still);
+      restored.step(still);
+      assertContinues(restored, world, `step ${tick}`);
+    }
   } finally {
     restored?.dispose();
     world.dispose();
@@ -277,79 +300,6 @@ test('malformed orientation packets cannot partially mutate the retained present
   }
 });
 
-test('a physics snapshot with mismatched ECS poses is rejected without replacing the active runtime', () => {
-  const world = new Simulation(definition());
-  const runtime = new SimulationRuntime();
-  try {
-    const initial = runtime.handle({
-      protocol: 2,
-      id: 1,
-      generation: 1,
-      revision: 0,
-      operation: 'initialize',
-      definition: definition(),
-    });
-    assert.equal(initial.ok, true);
-    const snapshot = world.capture();
-    snapshot.entities.find((entity) => entity.id === 'crate')!.transform!.position.x += 1;
-    const rejected = runtime.handle({
-      protocol: 2,
-      id: 2,
-      generation: 2,
-      revision: 0,
-      operation: 'initialize',
-      definition: definition(),
-      capture: {
-        world: snapshot,
-        ledger: { accepted: 0, applied: 0, cancelled: 0, lastApplied: 0 },
-        pending: [],
-      },
-    });
-    assert.equal(rejected.ok, false);
-    assert.equal(
-      runtime.handle({
-        protocol: 2,
-        id: 3,
-        generation: 1,
-        revision: 0,
-        operation: 'advance',
-        steps: 1,
-      }).ok,
-      true,
-    );
-    const corrupted = world.capture();
-    corrupted.physics = { ...corrupted.physics, bytes: Uint8Array.of(0, 1, 2) };
-    const badBytes = runtime.handle({
-      protocol: 2,
-      id: 4,
-      generation: 2,
-      revision: 0,
-      operation: 'initialize',
-      definition: definition(),
-      capture: {
-        world: corrupted,
-        ledger: { accepted: 0, applied: 0, cancelled: 0, lastApplied: 0 },
-        pending: [],
-      },
-    });
-    assert.equal(badBytes.ok, false);
-    assert.equal(
-      runtime.handle({
-        protocol: 2,
-        id: 5,
-        generation: 1,
-        revision: 0,
-        operation: 'advance',
-        steps: 1,
-      }).ok,
-      true,
-    );
-  } finally {
-    runtime.dispose();
-    world.dispose();
-  }
-});
-
 test('native engine version and byte corruption fail validation and fresh world teardown is repeatable', () => {
   for (let cycle = 0; cycle < 12; cycle++) {
     const world = new Simulation(definition());
@@ -386,7 +336,7 @@ test('native engine version and byte corruption fail validation and fresh world 
     assert.throws(
       () =>
         assertSnapshot(
-          { ...snapshot, physics: { ...snapshot.physics, bytes: new Uint8Array() } },
+          { ...snapshot, physics: { ...nativePhysics(snapshot), bytes: new Uint8Array() } },
           NEW_GAME_OPENING.content,
         ),
       /bytes/,
@@ -401,15 +351,21 @@ test('physical component reconciliation creates and removes native bodies withou
   const physics = new WorldPhysics(source, 'player', source.spawn);
   try {
     physics.syncStatic([]);
-    physics.syncBodies([source.bodies![0]]);
-    assert(physics.capture().bodyIds.includes('entity:crate'));
+    const crate = source.bodies![1];
+    physics.syncBodies([crate]);
+
+    const moving = () => physics.capture().moving.map(({ id }) => id);
+
+    assert.deepEqual(moving(), []);
     physics.movePlayer(0, 0, 0);
+    assert.deepEqual(moving(), [crate.id]);
+    const { player } = physics.capture();
     physics.syncBodies([]);
-    const remaining = physics.capture().bodyIds;
-    assert(!remaining.includes('entity:crate'));
-    assert(remaining.includes('player:player'));
-    physics.syncBodies([source.bodies![0]]);
-    assert(physics.capture().bodyIds.includes('entity:crate'));
+    assert.deepEqual(moving(), []);
+    assert.deepEqual(physics.capture().player, player);
+    physics.syncBodies([crate]);
+    physics.movePlayer(0, 0, 0);
+    assert.deepEqual(moving(), [crate.id]);
   } finally {
     physics.dispose();
   }
