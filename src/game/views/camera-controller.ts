@@ -9,11 +9,13 @@ import { metresToScene } from '@core/world-grid';
 import { vehicleHeading } from '@content/vehicles';
 import { actionHeld } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
+import type { BuildingBatches } from './building-batches';
 import type { WorldFrame } from './world-frame';
 
 export class CameraController extends PresentationBehavior {
   public readonly camera: ArcRotateCamera;
-  private faded?: { mesh: AbstractMesh; visibility: number };
+  /** What stands between the camera and the player, and how to show it again. */
+  private faded?: { target: AbstractMesh | string; mesh: AbstractMesh; restore: () => void };
   /** Alpha the drive follow last set; any other change came from the player's orbit. */
   private followedAlpha?: number;
   /** Seconds since the player last orbited by hand; the drive follow waits for a pause. */
@@ -26,6 +28,7 @@ export class CameraController extends PresentationBehavior {
     private readonly player: TransformNode,
     private readonly frame: WorldFrame,
     definition: WorldDefinition,
+    private readonly batches?: BuildingBatches,
   ) {
     super(node, node.getScene(), frame.scriptOptions, 'CameraController');
     const scene = node.getScene();
@@ -144,24 +147,41 @@ export class CameraController extends PresentationBehavior {
     }
     const direction = target.subtract(this.camera.position),
       length = direction.length();
+    const ray = new Ray(this.camera.position, direction.normalize(), length);
     const hit = this.scene.pickWithRay(
-      new Ray(this.camera.position, direction.normalize(), length),
+      ray,
       (mesh) => !!mesh.metadata?.worldEntity && mesh.metadata.worldEntity !== driven,
     );
-    const mesh = hit?.hit ? hit.pickedMesh : null;
-    if (mesh !== this.faded?.mesh) {
-      this.restoreOcclusion();
-      // Instances share their source's visibility; a low conveyor stays solid instead of fading all.
-      if (mesh && !mesh.isAnInstance) {
-        this.faded = { mesh, visibility: mesh.visibility };
-        mesh.visibility = Math.min(mesh.visibility, 0.25);
-      }
-    }
+    const building = this.batches?.pick(ray);
+    if (building && (!hit?.hit || building.distance < hit.distance))
+      // A low conveyor never hides the player.
+      this.fade(building.buildingId === 'conveyor' ? null : building.id);
+    else this.fade(hit?.hit ? hit.pickedMesh : null);
+  }
+
+  private fade(target: AbstractMesh | string | null): void {
+    // A building that changed while faded has new meshes, so it is faded again.
+    if (target === (this.faded?.target ?? null) && !this.faded?.mesh.isDisposed()) return;
+    this.restoreOcclusion();
+    if (!target) return;
+    const lifted = typeof target === 'string' ? this.batches?.lift(target) : undefined;
+    const meshes = typeof target === 'string' ? (lifted?.meshes ?? []) : [target];
+    if (!meshes.length) return;
+    const visible = meshes.map((mesh) => mesh.visibility);
+    for (const mesh of meshes) mesh.visibility = Math.min(mesh.visibility, 0.25);
+    this.faded = {
+      target,
+      mesh: meshes[0],
+      restore: () => {
+        for (const [index, mesh] of meshes.entries())
+          if (!mesh.isDisposed()) mesh.visibility = visible[index];
+        lifted?.release();
+      },
+    };
   }
 
   private restoreOcclusion(): void {
-    if (this.faded && !this.faded.mesh.isDisposed())
-      this.faded.mesh.visibility = this.faded.visibility;
+    this.faded?.restore();
     this.faded = undefined;
   }
 

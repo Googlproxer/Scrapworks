@@ -37,11 +37,11 @@ Steps 2 to 4 run the old and new code side by side on the same factories and com
 
 Each belt was 11 meshes and two materials, and every update searched the whole scene by name for every belt. Now:
 
-- `ConveyorModels` owns one body and one pair of port markers. Each belt is a set of instances with its own transform, picking and shadow.
+- Belts share one body and one pair of port markers. [Every building is drawn this way since](#drawing-buildings-in-batches).
 - `TransitItems` draws every item in transit as one thin-instanced box per item kind.
 - `LineBatch` holds all arrows in one line mesh and all waiting marks in another.
 
-Instances share visibility and overlay with their source. Deconstruct mode therefore tints a temporary copy of the targeted belt, and a belt between the camera and the player is no longer faded.
+A belt between the camera and the player is no longer faded.
 
 Measured on 22 December 2026 in cloud Chromium with a software renderer, 2,000 belts in view, medians of 3 updates and frames:
 
@@ -62,7 +62,7 @@ Measured the same day on the reference PC's Radeon RX 6800 XT, with every belt i
 | 2,000         | 170 ms        | 4.8 ms       | 174 ms       | 27 ms       |
 | 10,000        | Not run       | 13 ms        | Not run      | 90 ms       |
 
-2,000 belts in view still miss 60 frames per second. The remaining frame time has not been profiled; sorters are still drawn piece by piece.
+2,000 belts in view still missed 60 frames per second: each belt was still three Babylon objects that were checked every frame.
 
 ## Step 2 result
 
@@ -170,7 +170,7 @@ What is left:
 
 - The tick itself takes about 19 ms at 100,000 entities.
 - Building or removing anything still rebuilds belts, and now compares every connection as well.
-- The page still draws every building on the map, near or not.
+- The page kept separate meshes for every building on the map, near or not. [Batched drawing](#drawing-buildings-in-batches) removed that cost.
 
 ## Step 6 result
 
@@ -232,3 +232,23 @@ What is left:
 - Just after loading, the save worker has nothing yet. It catches up in about 10 seconds at 100,000 entities and a minute at a million. A save before then copies more: 0.4 s in Chromium at 100,000 entities.
 - While it packs, the save worker unpacks the parts it holds. That takes roughly another 150 MB at 100,000 entities and 1.4 GB at a million.
 - Water buildings, laboratories and smelters change on every update, so they are copied at the save itself.
+
+## Drawing buildings in batches
+
+Every machine used to be up to a dozen meshes, and a belt was three. Babylon checks each mesh every frame and draws most of them twice, once for the shadow, so the main thread ran out of time long before the graphics card did.
+
+- [`BuildingBatches`](../../src/game/views/building-batches.ts) merges each building shape into one model and draws every copy of it in a 64 m map square with one call, plus one for the port arrows. Belt turns, pipe corners and junction arrows are shapes of their own.
+- Buildings in a batch have no meshes to click. `pick` tests a ray against the shared model instead, and matches Babylon's own picking.
+- A building gets its own meshes only while something needs them: fading in front of the player, or the tint in deconstruct mode.
+- Water pumps and water returns fit their pipe to the bank one by one, so they are still drawn separately.
+
+Measured on 23 December 2026 on the reference PC (Radeon RX 6800 XT, Ryzen 9 7900X3D, Chrome 159) at 1920 x 1080 with medium shadows, two runs each, camera fully zoomed out:
+
+| Buildings    | Draw calls before | Draw calls now | Frame before | Frame now  |
+| ------------ | ----------------- | -------------- | ------------ | ---------- |
+| 500 mixed    | 1,839             | 130            | 13–14 ms     | 0.9–2.0 ms |
+| 2,000 mixed  | 6,186             | 195            | 54–76 ms     | 1.5–1.6 ms |
+| 2,000 belts  | 105               | 105            | 17–20 ms     | 1.2–2.0 ms |
+| 10,000 mixed | not measured      | 330            | not measured | 3.9–7.9 ms |
+
+At 10,000 buildings, a frame that also applies a simulation update takes 7.5–14 ms of main-thread time. 60 frames per second allows 16.7 ms. The factory in this benchmark is synthetic and has no wires or water flowing. [How to run it](../../tools/render-bench/README.md).

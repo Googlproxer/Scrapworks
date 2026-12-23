@@ -9,11 +9,10 @@ import type {
   WorldDefinition,
   WorldEntityDefinition,
 } from '@contracts/world';
-import { entityCollider } from '@core/world-collision';
+import { entityCollider, type WorldCollider } from '@core/world-collision';
 import { attachDebugDraw } from '../debug/draw/debug-draw';
-import type { DebugAttachment } from '../debug/draw/types';
-import { conveyorExitMarker, type ConveyorModels } from './conveyor-models';
-import { fitShorelineAttachment, machineGeometry } from './machine-geometry';
+import type { DebugAttachment, DebugDrawWriter } from '../debug/draw/types';
+import { buildingColour, fitShorelineAttachment, machineGeometry } from './machine-geometry';
 import { isMachineKind } from '@content/factory';
 import { isTransportKind } from '@content/transport';
 import type { BuildingView } from '@contracts/world';
@@ -33,11 +32,43 @@ const DEPOSIT_COLOURS: Readonly<Partial<Record<ResourceId, string>>> = {
 const SEALED_TINT = Color3.FromHexString('#5d5953');
 const SEALED_MIX = 0.7;
 
+/** Outline the simulation's own collision shapes. */
+export function drawColliders(
+  draw: DebugDrawWriter,
+  colliders: readonly WorldCollider[],
+  prefix = '',
+): void {
+  const color = '#ff9900';
+  for (const [part, collider] of colliders.entries()) {
+    if (collider.shape === 'box') {
+      draw.box(`${prefix}bounds-${part}`, {
+        center: collider.center,
+        dimensions: { x: collider.width, y: collider.height, z: collider.depth },
+        color,
+      });
+    } else {
+      const bottom = { ...collider.center, y: collider.center.y - collider.height / 2 };
+      const top = { ...bottom, y: bottom.y + collider.height };
+      draw.circle(`${prefix}bottom`, { center: bottom, radius: collider.radius, color });
+      draw.circle(`${prefix}top`, { center: top, radius: collider.radius, color });
+      for (const [index, x, z] of [
+        [0, collider.radius, 0],
+        [1, -collider.radius, 0],
+        [2, 0, collider.radius],
+        [3, 0, -collider.radius],
+      ] as const)
+        draw.line(`${prefix}side-${index}`, {
+          start: { ...bottom, x: bottom.x + x, z: bottom.z + z },
+          end: { ...top, x: top.x + x, z: top.z + z },
+          color,
+        });
+    }
+  }
+}
+
 /** A scene resource owner, identified by a detached simulation entity ID. */
 export class EntityView {
   public readonly mesh: AbstractMesh;
-  /** Set for conveyors: the marker that follows the side the belt exits from. */
-  public readonly exitMarker?: AbstractMesh;
   private readonly material?: StandardMaterial;
   private readonly depositColour?: Color3;
   private readonly debug: DebugAttachment;
@@ -49,39 +80,13 @@ export class EntityView {
     private readonly building: boolean,
     private readonly definition: WorldDefinition,
     template?: AbstractMesh | null,
-    conveyors?: ConveyorModels,
   ) {
     this.item = item;
     const kind = (item as Partial<BuildingView>).buildingId;
     const tint = building ? undefined : DEPOSIT_COLOURS[(item as Partial<DepositView>).kind!];
-    const shared = kind === 'conveyor' ? conveyors?.create(item.id) : undefined;
-    if (shared) this.exitMarker = conveyorExitMarker(shared);
-    else if (building) {
+    if (building) {
       this.material = new StandardMaterial(`building:${item.id}`, scene);
-      const colours: Readonly<Record<string, string>> = {
-        'solar-panel': '#416d91',
-        'wind-turbine': '#d6d9c8',
-        recycler: '#b9854e',
-        'basic-fabricator': '#628a75',
-        'medium-fabricator': '#477d91',
-        'advanced-fabricator': '#5b6f96',
-        'coal-smelter': '#5e4a3f',
-        smelter: '#7d5a48',
-        extractor: '#ac9a54',
-        laboratory: '#6b9290',
-        'water-pump': '#648b9c',
-        pipe: '#729fa9',
-        'pipe-junction': '#729fa9',
-        'water-treatment': '#77a9b4',
-        'water-tank': '#688c9d',
-        'item-storage': '#9b7048',
-        'water-return': '#77a9b4',
-        greenhouse: '#72965b',
-        battery: '#a59554',
-        'coal-generator': '#53534c',
-        'air-scrubber': '#8fa98a',
-      };
-      this.material.diffuseColor = Color3.FromHexString(colours[kind ?? ''] ?? '#384a4d');
+      this.material.diffuseColor = Color3.FromHexString(buildingColour(kind));
       this.material.specularColor = Color3.Black();
     } else if (tint) {
       this.depositColour = Color3.FromHexString(tint);
@@ -90,8 +95,7 @@ export class EntityView {
       this.material.specularColor = Color3.Black();
     }
     this.mesh =
-      shared ??
-      (building && (kind === 'test-building' || isMachineKind(kind) || isTransportKind(kind))
+      building && (kind === 'test-building' || isMachineKind(kind) || isTransportKind(kind))
         ? machineGeometry(
             scene,
             kind,
@@ -111,7 +115,7 @@ export class EntityView {
               scene,
             )
           : (template?.clone(`entity:${item.id}`, null) ??
-            MeshBuilder.CreateBox(`entity:${item.id}`, { size: 150 }, scene)));
+            MeshBuilder.CreateBox(`entity:${item.id}`, { size: 150 }, scene));
     if (this.material) {
       this.mesh.material = this.material;
     }
@@ -123,32 +127,7 @@ export class EntityView {
       const colliders = this.building
         ? buildingColliders(this.item as BuildingView)
         : [entityCollider(this.definition.grid, this.item)];
-      const color = '#ff9900';
-      for (const [part, collider] of colliders.entries()) {
-        if (collider.shape === 'box') {
-          draw.box(`bounds-${part}`, {
-            center: collider.center,
-            dimensions: { x: collider.width, y: collider.height, z: collider.depth },
-            color,
-          });
-        } else {
-          const bottom = { ...collider.center, y: collider.center.y - collider.height / 2 };
-          const top = { ...bottom, y: bottom.y + collider.height };
-          draw.circle('bottom', { center: bottom, radius: collider.radius, color });
-          draw.circle('top', { center: top, radius: collider.radius, color });
-          for (const [index, x, z] of [
-            [0, collider.radius, 0],
-            [1, -collider.radius, 0],
-            [2, 0, collider.radius],
-            [3, 0, -collider.radius],
-          ] as const)
-            draw.line(`side-${index}`, {
-              start: { ...bottom, x: bottom.x + x, z: bottom.z + z },
-              end: { ...top, x: top.x + x, z: top.z + z },
-              color,
-            });
-        }
-      }
+      drawColliders(draw, colliders);
     });
   }
 

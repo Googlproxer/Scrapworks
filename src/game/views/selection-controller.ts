@@ -11,7 +11,9 @@ import { isMachineKind } from '@content/factory';
 import type { WorldView } from '@contracts/world';
 import { actionPressed } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
+import type { BuildingBatches } from './building-batches';
 import type { WorldFrame } from './world-frame';
+import { materialMarkerPoint } from './machine-geometry';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { powerTerminal } from './power-wire';
 
@@ -32,6 +34,7 @@ export class SelectionController extends PresentationBehavior {
     node: TransformNode,
     private readonly definition: WorldDefinition,
     private readonly frame: WorldFrame,
+    private readonly batches?: BuildingBatches,
   ) {
     super(node, node.getScene(), frame.scriptOptions, 'SelectionController');
     this.index = new ConstructionIndex(definition);
@@ -94,12 +97,10 @@ export class SelectionController extends PresentationBehavior {
         building ?? view?.deposits.find((item) => item.id === marker.entity && item.quantity > 0);
       const port =
         marker.port && marker.port !== 'power' && building
-          ? this.scene.meshes.find((mesh) =>
-              mesh.name.startsWith(`${building.id}:${marker.port}-port-`),
-            )
+          ? materialMarkerPoint(building, marker.port)
           : undefined;
       const point =
-        port?.getAbsolutePosition() ??
+        port ??
         (marker.port === 'power' && building
           ? powerTerminal(building)
           : entity &&
@@ -153,7 +154,12 @@ export class SelectionController extends PresentationBehavior {
       (mesh) =>
         mesh.isEnabled() && mesh.isVisible && mesh.isPickable && !!mesh.metadata?.worldEntity,
     );
-    const picked = entity?.pickedMesh?.metadata?.worldEntity as string | undefined;
+    const ray = this.scene.createPickingRay(x, y, null, this.scene.activeCamera);
+    const building = this.batches?.pick(ray);
+    const picked =
+      building && (!entity?.hit || building.distance < entity.distance)
+        ? building.id
+        : (entity?.pickedMesh?.metadata?.worldEntity as string | undefined);
     const occupied = this.cell ? this.index.buildingAt(this.cell) : undefined;
     this.entity =
       (picked && this.index.hasBuilding(picked) ? picked : (occupied?.id ?? picked)) ?? null;

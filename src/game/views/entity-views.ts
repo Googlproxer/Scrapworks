@@ -1,25 +1,35 @@
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { BuildingView, WorldDefinition, WorldView } from '@contracts/world';
+import type {
+  BuildingView,
+  WorldDefinition,
+  WorldEntityDefinition,
+  WorldView,
+} from '@contracts/world';
 import { centredDeposit } from '@core/world-grid';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import type { Camera } from '@babylonjs/core/Cameras/camera';
+import { Frustum } from '@babylonjs/core/Maths/math.frustum';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
-import { EntityView } from './entity-view';
+import { attachDebugDraw } from '../debug/draw/debug-draw';
+import { BuildingBatches } from './building-batches';
+import { drawColliders, EntityView } from './entity-view';
+import { entityOnScreen } from './entity-on-screen';
 import type { WorldFrame } from './world-frame';
 import { PhysicsBodyViews } from './physics-body-views';
 import { VehicleViews } from './vehicle-views';
 import { powerTerminal, powerWirePoints } from './power-wire';
-import { ConveyorModels } from './conveyor-models';
 import { TransportViews } from './transport-views';
-import { syncJunctionDirections } from './machine-geometry';
-import { buildingPort } from '@content/machinery-spatial';
+import { buildingColliders, buildingPort } from '@content/machinery-spatial';
 import { FLUID_PORT_HEIGHT } from '@content/environment';
 
 export class EntityViews extends PresentationBehavior {
+  /** Everything but the batched buildings, which have no meshes of their own. */
   private readonly entities = new Map<string, EntityView>();
+  public readonly batches: BuildingBatches;
   private publication = -1;
   private generation = -1;
   private readonly ground = new Map<string, Mesh>();
@@ -28,7 +38,6 @@ export class EntityViews extends PresentationBehavior {
   private readonly physics: PhysicsBodyViews;
   private readonly vehicles: VehicleViews;
   private readonly transport: TransportViews;
-  private readonly conveyors: ConveyorModels;
   private wireKey = '';
   private wireEdges?: readonly unknown[];
   private wireBuildings?: readonly unknown[];
@@ -47,8 +56,12 @@ export class EntityViews extends PresentationBehavior {
     super(node, node.getScene(), frame.scriptOptions, 'EntityViews');
     this.physics = new PhysicsBodyViews(this.scene);
     this.vehicles = new VehicleViews(this.scene);
-    this.conveyors = new ConveyorModels(this.scene);
-    this.transport = new TransportViews(this.scene, (id) => this.entities.get(id)?.exitMarker);
+    this.batches = new BuildingBatches(this.scene);
+    this.transport = new TransportViews(this.scene, (id, turn) => this.batches.turnBelt(id, turn));
+    attachDebugDraw(node, { category: 'collision', space: 'world' }, (draw) => {
+      for (const building of this.batches.buildings())
+        drawColliders(draw, buildingColliders(building), `${building.id}:`);
+    });
     for (const name of ['obstacle', 'player-placeholder'])
       this.scene.getMeshByName(name)?.setEnabled(false);
     this.sync({
@@ -61,8 +74,11 @@ export class EntityViews extends PresentationBehavior {
     return this.entities.values();
   }
 
-  public mesh(id: string): AbstractMesh | undefined {
-    return this.entities.get(id)?.mesh;
+  public isOnScreen(id: string, camera: Camera): boolean {
+    const mesh = this.entities.get(id)?.mesh;
+    if (mesh) return entityOnScreen(camera, mesh);
+    const planes = Frustum.GetPlanes(camera.getTransformationMatrix());
+    return this.batches.bounds(id)?.isInFrustum(planes) ?? false;
   }
 
   protected override onUpdate(): void {
@@ -98,11 +114,11 @@ export class EntityViews extends PresentationBehavior {
     this.vehicles.present(this.frame.presentationActive ? this.frame.seconds : 0, view.stepSeconds);
     if (reset || !view.changes || view.changes.full) {
       this.sync(view);
-      this.transport.sync(view);
-      this.syncWater(view);
+      this.syncNetworks(view);
       return;
     }
     for (const id of view.changes.removedIds) {
+      this.batches.remove(id);
       this.entities.get(id)?.dispose();
       this.entities.delete(id);
     }
@@ -110,21 +126,36 @@ export class EntityViews extends PresentationBehavior {
       [view.changes.deposits ?? [], this.scene.getMeshByName('player-placeholder'), false],
       [view.changes.buildings ?? [], null, true],
     ] as const)
-      for (const item of items) {
-        const entity = this.entities.get(item.id);
-        if (entity && (!building || entity.matchesBuilding(item as BuildingView)))
-          entity.sync(item);
-        else {
-          entity?.dispose();
-          this.entities.set(
-            item.id,
-            new EntityView(this.scene, item, building, this.definition, template, this.conveyors),
-          );
-        }
-      }
-    // Belt exits move markers owned by the entity views, so those are created first.
+      for (const item of items) this.show(item, building, template);
+    this.syncNetworks(view);
+  }
+
+  /** Belt exits and junction arrows are part of a building's shape, so buildings come first. */
+  private syncNetworks(view: WorldView): void {
     this.transport.sync(view);
     this.syncWater(view);
+    this.batches.flush();
+  }
+
+  private show(
+    item: WorldEntityDefinition,
+    building: boolean,
+    template: AbstractMesh | null,
+  ): void {
+    if (building && BuildingBatches.draws((item as BuildingView).buildingId)) {
+      this.batches.set(item as BuildingView);
+      return;
+    }
+    const entity = this.entities.get(item.id);
+    if (entity && (!building || entity.matchesBuilding(item as BuildingView))) {
+      entity.sync(item);
+      return;
+    }
+    entity?.dispose();
+    this.entities.set(
+      item.id,
+      new EntityView(this.scene, item, building, this.definition, template),
+    );
   }
 
   public sync(view: Pick<WorldView, 'deposits' | 'buildings'>): void {
@@ -136,18 +167,10 @@ export class EntityViews extends PresentationBehavior {
     ] as const) {
       for (const item of items) {
         ids.add(item.id);
-        const entity = this.entities.get(item.id);
-        if (entity && (!building || entity.matchesBuilding(item as BuildingView)))
-          entity.sync(item);
-        else {
-          entity?.dispose();
-          this.entities.set(
-            item.id,
-            new EntityView(this.scene, item, building, this.definition, template, this.conveyors),
-          );
-        }
+        this.show(item, building, template);
       }
     }
+    this.batches.retain(ids);
     for (const [id, entity] of this.entities)
       if (!ids.has(id)) {
         entity.dispose();
@@ -166,7 +189,7 @@ export class EntityViews extends PresentationBehavior {
     this.transport.dispose();
     for (const entity of this.entities.values()) entity.dispose();
     this.entities.clear();
-    this.conveyors.dispose();
+    this.batches.dispose();
     for (const mesh of this.ground.values()) mesh.dispose();
     this.ground.clear();
     this.groundMaterial?.dispose();
@@ -186,13 +209,7 @@ export class EntityViews extends PresentationBehavior {
     this.waterOverflows = environment?.junctionOverflows;
     for (const building of view.buildings) {
       if (building.buildingId !== 'pipe-junction') continue;
-      const mesh = this.entities.get(building.id)?.mesh;
-      if (mesh)
-        syncJunctionDirections(
-          mesh,
-          building.rotation,
-          environment?.junctionOverflows?.[building.id],
-        );
+      this.batches.setOverflow(building.id, environment?.junctionOverflows?.[building.id]);
     }
     const ids = new Set<string>();
     const buildings = new Map(view.buildings.map((building) => [building.id, building]));
