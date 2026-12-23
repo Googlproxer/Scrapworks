@@ -53,26 +53,37 @@ export interface StoredEnvelope {
   readonly problems: readonly string[];
 }
 
+interface StoredRows {
+  readonly metadata: unknown;
+  readonly row: unknown;
+  readonly regions: readonly SavedRegion[];
+}
+
+function readRows(
+  key: string,
+  name: string,
+  tables: readonly string[],
+): Promise<StoredRows | undefined> {
+  return reading(name, tables, async (db) => ({
+    metadata: await db.table<unknown, string>('revisions').get(key),
+    row: await db.table<unknown, string>('payloads').get(key),
+    regions: tables.includes('regions')
+      ? await db.table<SavedRegion>('regions').where('token').equals(key).sortBy('index')
+      : [],
+  }));
+}
+
 export async function readStoredSave(
   key: string,
   name: string = SAVE_DATABASE,
 ): Promise<StoredEnvelope> {
+  let stored = await readRows(key, name, ['revisions', 'payloads', 'regions']);
   // A database from before the binary format has no table of map regions.
-  const read = (tables: readonly string[]) =>
-    reading(name, tables, async (db) => ({
-      metadata: await db.table<unknown, string>('revisions').get(key),
-      row: await db.table<unknown, string>('payloads').get(key),
-      regions: tables.includes('regions')
-        ? await db
-            .table<SavedRegion & { index: number }>('regions')
-            .where('token')
-            .equals(key)
-            .sortBy('index')
-        : [],
-    }));
+  if (!stored) stored = await readRows(key, name, ['revisions', 'payloads']);
+  return envelopeOf(stored);
+}
 
-  const stored =
-    (await read(['revisions', 'payloads', 'regions'])) ?? (await read(['revisions', 'payloads']));
+function envelopeOf(stored: StoredRows | undefined): StoredEnvelope {
   if (!stored?.metadata)
     throw new Error('This save is no longer in the browser. Refresh the list.');
   const payload = isRecord(stored.row) ? stored.row['payload'] : undefined;
