@@ -55,6 +55,13 @@ export class MiniFabPanelComponent extends OpeningPanel {
     chargeCapacity(this.opening()?.state.minifab.capacityLevel ?? 0),
   );
 
+  /** Null while there is nothing to cancel. Items stay in the buffers when the bag is full. */
+  public readonly cancelLabel = computed(() => {
+    const mini = this.opening()?.state.minifab;
+    if (mini?.request || mini?.job) return 'Cancel request';
+    return mini?.input.length || mini?.output.length ? 'Return items' : null;
+  });
+
   public readonly navigate = output<OpeningDestination>();
   public readonly personalSeconds = personalWorkSeconds;
 
