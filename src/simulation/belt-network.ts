@@ -1,8 +1,10 @@
 import { isMachineKind } from '@content/factory';
 import { acceptsMachineMaterial } from '@content/machine-materials';
+import type { SavedBelts } from '@contracts/save-frame';
 import type { OpeningCatalogue } from '@content/opening';
 import {
   MATERIAL_PORTS,
+  TRANSPORT_STATUSES,
   SORTER_OUTPUTS,
   transportCapacity,
   transportTravelTicks,
@@ -341,6 +343,41 @@ export class BeltNetwork {
       if (this.cursor[to] !== NONE && this.inputs[to * INPUTS + this.cursor[to]] === edge)
         cursors[record.to] = record.id;
     });
+  }
+
+  /** Copy everything that changes as belts run. The save worker reads it without this network. */
+  public copy(): SavedBelts {
+    const size = this.entities.length;
+    const status = new Uint8Array(size);
+    for (let node = 0; node < size; node++)
+      if (this.unitCount[node] || this.stalledAt[node] === this.now)
+        status[node] = TRANSPORT_STATUSES.indexOf(this.status(node));
+    const links = this.recordEdge.length;
+    const cooldown = new Int32Array(links);
+    const lastItem = new Int32Array(links);
+    const latest = new Uint8Array(links);
+    for (let link = 0; link < links; link++) {
+      const edge = this.recordEdge[link];
+      cooldown[link] = this.cooldown(edge);
+      lastItem[link] = this.edgeLastItem[edge];
+      const to = this.edgeTo[edge];
+      if (this.cursor[to] !== NONE && this.inputs[to * INPUTS + this.cursor[to]] === edge)
+        latest[link] = 1;
+    }
+    return {
+      now: this.now,
+      items: [...this.items],
+      status,
+      lastAnyLane: this.lastAnyLane.slice(),
+      counts: this.unitCount.slice(),
+      item: this.unitItem.slice(),
+      ready: this.unitReady.slice(),
+      lane: this.unitLane.slice(),
+      entry: this.unitEntry.slice(),
+      cooldown,
+      lastItem,
+      latest,
+    };
   }
 
   public writeAll(): void {

@@ -21,11 +21,18 @@ export interface SaveBinding {
   readonly pending: boolean;
 }
 
+/** A copy of the world. Play can go on, or the session can end, while it is packed. */
+export interface SaveCapture {
+  /** The state that was copied. */
+  readonly boundary: SaveBinding;
+  readonly packed: Promise<SavedWorld>;
+}
+
 export interface SaveHost {
   binding(): SaveBinding | null;
   hold(): () => void;
-  /** Pack the current world at a completed tick. */
-  capture(): Promise<SavedWorld>;
+  /** Copy the current world at a completed tick. */
+  capture(): Promise<SaveCapture>;
   validate(save: SaveSnapshot): Promise<void>;
   replace(save: SaveSnapshot | null): Promise<SaveReplacementResult | void>;
   /** Canonical key of the shipped map once it has been read; enables metadata preflight. */
@@ -296,14 +303,15 @@ export class SaveCoordinator {
   }
 
   private snapshot(
-    world: SavedWorld,
     binding: SaveBinding,
     kind: SaveKind,
     fallbackName = false,
-  ): SaveSnapshot {
+  ): (world: SavedWorld) => SaveSnapshot {
     const previous = this.expected.get(binding.runId);
     const name = this.name.trim();
-    return createSave(world, binding.runId, this.id(), this.now(), {
+    const token = this.id(),
+      savedAt = this.now();
+    const details = {
       name:
         (kind === 'auto' || fallbackName) && (!name || name.length > 80)
           ? (previous?.name ?? 'Untitled run')
@@ -313,16 +321,18 @@ export class SaveCoordinator {
       previousToken: previous?.token ?? null,
       recoveredFrom: this.recoveredFrom,
       origin: previous?.origin ?? null,
-    });
+    };
+    return (world) => createSave(world, binding.runId, token, savedAt, details);
   }
 
   private async write(binding: SaveBinding, kind: SaveKind): Promise<void> {
     if (this.conflicts.has(binding.runId)) throw new SaveConflictError();
     this.update('saving', kind === 'auto' ? 'Autosaving…' : 'Saving…');
-    const world = await this.host.capture();
+    const { boundary, packed } = await this.host.capture();
     this.valid(binding);
-    const boundary = this.host.binding();
-    const snapshot = this.snapshot(world, binding, kind);
+    // The name and recovery source belong to the moment of the copy, not to when packing ends.
+    const describe = this.snapshot(binding, kind);
+    const snapshot = describe(await packed);
     try {
       await this.repository.save(snapshot, this.expected.get(binding.runId)?.token ?? null);
     } catch (error) {
@@ -613,9 +623,9 @@ export class SaveCoordinator {
       } else {
         this.valid(binding);
         if (!binding) throw new Error('Start a game before downloading current progress.');
-        const world = await this.host.capture();
+        const { packed } = await this.host.capture();
         this.valid(binding);
-        save = this.snapshot(world, binding, 'manual', true);
+        save = this.snapshot(binding, 'manual', true)(await packed);
       }
       const exportOnly =
         !!token &&

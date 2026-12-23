@@ -13,8 +13,8 @@ const check: (condition: unknown, message: string) => asserts condition = (condi
 };
 
 type SavedSource = Omit<SimulationSnapshot, 'definition' | 'entities'> & {
-  /** The authored map the world was made from; only its identity is saved. */
-  readonly definition: WorldDefinition;
+  /** The authored map the world was made from. Only its identity is saved, so that is enough. */
+  readonly definition: WorldDefinition | { readonly mapKey: string };
   /** Read once, in any order. Unpacking always returns entities in ID order, as a capture does. */
   readonly entities: Iterable<EntityData>;
 };
@@ -46,7 +46,7 @@ export function packWorld(source: SavedSource): SavedWorld {
     contentVersion: source.contentVersion,
     physicsVersion: physics.engineVersion,
     worldId: resources.worldId,
-    mapKey: authoredMapKey(definition),
+    mapKey: 'mapKey' in definition ? definition.mapKey : authoredMapKey(definition),
     tick: resources.tick,
     player: packData(player),
     resources: packData(resources),

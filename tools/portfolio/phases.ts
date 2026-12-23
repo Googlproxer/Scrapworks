@@ -1,5 +1,6 @@
 import { Simulation } from '../../src/simulation/ecs-runtime';
 import { preparePlayerSave } from '../../src/simulation/player-save';
+import { SaveAssembler } from '../../src/simulation/save-assembler';
 import { createSave, decodeSave } from '../../src/persistence/save-codec';
 import { createBackup, readBackup } from '../../src/persistence/save-backup';
 import { unpackWorld } from '../../src/core/saved-world';
@@ -23,6 +24,11 @@ export async function profilePhases(input: ObjectSave, samples: number) {
     read: [],
     rebuild: [],
   };
+  const assembler = new SaveAssembler();
+
+  /** A copy and its packing together, which the game divides between two workers. */
+  const packed = () => assembler.save(sim.save());
+
   const timed = <T>(key: string, run: () => T): T => {
     const start = performance.now();
     const value = run();
@@ -38,7 +44,7 @@ export async function profilePhases(input: ObjectSave, samples: number) {
       timed('publication', () => sim.publish(new Set()));
     }
     timing.publication = timing.publication.slice(100);
-    const compared = createSave(sim.save(), 'compare', 'compare', new Date().toISOString());
+    const compared = createSave(packed(), 'compare', 'compare', new Date().toISOString());
     const reread = decodeSave(await readBackup((await createBackup(compared)).data));
     const a = new Simulation(definition, { snapshot: preparePlayerSave(sim.capture()) }),
       b = new Simulation(definition, {
@@ -57,7 +63,7 @@ export async function profilePhases(input: ObjectSave, samples: number) {
     }
     if (!exactContinuation) throw new Error('Controlled branch continuation differs');
     for (let i = 0; i < samples + 3; i++) {
-      const world = timed('capture', () => sim.save());
+      const world = timed('capture', packed);
       const next = createSave(world, 'diagnostic', `diagnostic-${i}`, new Date().toISOString(), {
         kind: i % 3 ? 'auto' : 'manual',
         sequence: i + 1,
@@ -87,13 +93,11 @@ export async function profilePhases(input: ObjectSave, samples: number) {
       timing[key] = timing[key].slice(3);
     // Explicitly fill both retained histories for storage measurement.
     for (let i = samples + 3; i < samples + 11; i++) {
-      const next = createSave(
-        sim.save(),
-        'diagnostic',
-        `retention-${i}`,
-        new Date().toISOString(),
-        { kind: i < samples + 8 ? 'auto' : 'manual', sequence: i + 1, previousToken: token },
-      );
+      const next = createSave(packed(), 'diagnostic', `retention-${i}`, new Date().toISOString(), {
+        kind: i < samples + 8 ? 'auto' : 'manual',
+        sequence: i + 1,
+        previousToken: token,
+      });
       await repository.save(next, token);
       token = next.token;
     }

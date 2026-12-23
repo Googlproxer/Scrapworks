@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { factoryFixture, TRACE, type FactoryFixture } from '../../tests/support/factory-fixture';
 import { closeTo, randomSource, type Random } from '../../tests/support/parity';
+import { FollowedFactory } from '../../tests/support/followed-factory';
 import { PublishedFactory } from '../../tests/support/published-factory';
 import { ReferenceFactory } from '../../tests/support/reference-factory';
 import { buildingCells } from '../content/machinery-spatial';
@@ -261,6 +262,7 @@ function compareWater(seed: number): Record<string, number> {
   }
 
   const published = new PublishedFactory();
+  const followed = new FollowedFactory();
   for (let tick = 0; tick < TICKS; tick++) {
     for (let n = random.chance(0.12) ? 1 + random.below(3) : 0; n > 0; n--) {
       const command = randomCommand(random, expected);
@@ -277,6 +279,8 @@ function compareWater(seed: number): Record<string, number> {
     actual.step();
     expected.step();
     published.check(current.system!, `seed ${seed} tick ${tick}`);
+    if (random.chance(0.5)) followed.follow(current.system!);
+    if (random.chance(0.1)) followed.check(current.system!, actual, `seed ${seed} tick ${tick}`);
     // Reading a record brings it up to date, so look only now and then or a stale one goes unseen.
     if (tick < TICKS - 1 && !random.chance(0.1)) continue;
     for (const entity of actual.entities) current.system!.sync(entity);

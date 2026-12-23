@@ -582,7 +582,7 @@ describe('GameRuntimeService', () => {
     const { game, bridge } = await mountWorld();
     await bridge.initialize(definition);
     const before = render(bridge, 0, { x: 0, z: 0 }, false, true);
-    const world = await service.captureForSave();
+    const world = await (await service.captureForSave()).packed;
     const changed = { ...structuredClone(definition), terrain: [...definition.terrain] };
     changed.terrain[0] = 'grass';
     const save: SaveSnapshot = createSave(

@@ -7,6 +7,7 @@ import {
 } from '@content/transport';
 import { ANY_TRANSPORT_FILTER } from '@contracts/transport';
 import type { FactoryChanges } from '@contracts/factory';
+import type { SavedBelts } from '@contracts/save-frame';
 import type {
   BeltView,
   MaterialConnection,
@@ -228,8 +229,17 @@ export class TransportSystem {
   }
 
   public step(): void {
+    this.running().step();
+  }
+
+  /** Copy the state of every belt, in building ID order. */
+  public copy(): SavedBelts {
+    return this.running().copy();
+  }
+
+  private running(): BeltNetwork {
     if (this.stale) this.refreshTopology();
-    this.network ??= new BeltNetwork({
+    return (this.network ??= new BeltNetwork({
       entities: this.layout,
       state: this.state,
       catalogue: this.catalogue,
@@ -240,8 +250,7 @@ export class TransportSystem {
         this.onMachineChanged?.(machine);
       },
       onExtractorDelivery: this.onExtractorDelivery,
-    });
-    this.network.step();
+    }));
   }
 
   /** Every building in ID order, and the network that holds their belts, if there is one. */

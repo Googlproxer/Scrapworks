@@ -33,9 +33,10 @@ import type {
   WorldView,
 } from '@contracts/world';
 import { assertWorldDefinition } from '@contracts/world';
-import { assertSameAuthoredMap } from '@core/authored-map';
-import { packWorld } from '@core/saved-world';
-import type { SavedWorld } from '@contracts/save';
+import { assertSameAuthoredMap, authoredMapKey } from '@core/authored-map';
+import { packData } from '@core/packed-data';
+import type { SaveFollow, SaveFrame } from '@contracts/save-frame';
+import { packTotals, SaveFollower } from './save-follower';
 import { centredDeposit } from '@core/world-grid';
 import { World } from 'miniplex';
 import { assertSnapshot, ownContent } from './capture';
@@ -112,6 +113,7 @@ export class Simulation {
   private readonly developerFixture: boolean;
   private readonly testingCheckpointsEnabled: boolean;
   private endpoints: PlayerEndpoint[] = [];
+  private follower = new SaveFollower();
 
   constructor(definition: WorldDefinition, options: SimulationOptions = {}) {
     const version =
@@ -713,26 +715,32 @@ export class Simulation {
     };
   }
 
-  /** The same world as `capture`, packed directly from live records without cloning them first. */
-  public save(): SavedWorld {
+  /** The next part of the world for the save worker to hold before a save asks for it. */
+  public follow(): SaveFollow | undefined {
     check(!this.disposed && !this.stepping, 'Invalid capture boundary');
-    this.factory.transport.syncConnections();
-    const entities = this.world.entities;
+    return this.follower.advance(this.factory.followed());
+  }
 
-    const record = (e: SimulationEntity) => this.record(e);
-
-    return packWorld({
+  /**
+   * Copy the same world as `capture`, but only what the save worker does not hold already.
+   * `restart` is for a new save worker, which holds nothing.
+   */
+  public save(restart = false): SaveFrame {
+    check(!this.disposed && !this.stepping, 'Invalid capture boundary');
+    if (restart) this.follower = new SaveFollower();
+    return {
       version: this.definition.landscape
         ? LANDSCAPE_SNAPSHOT_VERSION
         : MODULAR_GRID_SNAPSHOT_VERSION,
       contentVersion: this.content.version,
-      definition: this.definition,
-      resources: this.resources,
-      entities: (function* () {
-        for (const entity of entities) yield record(entity);
-      })(),
+      worldId: this.resources.worldId,
+      mapKey: authoredMapKey(this.definition),
+      tick: this.resources.tick,
+      ...this.factory.save(this.follower),
+      resources: packTotals(this.resources),
+      others: packData(this.world.entities.filter((e) => !e.building).map((e) => this.record(e))),
       physics: this.physics.capture(),
-    });
+    };
   }
 
   public get view(): WorldView {

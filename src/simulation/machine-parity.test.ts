@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import { ReferenceFactory } from '../../tests/support/reference-factory';
 import { factoryFixture, TRACE, type FactoryFixture } from '../../tests/support/factory-fixture';
 import { closeTo, randomSource, type Random } from '../../tests/support/parity';
+import { FollowedFactory } from '../../tests/support/followed-factory';
 import { PublishedFactory } from '../../tests/support/published-factory';
 import { worldFixture } from '../../tests/support/world-fixture';
 import { buildingCells, buildingPort } from '../content/machinery-spatial';
@@ -218,6 +219,7 @@ function compareFactories(seed: number): Record<string, number> {
   }
   for (const side of sides) side.start();
   const published = new PublishedFactory();
+  const followed = new FollowedFactory();
 
   for (let tick = 0; tick < TICKS; tick++) {
     for (let n = random.chance(0.35) ? 1 + random.below(3) : 0; n > 0; n--) {
@@ -237,6 +239,8 @@ function compareFactories(seed: number): Record<string, number> {
     if (tick === TICKS / 2) for (const side of sides) side.deposits[4].deposit!.opened = true;
     closeTo(actual.step(), expected.step(), `${label} labs`);
     published.check(current.system!, label);
+    if (random.chance(0.5)) followed.follow(current.system!);
+    if (random.chance(0.1)) followed.check(current.system!, actual, label);
     // Reading a record brings it up to date, so look only now and then or a stale one goes unseen.
     if (tick < TICKS - 1 && !random.chance(0.1)) continue;
     for (const entity of actual.entities) current.system!.sync(entity);

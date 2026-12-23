@@ -149,7 +149,7 @@ describe('Controller save confirmation integration', () => {
     'allows controller navigation and cancellation of %s while preserving invested work',
     async (operation) => {
       const h = await setup();
-      const before = await h.runtime.captureForSave();
+      const before = await (await h.runtime.captureForSave()).packed;
       const opened = firstValueFrom(h.dialog.afterOpened);
       const request = h.saves[operation]();
       const ref = await opened;
@@ -169,14 +169,14 @@ describe('Controller save confirmation integration', () => {
       h.press('cancel');
       await request;
       expect(h.dialog.openDialogs).toHaveLength(0);
-      expect(await h.runtime.captureForSave()).toEqual(before);
+      expect(await (await h.runtime.captureForSave()).packed).toEqual(before);
       expect(h.saves.status().message).toBe('Operation canceled.');
     },
   );
 
   it('confirms deletion through controller Submit without advancing or refunding the active world', async () => {
     const h = await setup();
-    const before = await h.runtime.captureForSave();
+    const before = await (await h.runtime.captureForSave()).packed;
     const opened = firstValueFrom(h.dialog.afterOpened);
     const request = h.saves.delete();
     const ref = await opened;
@@ -187,7 +187,7 @@ describe('Controller save confirmation integration', () => {
     h.press('submit');
     await request;
     expect(await h.repository.list()).toEqual([]);
-    expect(await h.runtime.captureForSave()).toEqual(before);
+    expect(await (await h.runtime.captureForSave()).packed).toEqual(before);
   });
 
   it('targets a save prompt above an existing menu and restores its prior pause and focus', async () => {
@@ -198,7 +198,7 @@ describe('Controller save confirmation integration', () => {
     const menu = h.dialog.openDialogs[0];
     const menuButton = menu.overlayRef.overlayElement.querySelector<HTMLButtonElement>('button')!;
     menuButton.focus();
-    const before = await h.runtime.captureForSave();
+    const before = await (await h.runtime.captureForSave()).packed;
     const opened = firstValueFrom(h.dialog.afterOpened);
     const request = h.saves.deleteLegacy();
     const ref = await opened;
@@ -211,6 +211,6 @@ describe('Controller save confirmation integration', () => {
     expect(TestBed.inject(UiDialogRegistry).activeElement).toBe(menu.overlayRef.overlayElement);
     expect(document.activeElement).toBe(menuButton);
     expect(h.options.session.isSimulationActive()).toBe(false);
-    expect(await h.runtime.captureForSave()).toEqual(before);
+    expect(await (await h.runtime.captureForSave()).packed).toEqual(before);
   });
 });

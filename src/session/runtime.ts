@@ -18,7 +18,7 @@ import {
 import { Simulation } from '@simulation/simulation';
 import { preparePlayerSave } from '@simulation/player-save';
 import { unpackWorld } from '@core/saved-world';
-import type { SavedWorld } from '@contracts/save';
+import type { SaveFollow, SaveFrame } from '@contracts/save-frame';
 import { validWorldCommand } from '../contracts/world-command';
 
 function assertCommandBatch(commands: unknown): asserts commands is SequencedCommand[] {
@@ -70,7 +70,7 @@ export function assertRequest(value: unknown): asserts value is RuntimeRequest {
     watch: ['watch'],
     inspect: ['watch'],
     capture: [],
-    save: [],
+    save: ['restart'],
     resync: [],
     dispose: [],
   };
@@ -87,6 +87,7 @@ export function assertRequest(value: unknown): asserts value is RuntimeRequest {
   if (r.operation === 'activity') check(typeof r.active === 'boolean', 'Missing activity');
   if (r.operation === 'watch' || r.operation === 'inspect')
     check(Array.isArray(r.watch), 'Missing watch list');
+  check(r.restart === undefined || typeof r.restart === 'boolean', 'Invalid save request');
   if (r.steps !== undefined)
     check(Number.isInteger(r.steps) && r.steps >= 0 && r.steps <= 5, 'Invalid step credit');
   if (r.input)
@@ -161,7 +162,8 @@ export class SimulationRuntime {
       details?: Inspection[];
       watch?: string[];
       capture?: SimulationCapture;
-      saved?: SavedWorld;
+      follow?: SaveFollow;
+      frame?: SaveFrame;
       completedTicks: number[];
       acknowledgements: import('@contracts/simulation').CommandAcknowledgement[];
       events: RuntimeEvent[];
@@ -199,8 +201,8 @@ export class SimulationRuntime {
           check(reply.capture, 'Missing capture');
           return { ...common, operation: 'capture', capture: reply.capture };
         case 'save':
-          check(reply.saved, 'Missing saved world');
-          return { ...common, operation: 'save', saved: reply.saved };
+          check(reply.frame, 'Missing save frame');
+          return { ...common, operation: 'save', frame: reply.frame };
         case 'watch':
           check(reply.details && reply.watch, 'Missing watched details');
           return { ...common, operation: 'watch', watch: reply.watch, details: reply.details };
@@ -208,8 +210,14 @@ export class SimulationRuntime {
           check(reply.details, 'Missing inspection');
           return { ...common, operation: 'inspect', details: reply.details };
         case 'advance':
+          return {
+            ...common,
+            operation: 'advance',
+            packet: reply.packet,
+            ...(reply.follow ? { follow: reply.follow } : {}),
+          };
         case 'activity':
-          return { ...common, operation: r.operation, packet: reply.packet };
+          return { ...common, operation: 'activity', packet: reply.packet };
         case 'dispose':
           return { ...common, operation: 'dispose' };
       }
@@ -352,7 +360,7 @@ export class SimulationRuntime {
         return finish();
       }
       if (r.operation === 'save') {
-        reply.saved = this.world.save();
+        reply.frame = this.world.save(r.restart);
         return finish();
       }
       check(r.operation === 'advance', 'Invalid operation');
@@ -381,7 +389,10 @@ export class SimulationRuntime {
         this.appliedInput = this.inputSequence;
         reply.completedTicks.push(this.world.tick);
       }
-      if (reply.completedTicks.length) reply.packet = this.world.publish(this.watched);
+      if (reply.completedTicks.length) {
+        reply.packet = this.world.publish(this.watched);
+        reply.follow = this.world.follow();
+      }
       return finish();
     } catch (error) {
       if (r.operation === 'advance' && r.generation === this.generation) {

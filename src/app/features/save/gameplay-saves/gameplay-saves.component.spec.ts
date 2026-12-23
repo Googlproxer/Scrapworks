@@ -5,17 +5,20 @@ import { Simulation } from '@simulation/ecs-runtime';
 import { MemorySaveRepository } from '../../../../persistence/memory-save-repository';
 import { worldFixture } from '../../../../../tests/support/world-fixture';
 import { saveFixture } from '../../../../../tests/support/save-fixture';
+import { packWorld } from '../../../../core/saved-world';
 import { objectSaveFixture } from '../../../../../tests/support/object-save-fixture';
 import { createBackup } from '../../../../persistence/save-backup';
 import { GameRuntimeService } from '../../game/game-runtime.service';
 import { GAMEPLAY_SAVE_REPOSITORY, GameplaySaveService } from '../gameplay-save.service';
 import { GameplaySavesComponent } from './gameplay-saves.component';
+import { NotificationCenter, type NotificationOptions } from '../../ui/notifications';
+import { UiService } from '../../ui/ui.service';
 import { waitForSignal } from '../../../../testing/wait-for-state';
 import { Dialog } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 
 describe('Gameplay run history and backup controls', () => {
-  async function setup() {
+  async function setup(notifications = new NotificationCenter()) {
     const simulation = new Simulation(worldFixture());
     const view = signal(simulation.view),
       runId = signal<string | null>('active-run');
@@ -31,7 +34,10 @@ describe('Gameplay run history and backup controls', () => {
       },
       holdForSave: () => () => undefined,
       holdForSaveConfirmation: () => () => undefined,
-      captureForSave: async () => simulation.save(),
+      captureForSave: async () => ({
+        boundary: runtime.saveBinding()!,
+        packed: Promise.resolve(packWorld(simulation.capture())),
+      }),
       validateForSave: vi.fn(async (): Promise<void> => undefined),
       replaceForSave: vi.fn(async () => undefined),
     };
@@ -41,6 +47,12 @@ describe('Gameplay run history and backup controls', () => {
         GameplaySaveService,
         { provide: GameRuntimeService, useValue: runtime },
         { provide: GAMEPLAY_SAVE_REPOSITORY, useValue: repository },
+        {
+          provide: UiService,
+          useValue: {
+            openNotification: (options: NotificationOptions) => notifications.open(options),
+          },
+        },
       ],
     });
     const fixture = TestBed.createComponent(GameplaySavesComponent);
@@ -96,6 +108,65 @@ describe('Gameplay run history and backup controls', () => {
       await h.fixture.whenStable();
       expect(canUnload()).toBe(true);
     } finally {
+      h.fixture.destroy();
+      h.simulation.dispose();
+    }
+  });
+
+  it('tells a player who tries to leave during a save to wait, and when the save is done', async () => {
+    const notifications = new NotificationCenter();
+    const notice = vi.spyOn(notifications, 'open');
+    const h = await setup(notifications);
+
+    const canUnload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    const shown = () => notifications.visible().map(({ title, message }) => title ?? message);
+
+    /** Try to leave while the next save is being packed, then let it finish or fail. */
+    const leaveDuring = async (outcome: 'saved' | 'failed', change?: () => void) => {
+      const capture = h.runtime.captureForSave;
+      let finish!: () => void;
+      const gate = new Promise<void>((resolve) => (finish = resolve));
+      h.runtime.captureForSave = async () => {
+        const { boundary, packed } = await capture();
+        return {
+          boundary,
+          packed: gate.then(() => {
+            if (outcome === 'failed') throw new Error('Injected packing failure');
+            return packed;
+          }),
+        };
+      };
+      const saving = h.saves.save();
+      await h.fixture.whenStable();
+      change?.();
+      expect(canUnload()).toBe(false);
+      expect(shown()).toContain('Still saving');
+      finish();
+      await saving;
+      h.runtime.captureForSave = capture;
+      await h.fixture.whenStable();
+      expect(shown()).not.toContain('Still saving');
+    };
+
+    try {
+      await leaveDuring('saved');
+      expect(notice.mock.lastCall?.[0]).toMatchObject({
+        title: 'Save finished',
+        message: 'You can close this page now.',
+      });
+      expect(canUnload()).toBe(true);
+
+      await leaveDuring('saved', () => h.view.set({ ...h.view(), tick: h.view().tick + 1 }));
+      expect(notice.mock.lastCall?.[0].message).toContain('Play since the save started');
+
+      await leaveDuring('failed');
+      expect(shown()).toContain('Save problem');
+
+      await h.saves.save();
+      expect(notice.mock.lastCall?.[0].message).toBe('Game saved.');
+    } finally {
+      notifications.destroy();
       h.fixture.destroy();
       h.simulation.dispose();
     }
@@ -227,7 +298,8 @@ describe('Gameplay run history and backup controls', () => {
       );
       await h.fixture.whenStable();
       expect(input.matches(':disabled')).toBe(true);
-      expect(document.activeElement).toBe(document.body);
+      // Chromium moves focus off a disabled control when it next draws a frame.
+      await vi.waitFor(() => expect(document.activeElement).toBe(document.body));
       const expectedFocus = moveFocus ? element.querySelector<HTMLElement>('.status')! : input;
       if (moveFocus) expectedFocus.focus();
       finish();
