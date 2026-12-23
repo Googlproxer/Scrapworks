@@ -2,9 +2,9 @@
   <section aria-label="Local gameplay saves">
     <div class="save-content sw-scroll-region">
       <p class="storage-help">
-        Saves belong to this browser profile and site address. Download JSON to transfer to another
-        browser or site, or to protect against cleared site data. Import creates a separate run;
-        activate it when you are ready to replace play.
+        Saves belong to this browser profile and site address. Download a backup to transfer to
+        another browser or site, or to protect against cleared site data. Import creates a separate
+        run; activate it when you are ready to replace play.
       </p>
       <p
         class="status"
@@ -158,13 +158,13 @@
         </fieldset>
       }
       <fieldset [disabled]="saves.busy()">
-        <legend>Restore a JSON backup</legend>
+        <legend>Restore a backup</legend>
         <label [attr.for]="id + '-import'">Choose backup to validate</label>
         <input
           [id]="id + '-import'"
           data-save-import
           type="file"
-          accept=".json,application/json"
+          accept=".scrapworks,.json,application/json"
           (change)="chooseFile($event)"
         />
         <p class="import-preview" tabindex="0">
@@ -195,7 +195,7 @@
         <summary>Browser storage and backups</summary>
         <p>
           This browser profile and website origin only. Clearing site data removes local saves.
-          Download JSON backups and restore them through the file chooser above.
+          Download backups and restore them through the file chooser above.
         </p>
         <div class="actions">
           <button type="button" class="button" (click)="saves.checkStorage()">

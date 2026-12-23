@@ -118,14 +118,7 @@ export class GameSessionOwner {
       portFactory: () => this.acquirePort(purpose),
       developerFixture: this.developer,
       freezeViews: this.developer,
-      playerSave: !!save,
-      capture: save
-        ? {
-            world: save.world,
-            ledger: { accepted: 0, applied: 0, cancelled: 0, lastApplied: 0 },
-            pending: [],
-          }
-        : undefined,
+      saved: save?.world,
       onFailure: (error) => {
         if (this.session?.error === error) this.failureSource.next(error);
       },

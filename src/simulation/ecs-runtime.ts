@@ -16,6 +16,7 @@ import type {
 import {
   requireInvariant as check,
   MAX_DETAIL_SUBSCRIPTIONS,
+  MAX_ENTITIES,
   MODULAR_GRID_SNAPSHOT_VERSION,
   LANDSCAPE_SNAPSHOT_VERSION,
   PRESENTATION_STRIDE,
@@ -33,6 +34,8 @@ import type {
 } from '@contracts/world';
 import { assertWorldDefinition } from '@contracts/world';
 import { assertSameAuthoredMap } from '@core/authored-map';
+import { packWorld } from '@core/saved-world';
+import type { SavedWorld } from '@contracts/save';
 import { centredDeposit } from '@core/world-grid';
 import { World } from 'miniplex';
 import { assertSnapshot, ownContent } from './capture';
@@ -60,6 +63,8 @@ export interface SimulationOptions {
   developerFixture?: boolean;
   testingCheckpointsEnabled?: boolean;
   snapshot?: SimulationSnapshot;
+  /** The snapshot is already validated and nothing else holds it, so it is used without a copy. */
+  owned?: boolean;
   contentVersion?: string;
 }
 
@@ -119,7 +124,7 @@ export class Simulation {
       'Unsupported snapshot/content version',
     );
     this.content = ownContent(catalogue.content);
-    if (options.snapshot) assertSnapshot(options.snapshot, this.content);
+    if (options.snapshot && !options.owned) assertSnapshot(options.snapshot, this.content);
     assertWorldDefinition(definition);
     if (options.snapshot) assertSameAuthoredMap(options.snapshot.definition, definition);
     // Keep saved authored records aligned with their immutable entity copies on later saves.
@@ -144,8 +149,15 @@ export class Simulation {
       ),
     );
     for (let n = 0; authored.has(playerId); n++) playerId = `player:${n}`;
-    this.resources = options.snapshot
-      ? structuredClone(options.snapshot.resources)
+    const restored =
+      options.snapshot && !options.owned
+        ? {
+            resources: structuredClone(options.snapshot.resources),
+            entities: structuredClone(options.snapshot.entities),
+          }
+        : options.snapshot;
+    this.resources = restored
+      ? restored.resources
       : {
           worldId: definition.id,
           playerId,
@@ -156,8 +168,8 @@ export class Simulation {
           productionTotals: {},
           extractionTotals: {},
         };
-    if (options.snapshot) {
-      const entities = structuredClone(options.snapshot.entities);
+    if (restored) {
+      const { entities } = restored;
       if (!this.resources.environment?.automaticConnections)
         migrateLegacyPipes({ entities, resources: this.resources });
       for (const record of entities) this.insert(record);
@@ -246,14 +258,14 @@ export class Simulation {
       mark: (entity, detailsOnly) => this.mark(entity, detailsOnly),
       add: (data) => {
         check(
-          this.stepping && this.structural.length < 250000,
+          this.stepping && this.structural.length < MAX_ENTITIES,
           'Mutation outside fixed step/overflow',
         );
         this.structural.push({ data });
       },
       remove: (id) => {
         check(
-          this.stepping && this.structural.length < 250000,
+          this.stepping && this.structural.length < MAX_ENTITIES,
           'Mutation outside fixed step/overflow',
         );
         this.structural.push({ id });
@@ -314,7 +326,10 @@ export class Simulation {
   }
 
   private insert(data: EntityData): SimulationEntity {
-    check(!this.ids.has(data.id) && this.ids.size < 250000, 'Duplicate entity/population overflow');
+    check(
+      !this.ids.has(data.id) && this.ids.size < MAX_ENTITIES,
+      'Duplicate entity/population overflow',
+    );
     const slot = this.free.pop() ?? this.slots.length;
     const generation = this.generations[slot] ?? 0;
     // Keep hot fields adjacent and their offsets stable across kinds. Undefined
@@ -554,7 +569,8 @@ export class Simulation {
     });
   }
 
-  private detach(e: SimulationEntity): EntityData {
+  /** The entity's current components, still owned by the simulation. */
+  private record(e: SimulationEntity): EntityData {
     this.factory.sync(e);
     const data: EntityData = { id: e.id, kind: e.kind };
     for (const key of [
@@ -571,7 +587,11 @@ export class Simulation {
       'vehicle',
     ] as const)
       if (e[key] !== undefined) Object.assign(data, { [key]: e[key] });
-    return structuredClone(data);
+    return data;
+  }
+
+  private detach(e: SimulationEntity): EntityData {
+    return structuredClone(this.record(e));
   }
 
   public publish(watched: ReadonlySet<string>, full = false): PresentationPacket {
@@ -691,6 +711,28 @@ export class Simulation {
       ),
       physics: this.physics.capture(),
     };
+  }
+
+  /** The same world as `capture`, packed directly from live records without cloning them first. */
+  public save(): SavedWorld {
+    check(!this.disposed && !this.stepping, 'Invalid capture boundary');
+    this.factory.transport.syncConnections();
+    const entities = this.world.entities;
+
+    const record = (e: SimulationEntity) => this.record(e);
+
+    return packWorld({
+      version: this.definition.landscape
+        ? LANDSCAPE_SNAPSHOT_VERSION
+        : MODULAR_GRID_SNAPSHOT_VERSION,
+      contentVersion: this.content.version,
+      definition: this.definition,
+      resources: this.resources,
+      entities: (function* () {
+        for (const entity of entities) yield record(entity);
+      })(),
+      physics: this.physics.capture(),
+    });
   }
 
   public get view(): WorldView {

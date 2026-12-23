@@ -5,16 +5,11 @@ import type {
   SaveRepository,
   SaveSnapshot,
   SaveCatalogIssue,
+  SavedWorld,
 } from '@contracts/save';
-import type { SimulationSnapshot } from '@contracts/simulation';
-import {
-  createSave,
-  decodeMetadata,
-  decodeSave,
-  parseBackup,
-  requireCurrentGrid,
-  saveMetadata,
-} from './save-codec';
+import { OBJECT_SAVE_SCHEMA } from '@contracts/save';
+import { createBackup, originalBackup, readBackup, type SaveBackup } from './save-backup';
+import { createSave, decodeMetadata, decodeSave, saveMetadata } from './save-codec';
 import { SaveConflictError } from './revision-policy';
 import { PreviousWorldSaveError } from '@core/authored-map';
 import { saveCompatibility, SaveIncompatibleError } from './save-compatibility';
@@ -29,7 +24,8 @@ export interface SaveBinding {
 export interface SaveHost {
   binding(): SaveBinding | null;
   hold(): () => void;
-  capture(): Promise<SimulationSnapshot>;
+  /** Pack the current world at a completed tick. */
+  capture(): Promise<SavedWorld>;
   validate(save: SaveSnapshot): Promise<void>;
   replace(save: SaveSnapshot | null): Promise<SaveReplacementResult | void>;
   /** Canonical key of the shipped map once it has been read; enables metadata preflight. */
@@ -300,7 +296,7 @@ export class SaveCoordinator {
   }
 
   private snapshot(
-    world: SimulationSnapshot,
+    world: SavedWorld,
     binding: SaveBinding,
     kind: SaveKind,
     fallbackName = false,
@@ -389,16 +385,18 @@ export class SaveCoordinator {
           return;
         }
         this.valid(binding);
+        // The metadata alone can explain an unplayable revision, so its payload is not read first.
+        const known = fresh
+          ? undefined
+          : this.status.revisions.find((revision) => revision.token === token);
+        if (known) this.preflight(known);
         const save = fresh ? null : token ? await this.repository.load(token) : undefined;
         if (!fresh && !save) {
           this.committed = null;
           await this.readCatalog();
           throw new Error('The selected save revision is no longer available. Check saves again.');
         }
-        if (save) {
-          requireCurrentGrid(save);
-          this.preflight(save);
-        }
+        if (save) this.preflight(save);
         this.valid(binding);
         // Read the head before replacement. A later concurrent commit still fails the write CAS.
         const { revisions, issues } = fresh ? this.status : await this.repository.catalog();
@@ -529,20 +527,21 @@ export class SaveCoordinator {
     });
   }
 
-  public inspect(text: string): Promise<void> {
+  public inspect(file: Blob): Promise<void> {
     const version = ++this.inspectionVersion;
     this.inspection = undefined;
     this.update('importing', 'Validating backup…', { inspected: null });
     return this.queue(async () => {
       if (version !== this.inspectionVersion) return;
+      const envelope = await readBackup(file);
+      if (this.closed || version !== this.inspectionVersion) return;
       let save: SaveSnapshot;
       try {
-        save = parseBackup(text);
+        save = decodeSave(envelope);
       } catch (error) {
-        this.explainBackup(text);
+        this.explainBackup(envelope);
         throw error;
       }
-      requireCurrentGrid(save);
       this.preflight(save, 'backup');
       await this.host.validate(save);
       if (this.closed || version !== this.inspectionVersion) return;
@@ -556,10 +555,10 @@ export class SaveCoordinator {
   }
 
   /** A backup from another version fails strict decoding; say why in player terms when we can. */
-  private explainBackup(text: string): void {
+  private explainBackup(envelope: unknown): void {
     let metadata: SaveMetadata;
     try {
-      metadata = decodeMetadata(JSON.parse(text));
+      metadata = decodeMetadata(envelope);
     } catch {
       return;
     }
@@ -576,7 +575,6 @@ export class SaveCoordinator {
     const inspected = this.inspection;
     return this.queue(async () => {
       if (!inspected) throw new Error('Choose and validate a backup first.');
-      requireCurrentGrid(inspected);
       this.update('importing', 'Importing as a new run…');
       const save = createSave(inspected.world, this.id(), this.id(), this.now(), {
         name: name.trim(),
@@ -592,12 +590,22 @@ export class SaveCoordinator {
     });
   }
 
-  public async backup(token?: string): Promise<SaveSnapshot | undefined> {
+  public async backup(token?: string): Promise<SaveBackup | undefined> {
     const binding = this.host.binding();
-    let output: SaveSnapshot | undefined;
+    let output: SaveBackup | undefined;
     await this.queue(async () => {
       this.update('exporting', token ? 'Validating saved backup…' : 'Capturing emergency backup…');
       let save: SaveSnapshot;
+      const older = this.status.revisions.find(
+        (revision) => revision.token === token && revision.schema === OBJECT_SAVE_SCHEMA,
+      );
+      if (older) {
+        const original = await this.repository.original(older.token);
+        if (this.closed) return;
+        output = originalBackup(older, original);
+        this.update('idle', 'Backup ready to download. Browser save status is unchanged.');
+        return;
+      }
       if (token) {
         const stored = await this.repository.load(token);
         if (!stored) throw new Error('The selected revision is no longer available.');
@@ -615,7 +623,7 @@ export class SaveCoordinator {
           mapKey: this.host.mapKey?.(),
           loadFailure: this.status.loadFailures[save.token],
         }).playable;
-      if (save.world.version !== 3 && !exportOnly) {
+      if (!exportOnly) {
         try {
           await this.host.validate(save);
         } catch (error) {
@@ -627,8 +635,9 @@ export class SaveCoordinator {
             throw error;
         }
       }
+      const backup = await createBackup(save);
       if (this.closed) return;
-      output = decodeSave(save);
+      output = backup;
       this.update('idle', 'Backup ready to download. Browser save status is unchanged.');
     });
     return output;

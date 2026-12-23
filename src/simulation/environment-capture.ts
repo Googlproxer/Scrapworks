@@ -21,12 +21,13 @@ import {
   environmentCellFromAddress,
 } from '@core/environment-grid';
 
-const record = (value: unknown, keys: readonly string[]): void => {
+/** Leave out `keys` for a lookup table keyed by ID or map address. */
+const record = (value: unknown, keys?: readonly string[]): void => {
   check(
     !!value &&
       typeof value === 'object' &&
       !Array.isArray(value) &&
-      Object.keys(value).every((k) => keys.includes(k)),
+      (!keys || Object.keys(value).every((k) => keys.includes(k))),
     'Invalid environmental record',
   );
 };
@@ -80,7 +81,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       landscapeHealth && returnedWork && Array.isArray(detachedWork),
       'Missing landscape restoration state',
     );
-    record(landscapeHealth, Object.keys(landscapeHealth));
+    record(landscapeHealth);
     record(
       returnedWork,
       save.definition.landscape.water.map((source) => source.id),
@@ -89,7 +90,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       check(finite(work), 'Invalid returned restoration work');
     for (const [chunk, samples] of Object.entries(landscapeHealth)) {
       check(/^\d+,\d+$/.test(chunk), 'Invalid environmental chunk');
-      record(samples, Object.keys(samples));
+      record(samples);
       for (const [slot, health] of Object.entries(samples)) {
         if (slot === UNIFORM_LAND_SLOT) {
           check(
@@ -152,9 +153,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
         'Invalid recovery epoch',
       );
       check(
-        integer(epoch.visits, 10_000_000) &&
-          Array.isArray(epoch.work) &&
-          epoch.work.length <= 250_000,
+        integer(epoch.visits, 10_000_000) && Array.isArray(epoch.work),
         'Invalid restoration epoch',
       );
       record(

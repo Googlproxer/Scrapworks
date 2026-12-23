@@ -17,6 +17,8 @@ import {
 } from '@contracts/simulation';
 import { Simulation } from '@simulation/simulation';
 import { preparePlayerSave } from '@simulation/player-save';
+import { unpackWorld } from '@core/saved-world';
+import type { SavedWorld } from '@contracts/save';
 import { validWorldCommand } from '../contracts/world-command';
 
 function assertCommandBatch(commands: unknown): asserts commands is SequencedCommand[] {
@@ -36,8 +38,10 @@ function assertCommandBatch(commands: unknown): asserts commands is SequencedCom
 export function assertRequest(value: unknown): asserts value is RuntimeRequest {
   check(!!value && typeof value === 'object', 'Invalid session request');
   const r = value as Partial<RuntimeRequest>;
-  for (const key of ['playerSave', 'preserveWork'] as const)
-    check(r[key] === undefined || typeof r[key] === 'boolean', 'Invalid activity/restore policy');
+  check(
+    r.preserveWork === undefined || typeof r.preserveWork === 'boolean',
+    'Invalid activity policy',
+  );
   check(
     r.protocol === 2 &&
       Number.isSafeInteger(r.id) &&
@@ -53,18 +57,20 @@ export function assertRequest(value: unknown): asserts value is RuntimeRequest {
       'watch',
       'inspect',
       'capture',
+      'save',
       'resync',
       'dispose',
     ].includes(String(r.operation)),
     'Unknown operation',
   );
   const fields: Record<RuntimeRequest['operation'], readonly string[]> = {
-    initialize: ['definition', 'developerFixture', 'capture', 'playerSave'],
+    initialize: ['definition', 'developerFixture', 'capture', 'saved'],
     advance: ['steps', 'input', 'inputSequence', 'commands'],
     activity: ['active', 'commands', 'preserveWork'],
     watch: ['watch'],
     inspect: ['watch'],
     capture: [],
+    save: [],
     resync: [],
     dispose: [],
   };
@@ -155,6 +161,7 @@ export class SimulationRuntime {
       details?: Inspection[];
       watch?: string[];
       capture?: SimulationCapture;
+      saved?: SavedWorld;
       completedTicks: number[];
       acknowledgements: import('@contracts/simulation').CommandAcknowledgement[];
       events: RuntimeEvent[];
@@ -191,6 +198,9 @@ export class SimulationRuntime {
         case 'capture':
           check(reply.capture, 'Missing capture');
           return { ...common, operation: 'capture', capture: reply.capture };
+        case 'save':
+          check(reply.saved, 'Missing saved world');
+          return { ...common, operation: 'save', saved: reply.saved };
         case 'watch':
           check(reply.details && reply.watch, 'Missing watched details');
           return { ...common, operation: 'watch', watch: reply.watch, details: reply.details };
@@ -248,12 +258,13 @@ export class SimulationRuntime {
             'Invalid pending command order',
           );
         }
+        check(!r.saved || !r.capture, 'A session starts from one saved state');
         const next = new Simulation(r.definition, {
-          snapshot: r.capture
-            ? r.playerSave
-              ? preparePlayerSave(r.capture.world)
-              : r.capture.world
-            : undefined,
+          // An unpacked save belongs to this session alone and has just been validated in full.
+          snapshot: r.saved
+            ? preparePlayerSave(unpackWorld(r.saved, r.definition))
+            : r.capture?.world,
+          owned: !!r.saved,
           developerFixture: r.developerFixture,
           testingCheckpointsEnabled: this.testingCheckpointsEnabled,
         });
@@ -338,6 +349,10 @@ export class SimulationRuntime {
           ledger: structuredClone(this.ledger),
           pending: structuredClone(this.commands),
         };
+        return finish();
+      }
+      if (r.operation === 'save') {
+        reply.saved = this.world.save();
         return finish();
       }
       check(r.operation === 'advance', 'Invalid operation');

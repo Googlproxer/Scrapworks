@@ -1,4 +1,5 @@
-import { saveFixture } from '../../tests/support/save-fixture.ts';
+import { openedWorld, savedCopy, saveFixture } from '../../tests/support/save-fixture.ts';
+import { objectSaveFixture } from '../../tests/support/object-save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 import { Simulation } from '../simulation/ecs-runtime';
@@ -8,11 +9,13 @@ import { InlineSimulationPort } from '../../tools/testing/inline-simulation-port
 import { worldFixture } from '../../tests/support/world-fixture';
 import { OPENING_CONTENT, OPENING_TECHNOLOGIES } from '../content/opening';
 import type { SaveSnapshot } from '../contracts/save';
+import type { SimulationSnapshot } from '../contracts/simulation';
+import { packWorld } from '../core/saved-world';
 import { decodeSave } from './save-codec';
+import { createBackup, readBackup } from './save-backup';
 import { MemorySaveRepository, SaveConflictError } from './memory-save-repository';
 import { SaveCoordinator, type SaveBinding, type SaveHost } from './save-coordinator';
 import { migrateEnvelope } from './save-migrations';
-import { parseBackup } from './save-codec';
 import { sameData } from '../core/data-equality';
 
 function sortedMembers(value: unknown): unknown {
@@ -58,9 +61,13 @@ function simulation(work = false, definition = worldFixture()): Simulation {
 }
 
 function envelope(sim: Simulation, runId = 'run-a', token = 'token-a'): SaveSnapshot {
-  const world = sim.capture();
-  return saveFixture(world, runId, token, '2026-11-08T00:00:00.000Z');
+  return saveFixture(sim.capture(), runId, token, '2026-11-08T00:00:00.000Z');
 }
+
+const opened = (save: SaveSnapshot, definition = worldFixture()): SimulationSnapshot =>
+  openedWorld(save, definition);
+
+const jsonFile = (value: unknown): Blob => new Blob([JSON.stringify(value)]);
 
 test('JSON member order does not affect machine, deposit, physical-body or committed-job validation and continuation', () => {
   const original = simulation(true, {
@@ -100,11 +107,13 @@ test('JSON member order does not affect machine, deposit, physical-body or commi
       ])
       .commandResults.every((result) => result.accepted),
   );
-  const save = envelope(placed);
-  const reordered = decodeSave(sortedMembers(save));
-  assert(sameData(save, reordered));
-  const restored = new Simulation(save.world.definition, {
-    snapshot: preparePlayerSave(reordered.world),
+  const captured = placed.capture();
+  const save = decodeSave(sortedMembers(objectSaveFixture(captured)));
+  const reordered = opened(save, captured.definition);
+  assert(sameData(captured.entities, reordered.entities));
+  assert(sameData(captured.resources, reordered.resources));
+  const restored = new Simulation(captured.definition, {
+    snapshot: preparePlayerSave(reordered),
   });
   owned.push(restored);
   for (let step = 0; step < 20; step++) {
@@ -112,7 +121,7 @@ test('JSON member order does not affect machine, deposit, physical-body or commi
     restored.step(still);
   }
   assert(sameData(placed.capture(), restored.capture()));
-  const changed = structuredClone(reordered.world);
+  const changed = structuredClone(reordered);
   changed.entities.find((entity) => entity.building)!.building!.footprint.width += 1;
   assert.throws(() => preparePlayerSave(changed), /footprint/);
   assert(
@@ -146,20 +155,13 @@ test('restored pause and full resync remain clean, but steps, pending commands a
         pending: session.hasPendingInput,
       }),
       hold: () => session.hold(),
-      capture: async () => (await session.capture()).world,
+      capture: () => session.save(),
       validate: async () => undefined,
       replace: async (save) => {
         session.dispose();
         session = new GameSession(source.definition, {
           portFactory: () => new InlineSimulationPort(),
-          playerSave: !!save,
-          capture: save
-            ? {
-                world: save.world,
-                ledger: { accepted: 0, applied: 0, cancelled: 0, lastApplied: 0 },
-                pending: [],
-              }
-            : undefined,
+          saved: save?.world,
         });
         await session.ready;
       },
@@ -225,7 +227,7 @@ test('adjusted research loads report removed entries, stay dirty and preserve im
   const saved = await h.repository.load();
   assert.equal(saved!.recoveredFrom, save.token);
   assert.deepEqual(
-    saved!.world.entities.find((entity) => entity.kind === 'player')!.opening!.researchQueue,
+    opened(saved!).entities.find((entity) => entity.kind === 'player')!.opening!.researchQueue,
     ['improvised-tools'],
   );
 });
@@ -245,13 +247,16 @@ function harness(repository = new MemorySaveRepository(), approve = true) {
         holds--;
       };
     },
-    capture: async () => sim.capture(),
+    capture: async () => sim.save(),
     validate: async (save) => {
-      const candidate = new Simulation(sim.definition, { snapshot: preparePlayerSave(save.world) });
+      const candidate = new Simulation(sim.definition, {
+        snapshot: preparePlayerSave(opened(save, sim.definition)),
+      });
       candidate.dispose();
     },
     replace: async (save) => {
-      const snapshot = save ? preparePlayerSave(save.world) : undefined;
+      const world = save ? opened(save, sim.definition) : undefined;
+      const snapshot = world && preparePlayerSave(world);
       const candidate = new Simulation(sim.definition, { snapshot });
       owned.push(candidate);
       sim = candidate;
@@ -259,8 +264,7 @@ function harness(repository = new MemorySaveRepository(), approve = true) {
       version = 1;
       runId = save?.runId ?? 'run-new';
       const original =
-        save?.world.entities.find((entity) => entity.kind === 'player')!.opening!.researchQueue ??
-        [];
+        world?.entities.find((entity) => entity.kind === 'player')!.opening!.researchQueue ?? [];
       return {
         removedResearch: original.filter(
           (id) => !sim.view.opening!.state.researchQueue.includes(id),
@@ -293,10 +297,10 @@ function harness(repository = new MemorySaveRepository(), approve = true) {
 
 test('durable codec preserves active handcraft/precursor work and native continuation without aliasing', () => {
   const original = simulation(true),
-    save = decodeSave(JSON.parse(JSON.stringify(envelope(original))));
+    save = envelope(original);
   const detached = structuredClone(save);
-  const restored = new Simulation(save.world.definition, {
-    snapshot: preparePlayerSave(save.world),
+  const restored = new Simulation(original.definition, {
+    snapshot: preparePlayerSave(opened(decodeSave(save))),
   });
   owned.push(restored);
   for (let i = 0; i < 160; i++) {
@@ -313,21 +317,21 @@ test('durable codec preserves active handcraft/precursor work and native continu
 
 test('player restore resets intent/UI suspension but retains invested research, charge, rate budget and physics', () => {
   const source = simulation(true),
-    saved = envelope(source);
-  const player = saved.world.entities.find((entity) => entity.kind === 'player')!;
+    saved = savedCopy(source.capture());
+  const player = saved.entities.find((entity) => entity.kind === 'player')!;
   player.opening!.handcraftSuspended = true;
   player.opening!.minifab.charge = 12.5;
   player.opening!.minifab.windBudget = 0;
   player.opening!.salvage = { target: 'scrap', remaining: 1 };
   player.transform!.moving = true;
-  const normalized = preparePlayerSave(saved.world),
+  const normalized = preparePlayerSave(saved),
     next = normalized.entities.find((entity) => entity.kind === 'player')!;
   assert.equal(next.opening!.handcraftSuspended, false);
   assert.equal(next.opening!.handcraftVisible, true);
   assert.equal(next.opening!.salvage, null);
   assert.equal(next.transform!.moving, false);
-  assert.deepEqual(normalized.physics, saved.world.physics);
-  assert.deepEqual(normalized.resources, saved.world.resources);
+  assert.deepEqual(normalized.physics, saved.physics);
+  assert.deepEqual(normalized.resources, saved.resources);
   assert.equal(next.opening!.minifab.charge, 12.5);
   assert.equal(next.opening!.minifab.windBudget, 0);
 });
@@ -358,9 +362,8 @@ test('durable restores preserve exact falling, stacked and moving-body continuat
   });
   owned.push(source);
   for (let i = 0; i < 13; i++) source.step(still);
-  const save = decodeSave(JSON.parse(JSON.stringify(envelope(source))));
-  const restored = new Simulation(save.world.definition, {
-    snapshot: preparePlayerSave(save.world),
+  const restored = new Simulation(source.definition, {
+    snapshot: preparePlayerSave(savedCopy(source.capture())),
   });
   owned.push(restored);
   for (let i = 0; i < 400; i++) {
@@ -394,8 +397,9 @@ test('a saved research material wait and ground pickup continue without repaymen
   owned.push(source);
   for (let i = 0; i < 50; i++) source.step(still);
   assert.equal(source.capture().resources.research['improvised-tools'].work, 3);
-  const save = decodeSave(envelope(source)),
-    restored = new Simulation(save.world.definition, { snapshot: preparePlayerSave(save.world) });
+  const restored = new Simulation(source.definition, {
+    snapshot: preparePlayerSave(savedCopy(source.capture())),
+  });
   owned.push(restored);
   for (const sim of [source, restored]) {
     sim.step(still, [{ type: 'pickup', target: 'pile:1' }]);
@@ -408,10 +412,9 @@ test('a saved research material wait and ground pickup continue without repaymen
 });
 
 test('canceling a restored unfinished unit refunds its exact inputs only once and retains history', () => {
-  const source = simulation(true),
-    save = decodeSave(envelope(source));
-  const restored = new Simulation(save.world.definition, {
-    snapshot: preparePlayerSave(save.world),
+  const source = simulation(true);
+  const restored = new Simulation(source.definition, {
+    snapshot: preparePlayerSave(savedCopy(source.capture())),
   });
   owned.push(restored);
   const inputs = restored.view.inventory['scrap'] ?? 0,
@@ -424,15 +427,9 @@ test('canceling a restored unfinished unit refunds its exact inputs only once an
 });
 
 test('fresh player sessions exclude queued commands and load pause/resume does not refund saved handcraft', async () => {
-  const save = envelope(simulation(true));
-  const session = new GameSession(save.world.definition, {
+  const session = new GameSession(worldFixture(), {
     portFactory: () => new InlineSimulationPort(),
-    playerSave: true,
-    capture: {
-      world: save.world,
-      ledger: { accepted: 0, applied: 0, cancelled: 0, lastApplied: 0 },
-      pending: [],
-    },
+    saved: envelope(simulation(true)).world,
   });
   owned.push(session);
   await session.ready;
@@ -455,12 +452,7 @@ test('fresh player sessions exclude queued commands and load pause/resume does n
   assert.equal(capture.pending.length, 1);
   const playerLoad = new GameSession(capture.world.definition, {
     portFactory: () => new InlineSimulationPort(),
-    playerSave: true,
-    capture: {
-      world: capture.world,
-      ledger: { accepted: 0, applied: 0, cancelled: 0, lastApplied: 0 },
-      pending: [],
-    },
+    saved: await session.save(),
   });
   owned.push(playerLoad);
   await playerLoad.ready;
@@ -471,45 +463,52 @@ test('fresh player sessions exclude queued commands and load pause/resume does n
 });
 
 test('malformed durable versions, cycles, numbers and cross-field state are rejected', () => {
-  const save = envelope(simulation(true));
-  for (const change of [
-    (s: SaveSnapshot) => {
-      s.world.physics = { ...s.world.physics, engineVersion: 'future' };
-    },
-    (s: SaveSnapshot) => {
-      s.world.entities[0].transform!.position.x = Infinity;
-    },
-  ]) {
-    const copy = structuredClone(save);
-    change(copy);
-    assert.throws(() => decodeSave(copy));
-  }
-  const cyclic: Record<string, unknown> = {};
+  const captured = simulation(true).capture();
+  const save = saveFixture(captured);
+
+  const player = (world: SimulationSnapshot) => world.entities.find((e) => e.kind === 'player')!;
+
+  for (const damaged of [
+    { ...save, world: { ...save.world, physicsVersion: 'future' } },
+    { ...save, world: { ...save.world, version: 6 } },
+    { ...save, world: { ...save.world, tick: save.tick + 1 } },
+    { ...save, world: { ...save.world, mapKey: 'another-map' } },
+    { ...save, world: { ...save.world, player: [1, 2, 3] } },
+    { ...save, world: { ...save.world, resources: new Uint8Array() } },
+    { ...save, world: { ...save.world, regions: [{ column: 0, row: 0, entities: 1 }] } },
+    { ...save, world: { ...save.world, extra: true } },
+    { ...save, extra: true },
+  ])
+    assert.throws(() => decodeSave(damaged));
+  const object = objectSaveFixture(captured);
+  const infinite = structuredClone(object);
+  infinite.world.entities[0].transform!.position.x = Infinity;
+  assert.throws(() => decodeSave(infinite), /nonfinite/);
+  const cyclic: Record<string, unknown> = { ...object };
   cyclic['self'] = cyclic;
   assert.throws(() => decodeSave(cyclic), /acyclic/);
   for (const change of [
-    (s: SaveSnapshot) => {
-      s.world.resources.research['improvised-tools'].consumed['scrap'] = 999;
+    (world: SimulationSnapshot) => {
+      world.resources.research['improvised-tools'].consumed['scrap'] = 999;
     },
-    (s: SaveSnapshot) => {
-      s.world.entities.find((e) => e.kind === 'player')!.opening!.handcraft!.id =
-        s.world.resources.playerId;
+    (world: SimulationSnapshot) => {
+      player(world).opening!.handcraft!.id = world.resources.playerId;
     },
-    (s: SaveSnapshot) => {
-      s.world.entities.find((e) => e.kind === 'player')!.equipment!.tool = 'scrap';
+    (world: SimulationSnapshot) => {
+      player(world).equipment!.tool = 'scrap';
     },
-    (s: SaveSnapshot) => {
-      s.world.entities.find((e) => e.kind === 'player')!.transform!.position.x = 10000;
+    (world: SimulationSnapshot) => {
+      player(world).transform!.position.x = 10000;
     },
   ]) {
-    const copy = structuredClone(save);
+    const copy = structuredClone(captured);
     change(copy);
-    assert.throws(() => preparePlayerSave(copy.world));
+    assert.throws(() => preparePlayerSave(savedCopy(copy)));
   }
-  const damaged = structuredClone(save);
-  damaged.world.physics = { ...damaged.world.physics, bytes: [1, 2, 3] };
+  const damaged = structuredClone(captured);
+  damaged.physics = { ...damaged.physics, bytes: Uint8Array.of(1, 2, 3) };
   assert.throws(
-    () => new Simulation(damaged.world.definition, { snapshot: preparePlayerSave(damaged.world) }),
+    () => new Simulation(damaged.definition, { snapshot: preparePlayerSave(savedCopy(damaged)) }),
   );
 });
 
@@ -551,9 +550,9 @@ test('failed candidate/read/write keeps current handcraft and last committed sav
   assert.equal(h.coordinator.status.phase, 'error');
   assert.deepEqual(await h.repository.load(), good);
   vi.spyOn(h.repository, 'load').mockImplementationOnce(async () => {
-    const bad = structuredClone(good!);
-    bad.world.physics = { ...bad.world.physics, bytes: [1] };
-    return bad;
+    const world = structuredClone(opened(good!));
+    world.physics = { ...world.physics, bytes: Uint8Array.of(1) };
+    return { ...good!, world: packWorld(world) };
   });
   const active = h.current().capture();
   await h.coordinator.load();
@@ -714,7 +713,7 @@ test('visibility checkpoints share the autosave queue and leave manual revisions
   await Promise.all([h.coordinator.autosaveOnHide(), h.coordinator.autosaveOnHide()]);
   const auto = (await h.repository.load())!;
   assert.equal(auto.kind, 'auto');
-  assert.equal(auto.world.resources.tick, h.current().capture().resources.tick);
+  assert.equal(auto.world.tick, h.current().capture().resources.tick);
   assert.equal(auto.previousToken, manual.token);
   assert.equal(h.coordinator.dirty, false);
   await h.coordinator.autosaveOnHide();
@@ -790,12 +789,14 @@ test('automatic requests coalesce behind a slow write and New Game cancels them 
   assert.equal(new Set((await h.repository.list()).map((m) => m.runId)).size, 2);
 });
 
-test('JSON inspection and repeated imports preserve play, create distinct runs and retain exact native state', async () => {
+test('backup inspection and repeated imports preserve play, create distinct runs and retain exact native state', async () => {
   const h = harness();
   await h.coordinator.save();
   const source = (await h.repository.load())!,
     active = h.current().capture();
-  const backup = JSON.stringify(source);
+  const { data: backup, filename } = (await h.coordinator.backup(source.token))!;
+  assert.match(filename, /^scrapworks-Untitled-run-manual-.*\.scrapworks$/);
+  assert.deepEqual(decodeSave(await readBackup(backup)), source);
   const replace = vi.spyOn(h.host, 'replace');
   await h.coordinator.inspect(backup);
   assert.equal((await h.repository.list()).length, 1);
@@ -824,15 +825,28 @@ test('invalid backups clear the previous inspection and preserve active state an
   await h.coordinator.save();
   const saved = (await h.repository.load())!,
     active = h.current().capture();
-  await h.coordinator.inspect(JSON.stringify(saved));
+  const { data } = await createBackup(saved);
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  const flipped = bytes.slice();
+  flipped[flipped.length >> 1] ^= 0xff;
+  const broken = opened(saved);
+  await h.coordinator.inspect(data);
+  assert(h.coordinator.status.inspected);
   for (const bad of [
-    '{',
-    JSON.stringify({ ...saved, schema: 999 }),
-    JSON.stringify({ ...saved, schema: 1 }),
-    JSON.stringify({
-      ...saved,
-      world: { ...saved.world, physics: { ...saved.world.physics, bytes: [1] } },
-    }),
+    new Blob(['{']),
+    new Blob([bytes.slice(0, -20)]),
+    new Blob([flipped]),
+    (await createBackup({ ...saved, schema: 999 } as unknown as SaveSnapshot)).data,
+    jsonFile({ ...objectSaveFixture(broken), schema: 1 }),
+    (
+      await createBackup({
+        ...saved,
+        world: packWorld({
+          ...broken,
+          physics: { ...broken.physics, bytes: Uint8Array.of(1) },
+        }),
+      })
+    ).data,
   ]) {
     await h.coordinator.inspect(bad);
     assert.equal(h.coordinator.status.phase, 'error');
@@ -851,7 +865,11 @@ test('emergency backups work with denied storage without marking current progres
   const before = h.current().capture();
   const backup = await h.coordinator.backup();
   assert(backup);
-  assert.deepEqual(parseBackup(JSON.stringify(backup)).world, before);
+  const { entities, resources } = opened(decodeSave(await readBackup(backup.data)));
+  assert.deepEqual(
+    { entities, resources },
+    { entities: before.entities, resources: before.resources },
+  );
   assert.deepEqual(h.current().capture(), before);
   assert(h.coordinator.dirty);
   assert.equal(h.coordinator.status.slot, null);
@@ -924,25 +942,51 @@ test('synthetic migration contracts are sequential, detached and never promise p
   assert.throws(() => migrateEnvelope({ schema: 999 }), /newer unsupported/);
 });
 
+test('a save from before the binary format loads, exports unchanged and is saved again as binary', async () => {
+  const source = simulation(true);
+  const older = objectSaveFixture(source.capture(), 'old-run', 'old-token');
+  const h = harness(new MemorySaveRepository([older]));
+  await h.coordinator.refresh();
+  assert.equal(h.coordinator.status.revisions[0].schema, 2);
+  const backup = (await h.coordinator.backup(older.token))!;
+  assert.match(backup.filename, /\.json$/);
+  assert.deepEqual(JSON.parse(await backup.data.text()), JSON.parse(JSON.stringify(older)));
+  await h.coordinator.load(older.token);
+  assert.equal(h.coordinator.status.message, 'Game loaded.');
+  assert.deepEqual(h.current().capture(), source.capture());
+  h.tick();
+  await h.coordinator.save();
+  const next = (await h.repository.load())!;
+  assert.equal(next.schema, 3);
+  assert.equal(next.previousToken, older.token);
+  await h.coordinator.inspect(backup.data);
+  await h.coordinator.import('From an older backup');
+  const imported = (await h.repository.load(h.coordinator.status.slot!.token))!;
+  assert.deepEqual(imported.origin, { runId: older.runId, token: older.token });
+  assert.deepEqual(imported.world, packWorld(source.capture()));
+});
+
 test('pre-grid revisions remain listed and export unchanged, with no candidate load or import', async () => {
-  const h = harness();
-  const legacy = envelope(simulation(true), 'old-run', 'old-token');
-  const stored: SaveSnapshot = {
-    ...legacy,
+  const older = objectSaveFixture(simulation(true).capture(), 'old-run', 'old-token');
+  const stored = {
+    ...older,
     contentVersion: 'restoration-1',
-    world: { ...legacy.world, version: 3, contentVersion: 'restoration-1' },
+    world: { ...older.world, version: 3 as const, contentVersion: 'restoration-1' },
   };
-  await h.repository.save(stored, null);
+  const h = harness(new MemorySaveRepository([stored]));
   await h.coordinator.refresh();
   assert(h.coordinator.status.revisions.some((revision) => revision.token === stored.token));
-  assert.deepEqual(await h.coordinator.backup(stored.token), stored);
+  const backup = (await h.coordinator.backup(stored.token))!;
+  assert.deepEqual(JSON.parse(await backup.data.text()), JSON.parse(JSON.stringify(stored)));
   const before = h.current().capture();
   await h.coordinator.load(stored.token);
-  assert.match(h.coordinator.status.message, /requires a new game/);
-  await h.coordinator.inspect(JSON.stringify(stored));
-  assert.match(h.coordinator.status.message, /requires a new game/);
+  assert.match(h.coordinator.status.message, /needs a New Game: .* 1 m construction grid/);
+  await h.coordinator.inspect(jsonFile(stored));
+  assert.match(h.coordinator.status.message, /needs a New Game: .* 1 m construction grid/);
   assert.equal(h.coordinator.status.inspected, null);
   assert.deepEqual(h.current().capture(), before);
-  assert.deepEqual(await h.repository.load(stored.token), stored);
-  assert.throws(() => preparePlayerSave(stored.world), /requires a new game/);
+  assert.throws(
+    () => preparePlayerSave({ ...simulation().capture(), version: 3 }),
+    /requires a new game/,
+  );
 });

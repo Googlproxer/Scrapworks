@@ -8,8 +8,7 @@ import {
   validateOpeningCatalogue,
 } from '../content/opening';
 import type { OpeningCommand } from '../contracts/opening';
-import { decodeSave } from '../persistence/save-codec';
-import { saveFixture } from '../../tests/support/save-fixture.ts';
+import { savedCopy } from '../../tests/support/save-fixture.ts';
 import { worldFixture } from '../../tests/support/world-fixture';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
@@ -79,11 +78,9 @@ test('fresh profiles persist planned descendants, reject invalid moves and requi
         group: path.slice(1, 3),
       }).accepted,
     );
-    const save = decodeSave(
-      saveFixture(sim.capture(), 'planned', 'planned-save', '2026-12-06T00:00:00.000Z'),
-    );
-    assert.equal(save.world.contentVersion, NEW_GAME_OPENING.content.version);
-    restored = new Simulation(save.world.definition, { snapshot: preparePlayerSave(save.world) });
+    const save = savedCopy(sim.capture());
+    assert.equal(save.contentVersion, NEW_GAME_OPENING.content.version);
+    restored = new Simulation(save.definition, { snapshot: preparePlayerSave(save) });
     assert.deepEqual(restored.view.opening?.state.researchQueue, path);
     assert(
       issue({ type: 'research-queue', action: 'remove', technology: path[1], group: path.slice(1) })

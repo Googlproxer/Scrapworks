@@ -298,7 +298,7 @@ export async function checkRestorationRoute(p: Ports): Promise<void> {
   await select(junction);
   await page.getByRole('button', { name: 'east', exact: true }).click();
   await until((v) => (v.factory?.environment?.average ?? 0) > 0, 'earned greenhouse restoration');
-  if (initial.world.definition.landscape) {
+  if (initial.world.version === 5) {
     const restored = await until(
       (v) => (v.factory?.environment?.landscapeHealth?.restoredArea ?? 0) >= 16,
       'a fully restored local area on renewable power',

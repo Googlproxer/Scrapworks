@@ -1,20 +1,24 @@
 import { Simulation } from '../../src/simulation/ecs-runtime';
 import { preparePlayerSave } from '../../src/simulation/player-save';
-import { createSave, parseBackup } from '../../src/persistence/save-codec';
+import { createSave, decodeSave } from '../../src/persistence/save-codec';
+import { createBackup, readBackup } from '../../src/persistence/save-backup';
+import { unpackWorld } from '../../src/core/saved-world';
 import { IndexedDbSaveRepository } from '../../src/persistence/indexeddb-save-repository';
-import type { SaveSnapshot } from '../../src/contracts/save';
+import type { ObjectSave } from '../../tests/support/object-save-fixture';
 
 /** Browser-inline control timings, explicitly separate from the production worker/renderer. */
-export async function profilePhases(input: SaveSnapshot, samples: number) {
-  const sim = new Simulation(input.world.definition, { snapshot: preparePlayerSave(input.world) });
+export async function profilePhases(input: ObjectSave, samples: number) {
+  const { definition } = input.world;
+  const sim = new Simulation(definition, {
+    snapshot: preparePlayerSave(unpackWorld(decodeSave(input).world, definition)),
+  });
   const dbName = 'ScrapworksPortfolioDiagnostic-' + crypto.randomUUID(),
     repository = new IndexedDbSaveRepository(dbName);
   const timing: Record<string, number[]> = {
     step: [],
     publication: [],
     capture: [],
-    validation: [],
-    encoding: [],
+    backup: [],
     write: [],
     read: [],
     rebuild: [],
@@ -34,12 +38,11 @@ export async function profilePhases(input: SaveSnapshot, samples: number) {
       timed('publication', () => sim.publish(new Set()));
     }
     timing.publication = timing.publication.slice(100);
-    const snap = preparePlayerSave(sim.capture());
-    const a = new Simulation(snap.definition, { snapshot: snap }),
-      b = new Simulation(snap.definition, {
-        snapshot: parseBackup(
-          JSON.stringify(createSave(snap, 'compare', 'compare', new Date().toISOString())),
-        ).world,
+    const compared = createSave(sim.save(), 'compare', 'compare', new Date().toISOString());
+    const reread = decodeSave(await readBackup((await createBackup(compared)).data));
+    const a = new Simulation(definition, { snapshot: preparePlayerSave(sim.capture()) }),
+      b = new Simulation(definition, {
+        snapshot: preparePlayerSave(unpackWorld(reread.world, definition)),
       });
     let exactContinuation = false;
     try {
@@ -54,15 +57,16 @@ export async function profilePhases(input: SaveSnapshot, samples: number) {
     }
     if (!exactContinuation) throw new Error('Controlled branch continuation differs');
     for (let i = 0; i < samples + 3; i++) {
-      const world = timed('capture', () => sim.capture());
-      const valid = timed('validation', () => preparePlayerSave(structuredClone(world)));
-      const next = createSave(valid, 'diagnostic', `diagnostic-${i}`, new Date().toISOString(), {
+      const world = timed('capture', () => sim.save());
+      const next = createSave(world, 'diagnostic', `diagnostic-${i}`, new Date().toISOString(), {
         kind: i % 3 ? 'auto' : 'manual',
         sequence: i + 1,
         previousToken: token,
       });
-      timed('encoding', () => JSON.stringify(next));
       let start = performance.now();
+      await createBackup(next);
+      timing.backup.push(performance.now() - start);
+      start = performance.now();
       await repository.save(next, token);
       timing.write.push(performance.now() - start);
       token = next.token;
@@ -71,16 +75,20 @@ export async function profilePhases(input: SaveSnapshot, samples: number) {
       timing.read.push(performance.now() - start);
       const rebuilt = timed(
         'rebuild',
-        () => new Simulation(valid.definition, { snapshot: preparePlayerSave(saved!.world) }),
+        () =>
+          new Simulation(definition, {
+            snapshot: preparePlayerSave(unpackWorld(saved!.world, definition)),
+            owned: true,
+          }),
       );
       rebuilt.dispose();
     }
-    for (const key of ['capture', 'validation', 'encoding', 'write', 'read', 'rebuild'])
+    for (const key of ['capture', 'backup', 'write', 'read', 'rebuild'])
       timing[key] = timing[key].slice(3);
     // Explicitly fill both retained histories for storage measurement.
     for (let i = samples + 3; i < samples + 11; i++) {
       const next = createSave(
-        preparePlayerSave(sim.capture()),
+        sim.save(),
         'diagnostic',
         `retention-${i}`,
         new Date().toISOString(),
@@ -90,11 +98,12 @@ export async function profilePhases(input: SaveSnapshot, samples: number) {
       token = next.token;
     }
     const history = await repository.list();
-    let retainedJsonBytes = 0;
-    for (const h of history)
-      retainedJsonBytes += new TextEncoder().encode(
-        JSON.stringify(await repository.load(h.token)),
-      ).length;
+    let retainedBytes = 0;
+    for (const h of history) {
+      const { world } = (await repository.load(h.token))!;
+      for (const part of [world.player, world.resources, world.physics, ...world.regions])
+        retainedBytes += part instanceof Uint8Array ? part.length : part.bytes.length;
+    }
     return {
       method:
         'Browser-inline Simulation control, isolated real IndexedDB. Not production worker CPU, renderer FPS or complete application load.',
@@ -102,7 +111,7 @@ export async function profilePhases(input: SaveSnapshot, samples: number) {
       exactContinuation,
       continuationSteps: 1000,
       retained: history.map((h) => h.kind),
-      retainedJsonBytes,
+      retainedBytes,
     };
   } finally {
     sim.dispose();

@@ -1,3 +1,4 @@
+import { savedCopy } from '../../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { WorldDefinition } from '../../contracts/world.ts';
@@ -36,13 +37,13 @@ function editNative(
     bodies: ReadonlyMap<string, InstanceType<typeof RAPIER.RigidBody>>,
   ) => void,
 ): void {
-  const world = RAPIER.World.restoreSnapshot(Uint8Array.from(snapshot.physics.bytes));
+  const world = RAPIER.World.restoreSnapshot(snapshot.physics.bytes);
   try {
     const bodies = new Map<string, InstanceType<typeof RAPIER.RigidBody>>();
     let index = 0;
     world.forEachRigidBody((body) => bodies.set(snapshot.physics.bodyIds[index++], body));
     edit(world, bodies);
-    snapshot.physics = { ...snapshot.physics, bytes: Array.from(world.takeSnapshot()) };
+    snapshot.physics = { ...snapshot.physics, bytes: world.takeSnapshot() };
   } finally {
     world.free();
   }
@@ -209,7 +210,7 @@ test('terrain and authored colliders cannot alias and their capture continues ex
     const snapshot = world.capture();
     assert(snapshot.physics.bodyIds.includes('solid:entity:water:0:0'));
     assert(snapshot.physics.bodyIds.includes('solid:terrain:water:0:0'));
-    restored = new Simulation(definition, { snapshot: JSON.parse(JSON.stringify(snapshot)) });
+    restored = new Simulation(definition, { snapshot: savedCopy(snapshot) });
     for (let tick = 0; tick < 60; tick++) {
       world.step({ x: 1, z: 0, sprint: true });
       restored.step({ x: 1, z: 0, sprint: true });
@@ -276,7 +277,7 @@ test('elevated salvage overflow captures, continues and supports deliberate pick
       world.view.player.position,
       'The pile starts at the drop location',
     );
-    const snapshot = JSON.parse(JSON.stringify(world.capture()));
+    const snapshot = savedCopy(world.capture());
     assertSnapshot(snapshot, NEW_GAME_OPENING.content);
     restored = new Simulation(definition, { snapshot });
     for (let tick = 0; tick < 20; tick++) {

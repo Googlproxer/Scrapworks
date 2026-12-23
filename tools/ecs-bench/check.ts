@@ -126,10 +126,7 @@ export async function check(
         ),
         `${workload}: dangling owner`,
       );
-      const restored = await factory(
-        capture.fixture,
-        JSON.parse(JSON.stringify(capture)) as typeof capture,
-      );
+      const restored = await factory(capture.fixture, structuredClone(capture));
       try {
         await step(actual, 1000);
         await step(restored, 1000);

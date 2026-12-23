@@ -1,4 +1,4 @@
-import { saveFixture } from '../../tests/support/save-fixture.ts';
+import { savedCopy } from '../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import { FACTORY_SETTINGS, RECYCLER_OUTCOMES } from '../content/factory';
@@ -22,16 +22,10 @@ import type { SimulationEntity } from './opening-context';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
 import { PresentationCache } from '../session/presentation-cache';
-import { decodeSave } from '../persistence/save-codec';
-import type { SimulationSnapshot } from '../contracts/simulation';
 import { makeBuilding } from './construction';
 import { validateFactoryPlacement } from './factory-placement';
 import { emptyToolbar } from '../contracts/toolbar';
 import { validatePowerConnection } from './power-connection';
-
-const durableWorld = (world: SimulationSnapshot) =>
-  decodeSave(saveFixture(world, 'factory-test', 'factory-test-token', '2026-11-08T00:00:00.000Z'))
-    .world;
 
 test('factory reach uses the nearest footprint and player overlap uses the real collision radius', () => {
   const definition = { ...worldFixture(), blockers: [], deposits: [] },
@@ -81,7 +75,7 @@ test('toolbar assignments reference bag items, build uses the sequenced active s
       .commandResults[0].reason,
     'missing-input',
   );
-  const saved = preparePlayerSave(durableWorld(sim.capture())),
+  const saved = preparePlayerSave(savedCopy(sim.capture())),
     restored = own(new Simulation(saved.definition, { snapshot: saved }));
   assert.deepEqual(restored.view.opening!.state.toolbar, {
     ...emptyToolbar(),
@@ -125,7 +119,7 @@ test('toolbar swap atomically moves depleted and stocked references without chan
   });
   assert(!validWorldCommand({ type: 'toolbar-swap', from: 7, to: 8 }));
   assert(!validWorldCommand({ type: 'toolbar-swap', from: 2, to: 2 }));
-  const saved = preparePlayerSave(durableWorld(sim.capture()));
+  const saved = preparePlayerSave(savedCopy(sim.capture()));
   const restored = own(new Simulation(saved.definition, { snapshot: saved }));
   assert.deepEqual(restored.view.opening!.state.toolbar, sim.view.opening!.state.toolbar);
 });
@@ -181,7 +175,7 @@ test('connector toolbar assignments and sequenced two-endpoint commands survive 
   ]).commandResults;
   assert(results.every((r) => r.accepted));
   assert.equal(sim.view.inventory['power-connection'], 1);
-  const saved = preparePlayerSave(durableWorld(sim.capture()));
+  const saved = preparePlayerSave(savedCopy(sim.capture()));
   const restored = own(new Simulation(saved.definition, { snapshot: saved }));
   assert.equal(restored.view.opening!.state.toolbar!.slots[7], 'power-connection');
   assert.equal(restored.view.opening!.state.toolbar!.active, 7);
@@ -240,7 +234,7 @@ test('current-grid captures with a missing toolbar default assignments while ret
     old = sim.capture();
   delete old.entities.find((e) => e.opening)!.opening!.toolbar;
   const before = structuredClone(old),
-    upgraded = preparePlayerSave(durableWorld(old));
+    upgraded = preparePlayerSave(savedCopy(old));
   assert.deepEqual(old, before);
   assert.deepEqual(upgraded.entities.find((e) => e.opening)!.opening!.toolbar, emptyToolbar());
   assert.deepEqual(upgraded.physics, old.physics);
@@ -1110,7 +1104,7 @@ test('real worker capture, bounded details, native collision and durable continu
   const a = realFactory();
   run(a, 3);
   const snapshot = a.capture(),
-    saved = preparePlayerSave(durableWorld(snapshot));
+    saved = preparePlayerSave(savedCopy(snapshot));
   assert.deepEqual(saved, snapshot);
   const b = own(new Simulation(saved.definition, { snapshot: saved }));
   for (let n = 0; n < 500; n++) {
@@ -1143,16 +1137,15 @@ test('factory save validation rejects altered random results, duplicate graph ed
   assert.throws(() => preparePlayerSave(missing));
 });
 
-test('known pre-grid saves keep their envelope and fail with the new-game message', () => {
+test('known pre-grid worlds are neither played nor packed, and say a new game is needed', () => {
   const snapshot = own(
     new Simulation(worldFixture(), { contentVersion: OPENING_CONTENT.version }),
   ).capture();
   snapshot.version = 3;
   snapshot.contentVersion = 'research-1';
   delete snapshot.resources.factory;
-  const stored = durableWorld(snapshot);
-  assert.deepEqual(stored, snapshot);
-  assert.throws(() => preparePlayerSave(stored), /requires a new game/);
+  assert.throws(() => preparePlayerSave(snapshot), /requires a new game/);
+  assert.throws(() => savedCopy(snapshot), /older than the binary save format/);
 });
 
 test('blocked manufactured output retains its result and history through the durable save boundary', () => {
@@ -1165,7 +1158,7 @@ test('blocked manufactured output retains its result and history through the dur
   }));
   const a = own(new Simulation(snapshot.definition, { snapshot }));
   run(a, 9);
-  const saved = preparePlayerSave(durableWorld(a.capture())),
+  const saved = preparePlayerSave(savedCopy(a.capture())),
     pending = saved.entities.find((e) => e.id === recycler.id)!.machine!.job!;
   assert.equal(pending.remaining, 0);
   assert.equal(pending.outputCommitted, true);
@@ -1180,7 +1173,7 @@ test('blocked manufactured output retains its result and history through the dur
   const dismantle = { type: 'factory-dismantle', target: recycler.id } as const;
   assert(b.step(still, [dismantle]).commandResults[0].accepted);
   assert.deepEqual(b.capture().resources.productionTotals, history);
-  durableWorld(b.capture());
+  savedCopy(b.capture());
 });
 
 test('factory worker input rejects invalid quantities, equipment and cells before touching state', () => {

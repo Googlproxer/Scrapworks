@@ -1,4 +1,4 @@
-import { saveFixture } from '../../tests/support/save-fixture.ts';
+import { savedCopy } from '../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import type { WorldDefinition, WorldCommand, QuarterTurn } from '../contracts/world';
@@ -20,7 +20,6 @@ import { newWeather, advanceWeather, weatherFactors } from './weather';
 import { restoreCells } from './restoration';
 import { Simulation } from './ecs-runtime';
 import { preparePlayerSave } from './player-save';
-import { decodeSave } from '../persistence/save-codec';
 import { makeBuilding } from './construction';
 
 const still = { x: 0, z: 0, sprint: false };
@@ -1188,11 +1187,7 @@ test('native same-map saves retain attributed water, partial weather, batteries,
   coal.machine!.utility!.water = [{ source: source.id, volume: 24, quality: 40 }];
   const original = own(new Simulation(state.definition, { snapshot: state }));
   for (let n = 0; n < 7; n++) original.step(still);
-  const saved = preparePlayerSave(
-    decodeSave(
-      saveFixture(original.capture(), 'm8-fixture', 'm8-fixture', '2026-11-09T00:00:00.000Z'),
-    ).world,
-  );
+  const saved = preparePlayerSave(savedCopy(original.capture()));
   const restored = own(new Simulation(saved.definition, { snapshot: saved }));
   for (let n = 0; n < 200; n++) {
     original.step(still);

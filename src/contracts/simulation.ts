@@ -14,7 +14,11 @@ import type { PhysicsBodyDefinition, PhysicsSnapshot, WorldRotation } from './ph
 import type { FactoryResources, FactoryUpdate, MachineData } from './factory';
 import type { TransportData } from './transport';
 import type { EnvironmentResources } from './environment';
+import type { SavedWorld } from './save';
 import type { DriveInput, VehicleData, VehicleModel } from './vehicle';
+
+/** Guards slot numbers and buffer sizes against damaged data; far above any map's build cells. */
+export const MAX_ENTITIES = 2 ** 24;
 
 export type EntityKind = 'player' | 'deposit' | 'pile' | 'building' | 'body' | 'vehicle';
 
@@ -192,7 +196,8 @@ type RequestData =
       definition: WorldDefinition;
       developerFixture?: boolean;
       capture?: SimulationCapture;
-      playerSave?: boolean;
+      /** A durable player save; excludes `capture`. */
+      saved?: SavedWorld;
     }
   | {
       operation: 'advance';
@@ -208,7 +213,7 @@ type RequestData =
       preserveWork?: boolean;
     }
   | { operation: 'watch' | 'inspect'; watch: string[] }
-  | { operation: 'capture' | 'resync' | 'dispose' };
+  | { operation: 'capture' | 'save' | 'resync' | 'dispose' };
 
 type CompleteFields<T, K extends PropertyKey> = T extends unknown
   ? T & Partial<Record<Exclude<K, keyof T>, never>>
@@ -219,7 +224,7 @@ export type RuntimeRequestBody = CompleteFields<
   | 'definition'
   | 'developerFixture'
   | 'capture'
-  | 'playerSave'
+  | 'saved'
   | 'preserveWork'
   | 'steps'
   | 'active'
@@ -237,6 +242,7 @@ type ReplyData =
   | { operation: 'watch'; watch: string[]; details: Inspection[] }
   | { operation: 'inspect'; details: Inspection[] }
   | { operation: 'capture'; capture: SimulationCapture }
+  | { operation: 'save'; saved: SavedWorld }
   | { operation: 'dispose' };
 
 type ResultData =
@@ -250,7 +256,7 @@ export type RuntimeReply = Envelope & {
   appliedInput: number;
   /** Session-local durable changes, independent of presentation publications and transient input. */
   stateRevision: number;
-} & CompleteFields<ResultData, 'packet' | 'watch' | 'details' | 'capture' | 'error'>;
+} & CompleteFields<ResultData, 'packet' | 'watch' | 'details' | 'capture' | 'saved' | 'error'>;
 
 export const PRESENTATION_STRIDE = 8;
 
@@ -355,6 +361,9 @@ export function assertRuntimeReply(value: unknown): asserts value is RuntimeRepl
       break;
     case 'capture':
       check(!!reply.capture, 'Missing capture');
+      break;
+    case 'save':
+      check(!!reply.saved, 'Missing saved world');
       break;
     case 'advance':
     case 'activity':

@@ -8,6 +8,7 @@ import type { EntityMapping, Inspection, PresentationPacket } from '@contracts/s
 import {
   PRESENTATION_STRIDE as stride,
   MAX_DETAIL_SUBSCRIPTIONS,
+  MAX_ENTITIES,
   ROTATION_STRIDE,
   SEALED_DEPOSIT_FLAG,
   VEHICLE_DRIVEN_FLAG,
@@ -84,7 +85,7 @@ export class PresentationCache {
       Number.isSafeInteger(packet.tick) &&
         packet.tick >= 0 &&
         packet.rows.byteLength % (stride * 8) === 0 &&
-        packet.rows.byteLength <= 250000 * stride * 8 &&
+        packet.rows.byteLength <= MAX_ENTITIES * stride * 8 &&
         packet.removed.byteLength % 16 === 0 &&
         packet.details.length <= MAX_DETAIL_SUBSCRIPTIONS,
       'Invalid publication dimensions',
@@ -102,7 +103,7 @@ export class PresentationCache {
       check(
         Number.isInteger(m.slot) &&
           m.slot >= 0 &&
-          m.slot < 250000 &&
+          m.slot < MAX_ENTITIES &&
           Number.isSafeInteger(m.generation) &&
           m.generation >= 0 &&
           typeof m.id === 'string' &&
@@ -115,7 +116,7 @@ export class PresentationCache {
       check(
         Number.isInteger(rows[at]) &&
           rows[at] >= 0 &&
-          rows[at] < 250000 &&
+          rows[at] < MAX_ENTITIES &&
           Number.isSafeInteger(rows[at + 1]) &&
           rows[at + 1] >= 0,
         'Invalid row identity',
@@ -128,7 +129,7 @@ export class PresentationCache {
       check(
         Number.isInteger(removed[at]) &&
           removed[at] >= 0 &&
-          removed[at] < 250000 &&
+          removed[at] < MAX_ENTITIES &&
           Number.isSafeInteger(removed[at + 1]) &&
           removed[at + 1] >= 0,
         'Invalid removal',
@@ -192,7 +193,7 @@ export class PresentationCache {
     }
     if (maximum * stride > this.rows.length) {
       const next = new Float64Array(
-        Math.min(250000, Math.max(maximum, (this.rows.length / stride) * 2, 16)) * stride,
+        Math.min(MAX_ENTITIES, Math.max(maximum, (this.rows.length / stride) * 2, 16)) * stride,
       );
       if (!packet.full) next.set(this.rows);
       this.rows = next;

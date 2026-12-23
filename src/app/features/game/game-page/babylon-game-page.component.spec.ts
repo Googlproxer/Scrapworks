@@ -1,4 +1,5 @@
 import { saveFixture } from '../../../../../tests/support/save-fixture.ts';
+import { savedPlayer } from '@core/saved-world';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
@@ -149,9 +150,7 @@ describe('Babylon game page integration', () => {
     ).toBe('true');
     await saves.save();
     const committed = await fixture.componentRef.injector.get(GAMEPLAY_SAVE_REPOSITORY).load();
-    expect(
-      committed!.world.entities.find((entity) => entity.kind === 'player')!.opening!.handcraft,
-    ).not.toBeNull();
+    expect(savedPlayer(committed!.world).opening!.handcraft).not.toBeNull();
     expect(runtime.world()!.productionTotals['minifab'] ?? 0).toBe(0);
     await expectAccessible();
   }, 45000);
@@ -197,10 +196,9 @@ describe('Babylon game page integration', () => {
     await lastValueFrom(
       fromBabylonObservable(EngineStore.LastCreatedEngine!.onEndFrameObservable).pipe(take(3)),
     );
-    expect(
-      (await runtime.captureForSave()).entities.find((entity) => entity.kind === 'player')!.opening!
-        .handcraft,
-    ).toEqual(before.entities.find((entity) => entity.kind === 'player')!.opening!.handcraft);
+    expect(savedPlayer(await runtime.captureForSave()).opening!.handcraft).toEqual(
+      savedPlayer(before).opening!.handcraft,
+    );
     const menu = TestBed.inject(Dialog).openDialogs.find((ref) =>
       ref.overlayRef.overlayElement.textContent?.includes('Resume game'),
     )!;

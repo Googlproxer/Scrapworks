@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { chromium, firefox, type Page } from 'playwright';
 import { createServer } from 'vite';
 import type { EngineStore } from '@babylonjs/core';
-import type { SaveSnapshot } from '../../src/contracts/save.ts';
+import { objectSaveFixture, type ObjectSave } from '../../tests/support/object-save-fixture.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import type { BuildMetadata } from '../shared.ts';
 import { filesUnder, hash } from '../scenes/inventory.ts';
@@ -249,20 +249,30 @@ try {
   const definition = JSON.parse(
     await fs.readFile(path.join(directory, 'scene/worlds/game.json'), 'utf8'),
   ) as WorldDefinition;
-  let suppliedSave: SaveSnapshot | undefined;
+  let suppliedSave: ObjectSave | undefined;
   if (savePath) {
     const codec = (await modules.ssrLoadModule(
       '/src/persistence/save-codec.ts',
     )) as typeof import('../../src/persistence/save-codec.ts');
-    const maps = (await modules.ssrLoadModule(
-      '/src/core/authored-map.ts',
-    )) as typeof import('../../src/core/authored-map.ts');
+    const backups = (await modules.ssrLoadModule(
+      '/src/persistence/save-backup.ts',
+    )) as typeof import('../../src/persistence/save-backup.ts');
+    const worlds = (await modules.ssrLoadModule(
+      '/src/core/saved-world.ts',
+    )) as typeof import('../../src/core/saved-world.ts');
     assert(
-      (await fs.stat(savePath)).size <= codec.MAX_SAVE_BYTES,
+      (await fs.stat(savePath)).size <= backups.MAX_BACKUP_BYTES,
       'Checkpoint exceeds save byte limit',
     );
-    suppliedSave = codec.parseBackup(await fs.readFile(savePath, 'utf8'));
-    maps.assertSameAuthoredMap(suppliedSave.world.definition, definition);
+    const supplied = codec.decodeSave(
+      await backups.readBackup(new Blob([await fs.readFile(savePath)])),
+    );
+    suppliedSave = objectSaveFixture(
+      worlds.unpackWorld(supplied.world, definition),
+      supplied.runId,
+      supplied.token,
+      supplied.savedAt,
+    );
     assert(
       !suppliedSave.world.entities.find((e) => e.kind === 'player')?.opening?.handcraft,
       'Use a checkpoint with handcrafting finished or deliberately cancelled; this movement/rendering diagnostic does not close unfinished crafting for you.',
@@ -327,7 +337,7 @@ try {
         page.on('response', (r) => {
           if (r.status() >= 400) failedRequests.push(`${r.status()} ${r.url()}`);
         });
-        let fixture: SaveSnapshot | undefined;
+        let fixture: ObjectSave | undefined;
         try {
           fixture = suppliedSave
             ? structuredClone(suppliedSave)
@@ -527,8 +537,11 @@ try {
             checkpointProvenance: suppliedSave
               ? 'Supplied validated checkpoint; earned status requires separate route evidence. No grants or fixture edits applied.'
               : 'Controlled prepared diagnostic fixture, not earned gameplay.',
-            counts: fixtures.workloadCounts(fixture.world),
-            endCounts: fixtures.workloadCounts((await readManualSave(page))!.world),
+            counts: fixtures.workloadCounts(fixture.world, definition.bodies?.length ?? 0),
+            endCounts: fixtures.workloadCounts(
+              (await readManualSave(page))!.world,
+              definition.bodies?.length ?? 0,
+            ),
             fixtureHash: hash(JSON.stringify(fixture)),
             renderer,
             telemetry,
@@ -570,7 +583,7 @@ try {
               ),
               save: saveStats.p95 !== null && saveStats.p95 <= protocol.gates.saveP95,
               load: loadStats.p95 !== null && loadStats.p95 <= protocol.gates.loadP95,
-              storage: phases.retainedJsonBytes <= protocol.gates.storageInvestigationBytes,
+              storage: phases.retainedBytes <= protocol.gates.storageInvestigationBytes,
             },
             limitations: [
               'No final-asset qualification',

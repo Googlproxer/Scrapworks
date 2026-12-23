@@ -5,10 +5,9 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import type { BuildingView, WorldDefinition } from '../../src/contracts/world.ts';
 import type { RuntimeReply } from '../../src/contracts/simulation.ts';
-import type { SaveSnapshot } from '../../src/contracts/save.ts';
 import { staticPreview } from '../../tools/portfolio/serve.ts';
 import { readJson, type BuildMetadata } from '../../tools/shared.ts';
-import { saveFixture } from '../support/save-fixture.ts';
+import { objectSaveFixture, type ObjectSave } from '../support/object-save-fixture.ts';
 import {
   installBrowserEvents,
   installWorkerEvents,
@@ -31,7 +30,7 @@ const modules = await createServer({
   server: { middlewareMode: true, hmr: false },
   logLevel: 'error',
 });
-let fixture: SaveSnapshot, recycler: BuildingView;
+let fixture: ObjectSave, recycler: BuildingView;
 try {
   const { Simulation } = (await modules.ssrLoadModule(
     '/src/simulation/ecs-runtime.ts',
@@ -86,7 +85,7 @@ try {
     },
   ]).commandResults;
   assert(results.every((result) => result.accepted));
-  fixture = saveFixture(
+  fixture = objectSaveFixture(
     simulation.capture(),
     'inspection-fixture',
     'inspection-fixture-token',

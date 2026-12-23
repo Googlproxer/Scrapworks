@@ -18,7 +18,7 @@ import { saveCompatibility, type SaveCompatibility } from '../../../persistence/
 import { SaveCoordinator } from '../../../persistence/save-coordinator';
 import { GameRuntimeService } from '../game/game-runtime.service';
 import { SaveConfirmationComponent } from './save-confirmation/save-confirmation.component';
-import { backupFilename, MAX_SAVE_BYTES } from '../../../persistence/save-codec';
+import { MAX_BACKUP_BYTES } from '../../../persistence/save-backup';
 import { UiDialogRegistry } from '../ui/ui-dialog-registry';
 import { UiService } from '../ui/ui.service';
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
@@ -250,13 +250,14 @@ export class GameplaySaveService {
   public inspectFile(file: File): Promise<void> {
     const serial = ++this.fileReadSerial;
     return this.operation(async () => {
-      if (file.size > MAX_SAVE_BYTES) {
+      if (file.size > MAX_BACKUP_BYTES) {
         this.coordinator.rejectImport('The backup file is too large. Maximum file size is 96 MiB.');
         return;
       }
       try {
-        const text = await file.text();
-        if (serial === this.fileReadSerial) await this.coordinator.inspect(text);
+        // Hold the contents now, so a file that changes or disappears is reported straight away.
+        const contents = new Blob([await file.arrayBuffer()]);
+        if (serial === this.fileReadSerial) await this.coordinator.inspect(contents);
       } catch {
         if (serial === this.fileReadSerial)
           this.coordinator.rejectImport(
@@ -268,14 +269,12 @@ export class GameplaySaveService {
 
   public download(token?: string): Promise<void> {
     return this.operation(async () => {
-      const save = await this.coordinator.backup(token);
-      if (!save) return;
-      const url = URL.createObjectURL(
-        new Blob([JSON.stringify(save)], { type: 'application/json' }),
-      );
+      const backup = await this.coordinator.backup(token);
+      if (!backup) return;
+      const url = URL.createObjectURL(backup.data);
       const link = document.createElement('a');
       link.href = url;
-      link.download = backupFilename(save);
+      link.download = backup.filename;
       link.click();
       this.lifetime.add(
         timer(1000)
@@ -290,7 +289,7 @@ export class GameplaySaveService {
       const storage = navigator.storage;
       if (!storage) {
         this.storageMessage.set(
-          'Storage estimates and persistence are unavailable. JSON backups remain available.',
+          'Storage estimates and persistence are unavailable. Backups remain available.',
         );
         return;
       }
@@ -310,11 +309,11 @@ export class GameplaySaveService {
           ? ''
           : ` of about ${(estimate.quota / 1048576).toFixed(0)} MiB`;
       this.storageMessage.set(
-        `${usage}${capacity}. ${granted ? 'Persistent storage granted.' : 'Persistence is not granted.'} Estimates are advisory; keep JSON backups.`,
+        `${usage}${capacity}. ${granted ? 'Persistent storage granted.' : 'Persistence is not granted.'} Estimates are advisory; keep backups.`,
       );
     } catch {
       this.storageMessage.set(
-        'Storage capability check failed. Try saving or downloading a JSON backup.',
+        'Storage capability check failed. Try saving or downloading a backup.',
       );
     }
   }

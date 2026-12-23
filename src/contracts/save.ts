@@ -1,6 +1,7 @@
-import type { SimulationSnapshot } from './simulation';
+export const SAVE_SCHEMA = 3;
 
-export const SAVE_SCHEMA = 2;
+/** Saves made before the binary format. They still load, and are written again as schema 3. */
+export const OBJECT_SAVE_SCHEMA = 2;
 
 export const SAVE_RETENTION = { manual: 3, auto: 5 } as const;
 
@@ -12,7 +13,7 @@ export interface SaveOrigin {
 }
 
 export interface SaveMetadata {
-  readonly schema: typeof SAVE_SCHEMA;
+  readonly schema: typeof SAVE_SCHEMA | typeof OBJECT_SAVE_SCHEMA;
   readonly slot: string;
   readonly runId: string;
   readonly name: string;
@@ -30,9 +31,36 @@ export interface SaveMetadata {
   readonly tick: number;
 }
 
+/** Everything standing in one square of the map, packed on its own. */
+export interface SavedRegion {
+  readonly column: number;
+  readonly row: number;
+  readonly entities: number;
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * A world packed for storage by the simulation worker. The page stores and forwards the bytes; only
+ * the worker unpacks the factory. The authored map is not repeated: `mapKey` identifies it exactly.
+ */
+export interface SavedWorld {
+  readonly version: 4 | 5;
+  readonly contentVersion: string;
+  readonly physicsVersion: string;
+  readonly worldId: string;
+  readonly mapKey: string;
+  readonly tick: number;
+  /** The player alone, so the page can read it without unpacking a region. */
+  readonly player: Uint8Array;
+  /** World totals, research, environment, and power, belt and pipe connections. */
+  readonly resources: Uint8Array;
+  readonly physics: Uint8Array;
+  readonly regions: readonly SavedRegion[];
+}
+
 /** Durable player save. Session input/transport envelopes are deliberately excluded. */
 export interface SaveSnapshot extends SaveMetadata {
-  readonly world: SimulationSnapshot;
+  readonly world: SavedWorld;
 }
 
 export interface SaveCatalogIssue {
@@ -53,6 +81,8 @@ export interface SaveRepository {
   /** All retained metadata, newest first; payload corruption cannot hide history. */
   list(): Promise<readonly SaveMetadata[]>;
   load(token?: string): Promise<SaveSnapshot | undefined>;
+  /** The stored record of a revision made before the binary format, for an unchanged export. */
+  original(token: string): Promise<unknown>;
   /** Compare the run's latest commit, then atomically append, advance heads and prune. */
   save(snapshot: SaveSnapshot, expectedToken: string | null): Promise<void>;
   delete(

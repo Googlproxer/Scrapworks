@@ -1,3 +1,4 @@
+import { savedCopy } from '../../tests/support/save-fixture.ts';
 const { rebuildPhysics } = await import('../../tools/testing/rebuild-physics.ts');
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -555,7 +556,7 @@ test('detached opening views, active work and rate budget survive capture/rebuil
   command(sim, { type: 'minifab', recipe: 'electrical-part', quantity: 2 });
   run(sim, 2.2);
   const restored = new Simulation(definition, {
-    snapshot: JSON.parse(JSON.stringify(sim.capture())) as SimulationSnapshot,
+    snapshot: savedCopy(sim.capture()),
   });
   run(sim, 15);
   run(restored, 15);

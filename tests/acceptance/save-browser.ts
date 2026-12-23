@@ -1,18 +1,26 @@
 import { installFactoryMerge, type FactoryMergeScope } from './worker-factory.ts';
-import { readManualSave, readSavedHistory, seedSave, corruptNewestSave } from './manual-save.ts';
+import {
+  openSave,
+  readManualSave,
+  readSavedHistory,
+  seedSave,
+  corruptNewestSave,
+  type OpenedSave,
+} from './manual-save.ts';
 import { assertLocalDiagnostic } from '../../tools/testing/local-only.ts';
-import { saveFixture } from '../support/save-fixture.ts';
+import { objectSaveFixture, type ObjectSave } from '../support/object-save-fixture.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
 import { createJiti } from 'jiti';
-import type { SaveSnapshot } from '../../src/contracts/save.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import { installBrowserEvents } from './browser-events.ts';
 import { checkResearchRoute } from './research-route.ts';
 import { checkFactoryRoute, type FactoryRouteProbe } from './factory-route.ts';
+import { unpackData } from '../../src/core/packed-data.ts';
 import type { RuntimeReply } from '../../src/contracts/simulation.ts';
 import { readJson, type BuildMetadata } from '../../tools/shared.ts';
 
@@ -110,7 +118,7 @@ if (!researchMode && !factoryMode)
 const world = prepared.capture();
 prepared.dispose();
 preparePlayerSave(world);
-const fixture: SaveSnapshot = saveFixture(
+const fixture: ObjectSave = objectSaveFixture(
   world,
   'fixture-run',
   'fixture-token',
@@ -159,7 +167,7 @@ const engineStoreChunk = Object.entries(metadata.outputs).find(([, output]) =>
 await installBrowserEvents(page, engineStoreChunk);
 if (factoryMode) await page.clock.install();
 const url = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
-async function readSlot(): Promise<SaveSnapshot | undefined> {
+async function readSlot(): Promise<OpenedSave | undefined> {
   return readManualSave(page);
 }
 async function waitMessage(message: string): Promise<void> {
@@ -355,16 +363,18 @@ try {
     await waitMessage('Game saved.');
     assert.notEqual((await readSlot())!.runId, fixture.runId);
     assert.equal((await readManualSave(page, fixture.runId))!.runId, fixture.runId);
-    stage = 'M9 JSON backup, repeated import and deliberate activation';
+    stage = 'compressed backup, repeated import and deliberate activation';
     const panel = page.locator('.top-right app-gameplay-saves');
     const downloading = page.waitForEvent('download');
     await panel.getByRole('button', { name: 'Export selected revision', exact: true }).click();
     const download = await downloading;
-    const backupPath = path.join(output, 'm9-backup.json');
+    const backupPath = path.join(output, 'backup.scrapworks');
     await download.saveAs(backupPath);
-    const backup = await readJson<SaveSnapshot>(backupPath);
-    assert.equal(backup.schema, 2);
-    assert(download.suggestedFilename().startsWith('scrapworks-'));
+    const backup = openSave(
+      unpackData(gunzipSync(await fs.readFile(backupPath))) as Parameters<typeof openSave>[0],
+    );
+    assert.equal(backup.schema, 3);
+    assert.match(download.suggestedFilename(), /^scrapworks-.*\.scrapworks$/);
     const importedRuns: string[] = [];
     for (let n = 0; n < 2; n++) {
       await panel.locator('input[type=file]').setInputFiles(backupPath);

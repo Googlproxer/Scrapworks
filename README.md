@@ -22,7 +22,7 @@ The [migration plan](docs/plans/3d-migration.md) records the completed move to B
 | World presentation    | Babylon.js 9: rendering, camera, picking, animation, effects, and input adaptation.                                                              |
 | Scene authoring       | One Babylon.js Editor project in this repository. Attached scripts handle presentation and scene bindings.                                       |
 | Gameplay              | Strict TypeScript 6, independent of Angular, Babylon, the DOM, and storage. A plain world/session owns fixed-step movement and footprint checks. |
-| Saves                 | Schema-2 named runs through Dexie/IndexedDB, with autosave, revision history, recovery, JSON export/import and compatibility checks.               |
+| Saves                 | Schema-3 binary named runs through Dexie/IndexedDB, with autosave, revision history, recovery, backup files and compatibility checks.               |
 | Tests                 | Vitest with Playwright/headless Chromium, plus separate lint-tooling checks.                                                                     |
 
 Keep gameplay rules and saved world state outside scene components. `GameClient` reports renderer lifecycle; it is not the world-state model.

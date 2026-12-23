@@ -21,6 +21,8 @@ export class WorkerSimulationPort implements SimulationPort {
     }
   >();
   public timeoutMs = 15000;
+  /** Packing or rebuilding a million-entity world is one long request, not a stalled worker. */
+  public worldTimeoutMs = 180000;
   private bootstrap?: {
     readonly promise: Promise<void>;
     readonly resolve: () => void;
@@ -101,7 +103,9 @@ export class WorkerSimulationPort implements SimulationPort {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
         () => this.fail(new Error('Simulation worker timed out')),
-        this.timeoutMs,
+        ['initialize', 'capture', 'save'].includes(request.operation)
+          ? Math.max(this.worldTimeoutMs, this.timeoutMs)
+          : this.timeoutMs,
       );
       this.pending.set(request.id, { resolve, reject, timer });
       try {

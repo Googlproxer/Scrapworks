@@ -41,12 +41,31 @@ class FakeWorker extends EventTarget {
   }
 }
 
-const request = (id: number): RuntimeRequest => ({
+const request = (id: number, operation: 'resync' | 'save' = 'resync'): RuntimeRequest => ({
   protocol: 2,
   id,
   generation: 1,
   revision: 0,
-  operation: 'capture',
+  operation,
+});
+
+test('packing a whole world may take far longer than an ordinary request, but not forever', async () => {
+  vi.useFakeTimers();
+  try {
+    const worker = new FakeWorker(),
+      port = new WorkerSimulationPort(worker as unknown as Worker);
+    const settled = port.send(request(1, 'save')).then(
+      () => 'replied',
+      () => 'failed',
+    );
+    await vi.advanceTimersByTimeAsync(port.timeoutMs * 2);
+    assert.equal(worker.terminated, 0);
+    await vi.advanceTimersByTimeAsync(port.worldTimeoutMs);
+    assert.equal(await settled, 'failed');
+    assert.equal(worker.terminated, 1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('worker timeout, message failure and disposal settle every outstanding request exactly once', async () => {
