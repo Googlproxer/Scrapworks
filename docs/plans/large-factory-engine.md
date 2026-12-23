@@ -208,23 +208,27 @@ What is left:
 The factory used to stand still while a save was packed. It now stops only while what changes is copied, and packing happens elsewhere.
 
 - The simulation sends the parts that last to a separate save worker ahead of time, a small share after each update: where buildings stand, belt turns and filters, and the belt, power and pipe connections ([`save-follower.ts`](../../src/simulation/save-follower.ts)).
-- At a save it copies the rest: machine records, belt contents, totals, the player and the physics state. It also compares every building and connection with what it sent, so a change can't be missed because nothing reported it.
+- Buildings that are added, removed or set differently are reported to it, so a save doesn't look at the others. It also keeps going round all of them, so a change that nobody reported is still sent within a minute.
+- Machine stock and jobs are copied into flat arrays a few machines at a time, after each one is visited or its stock changes ([`machine-copy.ts`](../../src/simulation/machine-copy.ts)). A running job needs nothing until the save, which works out how far it is.
+- At a save it copies the rest: those arrays, belt contents, totals, land ([`totals-copy.ts`](../../src/simulation/totals-copy.ts)), the player and what moves in the physics world. Colliders are not saved; loading builds them from the buildings.
 - The save worker joins the copy to the parts it holds and packs the world ([`save-assembler.ts`](../../src/simulation/save-assembler.ts), [`save.worker.ts`](../../src/workers/save.worker.ts)). It keeps those parts packed, which takes a fifteenth of the memory that records do.
 - If the save worker fails, that save fails with a message, and the next one sends everything to a new worker.
 
-The saved bytes hold the same world as before, so the save format did not change. Random factories compare each save with a whole copy, with and without parts sent ahead.
+Random factories compare each save with a whole copy, with and without parts sent ahead. The factory continues exactly after a load. Loose objects settle afresh and can end up a few millimetres away.
 
 Measured on 23 December 2026 in Node in a cloud container, in a mixed factory of belts, fabricators, storage and turbines:
 
-| Entities  | Pause before | Pause now   | Copied | Kept between saves | Packing, during play |
-| --------- | ------------ | ----------- | ------ | ------------------ | -------------------- |
-| 100,000   | 0.5 s        | 0.06–0.13 s | 13 MB  | 24 MB              | 0.9 s                |
-| 1,000,000 | 9 s          | 1.2–1.7 s   | 135 MB | 223 MB             | 17 s                 |
+| Entities  | Packed in one go | Packed elsewhere | Copied as it changes | Save file before | Save file now |
+| --------- | ---------------- | ---------------- | -------------------- | ---------------- | ------------- |
+| 100,000   | 0.5 s            | 0.06–0.13 s      | 8–15 ms              | 19 MB            | 9 MB          |
+| 1,000,000 | 9 s              | 1.2–1.7 s        | 60–80 ms, see below  | not measured     | not measured  |
 
-Only the factory waits. The page keeps drawing. In the production build in Chromium, a save in a 100,000-entity factory of belts held the simulation for 30 ms.
+The first three columns of times are how long the factory waits: before the save worker, with it, and now. An update takes 50 ms at normal speed, so at 100,000 entities a save fits inside one. The first save or two take up to 30 ms, until the browser has optimised that code. Copying machines as they change adds about 0.2 ms to most updates at that size. Loading takes as long as before, about 4 s at 100,000 entities.
+
+At a million entities the browser may also collect garbage during a save, because the copy is about 60 MB. In the measurements that brought the whole wait to about 0.3 s. That factory took about 0.25 s for every update in the same container.
 
 What is left:
 
 - Just after loading, the save worker has nothing yet. It catches up in about 10 seconds at 100,000 entities and a minute at a million. A save before then copies more: 0.4 s in Chromium at 100,000 entities.
 - While it packs, the save worker unpacks the parts it holds. That takes roughly another 150 MB at 100,000 entities and 1.4 GB at a million.
-- Machine records are still objects. Moving their stock and jobs into flat arrays would shorten the pause further.
+- Water buildings, laboratories and smelters change on every update, so they are copied at the save itself.

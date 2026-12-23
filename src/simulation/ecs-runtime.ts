@@ -36,7 +36,8 @@ import { assertWorldDefinition } from '@contracts/world';
 import { assertSameAuthoredMap, authoredMapKey } from '@core/authored-map';
 import { packData } from '@core/packed-data';
 import type { SaveFollow, SaveFrame } from '@contracts/save-frame';
-import { packTotals, SaveFollower } from './save-follower';
+import { SaveFollower } from './save-follower';
+import { packTotals } from './totals-copy';
 import { centredDeposit } from '@core/world-grid';
 import { World } from 'miniplex';
 import { assertSnapshot, ownContent } from './capture';
@@ -45,6 +46,7 @@ import { emptyInventory } from './domain/inventory';
 import { newOpening, OpeningSystem } from './opening';
 import type { OpeningContext, SimulationEntity } from './opening-context';
 import { staticColliders } from './physics/collision-definitions';
+import { readNativeSnapshot } from './physics/native-snapshot';
 import { WorldPhysics } from './physics/world-physics';
 import { validatePlacement } from './placement';
 import { makeBuilding } from './construction';
@@ -72,6 +74,7 @@ export interface SimulationOptions {
 /** One private ECS authority, pure fixed steps, no renderer, storage or clock APIs. */
 export class Simulation {
   public readonly definition: WorldDefinition;
+  private readonly mapKey: string;
   private readonly resources: WorldResources;
 
   public get tick(): number {
@@ -84,6 +87,7 @@ export class Simulation {
 
   private readonly world = new World<SimulationEntity>();
   private readonly buildingsQuery = this.world.with('building');
+  private readonly othersQuery = this.world.without('building');
   private readonly depositsQuery = this.world.with('deposit', 'transform');
   private readonly pilesQuery = this.world.with('pile', 'transform');
   private readonly bodiesQuery = this.world.with('physics', 'transform');
@@ -142,6 +146,8 @@ export class Simulation {
     };
 
     freeze(this.definition);
+    // Working this out takes too long to leave for the first save.
+    this.mapKey = authoredMapKey(this.definition);
     this.developerFixture = options.developerFixture ?? false;
     this.testingCheckpointsEnabled = options.testingCheckpointsEnabled ?? false;
     let playerId = 'player';
@@ -221,28 +227,28 @@ export class Simulation {
     const player = this.ids.get(this.resources.playerId);
     check(player?.transform, 'Missing player transform');
     check(player.opening, 'Missing opening component');
+    const saved = options.snapshot?.physics;
+    const motion = saved?.format === 3 ? readNativeSnapshot(saved, player.id) : saved;
     this.physics = new WorldPhysics(
       this.definition,
       player.id,
       player.transform.position,
-      options.snapshot?.physics,
+      motion,
       Array.from(this.vehiclesQuery).find((entity) => entity.vehicle.driven)?.id,
     );
     try {
-      if (!options.snapshot?.physics) this.alignDeposits();
+      this.alignDeposits();
       this.rebuildCollision();
-      if (options.snapshot?.physics) {
-        this.physics.assertRestoredState(
-          player.transform.position,
-          Array.from(this.bodiesQuery, (e) => ({
-            id: e.id,
-            position: e.transform.position,
-            rotation: e.transform.rotation!,
+      if (motion)
+        this.physics.restoreMotion(
+          motion,
+          [...this.bodiesQuery, ...this.vehiclesQuery].map(({ id, transform }) => ({
+            id,
+            position: transform.position,
+            rotation: transform.rotation!,
           })),
         );
-        // Verify the original native shapes before moving deposits from older captures.
-        if (this.alignDeposits()) this.rebuildCollision();
-      } else this.physics.assertClearance();
+      else this.physics.assertClearance();
     } catch (error) {
       this.physics.dispose();
       throw error;
@@ -399,8 +405,8 @@ export class Simulation {
     });
   }
 
-  private alignDeposits(): boolean {
-    let changed = false;
+  /** Saves from before construction tiles can hold deposits between two tiles. */
+  private alignDeposits(): void {
     for (const entity of this.depositsQuery) {
       const source = this.authoredDeposits.get(entity.id);
       if (!source) continue;
@@ -408,9 +414,7 @@ export class Simulation {
       const previous = entity.transform.position;
       if (previous.x === position.x && previous.z === position.z) continue;
       entity.transform.position = { ...position };
-      changed = true;
     }
-    return changed;
   }
 
   private rebuildCollision(): void {
@@ -718,6 +722,7 @@ export class Simulation {
   /** The next part of the world for the save worker to hold before a save asks for it. */
   public follow(): SaveFollow | undefined {
     check(!this.disposed && !this.stepping, 'Invalid capture boundary');
+    this.factory.prepareSave();
     return this.follower.advance(this.factory.followed());
   }
 
@@ -734,11 +739,11 @@ export class Simulation {
         : MODULAR_GRID_SNAPSHOT_VERSION,
       contentVersion: this.content.version,
       worldId: this.resources.worldId,
-      mapKey: authoredMapKey(this.definition),
+      mapKey: this.mapKey,
       tick: this.resources.tick,
       ...this.factory.save(this.follower),
       resources: packTotals(this.resources),
-      others: packData(this.world.entities.filter((e) => !e.building).map((e) => this.record(e))),
+      others: packData(this.othersQuery.entities.map((e) => this.record(e))),
       physics: this.physics.capture(),
     };
   }

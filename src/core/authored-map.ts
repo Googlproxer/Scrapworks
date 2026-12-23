@@ -47,5 +47,6 @@ export function assertSavedMap(mapKey: string, current: WorldDefinition): void {
 export function assertSameAuthoredMap(saved: WorldDefinition, current: WorldDefinition): void {
   if (saved === current) return;
   if (current.version === 2 && saved.version < 2) throw new PreviousWorldSaveError(PREVIOUS_WORLD);
-  if (authoredMapKey(saved) !== authoredMapKey(current)) throw new Error(CHANGED_MAP);
+  if (saved !== current && authoredMapKey(saved) !== authoredMapKey(current))
+    throw new Error(CHANGED_MAP);
 }

@@ -1,6 +1,8 @@
 import { MACHINES } from '@content/factory';
 import { isUtilityKind } from '@content/environment';
 import type { MachineData, MachineKind, PowerConnection } from '@contracts/factory';
+import type { SavedMachines } from '@contracts/save-frame';
+import { MachineCopies, type RunningMachines } from './machine-copy';
 import type { SimulationEntity } from './opening-context';
 import { powerNetworks, type PowerNetwork } from './power-network';
 
@@ -21,7 +23,7 @@ const clockTime = (seconds: number) => Math.round(seconds / CLOCK_STEP) * CLOCK_
  *
  * Between `run` and the job's end, a machine's record is out of date until `sync`.
  */
-export class MachineSchedule {
+export class MachineSchedule implements RunningMachines {
   public readonly networks: readonly PowerNetwork[];
   /** Laboratories and water machines depend on shared state, so they are visited every tick. */
   public readonly polled: readonly number[];
@@ -34,6 +36,7 @@ export class MachineSchedule {
   private readonly flow: Float64Array;
   private readonly queued: Uint8Array;
   private awake: number[];
+  private readonly copies: MachineCopies;
 
   /** Entities are every machine, in ID order. All of them start awake. */
   public constructor(
@@ -59,6 +62,13 @@ export class MachineSchedule {
     this.awake = [...entities.keys()].filter((node) => !polled[node]);
     // Polled machines count as queued for good, so waking one never lists it twice.
     this.queued = new Uint8Array(size).fill(1);
+    const smelters = new Set(this.smelters);
+    this.copies = new MachineCopies(
+      entities.map(({ machine }) => machine!),
+      [...entities.keys()].filter(
+        (node) => polled[node] || smelters.has(node) || !!entities[node].machine!.utility,
+      ),
+    );
   }
 
   public network(node: number): PowerNetwork {
@@ -77,6 +87,7 @@ export class MachineSchedule {
   }
 
   public wakeNode(node: number): void {
+    this.copies.change(node);
     if (this.queued[node] || this.running[node]) return;
     this.queued[node] = 1;
     this.awake.push(node);
@@ -86,7 +97,10 @@ export class MachineSchedule {
   public takeAwake(): readonly number[] {
     const nodes = this.awake.sort((a, b) => a - b);
     this.awake = [];
-    for (const node of nodes) this.queued[node] = 0;
+    for (const node of nodes) {
+      this.queued[node] = 0;
+      this.copies.change(node);
+    }
     return nodes;
   }
 
@@ -107,7 +121,7 @@ export class MachineSchedule {
     this.network(node).runningWatts -= this.watts(node);
   }
 
-  private watts(node: number): number {
+  public watts(node: number): number {
     return MACHINES[this.entities[node].building!.buildingId as MachineKind].watts;
   }
 
@@ -173,17 +187,42 @@ export class MachineSchedule {
 
   private write(node: number): void {
     const machine = this.entities[node].machine!;
-    const network = this.network(node);
     machine.status = this.status(node);
     machine.requested = this.watts(node);
-    machine.allocated = machine.requested * network.fraction;
-    machine.job!.remaining = Math.max(0, (this.end[node] - network.clock) * this.flow[node]);
+    machine.allocated = this.allocated(node);
+    machine.job!.remaining = this.remaining(node);
+  }
+
+  public allocated(node: number): number {
+    return this.watts(node) * this.network(node).fraction;
+  }
+
+  public remaining(node: number): number {
+    return Math.max(0, (this.end[node] - this.network(node).clock) * this.flow[node]);
   }
 
   /** Bring one machine's record up to date before it is read. */
   public sync(id: string): void {
     const node = this.nodes.get(id);
-    if (node !== undefined && this.running[node]) this.write(node);
+    if (node !== undefined) this.syncNode(node);
+  }
+
+  public syncNode(node: number): void {
+    if (this.running[node]) this.write(node);
+  }
+
+  public isRunning(node: number): boolean {
+    return this.running[node] !== 0;
+  }
+
+  /** Copy some of the machines that changed, so that less is left for the next save. */
+  public prepareCopy(): void {
+    this.copies.advance();
+  }
+
+  /** Every machine as it is now. */
+  public copy(): SavedMachines {
+    return this.copies.copy(this);
   }
 
   public syncAll(): void {

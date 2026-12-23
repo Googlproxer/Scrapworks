@@ -1,11 +1,12 @@
 import type { SimulationSnapshot } from '../../src/contracts/simulation.ts';
 import { OBJECT_SAVE_SCHEMA, type SaveMetadata } from '../../src/contracts/save.ts';
 import { authoredMapKey } from '../../src/core/authored-map.ts';
-import { RAPIER_VERSION } from '../../src/contracts/physics.ts';
+import { RAPIER_VERSION, type NativePhysicsSnapshot } from '../../src/contracts/physics.ts';
+import { nativePhysics } from './native-physics.ts';
 
 /** A world as schema 2 stored it: plain JSON-safe data, with native physics as a number list. */
 export type ObjectSaveWorld = Omit<SimulationSnapshot, 'physics'> & {
-  physics: Omit<SimulationSnapshot['physics'], 'bytes'> & { readonly bytes: readonly number[] };
+  physics: Omit<NativePhysicsSnapshot, 'bytes'> & { readonly bytes: readonly number[] };
 };
 
 export type ObjectSave = SaveMetadata & { readonly world: ObjectSaveWorld };
@@ -20,6 +21,8 @@ export function objectSaveFixture(
   token = 'fixture-token',
   savedAt = '2026-11-09T00:00:00.000Z',
 ): ObjectSave {
+  const physics =
+    'bytes' in world.physics ? world.physics : nativePhysics(world as SimulationSnapshot);
   return {
     schema: OBJECT_SAVE_SCHEMA,
     slot: `${runId}/manual`,
@@ -37,6 +40,6 @@ export function objectSaveFixture(
     contentVersion: world.contentVersion,
     physicsVersion: RAPIER_VERSION,
     tick: world.resources.tick,
-    world: { ...world, physics: { ...world.physics, bytes: Array.from(world.physics.bytes) } },
+    world: { ...world, physics: { ...physics, bytes: Array.from(physics.bytes) } },
   };
 }

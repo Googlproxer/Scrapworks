@@ -107,6 +107,55 @@ function inventory(v: unknown, content: ContentDefinition): asserts v is Invento
     }
 }
 
+function assertPhysicsSnapshot(value: unknown): void {
+  const native = object(value)['format'] === 3;
+  const physics = object(value, [
+    'format',
+    'engine',
+    'engineVersion',
+    'verticalVelocity',
+    ...(native ? ['bytes', 'bodyIds'] : ['player', 'moving']),
+  ]);
+  check(
+    (native || physics['format'] === 4) &&
+      physics['engine'] === 'rapier3d' &&
+      physics['engineVersion'] === RAPIER_VERSION,
+    'Unsupported physics snapshot',
+  );
+
+  const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
+
+  const vector = (v: unknown) => {
+    const { x, y, z } = object(v, ['x', 'y', 'z']);
+    return finite(x) && finite(y) && finite(z);
+  };
+
+  const distinct = (ids: unknown[]) =>
+    ids.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 512) &&
+    new Set(ids).size === ids.length;
+
+  check(finite(physics['verticalVelocity']), 'Invalid physics velocity');
+  if (native) {
+    check(
+      physics['bytes'] instanceof Uint8Array && physics['bytes'].length > 0,
+      'Invalid physics snapshot bytes',
+    );
+    check(
+      Array.isArray(physics['bodyIds']) && distinct(physics['bodyIds']),
+      'Invalid physics snapshot identities',
+    );
+    return;
+  }
+  check(vector(physics['player']), 'Invalid physics player');
+  check(Array.isArray(physics['moving']), 'Invalid physics motion');
+  const moving = physics['moving'].map((motion) => object(motion, ['id', 'linear', 'angular']));
+  check(
+    distinct(moving.map(({ id }) => id)) &&
+      moving.every(({ linear, angular }) => vector(linear) && vector(angular)),
+    'Invalid physics motion',
+  );
+}
+
 export function assertSnapshot(
   value: unknown,
   content: ContentDefinition,
@@ -129,39 +178,7 @@ export function assertSnapshot(
       s['contentVersion'] === content.version,
     'Unsupported snapshot/content version',
   );
-  {
-    const physics = object(s['physics'], [
-      'format',
-      'engine',
-      'engineVersion',
-      'bytes',
-      'bodyIds',
-      'verticalVelocity',
-    ]);
-    check(
-      physics['format'] === 3 &&
-        physics['engine'] === 'rapier3d' &&
-        physics['engineVersion'] === RAPIER_VERSION,
-      'Unsupported physics snapshot',
-    );
-    check(
-      physics['bytes'] instanceof Uint8Array && physics['bytes'].length > 0,
-      'Invalid physics snapshot bytes',
-    );
-    check(
-      Array.isArray(physics['bodyIds']) &&
-        physics['bodyIds'].every(
-          (id) => typeof id === 'string' && id.length > 0 && id.length <= 512,
-        ) &&
-        new Set(physics['bodyIds']).size === physics['bodyIds'].length,
-      'Invalid physics snapshot identities',
-    );
-    check(
-      typeof physics['verticalVelocity'] === 'number' &&
-        Number.isFinite(physics['verticalVelocity']),
-      'Invalid physics velocity',
-    );
-  }
+  assertPhysicsSnapshot(s['physics']);
   const resources = object(s['resources']);
   check(
     resources['worldId'] === s['definition'].id && resources['stepSeconds'] === 0.05,

@@ -32,8 +32,30 @@ export interface PhysicsBodyView {
   readonly motion: PhysicsBodyDefinition['motion'];
 }
 
-/** Engine-owned bytes plus stable IDs in native iteration order; no exposed native handles. */
+/** How one body moves. Its shape and pose belong to its entity. */
+export interface BodyMotion {
+  readonly id: string;
+  readonly linear: WorldPosition;
+  readonly angular: WorldPosition;
+}
+
+/**
+ * What the physics engine knows that entity records do not. Loading builds every collider again
+ * from the world, so contacts settle afresh and a loose object can end up very slightly elsewhere.
+ */
 export interface PhysicsSnapshot {
+  readonly format: 4;
+  readonly engine: 'rapier3d';
+  readonly engineVersion: string;
+  /** Centre of the player's capsule. */
+  readonly player: WorldPosition;
+  readonly verticalVelocity: number;
+  /** Bodies and vehicles in motion. All others are at rest. */
+  readonly moving: readonly BodyMotion[];
+}
+
+/** Saves from before format 4: engine-owned bytes, and stable IDs in native iteration order. */
+export interface NativePhysicsSnapshot {
   readonly format: 3;
   readonly engine: 'rapier3d';
   readonly engineVersion: string;
