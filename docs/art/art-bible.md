@@ -105,7 +105,7 @@ Deposit tints: coal `#353831`, iron `#8a5a44`, copper `#b87346`, silica `#7b7458
 
 ![Five stages of the recycler, from rough salvage to advanced technology](../../art/concepts/recycler-upgrade-progression-v1/upgrade-overview.png)
 
-_The approved recycler family. Its shapes and progression are the model for other machines, but the printed 2 × 2 m size is wrong._
+_The approved recycler family. Use it as the model for how other machines progress._
 
 ### The five stages
 
