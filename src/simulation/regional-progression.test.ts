@@ -373,6 +373,7 @@ test('the Advanced Fabricator alone assembles Survey kits from parts that need s
 test('tier 1 kit technologies cost more Basic kits, each carrying 10 s of field work', () => {
   const costs = {
     'sorting-logistics': 10,
+    'power-pylons': 10,
     storage: 15,
     'water-treatment': 20,
     greenhouse: 30,

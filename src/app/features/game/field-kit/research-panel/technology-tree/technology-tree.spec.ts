@@ -1,9 +1,9 @@
-import { LEGACY_OPENING, REVISED_OPENING } from '@content/opening';
+import { LEGACY_OPENING, REGIONAL_OPENING, REVISED_OPENING } from '@content/opening';
 import { outstandingResearch, technologyTree } from './technology-tree';
 
 describe('Technology tree layout and outstanding work', () => {
-  it('keeps orthogonal prerequisite routes outside the cards of both supported catalogues', () => {
-    for (const catalogue of [LEGACY_OPENING, REVISED_OPENING]) {
+  it('keeps orthogonal prerequisite routes outside the cards of every supported catalogue', () => {
+    for (const catalogue of [LEGACY_OPENING, REVISED_OPENING, REGIONAL_OPENING]) {
       const { nodes, edges } = technologyTree(catalogue.technologies);
       expect(nodes).toHaveLength(catalogue.technologies.length);
       expect(edges).toHaveLength(catalogue.technologies.flatMap((tech) => tech.requires).length);

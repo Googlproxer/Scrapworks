@@ -33,6 +33,7 @@ import { environmentAddress, environmentCell } from '@core/environment-grid';
 import { chunkAt, WORLD_CHUNK_METRES } from '@core/world-terrain';
 import { editableView } from '../../testing/editable-view';
 import { makeBuilding } from '@simulation/construction';
+import { PYLON_SPAN_HEIGHT } from '@content/machinery-spatial';
 
 describe('WorldScene with the exported character and authored scene', () => {
   let fixture: AuthoredWorldFixture;
@@ -46,6 +47,7 @@ describe('WorldScene with the exported character and authored scene', () => {
   let session: GameSession;
   let bridge: WorldSessionBridge;
   let placement: PlacementPort;
+  let ports: ReturnType<typeof testScenePorts>;
   // Behaviour is measured on the fixed 20 by 20 m map, so retuning the shipped map cannot move it.
   let openDefinition: () => WorldDefinition = flatWorld;
   let prepareScene: () => void = addFlatWorldMeshes;
@@ -112,10 +114,11 @@ describe('WorldScene with the exported character and authored scene', () => {
         session.enqueue({ type: 'place', buildingId: 'test-building', cell, rotation }),
       preview: () => ({ valid: true, reason: null, cells: [] }),
     };
+    ports = testScenePorts(bridge);
     world = await WorldScene.create(
       scene,
       definition,
-      { ...testScenePorts(bridge), placement, developerFixture: true },
+      { ...ports, placement, developerFixture: true },
       fixture.loadCharacter,
     );
     expect(scene.activeCamera).toBeInstanceOf(ArcRotateCamera);
@@ -396,6 +399,44 @@ describe('WorldScene with the exported character and authored scene', () => {
     expect(shown).toEqual([0, 1, 2, 3, 0]);
   });
 
+  it('previews the cable a new pylon joins with only while the bag holds one', () => {
+    const grid = constructionGrid(definition.grid);
+    const [near, cell] = [4, 14].map((column) => ({ column, row: 11 }));
+    const pylon = {
+      id: 'near',
+      buildingId: 'power-pylon' as const,
+      cell: near,
+      rotation: 0 as const,
+      footprint: { width: 1, depth: 1 },
+      position: cellCenter(grid, near),
+    };
+    const state = { inventory: { 'power-pylon': 1, 'power-connection': 1 } };
+    vi.spyOn(bridge, 'frame').mockImplementation(() =>
+      view({ inventory: state.inventory, buildings: [pylon] }),
+    );
+    vi.spyOn(world.selection, 'pick').mockImplementation(() => {
+      world.selection.cell = cell;
+    });
+    placement.current = () => ({ key: 'power-pylon', footprint: pylon.footprint });
+    placement.preview = () => ({ valid: true, reason: null, cells: [cell], link: 'near' });
+    const shown: unknown[] = [];
+    ports.placementFeedback.subscribe((feedback) => shown.push(feedback?.pylon));
+    const pressed = { kind: 'button', held: true, pressed: true, released: false } as const;
+    render(frame({ build: pressed }), 0);
+    const wire = scene.getMeshByName('power-connection-preview') as LinesMesh;
+    expect(wire.isEnabled()).toBe(true);
+    const points = wire.getVerticesData(VertexBuffer.PositionKind)!;
+    const end = cellCenter(grid, cell);
+    expect(points[0]).toBeCloseTo(pylon.position.x * 100);
+    expect(points[1]).toBeCloseTo((pylon.position.y + PYLON_SPAN_HEIGHT) * 100);
+    expect(points.at(-3)).toBeCloseTo(end.x * 100);
+    expect(shown.at(-1)).toBe('joins');
+    state.inventory = { 'power-pylon': 1, 'power-connection': 0 };
+    render(frame({}), 0);
+    expect(wire.isEnabled()).toBe(false);
+    expect(shown.at(-1)).toBe('needs-cable');
+  });
+
   function connectionFixture() {
     const buildings = [
       {
@@ -465,8 +506,8 @@ describe('WorldScene with the exported character and authored scene', () => {
     const points = wire.getVerticesData(VertexBuffer.PositionKind)!;
     expect(points[0]).toBeCloseTo(buildings[0].position.x * 100 - 48);
     expect(points[2]).toBeCloseTo(buildings[0].position.z * 100 + 48);
-    expect(points[6]).toBeCloseTo(buildings[1].position.x * 100 - 48);
-    expect(points[8]).toBeCloseTo(buildings[1].position.z * 100 - 48);
+    expect(points.at(-3)).toBeCloseTo(buildings[1].position.x * 100 - 48);
+    expect(points.at(-1)).toBeCloseTo(buildings[1].position.z * 100 - 48);
     expect(wire.color.g).toBeCloseTo(0.8);
     state.cursor = { column: 7, row: 7 }; // Empty cells still receive a preview, but cannot complete.
     render(frame({ confirm: pressed }), 0);

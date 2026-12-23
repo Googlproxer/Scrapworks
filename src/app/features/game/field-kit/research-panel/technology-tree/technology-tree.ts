@@ -19,6 +19,7 @@ const positions: Readonly<Record<string, readonly [column: number, row: number]>
   'laboratory-research': [5, 1],
   'water-treatment': [6, 2],
   'sorting-logistics': [6, 3],
+  'power-pylons': [6, 4],
   storage: [6, 5],
   'coal-power': [6, 6],
   'ore-smelting': [7, 4],

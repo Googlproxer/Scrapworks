@@ -28,6 +28,7 @@ import { MAX_WADING_DEPTH, terrainTile, terrainWaterAt, waterAtTile } from '@cor
 import { fitStraightTransport, supportsIncline } from './inclined-transport';
 import { pipePlacement } from '@content/environment';
 import { conveyorPlacement } from '@content/transport';
+import { nearestPylon } from './power-connection';
 import type { ConveyorTurn } from '@contracts/transport';
 
 type FactoryPlacement = PlacementResult & {
@@ -190,7 +191,7 @@ export function validateFactoryPlacement(
   rotation: QuarterTurn,
   index = new ConstructionIndex(definition, view.buildings),
 ): FactoryPlacement {
-  return validateIndexedPlacement(
+  const placement = validateIndexedPlacement(
     index,
     view.player,
     equipment,
@@ -201,4 +202,6 @@ export function validateFactoryPlacement(
     (id) =>
       view.factory?.transport?.segments.find((segment) => segment.id === id)?.turn ?? 'straight',
   );
+  if (equipment !== 'power-pylon' || !placement.building) return placement;
+  return { ...placement, link: nearestPylon(view.buildings, placement.building)?.id };
 }

@@ -95,6 +95,39 @@ describe('Placeable toolbar', () => {
     expect(document.activeElement).toBe(buttons[2]); // Navigation also works before worker acknowledgement.
     expect((await axe.run(root)).violations).toEqual([]);
   });
+  it('says whether a held pylon will join the line, without moving the slots', async () => {
+    const toolbar = signal(emptyToolbar());
+    toolbar.update((value) => ({ ...value, slots: ['power-pylon', ...value.slots.slice(1)] }));
+    const runtime = {
+      toolbar,
+      world: signal({ inventory: { 'power-pylon': 1 } }),
+      activePlaceable: () => 'power-pylon',
+      placementFeedback: signal<PlacementFeedback | null>({ valid: true, reason: null }),
+      deconstructionFeedback: signal(null),
+    };
+    TestBed.configureTestingModule({
+      imports: [PlaceableToolbarComponent],
+      providers: [{ provide: GameRuntimeService, useValue: runtime }],
+    });
+    const fixture = TestBed.createComponent(PlaceableToolbarComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const caption = root.querySelector<HTMLElement>('[aria-live]')!;
+    const height = caption.getBoundingClientRect().height;
+
+    const note = () => root.querySelector('[data-pylon-note]')?.textContent;
+
+    expect(note()).toBeUndefined();
+    runtime.placementFeedback.set({ valid: true, reason: null, pylon: 'joins' });
+    await fixture.whenStable();
+    expect(note()).toContain('joins the nearest pylon');
+    runtime.placementFeedback.set({ valid: true, reason: null, pylon: 'needs-cable' });
+    await fixture.whenStable();
+    expect(note()).toContain('carry a power connection');
+    expect(caption.getBoundingClientRect().height).toBe(height);
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+
   it('explains deconstruct mode in the reserved caption without moving the slots', async () => {
     const toolbar = signal(emptyToolbar());
     toolbar.update((value) => ({ ...value, slots: ['recycler', ...value.slots.slice(1)] }));

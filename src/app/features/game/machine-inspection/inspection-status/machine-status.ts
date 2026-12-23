@@ -2,6 +2,7 @@ import { FACTORY_SETTINGS } from '@content/factory';
 import type { OpeningRecipe } from '@content/opening';
 import type { PowerNetworkSummary } from '@contracts/factory';
 import type { Inspection } from '@contracts/simulation';
+import type { BuildingView } from '@contracts/world';
 import { MACHINE_STATUS } from '../../field-kit/machine-advice';
 
 export type StatusTone = 'ok' | 'alert' | 'idle';
@@ -28,6 +29,17 @@ export function machineNetwork(
   return index < 0 ? null : { name: `Network ${index + 1}`, network: networks[index] };
 }
 
+/** How many machines share a network. Pylons only carry its cables, so they are left out. */
+export function machinesOnNetwork(
+  { members }: PowerNetworkSummary,
+  buildings: readonly BuildingView[] = [],
+): number {
+  const pylons = new Set(
+    buildings.flatMap(({ id, buildingId }) => (buildingId === 'power-pylon' ? [id] : [])),
+  );
+  return members.filter((id) => !pylons.has(id)).length;
+}
+
 /**
  * Reads the simulation's status into a badge and reason, such as "Output blocked · output full".
  * `name` resolves item names; `recipe` is the machine's configured recipe, when it has one.
@@ -45,6 +57,10 @@ export function machineStatusLine(
     return machine.enabled
       ? { label: 'Transfers enabled', reason: '', tone: 'ok' }
       : { label: 'Transfers paused', reason: 'bag transfers still work', tone: 'idle' };
+  if (kind === 'power-pylon')
+    return network
+      ? { label: 'Connected', reason: '', tone: 'ok' }
+      : { label: 'Not connected', reason: 'no power source on this line', tone: 'idle' };
   if (!machine.enabled || machine.status === 'disabled')
     return { label: MACHINE_STATUS.disabled, reason: 'switched off', tone: 'idle' };
   const label = MACHINE_STATUS[machine.status];

@@ -115,6 +115,9 @@
               {{ label('confirm') }} selects each endpoint · first endpoint again cancels
             } @else {
               {{ label('rotatePlacement') }} rotates · {{ label('confirm') }} places
+              @if (pylonNote(); as note) {
+                <span data-pylon-note>· {{ note }}</span>
+              }
             }
           } @else {
             {{ label('build') }} to build · {{ label('deconstruct') }} to deconstruct

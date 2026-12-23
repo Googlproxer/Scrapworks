@@ -2,7 +2,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { QuarterTurn, WorldDefinition, WorldView } from '@contracts/world';
+import type { QuarterTurn, WorldDefinition, WorldPosition, WorldView } from '@contracts/world';
 import {
   cellCenter,
   cellKey,
@@ -45,7 +45,7 @@ function vehiclePreview(scene: Scene, material: Material): Mesh {
 
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
-import { powerTerminal, powerWirePoints } from './power-wire';
+import { powerTerminal, powerWire, powerWirePoints } from './power-wire';
 import { inclineSegment, positionConveyorExit } from './port-marker';
 
 export class PlacementController extends PresentationBehavior {
@@ -173,7 +173,8 @@ export class PlacementController extends PresentationBehavior {
       this.anchor?.cell.column === cell.column &&
       this.anchor.cell.row === cell.row;
     const hasStock = current ? view.inventory[current.key] > 0 : true;
-    const key = `${selectionKey}:${this.anchor?.id}:${hasStock}:${cell?.column}:${cell?.row}:${this.rotation}:${view.player.position.x}:${view.player.position.z}`;
+    const hasCable = view.inventory['power-connection'] > 0;
+    const key = `${selectionKey}:${this.anchor?.id}:${hasStock}:${hasCable}:${cell?.column}:${cell?.row}:${this.rotation}:${view.player.position.x}:${view.player.position.z}`;
     if (
       key !== this.key ||
       this.deposits !== view.deposits ||
@@ -202,6 +203,9 @@ export class PlacementController extends PresentationBehavior {
                   ? ('end' as const)
                   : ('start' as const),
             }
+          : {}),
+        ...(this.feedback?.link
+          ? { pylon: hasCable ? ('joins' as const) : ('needs-cable' as const) }
           : {}),
       });
       this.frame.validateOwnership();
@@ -273,18 +277,11 @@ export class PlacementController extends PresentationBehavior {
         : new Color3(0.95, 0.16, 0.13);
       const source = view.buildings.find((b) => b.id === this.anchor?.id);
       if (source && source.id !== target?.id) {
-        this.wire = MeshBuilder.CreateLines(
-          'power-connection-preview',
-          {
-            points: powerWirePoints(powerTerminal(source), endpoint),
-            updatable: true,
-            instance: this.wire,
-          },
-          this.scene,
-        );
-        this.wire.color.copyFrom(this.material.diffuseColor);
-        this.wire.isPickable = false;
-        this.wire.setEnabled(enabled);
+        const points = target
+          ? powerWire(source, target)
+          : powerWirePoints(powerTerminal(source), endpoint);
+        this.preview.position.copyFrom(points[points.length - 1]);
+        this.showWire(points, enabled);
       } else this.wire?.setEnabled(false);
       return;
     }
@@ -351,6 +348,30 @@ export class PlacementController extends PresentationBehavior {
       fitShorelineAttachment(this.preview, this.definition, { ...suggested, position: centre });
     }
     this.material.diffuseColor = valid ? new Color3(0.1, 0.8, 0.45) : new Color3(0.95, 0.16, 0.13);
+    this.showPylonLink(enabled, centre);
+  }
+
+  /** The cable that placing this pylon would add, or nothing when the bag holds none. */
+  private showPylonLink(enabled: boolean, position: WorldPosition): void {
+    const view = this.frame.view;
+    const link = this.feedback?.link;
+    const neighbour =
+      link && view && view.inventory['power-connection'] > 0
+        ? view.buildings.find((building) => building.id === link)
+        : undefined;
+    if (neighbour) this.showWire(powerWire(neighbour, { ...neighbour, position }), enabled);
+    else this.wire?.setEnabled(false);
+  }
+
+  private showWire(points: Vector3[], enabled: boolean): void {
+    this.wire = MeshBuilder.CreateLines(
+      'power-connection-preview',
+      { points, updatable: true, instance: this.wire },
+      this.scene,
+    );
+    this.wire.color.copyFrom(this.material!.diffuseColor);
+    this.wire.isPickable = false;
+    this.wire.setEnabled(enabled);
   }
 
   protected override onDestroy(): void {

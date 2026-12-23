@@ -31,6 +31,7 @@ export class PlaceableToolbarComponent {
   );
   public readonly shortNames: Readonly<Record<EquipmentId, string>> = {
     'power-connection': 'Power',
+    'power-pylon': 'Pylon',
     'solar-panel': 'Solar',
     'wind-turbine': 'Wind',
     recycler: 'Recycle',
@@ -71,6 +72,15 @@ export class PlaceableToolbarComponent {
   public readonly placementRejection = computed(() => {
     const feedback = this.runtime.placementFeedback();
     return feedback && !feedback.valid ? this.runtime.placementLabel() : null;
+  });
+
+  /** Whether placing the held pylon also wires it to the line. */
+  public readonly pylonNote = computed(() => {
+    const pylon = this.runtime.placementFeedback()?.pylon;
+    if (!pylon) return '';
+    return pylon === 'joins'
+      ? 'joins the nearest pylon'
+      : 'carry a power connection to join the nearest pylon';
   });
 
   public amount(item: string): number {

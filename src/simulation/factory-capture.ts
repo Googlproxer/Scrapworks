@@ -8,7 +8,7 @@ import { MIN_DEPOSIT_FLOW, resourceGate } from '@content/resources';
 import { sameData } from '@core/data-equality';
 import { ConstructionIndex } from './construction';
 import { checkConstructionSite } from './factory-placement';
-import { powerConnectionDistance } from './power-connection';
+import { cableReaches } from './power-connection';
 import { POWER_TERMINAL_ID } from '@contracts/factory';
 import { hasPowerTerminal } from '@content/machinery-spatial';
 
@@ -260,10 +260,7 @@ export function assertFactorySnapshot(
       'Invalid/duplicate power endpoints',
     );
     pairs.add(pair);
-    check(
-      powerConnectionDistance(a.building!, b.building!) <= FACTORY_SETTINGS.cableReach,
-      'Power connection exceeds reach',
-    );
+    check(cableReaches(a.building!, b.building!), 'Power connection exceeds reach');
   }
 }
 

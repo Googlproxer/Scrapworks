@@ -5,6 +5,7 @@ import { OpeningPanel } from '../opening-panel';
 import { EnvironmentPanelComponent } from '../environment-panel/environment-panel.component';
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
+import { machinesOnNetwork } from '../../machine-inspection/inspection-status/machine-status';
 import { ProblemsListComponent } from '../../factory-problems/problems-list/problems-list.component';
 
 /**
@@ -68,7 +69,7 @@ export class FactoryPanelComponent extends OpeningPanel {
   public readonly networks = computed(() =>
     (this.world()?.factory?.networks ?? []).map((network, index) => {
       const consumers =
-        network.members.length -
+        machinesOnNetwork(network, this.world()?.buildings) -
         Object.values(network.sources).reduce((sum, count) => sum + (count ?? 0), 0);
       return {
         id: network.id,
