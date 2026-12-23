@@ -1,0 +1,74 @@
+<section aria-labelledby="opening-title">
+  <h2 id="opening-title">The way to the first laboratory</h2>
+  <dl>
+    @for (entry of opening(); track entry.label) {
+      <div>
+        <dt>{{ entry.label }}</dt>
+        <dd>
+          {{ entry.now }} <small>{{ entry.was === entry.now ? '' : 'was ' + entry.was }}</small>
+        </dd>
+      </div>
+    }
+  </dl>
+  <p>
+    Everything Laboratory research needs, paid for by hand. Research runs while the player works, so
+    these times overlap. Walking and building are not counted.
+  </p>
+  <div class="salvage">
+    <app-number-field
+      label="Seconds to salvage one item by hand"
+      [value]="store.rules().numbers.handSalvageSeconds"
+      [game]="store.game().numbers.handSalvageSeconds"
+      (changed)="store.setNumber('handSalvageSeconds', $event)"
+    />
+    <app-number-field
+      label="Seconds to salvage one item with the prybar"
+      [value]="store.rules().numbers.prybarSalvageSeconds"
+      [game]="store.game().numbers.prybarSalvageSeconds"
+      (changed)="store.setNumber('prybarSalvageSeconds', $event)"
+    />
+  </div>
+</section>
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Technology</th>
+      <th scope="col">Cost</th>
+      <th scope="col">Field research, seconds</th>
+      <th scope="col" class="number">In one laboratory</th>
+      <th scope="col" class="number">Scrap by hand</th>
+      <th scope="col" class="number">Hand work</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of rows(); track row.technology.id) {
+      <tr [attr.data-technology]="row.technology.id">
+        <th scope="row">{{ row.technology.name }}</th>
+        <td>
+          @for (cost of row.costs; track cost.item) {
+            <app-number-field
+              [label]="itemName(cost.item)"
+              [value]="cost.quantity"
+              [game]="cost.game"
+              [whole]="true"
+              [least]="1"
+              (changed)="setCost(row.technology.id, cost.item, $event)"
+            />
+          }
+        </td>
+        <td>
+          <app-number-field
+            [quiet]="true"
+            [label]="'Seconds of field research for ' + row.technology.name"
+            [value]="row.technology.seconds"
+            [game]="row.gameSeconds"
+            (changed)="store.setTechnology(row.technology.id, { seconds: $event })"
+          />
+        </td>
+        <td class="number">{{ clock(row.laboratory) }}</td>
+        <td class="number">{{ row.scrap ?? '–' }}</td>
+        <td class="number">{{ row.hands === null ? 'Needs machines' : clock(row.hands) }}</td>
+      </tr>
+    }
+  </tbody>
+</table>

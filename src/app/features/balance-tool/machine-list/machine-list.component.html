@@ -1,0 +1,48 @@
+<label class="show">
+  <input
+    #box
+    type="checkbox"
+    [checked]="buildings()"
+    (change)="buildings.set(box.checked)"
+    data-show-buildings
+  />
+  Also list buildings and equipment
+</label>
+<div class="sw-inset sw-scroll-region" tabindex="0" role="region" aria-label="Machines">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Machine</th>
+        <th scope="col">Uses each minute</th>
+        <th scope="col">Makes each minute</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.id) {
+        <tr [class.selected]="row.id === selected()" [attr.data-work]="row.id">
+          <th scope="row">
+            <button
+              type="button"
+              class="row"
+              [attr.aria-current]="row.id === selected() ? 'true' : null"
+              (click)="choose.emit(row.id)"
+            >
+              <span>{{ row.name }}</span>
+              <small>{{ row.machine }}{{ row.changed ? ' · changed' : '' }}</small>
+            </button>
+          </th>
+          <td>
+            @for (rate of row.uses; track $index) {
+              <div>{{ rate }}</div>
+            }
+          </td>
+          <td>
+            @for (rate of row.makes; track $index) {
+              <div>{{ rate }}</div>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

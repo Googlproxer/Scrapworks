@@ -99,6 +99,8 @@ export interface PlacementFeedback {
   readonly valid: boolean;
   readonly reason: PlacementRejection | null;
   readonly connection?: 'start' | 'end' | 'cancel';
+  /** A pylon within range of the one being placed, and whether the bag holds a cable to join it. */
+  readonly pylon?: 'joins' | 'needs-cable';
 }
 
 /** Optional presentation cue for a live target. It never changes the world or input. */

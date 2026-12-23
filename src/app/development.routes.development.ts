@@ -14,4 +14,12 @@ export const developmentRoutes: Routes = [
         (m) => m.SaveInspectorPageComponent,
       ),
   },
+  {
+    path: 'dev/balance',
+    title: 'Balancing tool | Scrapworks',
+    loadComponent: () =>
+      import('./features/balance-tool/balance-page/balance-page.component').then(
+        (m) => m.BalancePageComponent,
+      ),
+  },
 ];

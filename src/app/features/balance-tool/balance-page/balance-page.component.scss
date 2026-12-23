@@ -1,0 +1,80 @@
+:host {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 6px;
+  block-size: 100%;
+  padding: 10px 16px;
+  background: var(--sw-navy);
+}
+
+header,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+header {
+  justify-content: space-between;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+
+.state {
+  min-block-size: 3lh;
+}
+
+.state p {
+  margin: 0;
+}
+
+.state p:last-child {
+  color: var(--sw-muted);
+}
+
+.panel {
+  min-block-size: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+// The list and the numbers scroll on their own.
+.panel.machines {
+  display: grid;
+  grid-template-columns: minmax(26rem, 1fr) minmax(30rem, 1fr);
+  gap: 12px;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+app-machine-editor {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+h2 {
+  margin: 8px 0 4px;
+  font-size: 1.05rem;
+}
+
+@media (max-width: 1100px), (max-height: 600px) {
+  :host {
+    display: block;
+    overflow: auto;
+  }
+
+  .bar,
+  .panel.machines {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel.machines {
+    grid-template-rows: 26rem auto;
+  }
+}

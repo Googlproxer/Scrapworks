@@ -535,6 +535,7 @@ export const FIELD_MANUAL: readonly FieldManualTopic[] = [
       'Blocked: collect output or make room downstream. Disabled: enable the machine.',
       'Idle: choose a researched recipe supported by its input count. Depleted: use another deposit.',
       'Facing material ports connect automatically. Belts need no power. Power cables require two selected endpoints.',
+      'Power pylons carry power up to 40 metres. With a power connection in the bag, each new pylon joins the nearest one; wire machines to the base of a pylon.',
       'Connect facing water ports in the utility inspector.',
       'Sorters try matching item filters first, then Any exits for unmatched items or overflow.',
       'Dismantling returns solid value and unconsumed infrastructure water to its sources.',

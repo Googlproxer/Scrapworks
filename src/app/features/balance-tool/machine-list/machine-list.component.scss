@@ -1,0 +1,78 @@
+:host {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+  min-block-size: 0;
+}
+
+.show {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 32px;
+}
+
+.sw-inset {
+  overflow: auto;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 4px 8px;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: middle;
+}
+
+thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--sw-inset);
+  color: var(--sw-muted);
+}
+
+tbody tr {
+  border-block-start: 1px solid var(--sw-steel);
+}
+
+tr.selected {
+  background: var(--sw-steel);
+}
+
+// Rows are text in an inset well, not kit plates, so many fit on the screen.
+button.row {
+  display: grid;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 4px 0;
+  background: none;
+  color: var(--sw-cream);
+  font: inherit;
+  text-align: start;
+}
+
+button.row::before {
+  content: none;
+}
+
+button.row:focus-visible {
+  outline-offset: -3px;
+}
+
+small {
+  color: var(--sw-muted);
+}
+
+tr.selected small {
+  color: var(--sw-cream);
+}
+
+td {
+  font-variant-numeric: tabular-nums;
+}

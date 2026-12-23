@@ -1,7 +1,12 @@
 import { FACTORY_SETTINGS } from '@content/factory';
 import { OPENING_SETTINGS } from '@content/opening';
 import type { GridCell, PlacementResult, WorldDefinition, WorldView } from '@contracts/world';
-import { buildingCells, hasPowerTerminal, powerTerminalPosition } from '@content/machinery-spatial';
+import {
+  buildingCells,
+  cableEnds,
+  hasPowerTerminal,
+  isPylonSpan,
+} from '@content/machinery-spatial';
 import { buildingDistance } from './construction';
 
 export const machineAtCell = (buildings: WorldView['buildings'], cell: GridCell) =>
@@ -17,9 +22,33 @@ export function powerConnectionDistance(
   source: WorldView['buildings'][number],
   target: WorldView['buildings'][number],
 ): number {
-  const a = powerTerminalPosition(source),
-    b = powerTerminalPosition(target);
+  const [a, b] = cableEnds(source, target);
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+/** Whether one cable can join two buildings: far between pylons, short to anything else. */
+export const cableReaches = (
+  source: WorldView['buildings'][number],
+  target: WorldView['buildings'][number],
+): boolean =>
+  powerConnectionDistance(source, target) <=
+  (isPylonSpan(source, target) ? FACTORY_SETTINGS.pylonReach : FACTORY_SETTINGS.cableReach);
+
+/** The pylon a new one is wired to when it is placed, so a line grows without wiring each span. */
+export function nearestPylon(
+  buildings: Iterable<WorldView['buildings'][number]>,
+  pylon: WorldView['buildings'][number],
+): WorldView['buildings'][number] | undefined {
+  let nearest: WorldView['buildings'][number] | undefined;
+  let shortest = Infinity;
+  for (const building of buildings) {
+    if (building.id === pylon.id || !isPylonSpan(building, pylon)) continue;
+    const distance = powerConnectionDistance(building, pylon);
+    if (distance >= shortest || !cableReaches(building, pylon)) continue;
+    nearest = building;
+    shortest = distance;
+  }
+  return nearest;
 }
 
 /** Shared advisory/authoritative geometry and topology rules. Inventory stays worker-owned. */
@@ -52,8 +81,7 @@ export function validatePowerConnection(
 
   if (!near(target) && (!source || !near(source))) return fail('out-of-reach');
   if (source) {
-    if (powerConnectionDistance(source, target) > FACTORY_SETTINGS.cableReach)
-      return fail('cable-too-long');
+    if (!cableReaches(source, target)) return fail('cable-too-long');
     if (
       view.factory?.connections.some(
         (c) =>

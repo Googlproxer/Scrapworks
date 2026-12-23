@@ -24,6 +24,7 @@ import type {
 export type EquipmentId =
   | UtilityKind
   | 'power-connection'
+  | 'power-pylon'
   | 'solar-panel'
   | 'wind-turbine'
   | 'recycler'

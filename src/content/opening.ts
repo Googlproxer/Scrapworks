@@ -1,5 +1,7 @@
 import type { ContentDefinition, ItemStack } from '../contracts/simulation';
 import { equipmentItems, equipmentRecipe, EQUIPMENT_ITEMS, EQUIPMENT_RECIPES } from './factory';
+import { BALANCE_TUNING } from '@content/balance-tuning';
+import { balanceNumbers, type BalanceTuning } from './balance';
 import { ENVIRONMENT_TECHNOLOGIES, REGIONAL_ENERGY_RULES, type EnergyRules } from './environment';
 import {
   EQUIPMENT_BLUEPRINTS,
@@ -310,7 +312,14 @@ const ADVANCED_FABRICATOR_BLUEPRINT: EquipmentBlueprint = {
   technology: 'advanced-fabrication',
   inputs: [stack('plate', 8), stack('mechanical-part', 4), stack('electrical-part', 4)],
 };
+const POWER_PYLON_BLUEPRINT: EquipmentBlueprint = {
+  id: 'power-pylon',
+  name: 'Power pylon',
+  technology: 'power-pylons',
+  inputs: [stack('plate', 4), stack('mechanical-part', 1)],
+};
 const REGIONAL_BLUEPRINTS = [
+  POWER_PYLON_BLUEPRINT,
   COAL_SMELTER_BLUEPRINT,
   ADVANCED_FABRICATOR_BLUEPRINT,
   SMELTER_BLUEPRINT,
@@ -324,6 +333,7 @@ const regionalNames: Readonly<Record<string, string>> = {
 /** Tier 1 kit technologies cost more Basic kits; each kit carries 10 s of field work. */
 const BASIC_KIT_COSTS: Readonly<Record<string, number>> = {
   'sorting-logistics': 10,
+  'power-pylons': 10,
   storage: 15,
   'water-treatment': 20,
   greenhouse: 30,
@@ -366,6 +376,11 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
         'laboratory-research',
       ]),
       ELECTRIC_SMELTING,
+      // Early enough to reach the first distant lake, which Water treatment needs power for.
+      kitTechnology('power-pylons', 'Power pylons', [
+        'electrical-engineering',
+        'laboratory-research',
+      ]),
     ];
   return [balanced];
 });
@@ -467,7 +482,7 @@ const regionalRecipes: readonly OpeningRecipe[] = [
   ),
 ];
 
-export const REGIONAL_OPENING: OpeningCatalogue = {
+const STARTING_REGIONAL_OPENING: OpeningCatalogue = {
   content: {
     version: 'regional-progression-1',
     items: {
@@ -488,6 +503,36 @@ export const REGIONAL_OPENING: OpeningCatalogue = {
   energy: REGIONAL_ENERGY_RULES,
 };
 
+/** New-game rules with the balancing tool's numbers in place of the starting ones. */
+export function regionalOpening({
+  recipes = {},
+  technologies = {},
+}: BalanceTuning): OpeningCatalogue {
+  const start = STARTING_REGIONAL_OPENING;
+  const tunedRecipes = start.recipes.map((recipe) => ({ ...recipe, ...recipes[recipe.id] }));
+  // A building's price is its recipe's inputs, and sets what recovering it is worth.
+  const blueprints = start.blueprints.map((blueprint) => ({
+    ...blueprint,
+    inputs: recipes[`assemble-${blueprint.id}`]?.inputs ?? blueprint.inputs,
+  }));
+  return {
+    ...start,
+    content: {
+      ...start.content,
+      items: { ...start.content.items, ...equipmentItems(blueprints) },
+      recipes: Object.fromEntries(tunedRecipes.map((recipe) => [recipe.id, recipe])),
+    },
+    recipes: tunedRecipes,
+    technologies: start.technologies.map((technology) => ({
+      ...technology,
+      ...technologies[technology.id],
+    })),
+    blueprints,
+  };
+}
+
+export const REGIONAL_OPENING = regionalOpening(BALANCE_TUNING);
+
 /** The catalogue every New Game starts with. Older saves keep the catalogue they were made with. */
 export const NEW_GAME_OPENING = REGIONAL_OPENING;
 
@@ -501,10 +546,12 @@ export function openingCatalogue(version: unknown): OpeningCatalogue | undefined
 export const personalWorkSeconds = (recipe: OpeningRecipe): number =>
   recipe.personalSeconds ?? recipe.seconds;
 
+const { handSalvageSeconds, prybarSalvageSeconds } = balanceNumbers(BALANCE_TUNING);
+
 export const OPENING_SETTINGS = Object.freeze({
   reach: 2,
-  handSalvageSeconds: 3,
-  prybarSalvageSeconds: 1,
+  handSalvageSeconds,
+  prybarSalvageSeconds,
   starterScrap: 250_000,
   groundMergeRadius: 0.75,
   baseChargeSeconds: 60,

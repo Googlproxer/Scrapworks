@@ -1,0 +1,98 @@
+:host {
+  display: block;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+}
+
+form > label:not(.check) {
+  display: grid;
+  gap: 2px;
+}
+
+.sw-select {
+  inline-size: 17rem;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+}
+
+.error {
+  min-block-size: 1lh;
+  margin: 4px 0;
+  color: var(--sw-coral);
+}
+
+table {
+  inline-size: 100%;
+  max-inline-size: 76rem;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 6px 12px 6px 0;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--sw-muted);
+}
+
+tbody tr {
+  border-block-start: 1px solid var(--sw-steel);
+}
+
+th small {
+  display: block;
+  color: var(--sw-muted);
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.was {
+  display: block;
+  min-block-size: 1lh;
+  color: var(--sw-coral);
+}
+
+strong {
+  font-size: 1.15rem;
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 16px 0 8px;
+}
+
+dl > div {
+  max-inline-size: 17rem;
+}
+
+dt,
+.note {
+  color: var(--sw-muted);
+}
+
+dd {
+  margin: 0;
+}
+
+p {
+  color: var(--sw-muted);
+}

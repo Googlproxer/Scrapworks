@@ -34,6 +34,7 @@ Read each row west to east. The table lists rows from south to north, starting w
 | Water treatment       | 4 × 3      | `AXXX` / `XXXX` / `.XXX`      | (1.5, 0.5, 4, 2) + (2, 2, 3, 1)   | —                                                               |
 | Water tank            | 2 × 2      | `AX` / `XX`                   | (0.5, 0.5, 2, 2)                  | —                                                               |
 | Water return          | 2 × 2      | `AX` / `XX`                   | (0.5, 0.5, 2, 2)                  | Water-side attachment (0, 0, 1.51)                              |
+| Power pylon           | 1 × 1      | `A`                           | (0, 0, 1, 1)                      | —                                                               |
 | Conveyor              | 1 × 1      | `A`                           | Walkable                          | —                                                               |
 | Sorter                | 1 × 1      | `A`                           | (0, 0, 0.92, 0.92)                | —                                                               |
 | Pipe                  | 1 × 1      | `A`                           | Walkable                          | —                                                               |
@@ -69,5 +70,7 @@ Coordinates are (X, Y, Z) in metres relative to the occupied anchor. Material ID
 | Pipe junction         | —                                                                                                | —                                                                      | `front` (0, 0.25, 0.5), `right` (0.5, 0.25, 0), `back` (0, 0.25, -0.5), `left` (-0.5, 0.25, 0) | `front` (0, 0.25, 0.5), `right` (0.5, 0.25, 0), `back` (0, 0.25, -0.5), `left` (-0.5, 0.25, 0) |
 
 The power terminal ID is `power` at local (−0.48, 1.0, −0.48) m for powered machine bodies. The renderer draws the wire between the same transformed points used by the 12 m reach check. Conveyors, sorters, straight pipes and pipe junctions have no visible power terminal.
+
+A power pylon has that same terminal for cables to other buildings. A cable between two pylons instead runs between their mastheads, 6 m above each base, with a 40 m reach.
 
 The [runtime catalogue](../../src/content/machinery-spatial.ts) defines the occupied cells, attachment and collision geometry. [Material ports](../../src/content/transport.ts) and [fluid ports](../../src/content/environment.ts) define network eligibility. The [approved art references](../art/art-bible.md#machines) govern appearance.

@@ -23,6 +23,7 @@ const layouts = {
   laboratory: ['XXX', 'XXX', '.X.'],
   'coal-generator': ['XXXX', 'XXXX', '.XX.'],
   battery: ['XXX'],
+  'power-pylon': ['X'],
   'wind-turbine': ['XX', 'XX'],
   'solar-panel': ['XXX', 'XXX'],
   greenhouse: ['XXXX', 'XXXX', 'XXXX'],
@@ -246,6 +247,24 @@ export function shorelinePosition(building: BuildingView): WorldPosition | null 
 
 export function powerTerminalPosition(building: Pose): WorldPosition {
   return transformOffset(building.position, { x: -0.48, y: 1, z: -0.48 }, building.rotation);
+}
+
+/** Height at which a pylon carries cables to other pylons, clear of buildings and vehicles. */
+export const PYLON_SPAN_HEIGHT = 6;
+
+type Terminal = Pose & Pick<BuildingView, 'buildingId'>;
+
+/** Only a cable between two pylons hangs from their masts; any other uses ground terminals. */
+export const isPylonSpan = (a: Terminal, b: Terminal): boolean =>
+  a.buildingId === 'power-pylon' && b.buildingId === 'power-pylon';
+
+/** Where a cable between two buildings is attached at each end. */
+export function cableEnds(from: Terminal, to: Terminal): readonly [WorldPosition, WorldPosition] {
+  if (!isPylonSpan(from, to)) return [powerTerminalPosition(from), powerTerminalPosition(to)];
+
+  const top = ({ position }: Terminal) => ({ ...position, y: position.y + PYLON_SPAN_HEIGHT });
+
+  return [top(from), top(to)];
 }
 
 export function hasPowerTerminal(kind: BuildingKind): boolean {

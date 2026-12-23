@@ -179,7 +179,7 @@ export class GameRuntimeService {
         : 'Stand within two metres of any highlighted footprint tile.',
       'machine-required': 'Point at a placed machine.',
       'same-machine': 'Choose a different machine.',
-      'cable-too-long': 'Power connections reach up to twelve metres.',
+      'cable-too-long': 'Power connections reach 12 metres, or 40 between two pylons.',
       'already-connected': 'These machines are already connected.',
       unavailable: 'Assign and select a carried placeable on the toolbar.',
     }[feedback.reason ?? 'unavailable'];

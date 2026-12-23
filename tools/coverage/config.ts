@@ -13,7 +13,7 @@ const workspace = JSON.parse(
       architect: {
         build: {
           configurations: {
-            development: {
+            testing: {
               fileReplacements: { replace: string; with: string }[];
             };
           };
@@ -24,13 +24,13 @@ const workspace = JSON.parse(
 };
 
 export const browserReplacements =
-  workspace.projects.scrapworks.architect.build.configurations.development.fileReplacements;
+  workspace.projects.scrapworks.architect.build.configurations.testing.fileReplacements;
 
 export const gameInclude = ['src/**/*.ts'];
 
 export const toolingInclude = [
   'eslint.config.ts',
-  'tools/{architecture,build,cleanup,coverage,eslint,scenes,testing,world}/**/*.ts',
+  'tools/{architecture,balance,build,cleanup,coverage,eslint,scenes,testing,world}/**/*.ts',
   'tools/shared.ts',
   'tools/ecs-bench/verify-production.ts',
 ];

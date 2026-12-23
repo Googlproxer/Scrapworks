@@ -180,6 +180,8 @@ export interface PlacementResult {
     readonly rise?: number;
     readonly turn?: ConveyorTurn;
   };
+  /** The pylon that a new pylon joins, if the player carries a cable for it. */
+  readonly link?: string;
 }
 
 export type WorldCommand =

@@ -1,0 +1,76 @@
+:host {
+  display: block;
+}
+
+h2 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+  margin: 0;
+}
+
+dl > div {
+  min-inline-size: 13rem;
+}
+
+dt,
+p {
+  color: var(--sw-muted);
+}
+
+dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+dd small {
+  color: var(--sw-coral);
+  font-size: 0.85rem;
+}
+
+p {
+  margin: 4px 0;
+}
+
+.salvage {
+  max-inline-size: 36rem;
+}
+
+table {
+  margin-block-start: 12px;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 2px 20px 2px 0;
+  font-weight: 400;
+  text-align: start;
+}
+
+thead th {
+  color: var(--sw-muted);
+}
+
+tbody tr {
+  border-block-start: 1px solid var(--sw-steel);
+}
+
+td app-number-field {
+  min-inline-size: 13rem;
+}
+
+td:nth-of-type(1) app-number-field {
+  min-inline-size: 24rem;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

@@ -5,7 +5,7 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
 import { OpeningPanel } from '../../field-kit/opening-panel';
 import { MACHINE_ADVICE, machineAdvice } from '../../field-kit/machine-advice';
-import { machineNetwork, machineStatusLine } from './machine-status';
+import { machineNetwork, machinesOnNetwork, machineStatusLine } from './machine-status';
 
 const ICONS = {
   ok: '/assets/ui/kit/v1/hud-clear-ok.svg',
@@ -35,6 +35,8 @@ export class InspectionStatusComponent extends OpeningPanel {
   });
   private readonly kind = computed(() => this.entity()?.building?.buildingId);
   public readonly isStorage = computed(() => this.kind() === 'item-storage');
+  /** A pylon only carries cables, so there is nothing to switch off. */
+  public readonly switchable = computed(() => this.kind() !== 'power-pylon');
   public readonly network = computed(() =>
     machineNetwork(this.runtime.world()?.factory?.networks, this.entity()?.id),
   );
@@ -60,7 +62,7 @@ export class InspectionStatusComponent extends OpeningPanel {
   public readonly networkLabel = computed(() => {
     const network = this.network();
     if (!network) return 'Not wired to a power source';
-    const machines = network.network.members.length;
+    const machines = machinesOnNetwork(network.network, this.runtime.world()?.buildings);
     return `${network.name} · ${machines === 1 ? '1 machine' : `${machines} machines`}`;
   });
 
