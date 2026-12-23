@@ -60,10 +60,7 @@ export function validWorldCommand(value: unknown): value is WorldCommand {
         Number.isSafeInteger(cell.row) &&
         Number.isInteger(command['rotation']) &&
         Number(command['rotation']) >= 0 &&
-        Number(command['rotation']) <= 3 &&
-        (command['corner'] === undefined ||
-          command['corner'] === 'left' ||
-          command['corner'] === 'right')
+        Number(command['rotation']) <= 3
       );
     }
     case 'factory-configure':

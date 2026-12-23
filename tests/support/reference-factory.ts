@@ -195,7 +195,6 @@ export class ReferenceFactory {
         equipment,
         cell: command.cell,
         rotation: command.rotation,
-        corner: command.corner,
       });
     }
     if (command.type === 'factory-place') {
@@ -218,7 +217,6 @@ export class ReferenceFactory {
         (id) => liveDeposits.has(id),
         undefined,
         (id) => this.context.get(id)?.transport?.turn ?? 'straight',
-        command.corner,
       );
       if (!placement.valid) return result(placement.reason);
       if (

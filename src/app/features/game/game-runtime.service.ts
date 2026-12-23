@@ -508,7 +508,7 @@ export class GameRuntimeService {
                 }
               : null;
           },
-          place: (cell, rotation, anchor, corner) => {
+          place: (cell, rotation, anchor) => {
             if (generation === this.generation && this.gameplayAllowed()) {
               if (this.activePlaceable() === 'power-connection') {
                 const view = this.session?.readView();
@@ -527,11 +527,10 @@ export class GameRuntimeService {
                 type: 'factory-place-active',
                 cell,
                 rotation,
-                ...(corner ? { corner } : {}),
               });
             }
           },
-          preview: (cell, rotation, anchor, corner) => {
+          preview: (cell, rotation, anchor) => {
             if (generation !== this.generation || !this.session || !this.definition)
               return { valid: false, reason: 'unavailable', cells: [] };
             const equipment = this.activePlaceable();
@@ -561,7 +560,6 @@ export class GameRuntimeService {
               cell,
               rotation,
               this.previewIndex,
-              corner,
             );
             return view.inventory[equipment] > 0
               ? site

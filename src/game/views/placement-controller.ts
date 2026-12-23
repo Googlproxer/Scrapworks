@@ -20,7 +20,7 @@ import type { WorldFrame } from './world-frame';
 import { isMachineKind } from '@content/factory';
 import { pipePlacement } from '@content/environment';
 import { conveyorPlacement, isTransportKind } from '@content/transport';
-import type { ConveyorTurn, PlacementCorner, TransportSummary } from '@contracts/transport';
+import type { ConveyorTurn, TransportSummary } from '@contracts/transport';
 import {
   fitShorelineAttachment,
   machineGeometry,
@@ -51,7 +51,6 @@ import { inclineSegment, positionConveyorExit } from './port-marker';
 export class PlacementController extends PresentationBehavior {
   private building = false;
   private rotation: QuarterTurn = 0;
-  private corner?: PlacementCorner;
   private preview?: Mesh;
   private previewPipeTurn: ConveyorTurn = 'straight';
   private readonly material?: StandardMaterial;
@@ -165,7 +164,8 @@ export class PlacementController extends PresentationBehavior {
       this.geometryKey = geometryKey;
     }
     const connecting = geometryKey === 'power-connection';
-    if (!connecting && actionPressed(input, 'rotatePlacement')) this.rotate();
+    if (!connecting && actionPressed(input, 'rotatePlacement'))
+      this.rotation = ((this.rotation + 1) % 4) as QuarterTurn;
     const cell = this.anchorUnderCursor(this.rotation);
     const cancelling =
       connecting &&
@@ -173,7 +173,7 @@ export class PlacementController extends PresentationBehavior {
       this.anchor?.cell.column === cell.column &&
       this.anchor.cell.row === cell.row;
     const hasStock = current ? view.inventory[current.key] > 0 : true;
-    const key = `${selectionKey}:${this.anchor?.id}:${hasStock}:${cell?.column}:${cell?.row}:${this.rotation}:${this.corner}:${view.player.position.x}:${view.player.position.z}`;
+    const key = `${selectionKey}:${this.anchor?.id}:${hasStock}:${cell?.column}:${cell?.row}:${this.rotation}:${view.player.position.x}:${view.player.position.z}`;
     if (
       key !== this.key ||
       this.deposits !== view.deposits ||
@@ -189,7 +189,7 @@ export class PlacementController extends PresentationBehavior {
       this.feedback = cancelling
         ? { valid: true, reason: null, cells: [cell!] }
         : cell
-          ? placement.preview(cell, this.rotation, this.anchor?.id, this.corner)
+          ? placement.preview(cell, this.rotation, this.anchor?.id)
           : undefined;
       options.placementFeedback.next({
         valid: this.feedback?.valid ?? false,
@@ -209,7 +209,7 @@ export class PlacementController extends PresentationBehavior {
     this.showFootprint(connecting, geometryKey === 'extractor' ? view.deposits : []);
     this.showPreview(true, this.rotation, this.feedback?.valid ?? false);
     if (cell && actionPressed(input, 'confirm')) {
-      if (!connecting) placement.place(cell, this.rotation, undefined, this.corner);
+      if (!connecting) placement.place(cell, this.rotation);
       else if (cancelling) this.clearAnchor();
       else if (this.feedback?.valid) {
         if (this.anchor) {
@@ -228,43 +228,6 @@ export class PlacementController extends PresentationBehavior {
       }
     }
     this.frame.validateOwnership();
-  }
-
-  /** Show both corners toward an exit that neighbours on either side can feed, then turn the exit. */
-  private rotate(): void {
-    const cell = this.anchorUnderCursor(this.rotation);
-
-    const turn = (corner?: PlacementCorner) =>
-      cell && this.snappedSegment(cell, this.rotation, corner)?.turn;
-
-    if (turn(this.corner) === 'right' && turn('left') === 'left') {
-      this.corner = 'left';
-      return;
-    }
-    this.corner = undefined;
-    this.rotation = ((this.rotation + 1) % 4) as QuarterTurn;
-  }
-
-  private snappedSegment(cell: GridCell, rotation: QuarterTurn, corner?: PlacementCorner) {
-    const buildingAt = (neighbour: GridCell) => this.selection.buildingAt(neighbour);
-
-    if (this.geometryKey === 'pipe')
-      return pipePlacement(
-        makeBuilding(this.definition, 'placement-preview', 'pipe', cell, rotation),
-        buildingAt,
-        corner,
-      );
-    if (this.geometryKey === 'conveyor')
-      return conveyorPlacement(
-        cell,
-        rotation,
-        buildingAt,
-        (id) =>
-          this.frame.view?.factory?.transport?.segments.find((segment) => segment.id === id)
-            ?.turn ?? 'straight',
-        corner,
-      );
-    return undefined;
   }
 
   private anchorUnderCursor(rotation: QuarterTurn): GridCell | null {
@@ -325,10 +288,22 @@ export class PlacementController extends PresentationBehavior {
       } else this.wire?.setEnabled(false);
       return;
     }
-    const segment = pose?.turn
-      ? { turn: pose.turn, rotation: pose.rotation }
-      : this.snappedSegment(cell, rotation, this.corner);
-    const pipe = this.geometryKey === 'pipe' ? segment : undefined;
+    const pipe =
+      this.geometryKey === 'pipe'
+        ? pose?.turn
+          ? { turn: pose.turn, rotation: pose.rotation }
+          : pipePlacement(
+              {
+                id: 'placement-preview',
+                buildingId: 'pipe',
+                cell,
+                rotation,
+                position: centre,
+                footprint: { width: 1, depth: 1 },
+              },
+              (neighbour) => this.selection.buildingAt(neighbour),
+            )
+        : undefined;
     if (pipe && pipe.turn !== this.previewPipeTurn) {
       this.preview.dispose();
       this.preview = machineGeometry(
@@ -345,12 +320,24 @@ export class PlacementController extends PresentationBehavior {
     }
     this.preview.position.set(centre.x * 100, centre.y * 100, centre.z * 100);
     inclineSegment(this.preview, pose?.rise);
-    const belt = this.geometryKey === 'conveyor' ? segment : undefined;
+    const belt =
+      this.geometryKey === 'conveyor'
+        ? pose?.turn
+          ? { turn: pose.turn, rotation: pose.rotation }
+          : conveyorPlacement(
+              cell,
+              rotation,
+              (neighbour) => this.selection.buildingAt(neighbour),
+              (id) =>
+                this.frame.view?.factory?.transport?.segments.find((segment) => segment.id === id)
+                  ?.turn ?? 'straight',
+            )
+        : undefined;
     if (belt) {
       const outlet = this.scene.getMeshByName('placement-preview:output-port-front');
       if (outlet) positionConveyorExit(outlet, belt.turn);
     }
-    const orientation = pose?.rotation ?? segment?.rotation ?? rotation;
+    const orientation = pose?.rotation ?? belt?.rotation ?? pipe?.rotation ?? rotation;
     this.preview.rotation.y = (orientation * Math.PI) / 2;
     if (this.geometryKey === 'pipe-junction') syncJunctionDirections(this.preview, orientation);
     if (this.geometryKey === 'water-pump' || this.geometryKey === 'water-return') {

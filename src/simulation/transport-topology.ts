@@ -55,7 +55,6 @@ export function automaticMaterialRoutes(entities: readonly MaterialEndpoint[]): 
   const conveyors = new Map<number, MaterialEndpoint>();
   const inputs = new Map<number, { entity: MaterialEndpoint; port: MaterialPort }>();
   const routes: MaterialRoute[] = [];
-  const merges: MaterialRoute[] = [];
   for (const entity of entities) {
     const building = entity.building;
     if (!building) continue;
@@ -86,23 +85,8 @@ export function automaticMaterialRoutes(entities: readonly MaterialEndpoint[]): 
         directionNumber({ column: -direction.column, row: -direction.row }),
       );
       if (!target || !materialEndpointsAlign(source, output, target.entity, target.port)) continue;
-      const route = { from: source.id, output, to: target.entity.id, input: target.port };
-      if (
-        building.buildingId === 'conveyor' &&
-        target.entity.building!.buildingId === 'conveyor' &&
-        target.port !== 'back'
-      )
-        merges.push(route);
-      else routes.push(route);
+      routes.push({ from: source.id, output, to: target.entity.id, input: target.port });
     }
   }
-  const backFeeds = new Set(
-    routes.filter((route) => route.input === 'back').map((route) => route.to),
-  );
-  const frontExits = new Set(
-    routes.filter((route) => route.output === 'front').map((route) => route.from),
-  );
-  return routes.concat(
-    merges.filter((merge) => backFeeds.has(merge.to) && frontExits.has(merge.to)),
-  );
+  return routes;
 }

@@ -10,7 +10,6 @@ import type {
 } from './environment';
 import type { ListChanges } from './list-changes';
 import type { GridCell, QuarterTurn } from './world';
-import type { PlacementCorner } from './transport';
 import type { VehicleModel } from './vehicle';
 import type {
   BeltView,
@@ -225,19 +224,8 @@ export interface OpeningMachineSummary {
 export type FactoryCommand =
   | FluidCommand
   | TransportCommand
-  | {
-      type: 'factory-place-active';
-      cell: GridCell;
-      rotation: QuarterTurn;
-      corner?: PlacementCorner;
-    }
-  | {
-      type: 'factory-place';
-      equipment: PlaceableKind;
-      cell: GridCell;
-      rotation: QuarterTurn;
-      corner?: PlacementCorner;
-    }
+  | { type: 'factory-place-active'; cell: GridCell; rotation: QuarterTurn }
+  | { type: 'factory-place'; equipment: PlaceableKind; cell: GridCell; rotation: QuarterTurn }
   | { type: 'factory-configure'; target: string; enabled: boolean; recipe: string | null }
   | { type: 'factory-collect-output'; target: string }
   | {

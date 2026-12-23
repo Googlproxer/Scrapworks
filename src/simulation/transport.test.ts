@@ -333,51 +333,83 @@ test('the placement preview and command snap to a machine port on its actual edg
   assert.deepEqual(belt.transport!.units, [{ item: 'plate', progress: 0, lane: 0 }]);
 });
 
-test('a belt between a machine and a sorter can turn from either one toward the same exit', () => {
+test('a new belt takes its shape from its feeds and always keeps the chosen exit', () => {
+  const exits = [0, 1, 2, 3] as const;
+
+  const shapes = (build: (f: ReturnType<typeof fixture>) => void) => {
+    const f = fixture();
+    build(f);
+    const view = {
+      buildings: f.entities.map((e) => e.building!),
+      deposits: [],
+      player: f.player.transform!,
+    };
+    return exits.map((exit) => {
+      const { pose } = validateFactoryPlacement(
+        f.definition,
+        view,
+        'conveyor',
+        { column: 6, row: 4 },
+        exit,
+      );
+      return [pose!.rotation, pose!.turn];
+    });
+  };
+
+  const straight = exits.map((exit) => [exit, 'straight']);
+
+  assert.deepEqual(
+    shapes(() => undefined),
+    straight,
+  );
+  // One side feed bends the belt toward the exit. Aiming back at the feed leaves it straight.
+  assert.deepEqual(
+    shapes((f) => f.add('conveyor', 6, 3)),
+    [
+      [0, 'straight'],
+      [0, 'right'],
+      [2, 'straight'],
+      [0, 'left'],
+    ],
+  );
+  // A machine and a sorter facing each other across the tile both join from the side.
+  assert.deepEqual(
+    shapes((f) => {
+      f.add('recycler', 5, 2);
+      f.add('sorter', 6, 5, 1);
+    }),
+    straight,
+  );
+});
+
+test('feeds from both sides of a straight belt share it, and one keeps flowing without the other', () => {
   const f = fixture();
-  const recycler = f.add('recycler', 5, 2);
-  const sorter = f.add('sorter', 6, 5);
-  sorter.building = { ...sorter.building!, rotation: 1 };
-  const cell = { column: 6, row: 4 };
-  const view = {
-    buildings: [recycler.building!, sorter.building],
-    deposits: [],
-    player: f.player.transform!,
-  };
-
-  const pose = (corner?: 'left' | 'right') => {
-    const { pose } = validateFactoryPlacement(
-      f.definition,
-      view,
-      'conveyor',
-      cell,
-      3,
-      undefined,
-      corner,
-    );
-    return [pose?.rotation, pose?.turn];
-  };
-
-  assert.deepEqual(pose(), [2, 'right']);
-  assert.deepEqual(pose('right'), [2, 'right']);
-  assert.deepEqual(pose('left'), [0, 'left']);
+  const left = f.add('conveyor', 4, 5, 1);
+  const right = f.add('conveyor', 6, 5, 3);
   assert(transact(f.player.inventory!, [], [{ item: 'conveyor', quantity: 1 }], OPENING_CONTENT));
+  f.player.transform!.position = cellCenter(constructionGrid(f.definition.grid), {
+    column: 5,
+    row: 3,
+  });
   assert(
     f.factory.command({
       type: 'factory-place',
       equipment: 'conveyor',
-      cell,
-      rotation: 3,
-      corner: 'left',
+      cell: { column: 5, row: 5 },
+      rotation: 0,
     }).accepted,
   );
-  const belt = f.entities.find((e) => e.transport && e.building?.buildingId === 'conveyor')!;
-  assert.deepEqual([belt.building!.rotation, belt.transport!.turn], [0, 'left']);
-  f.expectLink(recycler, belt);
+  const middle = f.entities.at(-1)!;
+  assert.deepEqual([middle.building!.rotation, middle.transport!.turn], [0, 'straight']);
+  f.expectLink(left, middle, 'front', 'left');
+  f.expectLink(right, middle, 'front', 'right');
+  left.transport!.units = [{ item: 'scrap', progress: 5, lane: 0 }];
+  right.transport!.units = [{ item: 'wire', progress: 5, lane: 0 }];
+  f.tick(20);
+  assert.deepEqual(middle.transport!.units.map((unit) => unit.item).sort(), ['scrap', 'wire']);
 
-  const command = { type: 'factory-place-active', cell, rotation: 3 };
-  assert(validWorldCommand({ ...command, corner: 'left' }));
-  assert(!validWorldCommand({ ...command, corner: 'straight' }));
+  assert(f.factory.command({ type: 'factory-dismantle', target: right.id }).accepted);
+  f.expectLink(left, middle, 'front', 'left');
 });
 
 test('item storage can receive and emit in the same phase without forwarding new arrivals', () => {
@@ -497,13 +529,11 @@ test('basic logistics storage can be placed and reopened with intact stock in th
   }
 });
 
-test('a T feed joins only a connected straight line and yields its last slot to through stock', () => {
+test('a T feed joins a straight line and yields its last slot to through stock', () => {
   const f = fixture();
   const back = f.add('conveyor', 5, 4);
   const middle = f.add('conveyor', 5, 5);
   const side = f.add('conveyor', 4, 5, 1);
-  f.transport.refreshTopology();
-  assert(!f.transport.summary().connections.some((edge) => edge.from === side.id));
   const front = f.add('conveyor', 5, 6);
   f.expectLink(middle, front);
   f.expectLink(side, middle, 'front', 'left');

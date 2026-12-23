@@ -429,7 +429,6 @@ export class ReferenceTransport {
 function automaticMaterialRoutes(entities: readonly SimulationEntity[]): Route[] {
   const inputs = new Map<string, { entity: SimulationEntity; port: MaterialPort }>();
   const routes: Route[] = [];
-  const merges: Route[] = [];
   for (const entity of entities) {
     const building = entity.building;
     if (!building) continue;
@@ -454,23 +453,8 @@ function automaticMaterialRoutes(entities: readonly SimulationEntity[]): Route[]
         `${cell.column + direction.column},${cell.row + direction.row},${-direction.column},${-direction.row}`,
       );
       if (!target || !materialEndpointsAlign(source, output, target.entity, target.port)) continue;
-      const route = { from: source.id, output, to: target.entity.id, input: target.port };
-      if (
-        building.buildingId === 'conveyor' &&
-        target.entity.building!.buildingId === 'conveyor' &&
-        target.port !== 'back'
-      )
-        merges.push(route);
-      else routes.push(route);
+      routes.push({ from: source.id, output, to: target.entity.id, input: target.port });
     }
   }
-  const backFeeds = new Set(
-    routes.filter((route) => route.input === 'back').map((route) => route.to),
-  );
-  const frontExits = new Set(
-    routes.filter((route) => route.output === 'front').map((route) => route.from),
-  );
-  return routes.concat(
-    merges.filter((merge) => backFeeds.has(merge.to) && frontExits.has(merge.to)),
-  );
+  return routes;
 }

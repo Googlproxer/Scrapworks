@@ -2,7 +2,6 @@ import type {
   BeltUnit,
   ConveyorTurn,
   MaterialPort,
-  PlacementCorner,
   TransportData,
   TransportKind,
   PortFacing,
@@ -76,15 +75,28 @@ export function materialPorts(
 export const conveyorExit = (turn: ConveyorTurn): PortFacing =>
   turn === 'straight' ? 'front' : turn;
 
-/** The requested rotation sets the exit. A feeding neighbour can choose the new belt's intake. */
+const TURN_OFFSET: Readonly<Record<ConveyorTurn, number>> = { straight: 0, right: -1, left: 1 };
+
+/** Where a segment with this exit and turn takes its feed from, and the rotation that gives it. */
+function approach(cell: GridCell, exit: QuarterTurn, turn: ConveyorTurn) {
+  const rotation = ((exit + TURN_OFFSET[turn] + 4) % 4) as QuarterTurn;
+  const direction = portDirection({ rotation }, 'front');
+  const neighbour = { column: cell.column - direction.column, row: cell.row - direction.row };
+  return { rotation, direction, neighbour };
+}
+
+/**
+ * The requested rotation always sets the exit. A lone feed from one side bends the new belt.
+ * With a feed behind, or on both sides, it stays straight and the side feeds join it.
+ */
 export function conveyorPlacement(
   cell: GridCell,
   exit: QuarterTurn,
   buildingAt: (cell: GridCell) => BuildingView | undefined,
   turnOf: (id: string) => ConveyorTurn,
-  corner?: PlacementCorner,
 ): { rotation: QuarterTurn; turn: ConveyorTurn } {
-  const feeds = (neighbour: GridCell, direction: GridCell) => {
+  const fed = (turn: ConveyorTurn) => {
+    const { direction, neighbour } = approach(cell, exit, turn);
     const feeder = buildingAt(neighbour);
     if (!feeder) return false;
     return materialPorts(feeder.buildingId, turnOf(feeder.id)).output.some((output) => {
@@ -98,22 +110,19 @@ export function conveyorPlacement(
     });
   };
 
-  return snapPlacementTurn(cell, exit, feeds, corner);
+  const right = fed('right');
+  const turn = fed('straight') || right === fed('left') ? 'straight' : right ? 'right' : 'left';
+  return { rotation: approach(cell, exit, turn).rotation, turn };
 }
 
-/** Keep the aimed exit and try the opposite side, then the two corners, preferred one first. */
+/** Keep the aimed exit and try the opposite side, then the two possible corners. */
 export function snapPlacementTurn(
   cell: GridCell,
   exit: QuarterTurn,
   connects: (neighbour: GridCell, direction: GridCell, rotation: QuarterTurn) => boolean,
-  corner: PlacementCorner = 'right',
 ): { rotation: QuarterTurn; turn: ConveyorTurn } {
-  const turns = ['straight', corner, corner === 'right' ? 'left' : 'right'] as const;
-  for (const turn of turns) {
-    const offset = turn === 'straight' ? 0 : turn === 'right' ? -1 : 1;
-    const rotation = ((exit + offset + 4) % 4) as QuarterTurn;
-    const direction = portDirection({ rotation }, 'front');
-    const neighbour = { column: cell.column - direction.column, row: cell.row - direction.row };
+  for (const turn of ['straight', 'right', 'left'] as const) {
+    const { rotation, direction, neighbour } = approach(cell, exit, turn);
     if (connects(neighbour, direction, rotation)) return { rotation, turn };
   }
   return { rotation: exit, turn: 'straight' };

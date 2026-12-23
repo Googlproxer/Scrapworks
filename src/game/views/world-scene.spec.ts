@@ -349,10 +349,10 @@ describe('WorldScene with the exported character and authored scene', () => {
     expect(scene.getMeshByName('placement-preview:water-both-right')).toBeTruthy();
     expect(scene.getMeshByName('placement-preview:water-both-front')).toBeNull();
     expect(world.entities.batches.get('feeder')?.pipeTurn).toBe('straight');
-    expect(place).toHaveBeenCalledWith(cell, 1, undefined, undefined);
+    expect(place).toHaveBeenCalledWith(cell, 1);
   });
 
-  it('rotates a belt between two facing outputs through both corners before turning its exit', () => {
+  it('turns a belt between two facing outputs through four exits, one for each press', () => {
     const cell = { column: 12, row: 11 };
     const footprint = { width: 1, depth: 1 };
 
@@ -380,18 +380,20 @@ describe('WorldScene with the exported character and authored scene', () => {
     const place = vi.spyOn(placement, 'place').mockImplementation(() => undefined);
     const pressed = { kind: 'button', held: true, pressed: true, released: false } as const;
     render(frame({}), 0);
-    render(frame({ build: pressed, confirm: pressed }), 0);
-    for (let turn = 0; turn < 6; turn++)
-      render(frame({ rotatePlacement: pressed, confirm: pressed }), 0);
-    expect(place.mock.calls.map(([, rotation, , corner]) => [rotation, corner])).toEqual([
-      [0, undefined],
-      [1, undefined],
-      [1, 'left'],
-      [2, undefined],
-      [3, undefined],
-      [3, 'left'],
-      [0, undefined],
-    ]);
+    const shown: number[] = [];
+    for (let press = 0; press < 5; press++) {
+      render(
+        frame({
+          confirm: pressed,
+          ...(press ? { rotatePlacement: pressed } : { build: pressed }),
+        }),
+        0,
+      );
+      const { y } = scene.getMeshByName('placement-preview')!.rotation;
+      shown.push(Math.round((y * 2) / Math.PI));
+    }
+    expect(place.mock.calls.map(([, rotation]) => rotation)).toEqual([0, 1, 2, 3, 0]);
+    expect(shown).toEqual([0, 1, 2, 3, 0]);
   });
 
   function connectionFixture() {
