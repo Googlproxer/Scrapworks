@@ -1,0 +1,101 @@
+<header>
+  <h1 class="sw-title">Balancing tool</h1>
+  <div class="actions">
+    <button type="button" class="sw-primary" [disabled]="!ready()" (click)="save()" data-save>
+      Save to the project
+    </button>
+    <button
+      type="button"
+      class="sw-steel"
+      [disabled]="!store.changes().length"
+      (click)="copy()"
+      data-copy
+    >
+      Copy changes
+    </button>
+    <button
+      type="button"
+      class="sw-steel"
+      [disabled]="!store.changes().length"
+      (click)="store.undoAll()"
+      data-undo
+    >
+      Undo all
+    </button>
+  </div>
+</header>
+<div class="bar">
+  <div class="sw-tabs" role="tablist" aria-label="Balance">
+    @for (option of tabs; track option.id) {
+      <button
+        type="button"
+        role="tab"
+        [id]="option.id + '-tab'"
+        aria-controls="balance-panel"
+        [attr.aria-selected]="tab() === option.id"
+        [tabindex]="tab() === option.id ? 0 : -1"
+        (click)="tab.set(option.id)"
+        (keydown)="moveTab($event)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+  <div class="state">
+    <p role="status" data-state>{{ state() }}</p>
+    <p data-message>{{ store.changes().length ? message() : '' }}</p>
+  </div>
+</div>
+<div
+  id="balance-panel"
+  role="tabpanel"
+  tabindex="0"
+  [class]="'panel ' + tab()"
+  [attr.aria-labelledby]="tab() + '-tab'"
+>
+  @switch (tab()) {
+    @case ('machines') {
+      <app-machine-list [selected]="selected()" (choose)="selected.set($event)" />
+      <app-machine-editor
+        class="sw-inset sw-scroll-region"
+        [selected]="selected()"
+        (choose)="selected.set($event)"
+      />
+    }
+    @case ('factory') {
+      <app-factory-view />
+    }
+    @case ('research') {
+      <app-research-view />
+    }
+    @case ('changes') {
+      <h2>Not saved yet</h2>
+      <ul data-changes>
+        @for (change of store.changes(); track change.label) {
+          <li>{{ change.label }}: {{ change.from }} → {{ change.to }}</li>
+        } @empty {
+          <li>Nothing.</li>
+        }
+      </ul>
+      @if (store.problems().length) {
+        <h2>Must be fixed before saving</h2>
+        <ul data-problems>
+          @for (problem of store.problems(); track $index) {
+            <li>{{ problem }}</li>
+          }
+        </ul>
+      }
+      <h2>Starting numbers</h2>
+      <p>{{ store.fromStart() }} numbers differ from the ones the game started with.</p>
+      <button
+        type="button"
+        class="sw-steel"
+        [disabled]="!store.fromStart()"
+        (click)="store.useStartingNumbers()"
+        data-start-again
+      >
+        Go back to the starting numbers
+      </button>
+    }
+  }
+</div>

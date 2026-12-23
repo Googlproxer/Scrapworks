@@ -1,5 +1,7 @@
 import type { EquipmentId, MachineKind } from '../contracts/factory';
 import type { OpeningRecipe } from './opening';
+import { BALANCE_TUNING } from '@content/balance-tuning';
+import { balanceNumbers, STARTING_OUTCOMES, type BalanceTuning } from './balance';
 import { EQUIPMENT_BLUEPRINTS, type EquipmentBlueprint } from './first-factory';
 import { isTransportKind } from './transport';
 import { isVehicleModel } from '../contracts/vehicle';
@@ -13,6 +15,9 @@ const utilityMachines = Object.fromEntries(
   ]),
 ) as Record<UtilityKind, { watts: number; inputSlots: number; outputSlots: number }>;
 
+const { extractionSeconds, extractionQuantity, recyclerSeconds, recyclerInput } =
+  balanceNumbers(BALANCE_TUNING);
+
 /** Provisional playtest values, using metres, watts, joules and simulation seconds. */
 export const FACTORY_SETTINGS = Object.freeze({
   cableReach: 12,
@@ -23,14 +28,14 @@ export const FACTORY_SETTINGS = Object.freeze({
   solarWatts: 600,
   windFloorWatts: 250,
   windVariableWatts: 250,
-  recyclerSeconds: 8,
-  recyclerInput: 8,
+  recyclerSeconds,
+  recyclerInput,
   recyclerWindow: 3,
-  extractionSeconds: 2,
-  extractionQuantity: 4,
+  extractionSeconds,
+  extractionQuantity,
 });
 
-export const MACHINES: Readonly<
+type MachineRules = Readonly<
   Record<
     MachineKind,
     {
@@ -39,7 +44,9 @@ export const MACHINES: Readonly<
       readonly outputSlots: number;
     }
   >
-> = Object.freeze({
+>;
+
+export const STARTING_MACHINES: MachineRules = Object.freeze({
   ...utilityMachines,
   'power-pylon': { watts: 0, inputSlots: 0, outputSlots: 0 },
   'solar-panel': { watts: 0, inputSlots: 0, outputSlots: 0 },
@@ -55,6 +62,19 @@ export const MACHINES: Readonly<
   laboratory: { watts: 100, inputSlots: 4, outputSlots: 0 },
   'item-storage': { watts: 0, inputSlots: 8, outputSlots: 0 },
 });
+
+/** Every machine, with its power draw as tuned. */
+export const machineRules = ({ watts = {} }: BalanceTuning): MachineRules =>
+  Object.freeze(
+    Object.fromEntries(
+      Object.entries(STARTING_MACHINES).map(([kind, machine]) => [
+        kind,
+        { ...machine, watts: watts[kind as MachineKind] ?? machine.watts },
+      ]),
+    ) as MachineRules,
+  );
+
+export const MACHINES = machineRules(BALANCE_TUNING);
 
 export const isMachineKind = (id: unknown): id is MachineKind =>
   typeof id === 'string' && Object.hasOwn(MACHINES, id);
@@ -111,32 +131,7 @@ export const equipmentRecipe = (b: EquipmentBlueprint): OpeningRecipe => ({
 export const EQUIPMENT_RECIPES: readonly OpeningRecipe[] =
   EQUIPMENT_BLUEPRINTS.map(equipmentRecipe);
 
-/** A shuffled five-result bag has at most two consecutive missing-type outcomes across bags. */
-export const RECYCLER_OUTCOMES = [
-  [
-    { item: 'plate', quantity: 3 },
-    { item: 'wire', quantity: 1 },
-    { item: 'scrap', quantity: 1 },
-  ],
-  [
-    { item: 'plate', quantity: 1 },
-    { item: 'wire', quantity: 4 },
-    { item: 'scrap', quantity: 2 },
-  ],
-  [
-    { item: 'plate', quantity: 2 },
-    { item: 'wire', quantity: 3 },
-    { item: 'scrap', quantity: 1 },
-  ],
-  [
-    { item: 'wire', quantity: 6 },
-    { item: 'scrap', quantity: 2 },
-  ],
-  [
-    { item: 'plate', quantity: 3 },
-    { item: 'scrap', quantity: 2 },
-  ],
-] as const;
+export const RECYCLER_OUTCOMES = BALANCE_TUNING.recyclerOutcomes ?? STARTING_OUTCOMES;
 
 /** Simulation seconds since the reference sunrise, including the configured opening offset. */
 function cycleSeconds(tick: number): number {

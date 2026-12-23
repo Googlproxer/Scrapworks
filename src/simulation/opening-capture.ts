@@ -1,4 +1,9 @@
-import { chargeCapacity, personalWorkSeconds, type OpeningCatalogue } from '@content/opening';
+import {
+  chargeCapacity,
+  OPENING_SETTINGS,
+  personalWorkSeconds,
+  type OpeningCatalogue,
+} from '@content/opening';
 import type { OpeningData } from '@contracts/opening';
 import type { InventoryData } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
@@ -104,7 +109,8 @@ export function assertOpening(
     check(
       typeof task['target'] === 'string' &&
         task['target'].length <= 256 &&
-        number(task['remaining']) <= 3,
+        number(task['remaining']) <=
+          Math.max(OPENING_SETTINGS.handSalvageSeconds, OPENING_SETTINGS.prybarSalvageSeconds),
       'Invalid salvage task',
     );
   }

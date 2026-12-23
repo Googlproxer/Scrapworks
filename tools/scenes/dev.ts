@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -7,11 +9,14 @@ import { exportQueue, watchAuthoring } from './watch.ts';
 import { stopProcessTree } from './processes.ts';
 import { errorMessage } from '../shared.ts';
 import { prepareUiKit } from '../art/prepare-ui-kit.ts';
+import { BALANCE_ENDPOINT, startBalanceServer } from '../balance/server.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const controller = new AbortController();
 let server: ChildProcess | undefined;
 let stopWatching: (() => void) | undefined;
+let balance: Awaited<ReturnType<typeof startBalanceServer>> | undefined;
+let proxyDirectory: string | undefined;
 let scripts = new Set<string>();
 const queue = exportQueue(async (isCurrent) => {
   scripts = await attachedScripts(root);
@@ -53,6 +58,11 @@ try {
     ) {
       serveArguments.push('--poll=500');
     }
+    balance = await startBalanceServer(root);
+    proxyDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'scrapworks-dev-'));
+    const proxy = path.join(proxyDirectory, 'proxy.json');
+    await fs.writeFile(proxy, JSON.stringify({ [BALANCE_ENDPOINT]: { target: balance.url } }));
+    serveArguments.push('--proxy-config', proxy);
     server = spawn(process.execPath, [cli, 'serve', ...serveArguments], {
       cwd: root,
       stdio: 'inherit',
@@ -71,4 +81,6 @@ try {
   stop();
   await queue.close();
   await stopProcessTree(server);
+  balance?.close();
+  if (proxyDirectory) await fs.rm(proxyDirectory, { recursive: true, force: true });
 }

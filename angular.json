@@ -65,6 +65,34 @@
                   "with": "src/game/debug/draw/backend.development.ts"
                 }
               ]
+            },
+            "testing": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "define": { "SCRAPWORKS_TESTING_CHECKPOINTS": "true" },
+              "fileReplacements": [
+                {
+                  "replace": "src/app/development.routes.ts",
+                  "with": "src/app/development.routes.development.ts"
+                },
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.development.ts"
+                },
+                {
+                  "replace": "src/game/debug/inspector-loader.ts",
+                  "with": "src/game/debug/inspector-loader.development.ts"
+                },
+                {
+                  "replace": "src/game/debug/draw/backend.ts",
+                  "with": "src/game/debug/draw/backend.development.ts"
+                },
+                {
+                  "replace": "src/content/balance-tuning.ts",
+                  "with": "src/testing/untuned-balance.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -84,13 +112,13 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
+            "buildTarget": "scrapworks:build:testing",
             "browsers": ["chromiumHeadless"],
             "include": ["**/*.spec.ts"],
             "setupFiles": ["src/testing/setup-tests.ts"]
           },
           "configurations": {
             "coverage": {
-              "buildTarget": "scrapworks:build:development",
               "coverage": true,
               "coverageInclude": ["src/**/*.ts"],
               "runnerConfig": "vitest.browser.config.ts"

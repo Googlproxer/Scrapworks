@@ -1,6 +1,25 @@
-# Scrapworks balance authoring history
+# Scrapworks balance
 
-The TypeScript catalogue owns current balance. Fibery was discontinued in December 2026; the Fibery references and links below preserve the earlier authoring record and may no longer work. Opening progression changes are maintained directly in the [runtime catalogue](../../../src/content/opening.ts) and [opening redesign](../scrapworks-opening-progression-redesign.md).
+The TypeScript catalogues own current balance, and the balancing tool changes it. The authoring history from the discontinued Fibery workspace follows below.
+
+## Balancing tool
+
+Simon asked for it on 23 December 2026: balance what one machine makes against what the machines after it use, as Satisfactory does by stating items per minute, without keeping a spreadsheet in step with the game. Run `yarn dev` and open `/dev/balance` ([source](../../../src/app/features/balance-tool/)).
+
+- **Machines** lists every machine and recipe with the items it uses and makes in a minute. Select one to see how many of each machine before and after it keep pace, and to change its batch size, time, rate or power.
+- **Whole factory** works back from research or an item to the machines, belts and power it needs, and shows what is left over. A recycler stops when anything it makes has nowhere to go, so leftovers matter.
+- **Research** shows costs and times, and what the way to the first laboratory asks of a player working by hand.
+- **Changes** lists what would be saved, and can return to the starting numbers.
+
+**Save to the project** writes [`balance-tuning.ts`](../../../src/content/balance-tuning.ts) through a small server that `yarn dev` runs on the same computer ([source](../../../tools/balance/server.ts)); the game then reloads with the new numbers. Commit that file to send them to the live build. Without `yarn dev`, **Copy changes** gives a list to paste elsewhere.
+
+The catalogues keep the starting numbers, and the tuning file holds only what differs and wins. Machine numbers apply to every save. Recipe and research numbers apply to the new-game rules. Older saves [are fitted to the new numbers](../save-resilience.md#balance-changes) when they load. Tests of the game's rules load the starting numbers instead of the tuning, so a balance change cannot break them; [one test](../../../src/content/balance-tuning.test.ts) checks that the game accepts the tuning.
+
+A recipe must make materials worth as much scrap as it uses, and the tool refuses to save one that does not. Buildings are worth whatever they cost, so their prices are free to change. The tool changes amounts and times; adding or swapping an ingredient is a change to the catalogue. Belt speed, water, coal burn and pollution are not in it.
+
+## Authoring history
+
+Fibery was discontinued in December 2026; the Fibery references and links below preserve the earlier authoring record and may no longer work. Opening progression changes are maintained directly in the [runtime catalogue](../../../src/content/opening.ts) and [opening redesign](../scrapworks-opening-progression-redesign.md).
 
 Configured 28 October 2026. The initial catalogue was hosted in the **Scrapworks** space in [Fibery](https://scrapworks.fibery.io/Scrapworks/38).
 

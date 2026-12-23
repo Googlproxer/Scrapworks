@@ -1,0 +1,13 @@
+<label>
+  <span [class.sw-visually-hidden]="quiet()">{{ label() }}</span>
+  <input
+    #field
+    type="number"
+    [attr.inputmode]="whole() ? 'numeric' : 'decimal'"
+    [min]="least()"
+    [step]="whole() ? 1 : 'any'"
+    [value]="shown()"
+    (change)="commit(field)"
+  />
+</label>
+<small [attr.data-was]="was()">{{ was() === null ? '' : 'was ' + was() }}</small>

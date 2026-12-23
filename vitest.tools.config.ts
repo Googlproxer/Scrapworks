@@ -7,7 +7,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       include: [
-        'tools/{architecture,build,coverage,eslint,scenes,world,testing}/**/*.test.ts',
+        'tools/{architecture,balance,build,coverage,eslint,scenes,world,testing}/**/*.test.ts',
         'tools/ecs-bench/verify-production.test.ts',
         'tools/portfolio/**/*.test.ts',
       ],

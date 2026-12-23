@@ -1,0 +1,117 @@
+:host {
+  display: block;
+  padding: 8px 12px;
+}
+
+h2,
+h3,
+h4 {
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.15rem;
+}
+
+h3 {
+  margin-block: 14px 4px;
+  font-size: 1rem;
+}
+
+h4 {
+  font-size: 0.85rem;
+}
+
+p {
+  margin: 4px 0 8px;
+  color: var(--sw-muted);
+}
+
+.neighbours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding-block: 4px;
+}
+
+li:not(:has(strong)) {
+  display: block;
+  color: var(--sw-muted);
+}
+
+li strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+small {
+  display: block;
+  color: var(--sw-muted);
+}
+
+// A link to another row of the list, set in running text rather than on a kit plate.
+button.link {
+  min-block-size: 24px;
+  padding: 0;
+  background: none;
+  color: var(--sw-highlight);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.link::before {
+  content: none;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 2px 8px 2px 0;
+  font-weight: 400;
+  text-align: start;
+}
+
+thead th {
+  color: var(--sw-muted);
+}
+
+th small {
+  display: inline;
+}
+
+.fixed {
+  display: block;
+  padding: 12px 16px;
+}
+
+.outcomes app-number-field {
+  grid-template-columns: auto minmax(3rem, 1fr);
+}
+
+.wrong {
+  color: var(--sw-coral);
+  font-weight: 700;
+}
+
+app-number-field {
+  max-inline-size: 30rem;
+}

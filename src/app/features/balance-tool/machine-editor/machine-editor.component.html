@@ -1,0 +1,160 @@
+@if (work(); as current) {
+  <h2>{{ machine() }}: {{ current.name }}</h2>
+
+  <h3>Keeps pace with</h3>
+  <div class="neighbours">
+    @for (side of neighbours(); track side.title) {
+      <section [attr.data-side]="side.title">
+        <h4>{{ side.title }}</h4>
+        <ul>
+          @for (match of side.found; track match.item + match.work.id) {
+            <li>
+              <strong>{{ round(match.count) }}</strong>
+              <div>
+                <button type="button" class="link" (click)="choose.emit(match.work.id)">
+                  {{ itemName(match.work.machine) }}: {{ match.work.name }}
+                </button>
+                <small>
+                  {{ itemName(match.item) }}: {{ round(match.own) }} here,
+                  {{ round(match.other) }} each
+                </small>
+              </div>
+            </li>
+          } @empty {
+            <li>{{ side.empty }}</li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+
+  <h3>Numbers for one machine</h3>
+  @if (!adjustable()) {
+    <p>The energy rules set how fast a generator burns coal. They are not in this tool.</p>
+  } @else {
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">In each batch</th>
+          <th scope="col">Each minute</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of amounts(); track row.side + row.amount.item) {
+          <tr [attr.data-amount]="row.side + ':' + row.amount.item">
+            <th scope="row">
+              {{ row.name }} <small>{{ row.side === 'inputs' ? 'used' : 'made' }}</small>
+            </th>
+            <td>
+              @if (row.editable) {
+                <app-number-field
+                  [quiet]="true"
+                  [label]="row.name + ' in each batch'"
+                  [value]="row.amount.quantity"
+                  [game]="row.game"
+                  [whole]="true"
+                  [least]="1"
+                  (changed)="setQuantity(row, $event)"
+                />
+              } @else {
+                <span class="fixed">{{ round(row.amount.quantity) }}</span>
+              }
+            </td>
+            <td>
+              @if (laboratory()) {
+                <span class="fixed">{{ round(row.rate) }}</span>
+              } @else {
+                <app-number-field
+                  [quiet]="true"
+                  [label]="row.name + ' each minute'"
+                  [value]="row.rate"
+                  [game]="row.gameRate"
+                  (changed)="setRate(row, $event)"
+                />
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (laboratory()) {
+      <p>The Research tab sets how long each kit takes. This speed applies to every laboratory.</p>
+      <app-number-field
+        label="Speed compared with field research"
+        [value]="store.rules().numbers.laboratoryRate"
+        [game]="store.game().numbers.laboratoryRate"
+        (changed)="store.setNumber('laboratoryRate', $event)"
+      />
+    } @else {
+      <p>
+        Changing a rate changes the seconds for a batch, so the other rates move with it. Batches
+        take whole steps of 0.05 seconds.
+      </p>
+      <app-number-field
+        label="Seconds for each batch"
+        [value]="current.seconds"
+        [game]="game().seconds"
+        (changed)="setSeconds($event)"
+      />
+      @if (personal().value; as seconds) {
+        <app-number-field
+          label="Seconds by hand or MiniFab"
+          [value]="seconds"
+          [game]="personal().game"
+          (changed)="setPersonal($event)"
+        />
+      }
+    }
+    <app-number-field
+      [label]="'Watts for every ' + machine()"
+      [value]="current.watts"
+      [game]="game().watts"
+      (changed)="store.setWatts(current.machine, $event)"
+    />
+    @if (current.machine === 'recycler') {
+      <h3>Results</h3>
+      <p>
+        A recycler goes through these five results in a shuffled order, so the rates above are
+        averages. Each must be worth the scrap that went in ({{
+          store.rules().numbers.recyclerInput
+        }}). A plate is worth 2; wire and scrap are worth 1.
+      </p>
+      <table class="outcomes">
+        <thead>
+          <tr>
+            <th scope="col">Result</th>
+            @for (item of outcomeItems; track item) {
+              <th scope="col">{{ itemName(item) }}</th>
+            }
+            <th scope="col">Worth</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (outcome of outcomes(); track $index; let result = $index) {
+            <tr [attr.data-outcome]="$index">
+              <th scope="row">{{ $index + 1 }}</th>
+              @for (amount of outcome.amounts; track amount.item) {
+                <td>
+                  <app-number-field
+                    [quiet]="true"
+                    [label]="itemName(amount.item) + ' in result ' + (result + 1)"
+                    [value]="amount.quantity"
+                    [game]="amount.game"
+                    [whole]="true"
+                    (changed)="store.setOutcome(result, amount.item, $event)"
+                  />
+                </td>
+              }
+              <td [class.wrong]="outcome.worth !== store.rules().numbers.recyclerInput">
+                {{ outcome.worth }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+} @else {
+  <p>Choose a machine to change its numbers.</p>
+}

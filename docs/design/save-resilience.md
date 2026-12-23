@@ -28,6 +28,12 @@ The envelope records slot/run/token, display name, manual/auto kind, monotonic p
 
 Object member order has no gameplay meaning. Geometry, positions, body definitions and committed ingredients use structural comparisons; array ordering remains significant where required. Reordering the keys of a JSON backup cannot invalidate it or change its continuation.
 
+### Balance changes
+
+A save holds work that was timed and priced when it was made: machine and crafting jobs, power draws and research payments. After a [balance change](balance/README.md#balancing-tool) some of that no longer matches the catalogue, and strict validation would refuse the save. [`loadPlayerSave`](../../src/simulation/rebalanced-save.ts) first validates the save as it is. Only when that fails does it fit those numbers to the current balance and validate everything again, so other damage is still refused with its original reason.
+
+Finished research stays finished. Research in progress keeps the payments already made, up to the last one. Jobs in machines take the current recipe and never have more than a full batch left. A handcraft or MiniFab job whose ingredients changed is stopped and its ingredients go back to the bag.
+
 ### Save inspector
 
 The development-only page at `/dev/saves` ([source](../../src/app/features/save-inspector/)) reads saves without going through the repository or the simulation, both of which refuse a save with anything wrong in it. [`stored-saves.ts`](../../src/persistence/stored-saves.ts) opens the database without asking for a version, reads in one transaction and closes it, so the page can neither upgrade the database nor block a game in another tab. Each saved part is unpacked on its own, and damage is reported beside whatever could still be read.
