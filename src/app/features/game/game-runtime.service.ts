@@ -264,6 +264,7 @@ export class GameRuntimeService {
   private inspectorReturnFocus?: HTMLElement;
 
   private frameSeconds = 0;
+  private salvageHeld = false;
   private retainingRendererSession = false;
 
   constructor() {
@@ -367,11 +368,21 @@ export class GameRuntimeService {
             );
             if (frame.context === 'gameplay' && !this.gameplayAllowed()) return;
             const revision = this.inputCoordinator.revision;
+            // An unfocused window keeps simulating but never reports the held key's release.
+            if (this.salvageHeld && frame.context !== 'gameplay') {
+              this.salvageHeld = false;
+              this.command({ type: 'salvage', target: null });
+            }
             if (frame.context === 'gameplay') {
               const salvage = frame.states['salvage'];
-              if (salvage?.kind === 'button' && salvage.pressed) this.salvageNearby();
-              if (salvage?.kind === 'button' && salvage.released)
+              if (salvage?.kind === 'button' && salvage.pressed) {
+                this.salvageHeld = true;
+                this.salvageNearby();
+              }
+              if (salvage?.kind === 'button' && salvage.released) {
+                this.salvageHeld = false;
                 this.command({ type: 'salvage', target: null });
+              }
               const toggle = frame.states['toggleSalvage'];
               if (toggle?.kind === 'button' && toggle.pressed) {
                 if (this.world()?.opening?.state.salvage)

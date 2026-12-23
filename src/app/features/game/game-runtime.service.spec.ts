@@ -724,6 +724,24 @@ describe('GameRuntimeService', () => {
     },
   );
 
+  it.each([
+    { key: 'salvage', stops: true },
+    { key: 'toggleSalvage', stops: false },
+  ])('losing input after $key stops salvaging: $stops', async ({ key, stops }) => {
+    const { options } = await mountWorld();
+    const command = vi.spyOn(service, 'command');
+    options.actions.dispatch({
+      context: 'gameplay',
+      revision: 1,
+      states: { [key]: { kind: 'button', held: true, pressed: true, released: false } },
+    });
+    command.mockClear();
+    // The window lost focus, so the key's release is never reported.
+    options.actions.dispatch({ context: null, revision: 2, states: {} });
+    options.actions.dispatch({ context: null, revision: 2, states: {} });
+    expect(command.mock.calls).toEqual(stops ? [[{ type: 'salvage', target: null }]] : []);
+  });
+
   it('rejects old action, world, selection and controller callbacks after remount', async () => {
     const previous = await mountWorld();
     const action = vi.fn();

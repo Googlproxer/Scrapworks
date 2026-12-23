@@ -286,23 +286,19 @@ try {
     console.log(JSON.stringify(checkpoint));
   };
 
-  const verifyFocusPause = async () => {
+  const verifyRunsUnfocused = async () => {
     // Chromium headless reports all tabs focused, even after bringToFront/CDP focus emulation.
     // Inject only the browser focus signal; never alter session/world state or time.
-    const beforeBlur = await workerVersion(worker);
     await page.evaluate(() => {
       Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false });
       window.dispatchEvent(new Event('blur'));
     });
-    await nextWorkerReply(worker, beforeBlur, 30000, false);
-    const pausedTick = (await read()).tick;
-    await page.evaluate(() => window.testEvents.frames(12));
-    assert.equal((await read()).tick, pausedTick);
+    const blurredTick = (await read()).tick;
+    await until((probe) => probe.tick > blurredTick, 'keep running without window focus', 5000);
     await page.evaluate(() => {
       Reflect.deleteProperty(document, 'hasFocus');
       window.dispatchEvent(new Event('focus'));
     });
-    await until((probe) => probe.tick > pausedTick, 'resume after window focus returns', 5000);
   };
 
   await until((probe) => probe.tick > 0, 'first completed tick');
@@ -654,10 +650,8 @@ try {
     );
   } else if (process.argv.includes('--focus-only')) {
     await page.getByRole('button', { name: /Open field kit/ }).click();
-    await verifyFocusPause();
-    console.log(
-      'Controlled browser focus loss pauses the UI-focused simulation and focus return resumes it.',
-    );
+    await verifyRunsUnfocused();
+    console.log('The UI-focused simulation keeps running through controlled browser focus loss.');
   } else {
     await verifyGameplayUi();
     start = performance.now();
@@ -897,7 +891,7 @@ try {
         (await axe.run()).violations.map((violation) => violation.id),
       );
       assert.deepEqual(finalAxe, []);
-      await verifyFocusPause();
+      await verifyRunsUnfocused();
       await page.setViewportSize({ width: 480, height: 740 });
       await page.screenshot({ path: path.join(output, 'field-kit-mobile.png'), fullPage: true });
       assert.deepEqual(errors, []);
