@@ -18,6 +18,8 @@ export class CameraController extends PresentationBehavior {
   private followedAlpha?: number;
   /** Seconds since the player last orbited by hand; the drive follow waits for a pause. */
   private sinceOrbit = Infinity;
+  /** World the camera has already framed; a new one starts at its player instead of easing over. */
+  private framedGeneration?: number;
 
   public constructor(
     node: TransformNode,
@@ -123,10 +125,13 @@ export class CameraController extends PresentationBehavior {
   public follow(seconds: number): void {
     const driven = this.followVehicle(seconds);
     const target = this.player.position.add(new Vector3(0, 85, 0));
-    const cameraTarget = this.camera.getTarget();
+    const generation = this.frame.view?.worldGeneration ?? 0;
+    const arriving = generation !== this.framedGeneration;
+    this.framedGeneration = generation;
+    const easing = arriving ? 1 : 1 - Math.exp(-seconds * 8);
     // Move the orbit with its target, preserving the authored/player-selected angles and radius.
     this.camera.setTarget(
-      Vector3.Lerp(cameraTarget, target, 1 - Math.exp(-seconds * 8)),
+      Vector3.Lerp(this.camera.getTarget(), target, easing),
       false,
       false,
       true,
