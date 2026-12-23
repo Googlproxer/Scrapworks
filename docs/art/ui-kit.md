@@ -113,7 +113,8 @@ Updated 18 December 2026 (UI layout overhaul, phase 3). The title plate, section
 
 - Left column: the bag; an Equipped row of icon-only 52 px sockets under it (Tool and MiniFab today; the row wraps so later tools add sockets without moving anything else). An empty socket is a steel plate showing a faded grayscale sprite of the item it takes; a filled socket is a cream plate with the item's sprite. Names live in the aria-label and tooltip, not visible text; then the placeable toolbar, with the assignment notice in a reserved line beside the Toolbar heading. Drag the prybar or an unequipped MiniFab from the bag onto its socket to equip it, and drag a socket back onto the bag to unequip. Keyboard users select the bag item and then the socket, or activate a filled socket to unequip.
 - Right region: handcrafting until a MiniFab is equipped, then the MiniFab replaces it; there is no Handcraft / MiniFab switch. A single-row category dropdown sits over a grid of equal 64 CSS px icon tiles whose names live in the tooltip and accessible name.
-- One craft or request button, no batch stepper: a click makes one, Shift 5, Ctrl (or ⌘) 10 and both 50, capped at one output stack. The hint sits beside the button.
+- One craft or request button, no batch stepper: a click makes one, Shift 5, Ctrl (or ⌘) 10 and both 50, capped at one output stack. The hint sits beside the button, or under the MiniFab buttons where Cancel takes that space.
+- Cancel sits beside the MiniFab request button and is always visible, disabled when there is nothing to cancel. When a full bag has left items in the buffers it reads "Return items" and keeps its width.
 - The MiniFab progress bar is always present, empty when idle. The detail column reads recipe, progress, request, winding strip, then the material plan and recovery tools.
 
 ## Research layout

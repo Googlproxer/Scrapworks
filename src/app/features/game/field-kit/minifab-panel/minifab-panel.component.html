@@ -52,12 +52,6 @@
         <p class="buffer">Output buffer: {{ materials(opening.state.minifab.output) }}</p>
         <button
           type="button"
-          (click)="runtime.command({ type: 'minifab', recipe: null, quantity: 0 })"
-        >
-          Cancel request / return buffers
-        </button>
-        <button
-          type="button"
           [disabled]="!!opening.state.handcraft"
           (click)="runtime.command({ type: 'dismantle', item: 'minifab' })"
         >
@@ -91,6 +85,15 @@
         (keydown.enter)="requestFromKey($event)"
       >
         Request from MiniFab
+      </button>
+      <button
+        class="cancel-action"
+        type="button"
+        data-craft-cancel
+        [disabled]="!cancelLabel()"
+        (click)="runtime.command({ type: 'minifab', recipe: null, quantity: 0 })"
+      >
+        {{ cancelLabel() ?? 'Cancel request' }}
       </button>
       <span class="multiplier-hint" id="minifab-multiplier">{{ multiplierHint }}</span>
       <p id="minifab-action-note" role="status">

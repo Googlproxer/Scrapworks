@@ -602,6 +602,59 @@ describe('Field kit opening UI', () => {
     expect(world()).toEqual(idle);
   });
 
+  it('keeps Cancel beside the MiniFab request button and enables it only when it can act', async () => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await browserPage.viewport(1280, 720);
+      const idle = editableView(world()!);
+      idle.opening!.state.minifab.owned = true;
+      world.set(idle);
+      const fixture = TestBed.createComponent(FieldKitComponent);
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const panel = root.querySelector<HTMLElement>('app-minifab-panel')!;
+      const request = panel.querySelector<HTMLButtonElement>('[data-craft-action]')!;
+      const cancel = panel.querySelector<HTMLButtonElement>('[data-craft-cancel]')!;
+      expect(cancel.closest('details')).toBeNull();
+      expect(cancel.textContent?.trim()).toBe('Cancel request');
+      expect(cancel.disabled).toBe(true);
+      const box = cancel.getBoundingClientRect();
+      const requestBox = request.getBoundingClientRect();
+      expect(box.top).toBeCloseTo(requestBox.top, 0);
+      expect(box.left).toBeGreaterThanOrEqual(requestBox.right);
+      expect(box.left - requestBox.right).toBeLessThan(16);
+
+      const working = editableView(world()!);
+      working.opening!.state.minifab.request = { recipe: 'metal-plate', left: 3 };
+      working.opening!.state.minifab.status = 'requested';
+      world.set(working);
+      await fixture.whenStable();
+      expect(cancel.disabled).toBe(false);
+      expect(request.disabled).toBe(true);
+      expect(cancel.getBoundingClientRect()).toEqual(box);
+      cancel.click();
+      expect(runtime.command).toHaveBeenLastCalledWith({
+        type: 'minifab',
+        recipe: null,
+        quantity: 0,
+      });
+
+      // A full bag leaves items in the buffers; the same button then returns them.
+      const retained = editableView(world()!);
+      retained.opening!.state.minifab.request = null;
+      retained.opening!.state.minifab.input = [{ item: 'scrap', quantity: 2 }];
+      retained.opening!.state.minifab.status = 'cancelled-retained';
+      world.set(retained);
+      await fixture.whenStable();
+      expect(cancel.disabled).toBe(false);
+      expect(cancel.textContent?.trim()).toBe('Return items');
+      expect(cancel.getBoundingClientRect()).toEqual(box);
+      expect((await axe.run(root)).violations).toEqual([]);
+    } finally {
+      await browserPage.viewport(...original);
+    }
+  });
+
   it('supports tab keys and reserves work geometry through craft start/completion', async () => {
     const fixture = TestBed.createComponent(FieldKitComponent);
     await fixture.whenStable();
