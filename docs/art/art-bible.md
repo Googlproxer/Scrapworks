@@ -74,7 +74,7 @@ Cream, navy and coral are the shared family. The interface has exact values. The
 The interface also uses highlight `#fff1cf`, shadow `#091d2c`, inset `#20394c`, muted text `#c1cdd3` and line `#627e90`. The [UI kit guide](ui-kit.md) owns those values and how they are combined.
 
 - **Coral belongs to the engineer first.** Machines use it as an accent, never as the main body colour, so the player stays easy to find. Several five-stage sheets use a stronger orange (about `#f27130`). Use the coral above instead.
-- **Rust needs contrast.** Damaged soil in the game is about `#b3824a`. Stage 1 and 2 machines in salvage brown can disappear into it, so give them cream or steel areas and a dark base.
+- **Rust needs contrast.** Damaged soil in the game is about `#b3824a`. Stage 1 machines are modelled first and can disappear into it, so give each one clear cream or steel areas and a dark base. Test the first finished machine on damaged soil before modelling the rest.
 - **No pure black, pure white or strong glow.**
 
 ### Colours with a fixed meaning
@@ -118,6 +118,8 @@ Every machine belongs to one of five visual stages, agreed on 24 November 2026.
 | 3 — Manufactured industrial | Purpose-built, dependable factory equipment                               | Standard parts, deliberate panel breaks, modular housings, painted steel, protected working parts, organised connections                         |
 | 4 — Refined industrial      | Professionally engineered, clean and sleek, still heavy                   | Integrated housings, cleaner structure, recessed fasteners, enclosed cables and pipes, controlled safety markings, minimal wear                  |
 | 5 — Advanced technology     | Ultra-modern, highly integrated, clearly sophisticated                    | Smooth cream and navy shells, precise joints, restrained coral accents, recessed channels, small cyan status lights. No excessive sci-fi glow    |
+
+**Model stage 1 first.** Simon chose this on 23 December 2026. Every machine gets its improvised salvage look before any later stage is modelled, including machines that still need a concept. The later stages wait until the game has upgrades.
 
 The stages are a design language, not a promise of five upgrade levels in the game. Machine upgrades do not exist yet. Existing machines keep their look until they are upgraded or replaced, so researching something never restyles the whole factory.
 
@@ -213,7 +215,7 @@ _Partly proposed, waiting for review: how machines show their state, and separat
 The interface has its own finished kit, with cream and navy panels, coral accents and a slightly scrappy, hand-built edge.
 
 - Build screens from the [UI kit](ui-kit.md). Do not draw one-off panels, buttons or colours.
-- Item pictures follow the [sprite set](../../art/ui/sprites/v1/README.md): one object, clean painted shapes, a transparent background and no text. They already look like stage 3 machines.
+- Item pictures follow the [sprite set](../../art/ui/sprites/v1/README.md): one object, clean painted shapes, a transparent background and no text. The finished machine pictures look like clean stage 3 machines, so they will not match the stage 1 models.
 - Live values change without moving the layout around them.
 
 ## From concept to game
@@ -239,7 +241,6 @@ These need a decision before the art that depends on them can be finished.
 
 | Question                                         | Current position                                                                                                                                     |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which machine stage should be modelled first?    | Not decided. Stage 3 is suggested: it matches the finished item pictures and stands out from brown soil. Stage 1 fits the salvage opening better.     |
 | How dark is night, and what does the sky show?   | Not designed. The game has a day and night clock, but light and sky never change.                                                                    |
 | What makes each region look different?           | Not designed. Regions currently differ only in land shape and deposits.                                                                              |
 | Which heading typeface should ship with the game? | Not chosen. Headings use fonts already on the player's computer.                                                                                     |
