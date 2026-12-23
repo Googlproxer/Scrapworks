@@ -307,6 +307,30 @@ test('configures a new scene layout with a backup, then keeps edited placement o
       (await configureImportScene(scene, layout, source, { ...options, authoredLayout })).changes,
       0,
     );
+
+    const areas = async () =>
+      JSON.parse(await fs.readFile(path.join(scene, 'nodes/world-settings.json'), 'utf8')).metadata
+        .treeAreas;
+    const columns = width - 1;
+    const rows = height - 1;
+    const treeAreas = { columns, rows, runs: `3f${columns * rows - 3}n` };
+    const layoutData = JSON.parse(await fs.readFile(layoutFile, 'utf8'));
+    await writeJson(layoutFile, { ...layoutData, treeAreas: { ...treeAreas, runs: '3f' } });
+    await assert.rejects(loadAuthoringLayout(layoutFile, source), /Tree areas must cover/);
+    const importTrees = async (next: typeof treeAreas) => {
+      await writeJson(layoutFile, { ...layoutData, treeAreas: next });
+      return configureImportScene(scene, layout, source, {
+        ...options,
+        authoredLayout: await loadAuthoringLayout(layoutFile, source),
+      });
+    };
+    const forest = await importTrees(treeAreas);
+    assert.deepEqual(await areas(), treeAreas);
+    assert.deepEqual(forest.world, painted.world, 'painted trees keep existing saves valid');
+    await configureImportScene(scene, layout, source, { ...options, authoredLayout });
+    assert.deepEqual(await areas(), treeAreas, 'an older layout keeps the painted areas');
+    await importTrees({ ...treeAreas, runs: `${columns * rows}n` });
+    assert.equal(await areas(), undefined);
   }));
 
 test('builds two independently levelled lakes from layout pins on the final heightfield', async () =>

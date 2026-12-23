@@ -174,7 +174,7 @@ The ground shader and stable scatter share the same habitat query. Only changed 
 | 80–90% | Flourishing land that can seed its neighbours |
 | 90–100% | Occasional trees growing toward 2–3 m |
 
-Mature open valley has about one tree candidate per 200 m² after density selection. Shoreline density is lower and rocky highlands exclude trees. The [Editor route guide](../../tools/world/README.md) describes the four permanent clearances. Individual trees between the player and camera fade to 25% visibility. Free Cam restores them. Neither walking nor placement uses vegetation for collision.
+Mature open valley has about one tree candidate per 200 m² after density selection. Shoreline density is lower and rocky highlands exclude trees. Forests, meadows and thinned paths [painted in Terrain Lab](../../tools/world/README.md#terrain-lab-basin-and-ecology) override this scattering, on highlands too. Individual trees between the player and camera fade to 25% visibility. Free Cam restores them. Neither walking nor placement uses vegetation for collision.
 
 Distant terrain retains health colour. The nine nearby detail patches share a tree batch, with thin instances for smaller vegetation. Occupancy edits invalidate only nearby patches, including cross-border crowns.
 

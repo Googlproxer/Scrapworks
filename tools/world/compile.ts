@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertWorldDefinition } from '../../src/contracts/world.ts';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
+import type { TreeAreaSource } from '../../src/core/tree-areas.ts';
 import { hasCode } from '../shared.ts';
 import { terrainHeight, terrainWaterAt } from '../../src/core/world-terrain.ts';
 import { cellCenter, constructionGrid, depositCell } from '../../src/core/world-grid.ts';
@@ -49,6 +50,8 @@ export interface MarkerNode {
   metadata?: {
     parentId?: string | number;
     scrapworks?: MarkerData;
+    /** Presentation only: painted tree density on the WorldSettings node. */
+    treeAreas?: TreeAreaSource;
     scripts?: { key: string; enabled: boolean; debugOnly?: boolean }[];
   };
 }

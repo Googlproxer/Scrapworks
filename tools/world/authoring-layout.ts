@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import { isResourceId, type ResourceId } from '../../src/contracts/world.ts';
+import { assertTreeAreas, type TreeAreaSource } from '../../src/core/tree-areas.ts';
 import type { MarkerData, MarkerNode } from './compile.ts';
 import type { TerrainSource } from './terrain-source.ts';
 
@@ -21,6 +22,8 @@ export interface AuthoringLayout {
   spawn: Location;
   deposits: DepositLocation[];
   waterBodies?: AuthoredBasin[];
+  /** Layouts saved before the tree brushes leave the scene's painted areas alone. */
+  treeAreas?: TreeAreaSource;
 }
 
 const isId = (value: unknown): value is string =>
@@ -34,7 +37,7 @@ export async function loadAuthoringLayout(
   source: Pick<TerrainSource, 'columns' | 'rows'>,
 ): Promise<AuthoringLayout> {
   const raw = asObject(JSON.parse(await fs.readFile(file, 'utf8')));
-  const { worldId, sizeM, deposits, waterBodies } = raw;
+  const { worldId, sizeM, deposits, waterBodies, treeAreas } = raw;
   if (
     raw.format !== 'terrain-lab-layout' ||
     raw.version !== 1 ||
@@ -50,6 +53,7 @@ export async function loadAuthoringLayout(
       'Choose a Terrain Lab layout with the same dimensions as the imported heightfield',
     );
   }
+  if (treeAreas !== undefined) assertTreeAreas(treeAreas, source.columns, source.rows);
   const ids = new Set<string>([worldId]);
   function location(value: unknown): Location {
     const { id, x, z } = asObject(value);
@@ -96,6 +100,9 @@ export async function loadAuthoringLayout(
     }),
     ...(waterBodies !== undefined && {
       waterBodies: readWaterBodies(waterBodies),
+    }),
+    ...(treeAreas !== undefined && {
+      treeAreas: { columns: treeAreas.columns, rows: treeAreas.rows, runs: treeAreas.runs },
     }),
   };
 
