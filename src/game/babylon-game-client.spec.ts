@@ -9,11 +9,12 @@ import { Material } from '@babylonjs/core/Materials/material';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { GameClientOptions } from '@game/client-api';
 import type { GameState } from '@contracts/game-state';
+import { entityCollider } from '@core/world-collision';
 import { waitForGameState } from '../testing/wait-for-state';
 import { fromBabylonObservable } from './lifecycle/from-babylon-observable';
 import type { LoadingStatus } from '@contracts/loading';
 import { defaultProfile, type BindingProfile } from '@contracts/input';
-import type { WorldView } from '@contracts/world';
+import type { WorldDefinition, WorldView } from '@contracts/world';
 import { animationFrames, filter, firstValueFrom } from 'rxjs';
 import { GameSession } from '../../tools/testing/inline-game-session';
 import { loadEditorScene } from './assets/load-editor-scene';
@@ -549,7 +550,10 @@ describe('BabylonGameClient in the browser', () => {
     });
     expect(session.failed).toBe(true);
     expect(session.view.tick).toBe(before.tick + 2);
-    expect(session.view.player.position).toEqual(before.player.position);
+    const { x, y, z } = before.player.position;
+    expect(session.view.player.position).toMatchObject({ x, z });
+    // The capsule settles by less than a millimetre from the authored spawn onto the terrain.
+    expect(session.view.player.position.y).toBeCloseTo(y);
     expect(scene.isDisposed).toBe(true);
     expect(present).not.toHaveBeenCalled();
   }, 45000);
@@ -795,9 +799,8 @@ describe('BabylonGameClient in the browser', () => {
     expect(engine.scenes).toHaveLength(1);
     const scene = engine.scenes[0];
     expect(scene.getFrameId()).toBeGreaterThan(0);
-    expect(scene.getMeshByName('ground')).toBeTruthy();
     expect(scene.getMeshByName('player-placeholder')).toBeTruthy();
-    expect(scene.getMeshByName('obstacle')).toBeTruthy();
+    expect(scene.meshes.some((mesh) => mesh.name.startsWith('environment-cells:'))).toBe(true);
     expect(scene.skeletons).toHaveLength(1);
     expect(scene.skeletons[0].bones).toHaveLength(65);
     const skinnedMeshes = scene.meshes.filter((mesh) => mesh.skeleton);
@@ -807,10 +810,19 @@ describe('BabylonGameClient in the browser', () => {
     const root = scene.getTransformNodeByName('player-visual')!;
     expect(root.scaling.asArray()).toEqual([100, 100, 100]);
     const bounds = root.getHierarchyBoundingVectors(true);
-    expect(Math.abs(bounds.min.y)).toBeLessThan(5);
+    expect(Math.abs(bounds.min.y - root.position.y)).toBeLessThan(5);
     expect(bounds.max.y - bounds.min.y).toBeGreaterThan(100);
     expect(bounds.max.y - bounds.min.y).toBeLessThan(200);
-    expect(scene.getMeshByName('entity:blocker-1')!.position.asArray()).toEqual([300, 75, -100]);
+    const response = await fetch(new URL('scene/worlds/game.json', document.baseURI));
+    const definition = (await response.json()) as WorldDefinition;
+    expect(definition.deposits.length).toBeGreaterThan(0);
+    for (const deposit of definition.deposits) {
+      const { position } = scene.getMeshByName(`entity:${deposit.id}`)!;
+      const { center } = entityCollider(definition.grid, deposit);
+      // Deposits stand on the one-metre cell at the middle of their authored footprint.
+      expect(Math.abs(position.x / 100 - center.x)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(position.z / 100 - center.z)).toBeLessThanOrEqual(0.5);
+    }
     expect(scene.cameras).toHaveLength(1);
     expect(
       scene.lights.filter((light) => light.getClassName() === 'HemisphericLight'),

@@ -73,6 +73,12 @@ Use `--build-dir=dist/<build>` to serve alternate build output on a separate loc
 
 After a production build with `--stats-json`, run `node tests/acceptance/research-inspection-browser.ts` locally. It creates an explicitly prepared save with a nearby powered recycler, then checks new-game research defaults, prerequisite colours/gates, nearby keyboard/click inspection, live production with blocked movement, shared inventory-slot buffers, desktop/mobile AXE and save/reload. Screenshots and a receipt are written under ignored `tmp/research-inspection-browser/`. This is a local manual diagnostic and refuses CI; it is not an earned gameplay playthrough.
 
+## Renderer worlds
+
+`world-scene.spec.ts` measures presentation behaviour on the fixed 20 by 20 m [world fixture](support/world-fixture.ts), using the exported scene's camera, lights and character. Its "on the shipped landscape" group and `babylon-game-client.spec.ts` load the current Game map and derive their expectations from its definition, so retuning or replacing that map should not need test changes.
+
+Run one `ng test` command at a time in a checkout. Concurrent runs share Vite's dependency cache and can stall or fail to load modules.
+
 ## Coverage
 
 `yarn test:coverage` locally runs the normal tooling suites plus both game environments, including real-renderer integration, and creates two reports. Use `yarn test:coverage:game` for complete Angular/Chromium and Node game coverage, or `yarn test:coverage:tools` for tooling coverage. Full game coverage rejects CI/GitHub Actions. Coverage is opt-in locally; ordinary test commands stay available. Both coverage commands keep the existing strict typechecks.
