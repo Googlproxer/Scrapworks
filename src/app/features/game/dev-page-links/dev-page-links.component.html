@@ -1,0 +1,12 @@
+<nav aria-labelledby="dev-page-links-title">
+  <h2 id="dev-page-links-title">Dev pages</h2>
+  <ul>
+    @for (page of pages; track page.path) {
+      <li>
+        <a [href]="page.path" target="_blank" rel="noopener">
+          {{ page.label }}<span class="sw-visually-hidden"> (opens in a new tab)</span>
+        </a>
+      </li>
+    }
+  </ul>
+</nav>

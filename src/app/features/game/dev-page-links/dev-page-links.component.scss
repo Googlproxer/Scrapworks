@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  padding: 6px 12px;
+  border: 6px solid transparent;
+  border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
+}
+h2 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+a {
+  display: inline-block;
+  padding-block: 4px;
+}

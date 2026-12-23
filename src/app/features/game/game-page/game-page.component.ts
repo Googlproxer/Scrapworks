@@ -21,6 +21,7 @@ import { GameplaySavesComponent } from '../../save/gameplay-saves/gameplay-saves
 import { SaveCompatibilityBadgeComponent } from '../../save/save-compatibility-badge/save-compatibility-badge.component';
 import { NotificationStackComponent } from '../../ui/notification-stack/notification-stack.component';
 import { DebugDrawPanelComponent } from '../debug-draw-panel/debug-draw-panel.component';
+import { DevPageLinksComponent } from '../dev-page-links/dev-page-links.component';
 import { FieldKitComponent } from '../field-kit/field-kit.component';
 import { GameRuntimeService } from '../game-runtime.service';
 import { FactoryProblemsService } from '../factory-problems/factory-problems.service';
@@ -32,6 +33,7 @@ import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
     GameplaySavesComponent,
     SaveCompatibilityBadgeComponent,
     DebugDrawPanelComponent,
+    DevPageLinksComponent,
     FieldKitComponent,
     GameplayHudComponent,
     NotificationStackComponent,
