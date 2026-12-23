@@ -1,0 +1,52 @@
+:host {
+  display: block;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+h3 {
+  margin: 14px 0 4px;
+  font-size: 0.9rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+}
+
+dt {
+  color: var(--sw-muted);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connections li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0 8px;
+  min-block-size: 44px;
+}
+
+.connections span::first-letter {
+  text-transform: uppercase;
+}
+
+.connections strong {
+  grid-column: 1 / -1;
+  color: var(--sw-coral);
+}

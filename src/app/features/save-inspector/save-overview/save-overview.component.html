@@ -1,0 +1,161 @@
+<section class="sw-inset" aria-labelledby="overview-save">
+  <h2 id="overview-save">This save</h2>
+  <dl>
+    @if (save().metadata; as about) {
+      <dt>Run</dt>
+      <dd>{{ about.name }}</dd>
+      <dt>Revision</dt>
+      <dd>{{ about.kind === 'auto' ? 'Autosave' : 'Manual save' }} {{ about.sequence }}</dd>
+      <dt>Saved</dt>
+      <dd>{{ about.savedAt | date: 'medium' }}</dd>
+      <dt>Rules</dt>
+      <dd>{{ about.contentVersion }}</dd>
+      <dt>Save format</dt>
+      <dd>{{ about.schema }}, world {{ save().worldVersion ?? 'unknown' }}</dd>
+    }
+    <dt>Opened from</dt>
+    <dd>{{ save().source }}</dd>
+    <dt>Time played</dt>
+    <dd>{{ playTime() }} (step {{ tick() | number }})</dd>
+    <dt>Game clock</dt>
+    <dd>{{ clock() }}</dd>
+    <dt>Weather</dt>
+    <dd>{{ weather() }}</dd>
+    @for (link of links(); track link.label) {
+      <dt>{{ link.label }}</dt>
+      <dd>{{ link.count | number }}</dd>
+    }
+  </dl>
+</section>
+
+<section class="sw-inset findings" aria-labelledby="overview-findings">
+  <h2 id="overview-findings">Worth a look</h2>
+  @if (save().problems.length || problems().length) {
+    <h3>Problems</h3>
+    <ul>
+      @for (problem of save().problems; track $index) {
+        <li data-file-problem>{{ problem }}</li>
+      }
+      @for (finding of problems(); track $index) {
+        <li data-finding="problem">
+          <div>
+            <strong>{{ finding.title }}</strong>
+            <p>{{ finding.detail }}</p>
+          </div>
+          @if (finding.ids.length) {
+            <button type="button" class="sw-steel" (click)="show.emit(finding)">
+              Show<span class="sw-visually-hidden">: {{ finding.title }}</span>
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p>Nothing looks wrong with the save itself.</p>
+  }
+  @if (notes().length) {
+    <h3>Not running</h3>
+    <ul>
+      @for (finding of notes(); track $index) {
+        <li data-finding="note">
+          <div>
+            <strong>{{ finding.title }}</strong>
+            <p>{{ finding.detail }}</p>
+          </div>
+          <button type="button" class="sw-steel" (click)="show.emit(finding)">
+            Show<span class="sw-visually-hidden">: {{ finding.title }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<section class="sw-inset" aria-labelledby="overview-contents">
+  <h2 id="overview-contents">What is in it</h2>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Type</th>
+        <th scope="col" class="number">Count</th>
+        <th scope="col">State</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (type of types(); track type.name) {
+        <tr>
+          <th scope="row">{{ type.name }}</th>
+          <td class="number">{{ type.count | number }}</td>
+          <td>{{ type.states }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<section class="sw-inset" aria-labelledby="overview-research">
+  <h2 id="overview-research">Research</h2>
+  <dl>
+    <dt>Done</dt>
+    <dd>{{ research().done.join(', ') || 'None' }}</dd>
+    <dt>Started</dt>
+    <dd>{{ research().started.join(', ') || 'None' }}</dd>
+    <dt>Queued</dt>
+    <dd>{{ research().queued.join(', ') || 'None' }}</dd>
+  </dl>
+</section>
+
+<section class="sw-inset" aria-labelledby="overview-totals">
+  <h2 id="overview-totals">Totals so far</h2>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Item</th>
+        <th scope="col" class="number">Extracted</th>
+        <th scope="col" class="number">Made</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of totals(); track item.name) {
+        <tr>
+          <th scope="row">{{ item.name }}</th>
+          <td class="number">{{ item.extracted | number }}</td>
+          <td class="number">{{ item.made | number }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="3">Nothing yet</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<section class="sw-inset" aria-labelledby="overview-parts">
+  <h2 id="overview-parts">How it is stored</h2>
+  @if (save().parts.length) {
+    <p>{{ fileSize(size()) }} in {{ save().parts.length }} parts, before a backup compresses it.</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Part</th>
+          <th scope="col" class="number">Things</th>
+          <th scope="col" class="number">Size</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (part of save().parts; track $index) {
+          <tr>
+            <th scope="row">{{ part.name }}</th>
+            <td class="number">{{ part.entities ?? '' }}</td>
+            <td class="number">
+              {{ part.problem ? 'Damaged' : part.bytes === null ? '' : fileSize(part.bytes) }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <p>This save is from before the binary format, so it is one plain record.</p>
+  }
+</section>

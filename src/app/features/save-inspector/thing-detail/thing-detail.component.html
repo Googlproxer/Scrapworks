@@ -1,0 +1,52 @@
+@if (thing(); as shown) {
+  <h2>{{ shown.name }}</h2>
+  <dl>
+    @for (fact of facts(); track fact.label) {
+      <dt>{{ fact.label }}</dt>
+      <dd>{{ fact.value }}</dd>
+    }
+  </dl>
+  @for (stock of stocks(); track stock.label) {
+    <h3>{{ stock.label }}</h3>
+    <ul>
+      @for (stack of stock.stacks; track $index) {
+        <li>{{ stack.quantity | number }} × {{ itemName(stack.item) }}</li>
+      } @empty {
+        <li class="sw-muted">Empty</li>
+      }
+    </ul>
+  }
+  @if (ports().length || wires().length) {
+    <h3>Connections</h3>
+    <ul class="connections">
+      @for (port of ports(); track $index) {
+        <li [attr.data-port]="port.port" [class.unlinked]="port.note">
+          <span>{{ port.label }}</span>
+          @if (port.target) {
+            <button type="button" class="sw-steel" (click)="choose.emit(port.target)">
+              {{ port.targetName }}, {{ port.target }}
+            </button>
+          } @else {
+            <span class="sw-muted">Nothing</span>
+          }
+          @if (port.note) {
+            <strong>Not connected. {{ port.note }}</strong>
+          }
+        </li>
+      }
+      @for (wire of wires(); track $index) {
+        <li>
+          <span>Power wire</span>
+          <button type="button" class="sw-steel" (click)="choose.emit(wire.target)">
+            {{ wire.targetName }}, {{ wire.target }}
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  <h3>Saved record</h3>
+  <app-data-tree label="record" [value]="shown.entity" />
+} @else {
+  <h2>Nothing selected</h2>
+  <p>Choose something on the map or in the list to see what the save says about it.</p>
+}
