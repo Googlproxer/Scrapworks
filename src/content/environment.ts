@@ -1,8 +1,13 @@
 import type { CardinalDirection, UtilityKind } from '../contracts/environment';
 import type { EquipmentBlueprint } from './first-factory';
 import type { OpeningTechnology } from './opening';
-import type { ConveyorTurn, MaterialPort, PortFacing } from '../contracts/transport';
-import type { BuildingView, GridCell } from '../contracts/world';
+import type {
+  ConveyorTurn,
+  MaterialPort,
+  PlacementCorner,
+  PortFacing,
+} from '../contracts/transport';
+import type { BuildingView, GridCell, QuarterTurn } from '../contracts/world';
 import {
   conveyorExit,
   facingPorts,
@@ -53,15 +58,18 @@ export function fluidPorts(
 export function pipePlacement(
   pipe: BuildingView,
   buildingAt: (cell: GridCell) => BuildingView | undefined,
+  corner?: PlacementCorner,
 ) {
-  return snapPlacementTurn(pipe.cell, pipe.rotation, (cell, _direction, rotation) => {
+  const connects = (cell: GridCell, _direction: GridCell, rotation: QuarterTurn) => {
     const neighbour = buildingAt(cell);
     if (!neighbour) return false;
     const ports = fluidPorts(neighbour.buildingId, neighbour.pipeTurn);
     return ports.output.some((port) =>
       facingPorts({ ...pipe, rotation }, 'back', neighbour, port, FLUID_PORT_HEIGHT),
     );
-  });
+  };
+
+  return snapPlacementTurn(pipe.cell, pipe.rotation, connects, corner);
 }
 
 /** Provisional M8 balance: metres, seconds, litres, watts, joules and health percentage points. */

@@ -333,6 +333,53 @@ test('the placement preview and command snap to a machine port on its actual edg
   assert.deepEqual(belt.transport!.units, [{ item: 'plate', progress: 0, lane: 0 }]);
 });
 
+test('a belt between a machine and a sorter can turn from either one toward the same exit', () => {
+  const f = fixture();
+  const recycler = f.add('recycler', 5, 2);
+  const sorter = f.add('sorter', 6, 5);
+  sorter.building = { ...sorter.building!, rotation: 1 };
+  const cell = { column: 6, row: 4 };
+  const view = {
+    buildings: [recycler.building!, sorter.building],
+    deposits: [],
+    player: f.player.transform!,
+  };
+
+  const pose = (corner?: 'left' | 'right') => {
+    const { pose } = validateFactoryPlacement(
+      f.definition,
+      view,
+      'conveyor',
+      cell,
+      3,
+      undefined,
+      corner,
+    );
+    return [pose?.rotation, pose?.turn];
+  };
+
+  assert.deepEqual(pose(), [2, 'right']);
+  assert.deepEqual(pose('right'), [2, 'right']);
+  assert.deepEqual(pose('left'), [0, 'left']);
+  assert(transact(f.player.inventory!, [], [{ item: 'conveyor', quantity: 1 }], OPENING_CONTENT));
+  assert(
+    f.factory.command({
+      type: 'factory-place',
+      equipment: 'conveyor',
+      cell,
+      rotation: 3,
+      corner: 'left',
+    }).accepted,
+  );
+  const belt = f.entities.find((e) => e.transport && e.building?.buildingId === 'conveyor')!;
+  assert.deepEqual([belt.building!.rotation, belt.transport!.turn], [0, 'left']);
+  f.expectLink(recycler, belt);
+
+  const command = { type: 'factory-place-active', cell, rotation: 3 };
+  assert(validWorldCommand({ ...command, corner: 'left' }));
+  assert(!validWorldCommand({ ...command, corner: 'straight' }));
+});
+
 test('item storage can receive and emit in the same phase without forwarding new arrivals', () => {
   const f = fixture();
   const source = f.add('conveyor', 5, 3);

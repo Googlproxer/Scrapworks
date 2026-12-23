@@ -28,7 +28,7 @@ import { MAX_WADING_DEPTH, terrainTile, terrainWaterAt, waterAtTile } from '@cor
 import { fitStraightTransport, supportsIncline } from './inclined-transport';
 import { pipePlacement } from '@content/environment';
 import { conveyorPlacement } from '@content/transport';
-import type { ConveyorTurn } from '@contracts/transport';
+import type { ConveyorTurn, PlacementCorner } from '@contracts/transport';
 
 type FactoryPlacement = PlacementResult & {
   readonly deposit?: string;
@@ -130,6 +130,7 @@ export function validateIndexedPlacement(
   hasDeposit: (id: string) => boolean,
   reach: number = OPENING_SETTINGS.reach,
   turnOf: (id: string) => ConveyorTurn = () => 'straight',
+  corner?: PlacementCorner,
 ): FactoryPlacement {
   if (
     !Number.isInteger(cell.column) ||
@@ -142,11 +143,17 @@ export function validateIndexedPlacement(
   let building = makeBuilding(index.definition, 'preview', equipment, cell, rotation);
   let turn: ConveyorTurn = 'straight';
   if (equipment === 'pipe') {
-    const shape = pipePlacement(building, (target) => index.buildingAt(target));
+    const shape = pipePlacement(building, (target) => index.buildingAt(target), corner);
     building = { ...building, rotation: shape.rotation, pipeTurn: shape.turn };
     turn = shape.turn;
   } else if (equipment === 'conveyor') {
-    const shape = conveyorPlacement(cell, rotation, (target) => index.buildingAt(target), turnOf);
+    const shape = conveyorPlacement(
+      cell,
+      rotation,
+      (target) => index.buildingAt(target),
+      turnOf,
+      corner,
+    );
     building = { ...building, rotation: shape.rotation };
     turn = shape.turn;
   }
@@ -189,6 +196,7 @@ export function validateFactoryPlacement(
   cell: GridCell,
   rotation: QuarterTurn,
   index = new ConstructionIndex(definition, view.buildings),
+  corner?: PlacementCorner,
 ): FactoryPlacement {
   return validateIndexedPlacement(
     index,
@@ -200,5 +208,6 @@ export function validateFactoryPlacement(
     undefined,
     (id) =>
       view.factory?.transport?.segments.find((segment) => segment.id === id)?.turn ?? 'straight',
+    corner,
   );
 }

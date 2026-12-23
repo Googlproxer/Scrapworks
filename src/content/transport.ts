@@ -2,6 +2,7 @@ import type {
   BeltUnit,
   ConveyorTurn,
   MaterialPort,
+  PlacementCorner,
   TransportData,
   TransportKind,
   PortFacing,
@@ -81,8 +82,9 @@ export function conveyorPlacement(
   exit: QuarterTurn,
   buildingAt: (cell: GridCell) => BuildingView | undefined,
   turnOf: (id: string) => ConveyorTurn,
+  corner?: PlacementCorner,
 ): { rotation: QuarterTurn; turn: ConveyorTurn } {
-  return snapPlacementTurn(cell, exit, (neighbour, direction) => {
+  const feeds = (neighbour: GridCell, direction: GridCell) => {
     const feeder = buildingAt(neighbour);
     if (!feeder) return false;
     return materialPorts(feeder.buildingId, turnOf(feeder.id)).output.some((output) => {
@@ -94,20 +96,21 @@ export function conveyorPlacement(
         port.cell.row === neighbour.row
       );
     });
-  });
+  };
+
+  return snapPlacementTurn(cell, exit, feeds, corner);
 }
 
-/** Keep the aimed exit and try the opposite side, then the two possible corners. */
+/** Keep the aimed exit and try the opposite side, then the two corners, preferred one first. */
 export function snapPlacementTurn(
   cell: GridCell,
   exit: QuarterTurn,
   connects: (neighbour: GridCell, direction: GridCell, rotation: QuarterTurn) => boolean,
+  corner: PlacementCorner = 'right',
 ): { rotation: QuarterTurn; turn: ConveyorTurn } {
-  for (const [offset, turn] of [
-    [0, 'straight'],
-    [-1, 'right'],
-    [1, 'left'],
-  ] as const) {
+  const turns = ['straight', corner, corner === 'right' ? 'left' : 'right'] as const;
+  for (const turn of turns) {
+    const offset = turn === 'straight' ? 0 : turn === 'right' ? -1 : 1;
     const rotation = ((exit + offset + 4) % 4) as QuarterTurn;
     const direction = portDirection({ rotation }, 'front');
     const neighbour = { column: cell.column - direction.column, row: cell.row - direction.row };

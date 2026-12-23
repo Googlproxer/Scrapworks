@@ -349,6 +349,7 @@ export class FactorySystem {
         equipment,
         cell: command.cell,
         rotation: command.rotation,
+        corner: command.corner,
       });
     }
     if (command.type === 'factory-place') {
@@ -371,6 +372,7 @@ export class FactorySystem {
         (id) => liveDeposits.has(id),
         undefined,
         (id) => this.context.get(id)?.transport?.turn ?? 'straight',
+        command.corner,
       );
       if (!placement.valid) return result(placement.reason);
       if (

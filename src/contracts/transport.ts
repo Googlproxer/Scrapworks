@@ -6,6 +6,9 @@ export type MaterialPort = PortFacing | 'back-2';
 export type TransportKind = 'conveyor' | 'sorter';
 export type ConveyorTurn = 'straight' | 'left' | 'right';
 
+/** Which corner a new belt or pipe takes when neighbours on both sides could feed its exit. */
+export type PlacementCorner = Exclude<ConveyorTurn, 'straight'>;
+
 export const ANY_TRANSPORT_FILTER = 'any';
 
 /** An item ID, the Any filter, or a closed output. */

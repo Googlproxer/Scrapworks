@@ -1,4 +1,5 @@
 import type { DriveInput } from './vehicle';
+import type { PlacementCorner } from './transport';
 import type { GameTickHandler } from './game-tick';
 import type { ActionFrame, BindingProfile, ButtonControl, Context, ControllerInfo } from './input';
 import type {
@@ -61,8 +62,13 @@ export interface PlacementPort {
     readonly footprint: { readonly width: number; readonly depth: number };
   } | null;
   /** Power connections use an optional first-machine anchor; machines use one click. */
-  place(cell: GridCell, rotation: 0 | 1 | 2 | 3, anchor?: string): void;
-  preview(cell: GridCell, rotation: 0 | 1 | 2 | 3, anchor?: string): PlacementResult;
+  place(cell: GridCell, rotation: 0 | 1 | 2 | 3, anchor?: string, corner?: PlacementCorner): void;
+  preview(
+    cell: GridCell,
+    rotation: 0 | 1 | 2 | 3,
+    anchor?: string,
+    corner?: PlacementCorner,
+  ): PlacementResult;
 }
 
 /** Deconstruct mode hands the clicked building to the application, which owns the warning. */
