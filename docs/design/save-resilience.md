@@ -28,6 +28,12 @@ The envelope records slot/run/token, display name, manual/auto kind, monotonic p
 
 Object member order has no gameplay meaning. Geometry, positions, body definitions and committed ingredients use structural comparisons; array ordering remains significant where required. Reordering the keys of a JSON backup cannot invalidate it or change its continuation.
 
+### Save inspector
+
+The development-only page at `/dev/saves` ([source](../../src/app/features/save-inspector/)) reads saves without going through the repository or the simulation, both of which refuse a save with anything wrong in it. [`stored-saves.ts`](../../src/persistence/stored-saves.ts) opens the database without asking for a version, reads in one transaction and closes it, so the page can neither upgrade the database nor block a game in another tab. Each saved part is unpacked on its own, and damage is reported beside whatever could still be read.
+
+Its connection check compares the saved links with the layout, using the game's own routing rules (`automaticMaterialRoutes` and `automaticFluidRoutes`), so a change to those rules carries over. A new saved field appears under Raw data without any work; add it to the detail view if it helps explain a factory. The page is not part of the production build.
+
 ## Snapshot field audit
 
 `Simulation.capture()` copies the complete resources/components and native capture at a completed boundary. `Simulation.save()` copies the same world without the parts the save worker already holds, and `SaveAssembler` puts the two together. The following inventory covers the current contracts; it is not a second serialization whitelist. New fields must be added to the owning contract validator and its continuation fixture.

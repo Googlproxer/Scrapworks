@@ -1,0 +1,19 @@
+@if (branch()) {
+  <details [open]="open()" (toggle)="toggled($event)">
+    <summary>
+      <span class="key">{{ label() }}</span> <span class="hint">{{ summary() }}</span>
+    </summary>
+    @for (child of children(); track child.key) {
+      <app-data-tree [label]="child.key" [value]="child.value" />
+    }
+    @if (open() && remaining()) {
+      <button type="button" class="sw-steel" (click)="more()">
+        Show more ({{ remaining() }} left)
+      </button>
+    }
+  </details>
+} @else {
+  <p>
+    <span class="key">{{ label() }}</span> <span class="value">{{ summary() }}</span>
+  </p>
+}

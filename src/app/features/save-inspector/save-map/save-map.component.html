@@ -1,0 +1,28 @@
+<div class="tools">
+  <button type="button" class="sw-steel" (click)="zoom(1.5)">Zoom in</button>
+  <button type="button" class="sw-steel" (click)="zoom(1 / 1.5)">Zoom out</button>
+  <button type="button" class="sw-steel" (click)="fit()">Show factory</button>
+  <label
+    ><input type="checkbox" [checked]="links()" (change)="links.set(!links())" /> Connections</label
+  >
+  <label
+    ><input type="checkbox" [checked]="landHealth()" (change)="landHealth.set(!landHealth())" />
+    Land health</label
+  >
+</div>
+<canvas
+  #canvas
+  role="img"
+  aria-label="Map of the saved world, north at the top. The list beside it holds the same things."
+  (pointerdown)="press($event)"
+  (pointermove)="move($event)"
+  (pointerup)="release($event)"
+  (pointercancel)="cancel()"
+  (pointerleave)="pointed.set('')"
+></canvas>
+<p class="pointed">{{ pointed() || 'Drag to move, scroll to zoom, click to select.' }}</p>
+<ul class="key" aria-label="Map colours">
+  @for (entry of colours; track entry.label) {
+    <li><span class="swatch" [style.background]="entry.colour"></span>{{ entry.label }}</li>
+  }
+</ul>

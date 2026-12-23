@@ -21,6 +21,8 @@ import {
   type RunHead,
 } from './revision-policy';
 
+export const SAVE_DATABASE = 'ScrapworksGameplaySaves';
+
 /** `regions` counts the rows holding this revision's map; absent before the binary format. */
 interface PayloadRow {
   readonly token: string;
@@ -76,7 +78,7 @@ export class IndexedDbSaveRepository implements SaveRepository {
     }
   }
 
-  public constructor(name = 'ScrapworksGameplaySaves') {
+  public constructor(name = SAVE_DATABASE) {
     this.db = new Dexie(name);
     this.db.version(1).stores({ slots: '&slot' });
     // Keep legacy rows until deliberate deletion. M9 has an independent durable baseline.

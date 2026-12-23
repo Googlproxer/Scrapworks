@@ -1,0 +1,54 @@
+:host {
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(3lh, auto) auto minmax(0, 1fr);
+  gap: 4px;
+  min-block-size: 0;
+}
+
+.count {
+  margin: 4px 0;
+}
+
+ul {
+  margin: 0;
+  list-style: none;
+}
+
+// Rows are text in an inset well, not kit plates, so many fit on the screen.
+button.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 4px 8px;
+  background: none;
+  color: var(--sw-cream);
+  font: inherit;
+  text-align: start;
+}
+
+button.row::before {
+  content: none;
+}
+
+button.row:focus-visible {
+  outline-offset: -3px;
+}
+
+button.row[aria-current] {
+  background: var(--sw-steel);
+}
+
+.state,
+small {
+  color: var(--sw-muted);
+}
+
+button.row[aria-current] :is(.state, small) {
+  color: var(--sw-cream);
+}
+
+small {
+  grid-column: 1 / -1;
+}

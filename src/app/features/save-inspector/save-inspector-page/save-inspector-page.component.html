@@ -1,0 +1,109 @@
+<header>
+  <h1 class="sw-title">Save inspector</h1>
+  <div class="choice">
+    <label for="stored-save">Saves in this browser</label>
+    <span class="sw-select">
+      <select
+        #savePicker
+        id="stored-save"
+        [value]="chosen()"
+        [disabled]="!stored().length"
+        (change)="open(savePicker.value)"
+      >
+        <option value="">{{ stored().length ? 'Choose a save' : 'No saves' }}</option>
+        @for (choice of stored(); track choice.key) {
+          <option [value]="choice.key" [selected]="choice.key === chosen()">
+            {{ choice.name }} · {{ choice.kind }}
+            {{ choice.savedAt ? '· ' + (choice.savedAt | date: 'short') : '' }}
+          </option>
+        }
+      </select>
+    </span>
+  </div>
+  <button type="button" class="sw-steel" (click)="refresh()">Refresh list</button>
+  <div class="choice">
+    <label for="save-file">Or open a backup file</label>
+    <input
+      #filePicker
+      id="save-file"
+      type="file"
+      accept=".scrapworks,.json,application/json"
+      (change)="openFile(filePicker)"
+    />
+  </div>
+  <button type="button" class="sw-steel" [disabled]="!opened()" (click)="download()">
+    Download as readable JSON
+  </button>
+</header>
+<div class="bar">
+  <div>
+    <div class="sw-tabs" role="tablist" aria-label="Save contents">
+      @for (option of tabs; track option.id) {
+        <button
+          type="button"
+          role="tab"
+          [id]="option.id + '-tab'"
+          aria-controls="save-panel"
+          [attr.aria-selected]="tab() === option.id"
+          [tabindex]="tab() === option.id ? 0 : -1"
+          (click)="tab.set(option.id)"
+          (keydown)="moveTab($event)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+    <p role="status">{{ status() }}</p>
+  </div>
+  <app-save-compatibility-badge
+    [verdict]="verdict()"
+    emptyDetail="This page only reads saves. It never changes them."
+  />
+</div>
+<div
+  id="save-panel"
+  role="tabpanel"
+  tabindex="0"
+  [class]="'panel ' + tab()"
+  [attr.aria-labelledby]="tab() + '-tab'"
+>
+  @if (opened(); as current) {
+    @switch (tab()) {
+      @case ('overview') {
+        <app-save-overview
+          [save]="current.save"
+          [factory]="current.factory"
+          (show)="showFinding($event)"
+        />
+      }
+      @case ('map') {
+        <app-thing-list
+          [factory]="current.factory"
+          [selected]="selected()"
+          [finding]="finding()"
+          (choose)="choose($event)"
+          (clearFinding)="finding.set(null)"
+        />
+        <app-save-map
+          [factory]="current.factory"
+          [definition]="definition()"
+          [environment]="current.save.resources.environment"
+          [selected]="selected()"
+          [highlighted]="highlighted()"
+          (choose)="choose($event)"
+        />
+        <app-thing-detail
+          class="sw-inset sw-scroll-region"
+          [factory]="current.factory"
+          [selected]="selected()"
+          (choose)="choose($event)"
+        />
+      }
+      @case ('data') {
+        <app-data-tree label="save" [value]="current.save.contents" [startOpen]="true" />
+      }
+    }
+  } @else {
+    <p>No save is open.</p>
+  }
+</div>

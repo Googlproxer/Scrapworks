@@ -1,0 +1,43 @@
+:host {
+  display: block;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+}
+
+// Saved data nests deeply, so rows are plain text rather than the kit's plated summaries.
+details {
+  margin: 0;
+}
+
+details > summary,
+details[open] > summary {
+  margin: 0;
+  padding: 2px 4px;
+  background: none;
+  clip-path: none;
+  font: inherit;
+}
+
+details > app-data-tree,
+details > button {
+  margin-inline-start: 18px;
+}
+
+p {
+  margin: 0;
+  padding: 2px 4px 2px 18px;
+  overflow-wrap: anywhere;
+}
+
+.key {
+  color: var(--sw-highlight);
+}
+
+.key::after {
+  content: ':';
+  margin-inline-end: 1ch;
+}
+
+.hint {
+  color: var(--sw-muted);
+}

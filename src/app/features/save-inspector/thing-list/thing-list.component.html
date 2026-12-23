@@ -1,0 +1,60 @@
+<label for="thing-search">Find</label>
+<input
+  #searchBox
+  id="thing-search"
+  type="search"
+  placeholder="Name, ID, state or item"
+  [value]="search()"
+  [disabled]="!!finding()"
+  (input)="search.set(searchBox.value)"
+/>
+<label for="thing-type">Type</label>
+<span class="sw-select">
+  <select
+    #typeBox
+    id="thing-type"
+    [value]="type()"
+    [disabled]="!!finding()"
+    (change)="type.set(typeBox.value)"
+  >
+    <option value="">Everything</option>
+    @for (option of types(); track option.type) {
+      <option [value]="option.type">{{ option.name }} ({{ option.count | number }})</option>
+    }
+  </select>
+</span>
+<p class="count" role="status">
+  @if (finding(); as about) {
+    {{ about.title }}
+  } @else {
+    {{ total() | number }} found{{
+      total() > shown().length ? ', first ' + shown().length + ' listed' : ''
+    }}
+  }
+</p>
+<button
+  type="button"
+  class="sw-steel"
+  [disabled]="!finding()"
+  (click)="clearFinding.emit()"
+  data-clear-finding
+>
+  Show everything
+</button>
+<ul class="sw-inset sw-scroll-region" aria-label="Things in this save" tabindex="0">
+  @for (thing of shown(); track $index) {
+    <li>
+      <button
+        type="button"
+        class="row"
+        [attr.data-thing]="thing.id"
+        [attr.aria-current]="thing.id === selected() ? 'true' : null"
+        (click)="choose.emit(thing.id)"
+      >
+        <span>{{ thing.name }}</span>
+        <span class="state">{{ thing.statusLabel }}</span>
+        <small>{{ thing.id }}</small>
+      </button>
+    </li>
+  }
+</ul>

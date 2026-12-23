@@ -1,0 +1,93 @@
+:host {
+  display: block;
+  columns: 24rem;
+  column-gap: 12px;
+}
+
+section {
+  break-inside: avoid;
+  margin-block-end: 12px;
+  min-inline-size: 0;
+  padding: 8px 12px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+h3 {
+  margin: 10px 0 4px;
+  font-size: 0.9rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 14px;
+  margin: 0;
+}
+
+dt {
+  color: var(--sw-muted);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 4px;
+}
+
+li p {
+  margin: 0;
+  color: var(--sw-muted);
+}
+
+li > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-file-problem],
+[data-finding='problem'] strong {
+  color: var(--sw-coral);
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 2px 8px 2px 0;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--sw-muted);
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+li > button {
+  flex: none;
+}
