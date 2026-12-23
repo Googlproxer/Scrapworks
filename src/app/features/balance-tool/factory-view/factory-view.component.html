@@ -1,0 +1,136 @@
+<form (submit)="$event.preventDefault()">
+  <label>
+    Factory for
+    <span class="sw-select">
+      <select #goal data-goal (change)="change({ goal: goal.value })">
+        <optgroup label="Research">
+          @for (technology of technologies(); track technology.id) {
+            <option [value]="technology.id" [selected]="technology.id === request().goal">
+              {{ technology.name }}
+            </option>
+          }
+        </optgroup>
+        <optgroup label="Items">
+          @for (item of items(); track item) {
+            <option [value]="item" [selected]="item === request().goal">
+              {{ itemName(item) }}
+            </option>
+          }
+        </optgroup>
+      </select>
+    </span>
+  </label>
+  <label>
+    Sized by
+    <span class="sw-select">
+      <select #basis data-basis (change)="change({ basis: bases[basis.selectedIndex].id })">
+        @for (option of bases; track option.id) {
+          <option [value]="option.id" [selected]="option.id === request().basis">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </span>
+  </label>
+  <app-number-field
+    class="stacked"
+    label="How many"
+    [value]="request().amount"
+    (changed)="change({ amount: $event })"
+  />
+  <label>
+    Plates from
+    <span class="sw-select">
+      <select #plates data-plates (change)="change({ plates: sources[plates.selectedIndex].id })">
+        @for (option of sources; track option.id) {
+          <option [value]="option.id" [selected]="option.id === request().plates">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </span>
+  </label>
+  <label class="check">
+    <input
+      #again
+      type="checkbox"
+      [checked]="request().returnScrap"
+      (change)="change({ returnScrap: again.checked })"
+      data-return-scrap
+    />
+    Send recyclers’ leftover scrap round again
+  </label>
+</form>
+<p class="error" role="status">{{ error() }}</p>
+@if (plan(); as current) {
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Machine</th>
+        <th scope="col" class="number">Needs</th>
+        <th scope="col" class="number">Build</th>
+        <th scope="col" class="number">Busy</th>
+        <th scope="col">Uses each minute</th>
+        <th scope="col">Makes each minute</th>
+        <th scope="col" class="number">Belts</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.work.id) {
+        <tr [attr.data-row]="row.work.id">
+          <th scope="row">
+            {{ row.machine }} <small>{{ row.work.name }}</small>
+          </th>
+          <td class="number">
+            {{ round(row.exact) }}
+            <small class="was">{{ row.was === null ? '' : 'was ' + row.was }}</small>
+          </td>
+          <td class="number">
+            <strong>{{ row.count }}</strong>
+          </td>
+          <td class="number">{{ row.use }}%</td>
+          <td>
+            @for (flow of row.inputs; track flow.item) {
+              <div>{{ round(flow.perMinute) }} {{ itemName(flow.item) }}</div>
+            }
+          </td>
+          <td>
+            @for (flow of row.outputs; track flow.item) {
+              <div>{{ round(flow.perMinute) }} {{ itemName(flow.item) }}</div>
+            }
+          </td>
+          <td class="number">{{ round(row.belts) }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <dl>
+    <div>
+      <dt>Left over each minute</dt>
+      <dd data-surplus>
+        @for (flow of current.surplus; track flow.item) {
+          <div>{{ round(flow.perMinute) }} {{ itemName(flow.item) }}</div>
+        } @empty {
+          Nothing
+        }
+      </dd>
+      <dd class="note">A recycler stops when anything it makes has nowhere to go.</dd>
+    </div>
+    <div>
+      <dt>Power</dt>
+      <dd>{{ round(current.averageWatts) }} W on average, {{ current.peakWatts }} W at most</dd>
+      <dd class="note">About {{ turbines() }} wind turbines on average.</dd>
+    </div>
+    <div>
+      <dt>Research time</dt>
+      <dd>{{ minutes() === null ? 'Not research' : round(minutes()!) + ' minutes' }}</dd>
+      <dd class="note">At the pace of this factory, for the research chosen above.</dd>
+    </div>
+    <div>
+      <dt>Cost to build</dt>
+      <dd>{{ current.buildScrap }} scrap</dd>
+      <dd class="note">Machines only, without belts, cables or power.</dd>
+    </div>
+  </dl>
+  <p>One belt carries {{ beltRate }} items each minute.</p>
+}

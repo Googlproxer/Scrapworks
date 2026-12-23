@@ -16,7 +16,7 @@ import {
   requireInvariant as check,
 } from '@contracts/simulation';
 import { Simulation } from '@simulation/simulation';
-import { preparePlayerSave } from '@simulation/player-save';
+import { loadPlayerSave } from '@simulation/rebalanced-save';
 import { unpackWorld } from '@core/saved-world';
 import type { SaveFollow, SaveFrame } from '@contracts/save-frame';
 import { validWorldCommand } from '../contracts/world-command';
@@ -269,9 +269,7 @@ export class SimulationRuntime {
         check(!r.saved || !r.capture, 'A session starts from one saved state');
         const next = new Simulation(r.definition, {
           // An unpacked save belongs to this session alone and has just been validated in full.
-          snapshot: r.saved
-            ? preparePlayerSave(unpackWorld(r.saved, r.definition))
-            : r.capture?.world,
+          snapshot: r.saved ? loadPlayerSave(unpackWorld(r.saved, r.definition)) : r.capture?.world,
           owned: !!r.saved,
           developerFixture: r.developerFixture,
           testingCheckpointsEnabled: this.testingCheckpointsEnabled,

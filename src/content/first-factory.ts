@@ -1,5 +1,7 @@
 import type { OpeningRecipe, OpeningTechnology } from './opening';
 import type { ItemStack } from '../contracts/simulation';
+import { BALANCE_TUNING } from '@content/balance-tuning';
+import { balanceNumbers } from './balance';
 import { ENVIRONMENT_BLUEPRINTS } from './environment';
 
 const stack = (item: string, quantity: number): ItemStack => ({ item, quantity });
@@ -174,7 +176,10 @@ export const EQUIPMENT_BLUEPRINTS: readonly EquipmentBlueprint[] = [
 ];
 
 /** Each lab is supplied locally; no remote inventory or physical lab is implemented here. */
-export const RESEARCH_LAB_RULES = Object.freeze({ inputSlots: 4, rate: 4 });
+export const RESEARCH_LAB_RULES = Object.freeze({
+  inputSlots: 4,
+  rate: balanceNumbers(BALANCE_TUNING).laboratoryRate,
+});
 
 /** Unpriced branches are descriptions, never executable zero-cost technologies. */
 export const RESEARCH_ROADMAP = [
