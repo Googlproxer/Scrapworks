@@ -15,7 +15,7 @@ Updated 22 December 2026. Scrapworks is a browser-first 3D factory-restoration g
 - [Balance](design/balance/README.md): the balancing tool, then the historical Fibery catalogue, whiteboards and import receipts (Fibery is discontinued).
 - [Implementation roadmap](plans/README.md): ten completed milestones, work since then and what remains open.
 - [Fibery project tracking (historical)](plans/fibery-tracking.md): the discontinued task board's configuration and import receipt.
-- [Art Document](art/README.md): approved finish, identity, readability and 3D production guidance.
+- [Art: start here](art/README.md): the one starting page for art, leading to the [art bible](art/art-bible.md) (how everything should look) and the [asset list](art/asset-list.md) (what exists and what is still to make).
 - [Source art](../art/README.md): editable Blender sources, references, exact prompts and provenance.
 
 ## Implementation and authoring

@@ -13,7 +13,7 @@ This follow-up was the Fibery **M10.1** task (Source ID `milestone.10.step.01.op
 
 ## Step A Audit and choose asset work
 
-- [x] Audit normal-camera views of damaged/restored terrain, water/vegetation, every available machine, transport/ports and the protagonist; compare them with the [approved flat finish](../art/README.md#preferred-finish-across-all-artwork).
+- [x] Audit normal-camera views of damaged/restored terrain, water/vegetation, every available machine, transport/ports and the protagonist; compare them with the [approved flat finish](../art/art-bible.md#painted-finish).
 - [x] Record a keep/polish/replace decision per asset or coherent group, with screenshots, readability issues, expected benefit and source/licence/provenance. Select concrete replacements from this audit before model work; wholesale replacement is not assumed.
 - [x] Preserve the complete protagonist mesh and existing identity/scale; polygon optimisation remains with the user. Identify required action clips only where a demonstrated demo interaction needs them.
 

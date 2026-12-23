@@ -1,6 +1,6 @@
 # Mixed-output recycler upgrade progression v1
 
-Visual direction accepted 24 November 2026. Five stationary industrial recycler stages following the [machinery design language](../../../docs/art/README.md#machinery-progression) and the [accepted extractor progression](../extractor-upgrade-progression-v1/README.md).
+Visual direction accepted 24 November 2026. Five stationary industrial recycler stages following the [machinery design language](../../../docs/art/art-bible.md#machines) and the [accepted extractor progression](../extractor-upgrade-progression-v1/README.md).
 
 - [Upgrade overview](upgrade-overview.png)
 - [Stage 1](stage-01-model-sheet.png): improvised salvage, patched hopper and exposed drive mechanisms.

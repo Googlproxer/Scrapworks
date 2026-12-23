@@ -73,4 +73,4 @@ The power terminal ID is `power` at local (−0.48, 1.0, −0.48) m for powered 
 
 A power pylon has that same terminal for cables to other buildings. A cable between two pylons instead runs between their mastheads, 6 m above each base, with a 40 m reach.
 
-The [runtime catalogue](../../src/content/machinery-spatial.ts) defines the occupied cells, attachment and collision geometry. [Material ports](../../src/content/transport.ts) and [fluid ports](../../src/content/environment.ts) define network eligibility. The [approved art references](../art/README.md#machinery-progression) govern appearance.
+The [runtime catalogue](../../src/content/machinery-spatial.ts) defines the occupied cells, attachment and collision geometry. [Material ports](../../src/content/transport.ts) and [fluid ports](../../src/content/environment.ts) define network eligibility. The [approved art references](../art/art-bible.md#machines) govern appearance.
