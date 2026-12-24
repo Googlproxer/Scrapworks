@@ -117,3 +117,17 @@ Ask for one change at a time, and end each with "Keep everything else exactly th
 - **Too orange:** Limit coral to one or two small parts.
 - **Views do not match:** Redraw the four small views so they show the same buggy as the large view, panel for panel.
 - **Wrong size:** Match the proportions in picture 1. The wheels are 0.76 m across and the top of the cage is 1.8 m from the ground.
+
+## Driver fit view
+
+Generated from the [concept sheet](concept-sheet.jpg) and the [engineer finish sheet](../m10-2026-11-12/assets/protagonist-finish.png), at 3:2.
+
+```text
+Picture 1 is the approved concept sheet for the Scrap Buggy. Picture 2 is its driver.
+Draw one clean side view of this exact buggy, facing left, with the driver seated in it, to check that she fits. Straight-on side view with no perspective, on a plain warm cream background with a simple ground line.
+
+The driver is a tall adult, 1.89 m when standing, and the buggy is 2.6 m long. Draw her at that true scale: standing up, she would be almost three quarters of the buggy's length. Do not shrink her to fit.
+Make her fit by changing the seat only: set the seat right down on the tub floor and recline its back, like a go-kart or sand-rail seat, with her legs stretched forward under the nose. Both hands are on the steering wheel, elbows slightly bent, eyes on the way ahead. Leave a clear hand's width between the top of her hair and the underside of the roll cage. Raise the roll cage slightly only if that is needed for the gap.
+Keep everything else from picture 1 the same: cream patched tub, navy tube cage, steel bumper, wheels, coral bracket, cargo crate, rear motor, colours, line weight and flat painted finish. Keep her outfit and hair from picture 2.
+No text, labels, logo or other views.
+```
