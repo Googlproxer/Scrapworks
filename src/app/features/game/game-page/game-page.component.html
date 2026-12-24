@@ -138,6 +138,9 @@
       </div>
       @if (!inGame) {
         <app-gameplay-saves [compact]="true" />
+        @if (developer) {
+          <app-dev-page-links />
+        }
       }
       @if (developer && gameRuntimeService.debugDrawStatus().available) {
         <app-debug-draw-panel />
