@@ -40,6 +40,7 @@ function categoryFor(recipe: OpeningRecipe): Category {
       'water-treatment',
       'water-tank',
       'greenhouse',
+      'heated-greenhouse',
       'air-scrubber',
     ].includes(item)
   )

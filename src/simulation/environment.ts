@@ -14,6 +14,8 @@ import type { FactoryContext } from './factory';
 import {
   ENVIRONMENT_SETTINGS as settings,
   energyRules,
+  GREENHOUSES,
+  isGreenhouse,
   UTILITIES,
   isUtilityKind,
 } from '@content/environment';
@@ -343,7 +345,7 @@ export class EnvironmentSystem {
     if (!isUtilityKind(kind) || !entity.machine!.enabled) return 0;
     if (
       this.landscape &&
-      (kind === 'greenhouse' || kind === 'air-scrubber') &&
+      (isGreenhouse(kind) || kind === 'air-scrubber') &&
       !this.landscape.hasRoom(entity.id, entity.building!.position, kind, () => this.polluted())
     )
       return 0;
@@ -359,7 +361,7 @@ export class EnvironmentSystem {
         ? UTILITIES[kind].watts *
             (1 - waterQuality(data.water.filter((b) => b.quality < 100 - epsilon)) / 100)
         : 0;
-    if (kind === 'greenhouse')
+    if (isGreenhouse(kind))
       return data.water.some((b) => b.quality >= 100 - epsilon) ? UTILITIES[kind].watts : 0;
     return kind === 'air-scrubber' ? UTILITIES[kind].watts : 0;
   }
@@ -394,10 +396,11 @@ export class EnvironmentSystem {
       }
       data.water = data.water.filter((b) => b.volume > 0);
       seconds = (amount / settings.treatmentRate) * costFraction;
-    } else if (kind === 'greenhouse') {
+    } else if (isGreenhouse(kind)) {
+      const { influence, water } = GREENHOUSES[kind];
       const clean = data.water.filter((b) => b.quality >= 100 - epsilon);
-      seconds = Math.min(seconds, waterVolume(clean) / settings.greenhouseWater);
-      const amount = seconds * settings.greenhouseWater,
+      seconds = Math.min(seconds, waterVolume(clean) / water);
+      const amount = seconds * water,
         total = waterVolume(clean);
       for (const batch of clean) {
         const used = (amount * batch.volume) / total;
@@ -405,7 +408,7 @@ export class EnvironmentSystem {
         this.state.sources.find((s) => s.id === batch.source)!.consumed += used;
       }
       data.water = data.water.filter((b) => b.volume > 0);
-      data.positive += settings.greenhouseInfluence * seconds;
+      data.positive += influence * seconds;
     } else if (kind === 'air-scrubber') data.positive += settings.scrubberInfluence * seconds;
     this.restorationRate +=
       (data.positive - previousInfluence) / this.context.resources.stepSeconds;
@@ -544,11 +547,11 @@ export class EnvironmentSystem {
           ...emitters.map((e) => this.emission(e)),
         ].filter((entry) => entry.positive > 0 || entry.negative > 0);
         for (const { kind, position, positive } of work)
-          if (kind === 'greenhouse' && positive > 0)
+          if (isGreenhouse(kind) && positive > 0)
             this.state.gardens = withGarden(
               this.state.gardens ?? NO_GARDENS,
               position,
-              settings.greenhouseReach,
+              GREENHOUSES[kind].reach,
             );
         const returns = this.state.returnedWork!;
         const recovery = tick >= this.state.nextRecovery!;

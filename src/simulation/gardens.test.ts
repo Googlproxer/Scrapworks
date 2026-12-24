@@ -1,13 +1,19 @@
 import { afterEach, expect, test } from 'vitest';
 import { savedCopy } from '../../tests/support/save-fixture.ts';
 import { rebuildPhysics } from '../../tools/testing/rebuild-physics';
-import { ENVIRONMENT_SETTINGS as settings, UTILITIES } from '../content/environment';
+import {
+  ENVIRONMENT_SETTINGS as settings,
+  GREENHOUSES,
+  type GreenhouseKind,
+  UTILITIES,
+} from '../content/environment';
 import { REGIONAL_OPENING } from '../content/opening';
 import type { Garden } from '../contracts/environment';
 import type { MachineKind } from '../contracts/factory';
 import type { SimulationSnapshot } from '../contracts/simulation';
 import type { WorldDefinition } from '../contracts/world';
 import { UNIFORM_LAND_SLOT } from '../core/environment-grid';
+import { treeSites } from '../core/tree-sites';
 import { makeBuilding } from './construction';
 import { Simulation } from './ecs-runtime';
 import { newMachine } from './factory';
@@ -38,7 +44,7 @@ const definition: WorldDefinition = {
 };
 
 /** A greenhouse at the middle of the map with a full tank of clean water, on two full batteries. */
-function suppliedSave(): SimulationSnapshot {
+function suppliedSave(greenhouse: GreenhouseKind = 'greenhouse'): SimulationSnapshot {
   const initial = new Simulation(definition);
   const snapshot = initial.capture();
   initial.dispose();
@@ -50,7 +56,7 @@ function suppliedSave(): SimulationSnapshot {
     };
   snapshot.resources.nextEntityId = 100;
   const placements: readonly (readonly [MachineKind, number, number])[] = [
-    ['greenhouse', 32, 32],
+    [greenhouse, 32, 32],
     ['battery', 28, 32],
     ['battery', 28, 34],
   ];
@@ -60,7 +66,7 @@ function suppliedSave(): SimulationSnapshot {
     const machine = newMachine(kind, id, null);
     if (kind === 'battery') machine.utility!.charge = settings.batteryJoules;
     else {
-      const volume = UTILITIES.greenhouse.litres;
+      const volume = UTILITIES[greenhouse].litres;
       const [lake] = snapshot.resources.environment!.sources;
       lake.volume -= volume;
       lake.extracted += volume;
@@ -114,7 +120,7 @@ test('a supplied greenhouse on dead land starts one garden that outlives it', ()
   run(sim, 1.1);
   const { position } = sim.view.buildings!.find(({ id }) => id === 'building-1')!;
   const expected = [
-    { id: 'garden:0', x: position.x, z: position.z, radius: settings.greenhouseReach },
+    { id: 'garden:0', x: position.x, z: position.z, radius: GREENHOUSES.greenhouse.reach },
   ];
   expect(gardens(sim)).toEqual(expected);
   expect(sim.view.factory!.environment!.gardens).toEqual(expected);
@@ -129,6 +135,55 @@ test('a supplied greenhouse on dead land starts one garden that outlives it', ()
   const reloaded = load(sim.capture());
   run(reloaded, 1);
   expect(gardens(reloaded)).toEqual(expected);
+});
+
+test('a heated greenhouse works faster, for twice the power and water, over a larger garden', () => {
+  const measure = (kind: GreenhouseKind) => {
+    const sim = load(suppliedSave(kind));
+    run(sim, 5);
+    const [lake] = sim.capture().resources.environment!.sources;
+    const { restorationRate } = sim.view.factory!.environment!;
+    const machine = sim.capture().entities.find(({ id }) => id === 'building-1')!.machine!;
+    return {
+      litres: Number(lake.consumed.toFixed(6)),
+      watts: machine.allocated,
+      restorationRate,
+      reach: gardens(sim).map(({ radius }) => radius),
+    };
+  };
+
+  expect(measure('greenhouse')).toEqual({
+    litres: 1,
+    watts: 180,
+    restorationRate: 70,
+    reach: [16],
+  });
+  expect(measure('heated-greenhouse')).toEqual({
+    litres: 2,
+    watts: 360,
+    restorationRate: 160,
+    reach: [24],
+  });
+});
+
+test('a heated greenhouse on an old garden keeps that garden and plants the land around it', () => {
+  const snapshot = suppliedSave('heated-greenhouse');
+  const { x, z } = snapshot.entities.find(({ id }) => id === 'building-1')!.building!.position;
+  const old: Garden = { id: 'garden:0', x, z, radius: GREENHOUSES.greenhouse.reach };
+  snapshot.resources.environment!.gardens = [old];
+  const sim = load(snapshot);
+  run(sim, 2);
+  expect(gardens(sim)).toEqual([old, { id: 'garden:1', x, z, radius: 24 }]);
+
+  // No tree outside the clearing is lost, so upgrading never thins what already grew.
+  // One 64 m patch of plants covers the whole map.
+  const trees = (planted: readonly Garden[]) => treeSites(definition, -32, -32, planted);
+
+  const before = trees([old]);
+  const after = new Set(trees(gardens(sim)).map((tree) => `${tree.x},${tree.z}`));
+  expect(before.length).toBeGreaterThan(10);
+  expect(before.every((tree) => after.has(`${tree.x},${tree.z}`))).toBe(true);
+  expect(after.size).toBeGreaterThan(before.length * 1.5);
 });
 
 test('a greenhouse on healthy land has no work, so it starts no garden', () => {

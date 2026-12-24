@@ -25,7 +25,13 @@ const start = (...args: ConstructorParameters<typeof Simulation>) => {
 };
 
 /** Coal power is half researched, so what follows from it is not. */
-const UNFINISHED = ['coal-power', 'ore-smelting', 'electric-smelting', 'pollution-mitigation'];
+const UNFINISHED = [
+  'coal-power',
+  'ore-smelting',
+  'electric-smelting',
+  'heated-greenhouse',
+  'pollution-mitigation',
+];
 
 /** A factory in mid-job, saved while every number was different from today's. */
 function olderBalance(): SimulationSnapshot {

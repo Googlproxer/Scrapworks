@@ -318,11 +318,24 @@ const POWER_PYLON_BLUEPRINT: EquipmentBlueprint = {
   technology: 'power-pylons',
   inputs: [stack('plate', 4), stack('mechanical-part', 1)],
 };
+/** The second greenhouse. Copper pipes warm its beds, so it needs a resource from further out. */
+const HEATED_GREENHOUSE_BLUEPRINT: EquipmentBlueprint = {
+  id: 'heated-greenhouse',
+  name: 'Heated greenhouse',
+  technology: 'heated-greenhouse',
+  inputs: [
+    stack('frame', 4),
+    stack('mechanical-part', 4),
+    stack('copper-coil', 8),
+    stack('circuit-board', 2),
+  ],
+};
 const REGIONAL_BLUEPRINTS = [
   POWER_PYLON_BLUEPRINT,
   COAL_SMELTER_BLUEPRINT,
   ADVANCED_FABRICATOR_BLUEPRINT,
   SMELTER_BLUEPRINT,
+  HEATED_GREENHOUSE_BLUEPRINT,
   SCRAP_BUGGY_BLUEPRINT,
 ];
 
@@ -352,13 +365,31 @@ const kitTechnology = (id: string, name: string, requires: readonly string[]) =>
 });
 
 /** Tier 2: each cycle pays one Basic and one Survey kit, with 30 s of field work. */
-const ELECTRIC_SMELTING: OpeningTechnology = {
-  id: 'electric-smelting',
-  name: 'Electric smelting',
-  requires: ['ore-smelting', 'advanced-fabrication'],
-  costs: [stack('research-kit', 20), stack('survey-kit', 20)],
-  seconds: 20 * 30,
-};
+const surveyTechnology = (
+  id: string,
+  name: string,
+  requires: readonly string[],
+  cycles: number,
+): OpeningTechnology => ({
+  id,
+  name,
+  requires,
+  costs: [stack('research-kit', cycles), stack('survey-kit', cycles)],
+  seconds: cycles * 30,
+});
+
+const ELECTRIC_SMELTING = surveyTechnology(
+  'electric-smelting',
+  'Electric smelting',
+  ['ore-smelting', 'advanced-fabrication'],
+  20,
+);
+const HEATED_GREENHOUSE = surveyTechnology(
+  'heated-greenhouse',
+  'Heated greenhouses',
+  ['greenhouse', 'ore-smelting', 'advanced-fabrication'],
+  20,
+);
 const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTechnology[] => {
   const name = regionalNames[technology.id] ?? technology.name;
   const balanced = BASIC_KIT_COSTS[technology.id]
@@ -366,6 +397,7 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
     : { ...technology, name };
   if (technology.id === 'coal-power')
     return [balanced, kitTechnology('ore-smelting', 'Ore smelting', ['coal-power', 'extraction'])];
+  if (technology.id === 'greenhouse') return [balanced, HEATED_GREENHOUSE];
   // The first vehicle comes early: the larger regional maps are slow to cross on foot.
   if (technology.id === 'basic-fabrication') return [balanced, SCRAP_BUGGY_TECHNOLOGY];
   if (technology.id === 'laboratory-research')

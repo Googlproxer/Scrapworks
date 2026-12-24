@@ -53,6 +53,7 @@ export class PlaceableToolbarComponent {
     'water-tank': 'Tank',
     'water-return': 'Return',
     greenhouse: 'Plants',
+    'heated-greenhouse': 'Heated plants',
     battery: 'Battery',
     'coal-generator': 'Coal',
     'air-scrubber': 'Air',

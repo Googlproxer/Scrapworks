@@ -5,7 +5,7 @@ import { preparePlayerSave } from './player-save';
 import { MAX_WADING_DEPTH, terrainHeight, terrainWaterAt } from '../core/world-terrain';
 import { environmentAddress, environmentAreas } from '../core/environment-grid';
 import { LandscapeHealth } from './landscape-health';
-import { ENVIRONMENT_SETTINGS as settings } from '../content/environment';
+import { GREENHOUSES } from '../content/environment';
 import type { PlaceableKind } from '../contracts/factory';
 import type { ConveyorTurn } from '../contracts/transport';
 import type { QuarterTurn, WorldDefinition } from '../contracts/world';
@@ -398,7 +398,10 @@ test('bounded local work has the same sparse outcome on larger maps and leaves w
   expect(smallHealth.quality('shore')).toBe(100);
 });
 
-test('a supplied greenhouse restores 16 m of open land in under five minutes', () => {
+test.each([
+  ['greenhouse', 16],
+  ['heated-greenhouse', 24],
+] as const)('a supplied %s restores %i m of open land in under five minutes', (kind, reach) => {
   const world: WorldDefinition = {
     version: 2,
     id: 'open-land',
@@ -412,21 +415,21 @@ test('a supplied greenhouse restores 16 m of open land in under five minutes', (
   const position = { x: 1, y: 6, z: 1 };
   const health = new LandscapeHealth(world, {}, []);
   const work = {
-    id: 'greenhouse',
-    kind: 'greenhouse',
+    id: kind,
+    kind,
     position,
-    positive: settings.greenhouseInfluence * 4,
+    positive: GREENHOUSES[kind].influence * 4,
     negative: 0,
   };
 
   let seconds = 0;
-  while (seconds < 600 && health.landHealthAround(position, 16) < 100 - 1e-6) {
+  while (seconds < 600 && health.landHealthAround(position, reach) < 100 - 1e-6) {
     seconds++;
     Array.from(health.plan([work], {}, seconds % 10 === 0));
   }
 
-  expect(health.landHealthAround(position, 16)).toBeCloseTo(100, 5);
+  expect(health.landHealthAround(position, reach)).toBeCloseTo(100, 5);
   expect(seconds).toBeGreaterThan(240);
   expect(seconds).toBeLessThan(300);
-  expect(health.landHealthAround({ ...position, x: position.x + 30 }, 4)).toBe(0);
+  expect(health.landHealthAround({ ...position, x: position.x + reach + 14 }, 4)).toBe(0);
 });

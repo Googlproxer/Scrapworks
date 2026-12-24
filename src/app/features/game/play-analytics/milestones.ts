@@ -19,6 +19,12 @@ const made =
   (world) =>
     (world.productionTotals[item] ?? 0) > 0;
 
+/** Land is being restored while this machine stands; the world does not say which one did it. */
+const restoring =
+  (kind: PlaceableKind): Rule =>
+  (world) =>
+    (world.factory?.environment?.restorationRate ?? 0) > 0 && placed(kind)(world);
+
 /**
  * How each milestone is recognised, in the order most players reach them. A rule is asked about
  * once a second until it first holds, so it may look at every building but must stay cheap.
@@ -40,8 +46,9 @@ export const MILESTONE_RULES: Readonly<Record<Milestone, Rule>> = {
   greenhouse_researched: researched('greenhouse'),
   greenhouse_placed: placed('greenhouse'),
   // Air scrubbers restore land too, but need a greenhouse's research first.
-  greenhouse_running: (world) =>
-    (world.factory?.environment?.restorationRate ?? 0) > 0 && placed('greenhouse')(world),
+  greenhouse_running: restoring('greenhouse'),
   land_restored: ({ factory }) => (factory?.environment?.landscapeHealth?.restoredArea ?? 0) > 0,
   buggy_placed: (world) => !!world.vehicles?.length,
+  heated_greenhouse_researched: researched('heated-greenhouse'),
+  heated_greenhouse_running: restoring('heated-greenhouse'),
 };

@@ -5,7 +5,7 @@ import type {
   WaterSource,
 } from '@contracts/environment';
 import type { GridCell, WorldDefinition, WorldPosition } from '@contracts/world';
-import { ENVIRONMENT_SETTINGS as settings } from '@content/environment';
+import { ENVIRONMENT_SETTINGS as settings, GREENHOUSES, isGreenhouse } from '@content/environment';
 import { NaturalRecovery, sampleKey } from './natural-recovery';
 import {
   ENVIRONMENT_SAMPLE_METRES as spacing,
@@ -40,7 +40,7 @@ interface Coverage {
 }
 
 function range(kind: string): number {
-  if (kind === 'greenhouse') return settings.greenhouseReach;
+  if (isGreenhouse(kind)) return GREENHOUSES[kind].reach;
   return kind === 'air-scrubber' ? settings.scrubberReach : 0;
 }
 
