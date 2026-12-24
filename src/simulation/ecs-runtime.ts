@@ -454,8 +454,8 @@ export class Simulation {
     const movers = [this.ids.get(this.resources.playerId)!.transform!.position];
     for (const { transform } of [...this.vehiclesQuery, ...this.bodiesQuery])
       if (transform.moving) movers.push(transform.position);
-    const health = this.resources.environment?.landscapeHealth ?? {};
-    this.physics.syncTrees(this.trees.near(movers, health));
+    const { landscapeHealth = {}, gardens } = this.resources.environment ?? {};
+    this.physics.syncTrees(this.trees.near(movers, landscapeHealth, gardens));
   }
 
   private rememberPlayer(): void {

@@ -1,4 +1,4 @@
-import type { LandHabitat } from '@contracts/environment';
+import type { Garden, LandHabitat } from '@contracts/environment';
 import type { TreeCorridor, WorldDefinition, WorldPosition } from '@contracts/world';
 import { environmentCell } from './environment-grid';
 import { landSample, terrainProfile } from './land-ecology';
@@ -20,6 +20,8 @@ export interface TreeSite extends WorldPosition {
   /** Full-grown height and crown radius in metres. */
   readonly height: number;
   readonly radius: number;
+  /** Stands in a garden, where trees start growing sooner. */
+  readonly garden?: true;
 }
 
 interface TreeLayout {
@@ -55,11 +57,35 @@ export function distanceAlong(p: Point, a: Point, b: Point, t: number): number {
 }
 
 /** Share of its full height a tree has reached, from land health between 0 and 1. */
-export function treeGrowth(health: number): number {
-  return Math.max(0, Math.min(1, (health - 0.9) * 10));
+export function treeGrowth(health: number, garden?: true): number {
+  return Math.max(0, Math.min(1, garden ? (health - 0.5) * 2 : (health - 0.9) * 10));
 }
 
-/** Land health at which a tree is half grown, over a metre tall, and its trunk turns solid. */
+/** The garden a place belongs to: the one with the nearest centre, of those that reach it. */
+export function gardenAt(gardens: readonly Garden[], x: number, z: number): Garden | undefined {
+  let nearest: Garden | undefined;
+  let closest = Infinity;
+  for (const garden of gardens) {
+    const distance = Math.hypot(garden.x - x, garden.z - z);
+    if (distance > garden.radius || distance >= closest) continue;
+    nearest = garden;
+    closest = distance;
+  }
+  return nearest;
+}
+
+/** Whether a garden reaches into the 64 m patch with this corner. */
+export function gardenTouchesPatch(
+  { x, z, radius }: Garden,
+  left: number,
+  bottom: number,
+): boolean {
+  const nearestX = Math.max(left, Math.min(left + WORLD_CHUNK_METRES, x)),
+    nearestZ = Math.max(bottom, Math.min(bottom + WORLD_CHUNK_METRES, z));
+  return Math.hypot(nearestX - x, nearestZ - z) <= radius;
+}
+
+/** Growth at which a tree is over a metre tall and its trunk turns solid. */
 export const SOLID_TREE_GROWTH = 0.5;
 
 /** Trunk radius of the tree model as a share of its height. */
@@ -74,7 +100,10 @@ export function treeHasRoom(
   return scatterFits({ x: tree.x, z: tree.z, radius: tree.radius + 1 }, world, blocked);
 }
 
-/** Trees stand in 10 m squares: one anywhere, plus one in each of 3 × 3 plots in a painted forest. */
+/**
+ * Trees stand in 10 m squares: one anywhere, plus one in each of 3 × 3 plots in a garden or a
+ * painted forest.
+ */
 const SQUARE = 10;
 const PLOTS = 3;
 const PLOT = SQUARE / PLOTS;
@@ -84,6 +113,15 @@ export const MAX_TREES_PER_PATCH = SQUARES_PER_PATCH ** 2 * (1 + PLOTS ** 2);
 
 /** Trunks closer than this read as one tree. */
 const FOREST_SPACING = 2;
+
+/** Open ground around the greenhouse at the middle of a garden, for walking and wiring. */
+const GARDEN_CLEARING = 5;
+
+/** The share of candidates that grow in a garden, which is thickest in its inner half. */
+function gardenChance(garden: Garden, x: number, z: number, area: TreeArea | undefined): number {
+  if (area === 'forest' || area === 'meadow') return treeChance('valley', area);
+  return Math.hypot(garden.x - x, garden.z - z) <= garden.radius / 2 ? 0.8 : 0.5;
+}
 
 /** The share of candidates that grow. Painted areas also take trees onto high ground. */
 function treeChance(habitat: LandHabitat, area: TreeArea | undefined): number {
@@ -101,7 +139,13 @@ function treeChance(habitat: LandHabitat, area: TreeArea | undefined): number {
 }
 
 /** Every tree that recovered land grows in one 64 m patch. Presentation and collision share it. */
-export function treeSites(world: WorldDefinition, left: number, bottom: number): TreeSite[] {
+export function treeSites(
+  world: WorldDefinition,
+  left: number,
+  bottom: number,
+  gardens: readonly Garden[] = [],
+): TreeSite[] {
+  const near = gardens.filter((garden) => gardenTouchesPatch(garden, left, bottom));
   const { corridors, areas } = treeLayout(world);
   const seed = terrainSeed(world.id);
   const { origin } = world.grid;
@@ -117,7 +161,12 @@ export function treeSites(world: WorldDefinition, left: number, bottom: number):
     )
       return;
     const land = landSample(world, environmentCell(world, x, z));
-    if (!land || random(2) >= treeChance(land.habitat, areas?.at(x, z))) return;
+    if (!land) return;
+    const area = areas?.at(x, z);
+    const garden = gardenAt(near, x, z);
+    const chance = garden ? gardenChance(garden, x, z, area) : treeChance(land.habitat, area);
+    if (random(2) >= chance) return;
+    if (garden && Math.hypot(garden.x - x, garden.z - z) < GARDEN_CLEARING) return;
     const height = 2 + random(3),
       radius = height * 0.45;
     if (
@@ -145,6 +194,7 @@ export function treeSites(world: WorldDefinition, left: number, bottom: number):
       radius,
       height,
       yaw: random(4) * Math.PI * 2,
+      ...(garden ? { garden: true } : {}),
     });
   }
 
@@ -163,7 +213,7 @@ export function treeSites(world: WorldDefinition, left: number, bottom: number):
       const x = origin.x + col * SQUARE + 1.5 + random(0) * 7,
         z = origin.z + row * SQUARE + 1.5 + random(1) * 7;
       grow(x, z, random);
-      if (!areas) continue;
+      if (!areas && !near.length) continue;
 
       for (let plot = 0; plot < PLOTS ** 2; plot++) {
         const plotColumn = col * PLOTS + (plot % PLOTS),
@@ -174,7 +224,7 @@ export function treeSites(world: WorldDefinition, left: number, bottom: number):
         const plotX = origin.x + (plotColumn + 0.24 + forest(0) * 0.52) * PLOT,
           plotZ = origin.z + (plotRow + 0.24 + forest(1) * 0.52) * PLOT;
         if (
-          areas.at(plotX, plotZ) === 'forest' &&
+          (areas?.at(plotX, plotZ) === 'forest' || gardenAt(near, plotX, plotZ)) &&
           Math.hypot(plotX - x, plotZ - z) >= FOREST_SPACING
         )
           grow(plotX, plotZ, forest);

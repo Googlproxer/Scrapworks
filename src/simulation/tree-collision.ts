@@ -1,4 +1,4 @@
-import type { LandscapeHealthChunks } from '@contracts/environment';
+import type { Garden, LandscapeHealthChunks } from '@contracts/environment';
 import type { DepositView, WorldDefinition, WorldPosition } from '@contracts/world';
 import { environmentCell, sampleHealth } from '@core/environment-grid';
 import { terrainBlockedCells } from '@core/terrain-scatter';
@@ -25,6 +25,7 @@ const MAX_IDLE_PATCHES = 32;
 export class TreeCollision {
   private readonly patches = new Map<string, readonly TreeSite[]>();
   private deposits: ReadonlySet<number> = new Set();
+  private gardens?: readonly Garden[];
   private readonly blocked = { has: (tile: number) => this.occupied(tile) };
 
   public constructor(
@@ -37,7 +38,15 @@ export class TreeCollision {
     this.deposits = terrainBlockedCells(this.definition, deposits);
   }
 
-  public near(movers: readonly WorldPosition[], health: LandscapeHealthChunks): TreeSite[] {
+  public near(
+    movers: readonly WorldPosition[],
+    health: LandscapeHealthChunks,
+    gardens?: readonly Garden[],
+  ): TreeSite[] {
+    if (gardens !== this.gardens) {
+      this.gardens = gardens;
+      this.patches.clear();
+    }
     const { origin } = this.definition.grid;
     const used = new Set<string>();
     const trees = new Set<TreeSite>();
@@ -66,6 +75,7 @@ export class TreeCollision {
         this.definition,
         origin.x + column * WORLD_CHUNK_METRES,
         origin.z + row * WORLD_CHUNK_METRES,
+        this.gardens,
       );
       this.patches.set(key, sites);
     }
@@ -75,7 +85,8 @@ export class TreeCollision {
   private solid(tree: TreeSite, health: LandscapeHealthChunks): boolean {
     const land = sampleHealth(health, environmentCell(this.definition, tree.x, tree.z)) / 100;
     return (
-      treeGrowth(land) >= SOLID_TREE_GROWTH && treeHasRoom(tree, this.definition, this.blocked)
+      treeGrowth(land, tree.garden) >= SOLID_TREE_GROWTH &&
+      treeHasRoom(tree, this.definition, this.blocked)
     );
   }
 

@@ -4,9 +4,10 @@ import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { kaykitTree } from '../../../../art/world/kaykit-forest-v1/runtime/tree';
+import type { Garden } from '../../../contracts/environment';
 import type { WorldDefinition } from '../../../contracts/world';
 import { treeCorridors } from '../../../core/tree-areas';
-import { treeSites, TRUNK_RADIUS_SHARE } from '../../../core/tree-sites';
+import { gardenAt, treeGrowth, treeSites, TRUNK_RADIUS_SHARE } from '../../../core/tree-sites';
 import { LandscapeTrees, treeObstructs } from './landscape-trees';
 
 const world: WorldDefinition = {
@@ -162,6 +163,89 @@ describe('painted tree areas', () => {
       scene.dispose();
       engine.dispose();
     }
+  });
+});
+
+describe('gardens', () => {
+  const garden: Garden = { id: 'garden:0', x: 32, z: 32, radius: 16 };
+  const highland = { ...world, landscape: { ...world.landscape!, defaultElevation: 27 } };
+
+  const fromCentre = (p: { x: number; z: number }, { x, z } = garden) =>
+    Math.hypot(p.x - x, p.z - z);
+
+  test('a garden grows a grove on bare high ground, around an open ring', () => {
+    expect(treeSites(highland, 0, 0, [])).toEqual([]);
+    const grove = treeSites(highland, 0, 0, [garden]);
+    expect(grove.length).toBeGreaterThan(15);
+    expect(grove.length).toBeLessThan(60);
+    expect(grove.every((tree) => tree.garden)).toBe(true);
+    expect(Math.max(...grove.map((tree) => fromCentre(tree)))).toBeLessThanOrEqual(16);
+    expect(Math.min(...grove.map((tree) => fromCentre(tree)))).toBeGreaterThanOrEqual(5);
+    expect(treeSites(highland, 64, 64, [garden])).toEqual([]);
+  });
+
+  test('trees outside a garden are the ones that grew there before', () => {
+    const outside = treeSites(world, 0, 0).filter((tree) => fromCentre(tree) > 16);
+    const trees = treeSites(world, 0, 0, [garden]);
+    expect(trees.filter((tree) => !tree.garden)).toEqual(outside);
+    expect(trees.length).toBeGreaterThan(outside.length + 15);
+  });
+
+  test('meadows, corridors, water and slopes stay clear inside a garden', () => {
+    const count = (definition: WorldDefinition) => treeSites(definition, 0, 0, [garden]).length;
+    const areas = (code: string) => ({ columns: 64, rows: 64, runs: `4096${code}` });
+    const open = count(highland);
+    expect(count({ ...highland, trees: { areas: areas('m') } })).toBe(0);
+    expect(count({ ...highland, trees: { areas: areas('f') } })).toBeGreaterThan(open);
+
+    const corridors = [
+      [
+        { x: 0, z: 26 },
+        { x: 64, z: 26 },
+      ],
+    ];
+    const split = treeSites({ ...highland, trees: { corridors } }, 0, 0, [garden]);
+    expect(split.length).toBeLessThan(open);
+    expect(split.every((tree) => Math.abs(tree.z - 26) >= 2 + tree.radius)).toBe(true);
+
+    const runs = Array.from({ length: 32 }, (_, row) => ({ column: 0, row, length: 32 }));
+    const water = [{ id: 'lake', elevation: 27, runs }];
+    expect(count({ ...highland, landscape: { ...highland.landscape, water } })).toBe(0);
+
+    const heights = Array.from({ length: 33 * 33 }, (_, i) => (i % 33) * 2);
+    const elevation = [{ column: 0, row: 0, columns: 32, rows: 32, heights }];
+    expect(count({ ...highland, landscape: { ...highland.landscape, elevation } })).toBe(0);
+  });
+
+  test('a garden across a patch edge grows the same trees whichever patches hold it', () => {
+    const edge = { ...garden, x: 64 };
+
+    const trees = (left: number) => treeSites(highland, left, 0, [edge]);
+
+    const order = (sites: ReturnType<typeof trees>) => sites.sort((a, b) => a.x - b.x || a.z - b.z);
+
+    const both = order([...trees(0), ...trees(64)]);
+    expect(both).toEqual(order(trees(32)));
+    expect(both.some((tree) => tree.x < 64) && both.some((tree) => tree.x > 64)).toBe(true);
+    for (const [i, a] of both.entries())
+      for (const b of both.slice(i + 1)) expect(fromCentre(a, b)).toBeGreaterThan(1.5);
+  });
+
+  test('overlapping gardens keep both rings open and answer with the nearer one', () => {
+    const second = { id: 'garden:1', x: 42, z: 32, radius: 16 };
+    const trees = treeSites(highland, 0, 0, [garden, second]);
+    for (const centre of [garden, second])
+      expect(Math.min(...trees.map((tree) => fromCentre(tree, centre)))).toBeGreaterThanOrEqual(5);
+    expect(gardenAt([garden, second], 36, 32)).toBe(garden);
+    expect(gardenAt([garden, second], 38, 32)).toBe(second);
+    expect(gardenAt([garden, second], 17, 32)).toBe(garden);
+    expect(gardenAt([garden, second], 10, 32)).toBeUndefined();
+  });
+
+  test('garden trees start at half health and other trees near full health', () => {
+    expect([0.5, 0.75, 1].map((health) => treeGrowth(health, true))).toEqual([0, 0.5, 1]);
+    expect(treeGrowth(0.75)).toBe(0);
+    expect(treeGrowth(0.95)).toBeCloseTo(0.5);
   });
 });
 
