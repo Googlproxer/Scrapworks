@@ -5,14 +5,17 @@ import {
   ElementRef,
   inject,
   OnDestroy,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ControlsComponent } from '@app/features/controls/controls/controls.component';
 import { GraphicsSettingsComponent } from '@app/features/graphics/graphics-settings/graphics-settings.component';
+import { PrivacySettingsComponent } from '@app/features/privacy/privacy-settings/privacy-settings.component';
 import { UiInputAdapterService } from '@app/features/ui/ui-input-adapter.service';
 import { UiService } from '@app/features/ui/ui.service';
 import { environment } from '@environments/environment';
 import { IndexedDbSaveRepository } from '../../../../persistence/indexeddb-save-repository';
+import { AnalyticsService } from '../../../shared/analytics/analytics.service';
 import { LoadingIndicatorComponent } from '../../../shared/loading/loading-indicator/loading-indicator.component';
 import { LoadingScreenComponent } from '../../../shared/loading/loading-screen/loading-screen.component';
 import { MenuLogoComponent } from '../../../shared/loading/menu-logo/menu-logo.component';
@@ -60,7 +63,9 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   public readonly developer = !!environment.dev;
   public readonly saves = inject(GameplaySaveService);
+  protected readonly analytics = inject(AnalyticsService);
   private wasBusy = false;
+  private askedToShare = false;
 
   public constructor() {
     afterRenderEffect(() => {
@@ -80,6 +85,17 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
             ?.focus({ preventScroll: true });
       }
       this.wasBusy = busy;
+      // Asked after the menu has taken focus, so the question keeps it and returns it on closing.
+      if (
+        !this.askedToShare &&
+        this.analytics.available &&
+        this.analytics.consent() === 'unanswered' &&
+        this.gameRuntimeService.isReady() &&
+        this.gameRuntimeService.currentSceneKey() === 'MainMenu'
+      ) {
+        this.askedToShare = true;
+        untracked(() => this.openPrivacy());
+      }
     });
   }
 
@@ -106,6 +122,13 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
   public openGraphics(): void {
     this.uiService.openUIDialog('graphics', GraphicsSettingsComponent, {
       ariaLabel: 'Graphics',
+    });
+  }
+
+  protected openPrivacy(): void {
+    this.uiService.openUIDialog('privacy', PrivacySettingsComponent, {
+      ariaLabelledBy: 'privacy-title',
+      autoFocus: '#privacy-title',
     });
   }
 

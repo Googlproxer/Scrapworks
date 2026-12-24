@@ -7,7 +7,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { attachedScripts, exportProject } from './export-project.ts';
 import { exportQueue, watchAuthoring } from './watch.ts';
 import { stopProcessTree } from './processes.ts';
-import { errorMessage, postHogDefines } from '../shared.ts';
+import { errorMessage } from '../shared.ts';
 import { prepareUiKit } from '../art/prepare-ui-kit.ts';
 import { BALANCE_ENDPOINT, startBalanceServer } from '../balance/server.ts';
 
@@ -63,9 +63,6 @@ try {
     const proxy = path.join(proxyDirectory, 'proxy.json');
     await fs.writeFile(proxy, JSON.stringify({ [BALANCE_ENDPOINT]: { target: balance.url } }));
     serveArguments.push('--proxy-config', proxy);
-    // The dev server merges these into the build configuration's own `define`.
-    for (const [name, value] of Object.entries(postHogDefines(root)))
-      serveArguments.push('--define', `${name}=${value}`);
     server = spawn(process.execPath, [cli, 'serve', ...serveArguments], {
       cwd: root,
       stdio: 'inherit',

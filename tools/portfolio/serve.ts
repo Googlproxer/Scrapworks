@@ -52,7 +52,7 @@ export function staticPreview(directory: string) {
       res.setHeader('Cache-Control', real.endsWith('index.html') ? 'no-store' : 'no-cache');
       res.setHeader(
         'Content-Security-Policy',
-        "worker-src 'self' blob:; object-src 'none'; base-uri 'self'",
+        "worker-src 'self'; object-src 'none'; base-uri 'self'",
       );
       const bytes = await fs.readFile(file);
       res.setHeader('Content-Length', bytes.length);

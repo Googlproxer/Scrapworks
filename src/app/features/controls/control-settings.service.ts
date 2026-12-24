@@ -1,5 +1,4 @@
 import { DestroyRef, inject, Service, signal } from '@angular/core';
-import { PostHogService } from '@app/shared/posthog/posthog.service';
 import { defaultProfile, validateBindingProfile, type BindingProfile } from '@contracts/input';
 import { Dexie, type Table } from 'dexie';
 
@@ -11,7 +10,6 @@ interface ControlsRecord {
 /** Preferences have their own database and never migrate or clear game saves. */
 @Service()
 export class ControlSettingsService {
-  private readonly posthog = inject(PostHogService);
   private readonly database = new Dexie('ScrapworksSettings');
   private readonly table: Table<ControlsRecord, string>;
   private revision = 0;
@@ -51,7 +49,6 @@ export class ControlSettingsService {
     try {
       const profile = validateBindingProfile(value);
       await this.accessDatabase(() => this.table.put({ key: 'controls', profile }));
-      this.posthog.posthog?.capture('controls_saved');
       if (!this.disposed) {
         this.profileValue.set(profile);
         this.errorValue.set(null);

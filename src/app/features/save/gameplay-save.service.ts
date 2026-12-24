@@ -14,16 +14,25 @@ import {
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom, fromEvent, Subscription, timer, finalize } from 'rxjs';
 import type { SaveMetadata, SaveRepository } from '@contracts/save';
-import { saveCompatibility, type SaveCompatibility } from '../../../persistence/save-compatibility';
-import { SaveCoordinator, type SaveStatus } from '../../../persistence/save-coordinator';
+import {
+  saveCompatibility,
+  SaveIncompatibleError,
+  type SaveCompatibility,
+} from '../../../persistence/save-compatibility';
+import {
+  SaveCoordinator,
+  type SaveOutcome,
+  type SaveStatus,
+} from '../../../persistence/save-coordinator';
+import { SaveConflictError } from '../../../persistence/revision-policy';
 import { GameRuntimeService } from '../game/game-runtime.service';
 import { SaveConfirmationComponent } from './save-confirmation/save-confirmation.component';
 import { MAX_BACKUP_BYTES } from '../../../persistence/save-backup';
 import { UiDialogRegistry } from '../ui/ui-dialog-registry';
 import type { NotificationRef } from '../ui/notifications';
 import { UiService } from '../ui/ui.service';
+import { AnalyticsService } from '../../shared/analytics/analytics.service';
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
-import { PostHogService } from '@app/shared/posthog/posthog.service';
 
 export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
   'Gameplay save repository',
@@ -31,7 +40,7 @@ export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
 
 @Service({ autoProvided: false })
 export class GameplaySaveService {
-  private readonly posthog = inject(PostHogService);
+  private readonly analytics = inject(AnalyticsService);
   private readonly runtime = inject(GameRuntimeService);
   private readonly ui = inject(UiService, { optional: true });
   private readonly dialog = inject(Dialog);
@@ -111,7 +120,6 @@ export class GameplaySaveService {
 
   public constructor() {
     const subscription = this.coordinator.changes$.subscribe((status) => {
-      this.captureOutcome(this.statusValue(), status);
       this.statusValue.set(status);
       const told = this.reportWhileLeaving(status.phase);
       // The in-game HUD no longer shows save status text, so failures surface as notices.
@@ -134,6 +142,7 @@ export class GameplaySaveService {
       if (status.message === 'Game loaded.' || status.message === 'New game started.')
         this.runName.set({ name: this.coordinator.name });
     });
+    this.lifetime.add(this.coordinator.outcomes$.subscribe((outcome) => this.report(outcome)));
     let observed: { run: string; tick: number } | undefined;
     effect(() => {
       const world = this.runtime.world(),
@@ -189,29 +198,24 @@ export class GameplaySaveService {
     });
   }
 
-  /** Selecting a revision republishes the last status, so unchanged outcomes are skipped. */
-  private captureOutcome(previous: SaveStatus, status: SaveStatus): void {
-    if (
-      previous.phase === status.phase &&
-      previous.message === status.message &&
-      previous.revisions === status.revisions
-    )
+  private report(outcome: SaveOutcome): void {
+    if (outcome.kind === 'started') {
+      this.analytics.capture('game_started', { start: outcome.start });
       return;
-    const client = this.posthog.posthog;
-    if (status.phase === 'error') {
-      client?.capture('save_operation_failed', { operation: previous.phase });
-      client?.logger.warn('save operation failed', { operation: previous.phase });
-    } else if (status.message === 'New game started.') client?.capture('game_started');
-    else if (status.message === 'Game loaded.') {
-      client?.capture('game_loaded', {
-        removed_research_count: status.removedResearch.length,
-      });
-      client?.logger.info('saved game loaded', {
-        removed_research_count: status.removedResearch.length,
-      });
-    } else if (status.message === 'Game saved.') client?.capture('game_saved');
-    else if (status.message.startsWith('Backup imported')) client?.capture('save_imported');
-    else if (status.message.includes('deleted.')) client?.capture('save_deleted');
+    }
+    const { phase, error } = outcome;
+    // Failures in other phases are refused requests, such as saving with no game open.
+    if (phase !== 'saving' && phase !== 'loading' && phase !== 'new-game') return;
+    const reason =
+      error instanceof SaveConflictError
+        ? 'conflict'
+        : error instanceof SaveIncompatibleError
+          ? 'incompatible'
+          : error instanceof Error
+            ? error.name
+            : 'unknown';
+    this.analytics.capture('save_failed', { operation: phase, reason });
+    if (reason !== 'conflict') this.analytics.captureError(error);
   }
 
   private askToWait(): void {
@@ -286,6 +290,11 @@ export class GameplaySaveService {
     return this.operation(() => this.coordinator.load(token));
   }
 
+  /** Loads the newest save from the main menu's Continue button. */
+  public continue(): Promise<void> {
+    return this.operation(() => this.coordinator.load(undefined, 'continue'));
+  }
+
   public newGame(): Promise<void> {
     return this.operation(() => this.coordinator.newGame());
   }
@@ -343,9 +352,6 @@ export class GameplaySaveService {
       link.href = url;
       link.download = backup.filename;
       link.click();
-      this.posthog.posthog?.capture('save_backup_downloaded', {
-        source: token ? 'saved_revision' : 'current_game',
-      });
       this.lifetime.add(
         timer(1000)
           .pipe(finalize(() => URL.revokeObjectURL(url)))

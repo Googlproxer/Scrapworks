@@ -16,7 +16,12 @@ import { packWorld } from '../core/saved-world';
 import { decodeSave } from './save-codec';
 import { createBackup, readBackup } from './save-backup';
 import { MemorySaveRepository, SaveConflictError } from './memory-save-repository';
-import { SaveCoordinator, type SaveBinding, type SaveHost } from './save-coordinator';
+import {
+  SaveCoordinator,
+  type SaveBinding,
+  type SaveHost,
+  type SaveOutcome,
+} from './save-coordinator';
 import { migrateEnvelope } from './save-migrations';
 import { sameData } from '../core/data-equality';
 
@@ -183,6 +188,14 @@ test('restored pause and full resync remain clean, but steps, pending commands a
     const work = envelope(source, 'run-a', 'work-revision');
     await repository.save(work, null);
     await coordinator.refresh();
+    const outcomes: SaveOutcome[] = [];
+    coordinator.outcomes$.subscribe((outcome) => outcomes.push(outcome));
+    await coordinator.load(work.token, 'continue');
+    await coordinator.load('missing');
+    assert.deepEqual(
+      outcomes.map((outcome) => (outcome.kind === 'started' ? outcome.start : outcome.phase)),
+      ['continue', 'loading'],
+    );
     await coordinator.load(work.token);
     assert.equal(coordinator.dirty, false);
     session.setPaused(true);

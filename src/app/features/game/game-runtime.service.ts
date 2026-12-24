@@ -55,8 +55,8 @@ import type {
 } from '../../../persistence/save-coordinator';
 import type { WorldSessionBridge } from '@contracts/game-client';
 import { filter, firstValueFrom, Subject } from 'rxjs';
-import { PostHogService } from '@app/shared/posthog/posthog.service';
-import type { SessionEvent } from '@contracts/session-event';
+import { AnalyticsService } from '../../shared/analytics/analytics.service';
+import type { AnalyticsContext, FailureStage } from '../../shared/analytics/analytics-events';
 
 @Service({ autoProvided: false })
 export class GameRuntimeService {
@@ -66,12 +66,7 @@ export class GameRuntimeService {
     errorMessage: null,
   });
 
-  private readonly posthog = inject(PostHogService);
-  /** Queued player actions, captured only once the simulation accepts them. */
-  private readonly pendingActions = new Map<
-    string,
-    { readonly name: string; readonly properties?: Record<string, string> }
-  >();
+  private readonly analytics = inject(AnalyticsService);
   private readonly loadClient = inject(GAME_CLIENT_LOADER);
   private readonly afterPaint = inject(AFTER_PAINT);
   private cancelPaint?: () => void;
@@ -305,11 +300,14 @@ export class GameRuntimeService {
       const profile = this.settings.profile();
       this.inputCoordinator.updateBindings(profile);
     });
-    const analytics = this.events$.subscribe((event) => this.captureSessionEvent(event));
+    const stopDescribing = this.analytics.describeGame(() => this.analyticsContext());
+    const progress = this.events$.subscribe(({ event }) => {
+      if (event.kind === 'research-completed')
+        this.analytics.capture('research_completed', { technology: event.technology });
+    });
     const failures = this.sessions.failures$.subscribe((error) => {
       if (this.disposed) return;
-      this.posthog.posthog?.captureException(error);
-      this.posthog.posthog?.logger.error('simulation failed', { error_name: error.name });
+      this.reportFailure('simulation', error);
       this.stateValue.set({
         phase: 'error',
         sceneKey: 'Game',
@@ -324,7 +322,8 @@ export class GameRuntimeService {
       this.disposed = true;
       this.unmount();
       failures.unsubscribe();
-      analytics.unsubscribe();
+      progress.unsubscribe();
+      stopDescribing();
       this.deconstruction.dispose();
       this.interactionMessages.complete();
       this.sessions.destroy();
@@ -671,6 +670,9 @@ export class GameRuntimeService {
             )
               return;
             this.inputCoordinator.invalidate();
+            // A failed simulation has already been reported with its own stack.
+            if (state.phase === 'error' && !this.session?.failed)
+              this.reportFailure('scene', new Error(state.errorMessage ?? 'The scene failed'));
             this.stateValue.set(
               this.session?.failed && state.sceneKey === 'Game'
                 ? {
@@ -709,20 +711,31 @@ export class GameRuntimeService {
       if (generation !== this.generation || this.client !== client) return;
       this.inputCoordinator.attach(client.input);
       this.updateInputContext();
-      this.posthog.posthog?.logger.info('renderer client connected');
     } catch (error) {
       this.mountFailed(host, generation, error);
     }
   }
 
+  private analyticsContext(): AnalyticsContext {
+    const world = untracked(this.world);
+    return {
+      playthrough_id: untracked(this.runId),
+      active_minutes: world ? Math.round((world.tick * world.stepSeconds) / 6) / 10 : null,
+      map: this.definition?.id ?? null,
+      content_version: world?.opening?.contentVersion ?? null,
+    };
+  }
+
+  private reportFailure(stage: FailureStage, error: unknown): void {
+    this.analytics.capture('game_failed', { stage });
+    this.analytics.captureError(error);
+  }
+
   private mountFailed(host: HTMLElement, generation: number, error: unknown): void {
     if (generation !== this.generation || this.disposed) return;
+    this.reportFailure('renderer', error);
     this.unmount();
     console.error(error);
-    this.posthog.posthog?.captureException(error);
-    this.posthog.posthog?.logger.error('renderer mount failed', {
-      error_name: error instanceof Error ? error.name : 'unknown',
-    });
     if (this.disposed) return;
     this.renderer.begin(host);
     this.stateValue.set({
@@ -814,6 +827,7 @@ export class GameRuntimeService {
       try {
         client.setScene(key);
       } catch (error) {
+        this.reportFailure('scene', error);
         this.pendingScene = undefined;
         this.loadingValue.set(null);
         this.stateValue.set({
@@ -834,6 +848,7 @@ export class GameRuntimeService {
       this.client.setInputEnabled(on);
       this.updateInputContext();
     } catch (error) {
+      this.reportFailure('renderer', error);
       this.stateValue.set({
         phase: 'error',
         sceneKey: this.state().sceneKey,
@@ -971,54 +986,9 @@ export class GameRuntimeService {
       return { status: 'unavailable' };
     this.session.setPaused(false);
     const sequence = this.session.enqueue(command);
-    if (sequence !== null) this.trackAction(command, `${this.session.generation}:${sequence}`);
     return sequence === null
       ? { status: 'unavailable' }
       : { status: 'queued', sequence, generation: this.session.generation };
-  }
-
-  private trackAction(command: WorldCommand, key: string): void {
-    if (command.type === 'factory-place-active' || command.type === 'factory-place') {
-      const equipment =
-        command.type === 'factory-place' ? command.equipment : this.activePlaceable();
-      this.pendingActions.set(key, {
-        name: 'building_placed',
-        properties: equipment ? { equipment } : undefined,
-      });
-    } else if (command.type === 'factory-dismantle') {
-      this.pendingActions.set(key, { name: 'building_dismantled' });
-    } else if (command.type === 'research-queue' && command.action === 'add') {
-      this.pendingActions.set(key, {
-        name: 'research_queued',
-        properties: { technology: command.technology },
-      });
-    }
-  }
-
-  private captureSessionEvent({ event, generation }: SessionEvent): void {
-    const client = this.posthog.posthog;
-    switch (event.kind) {
-      case 'command-result': {
-        const { sequence, result } = event.acknowledgement;
-        const key = `${generation}:${sequence}`;
-        const action = this.pendingActions.get(key);
-        if (!action) return;
-        this.pendingActions.delete(key);
-        if (result !== 'cancelled' && result.accepted)
-          client?.capture(action.name, action.properties);
-        break;
-      }
-      case 'research-completed':
-        client?.capture('research_completed', { technology: event.technology });
-        break;
-      case 'handcraft-ended':
-        client?.capture('handcraft_ended', { recipe: event.recipe, reason: event.reason });
-        break;
-      case 'minifab-status':
-        if (event.status === 'completed')
-          client?.capture('minifab_request_completed', { recipe: event.recipe });
-        break;
-    }
   }
 
   public selectPlaceable(slot: number, returnToWorld = true): void {

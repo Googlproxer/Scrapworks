@@ -3,7 +3,8 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { compressBuild, printCompression } from './compress.ts';
-import { hasCode, postHogDefines, readJson } from '../shared.ts';
+import { hasCode, readJson } from '../shared.ts';
+import { analyticsDefines, buildConfiguration } from './analytics.ts';
 import { prepareUiKit } from '../art/prepare-ui-kit.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -12,7 +13,7 @@ const cli = path.join(path.dirname(require.resolve('@angular/cli/package.json'))
 const args = process.argv.slice(2);
 const help = args.includes('--help') || args.includes('-h');
 if (!help) await prepareUiKit(root);
-const defineArgs = help ? [] : await postHogArguments();
+const defineArgs = help ? [] : await analyticsArguments();
 const commands = [
   ...(help ? [] : [[path.join(root, 'tools/scenes/export.ts')]]),
   [cli, 'build', ...args, ...defineArgs],
@@ -51,29 +52,17 @@ if (!help && !process.exitCode) {
 }
 
 // `ng build --define` replaces the configured `define` map, so repeat that map with the additions.
-async function postHogArguments(): Promise<string[]> {
-  const postHog = postHogDefines(root);
-  if (!Object.keys(postHog).length) return [];
+async function analyticsArguments(): Promise<string[]> {
+  const configuration = buildConfiguration(args);
+  const analytics = analyticsDefines(configuration, process.env);
+  if (!Object.keys(analytics).length) return [];
 
   type Options = { define?: Record<string, string> };
   const workspace = await readJson<{
-    projects: {
-      scrapworks: {
-        architect: { build: { options: Options; configurations: Record<string, Options> } };
-      };
-    };
+    projects: { scrapworks: { architect: { build: { options: Options } } } };
   }>(path.join(root, 'angular.json'));
-  const { options, configurations } = workspace.projects.scrapworks.architect.build;
-  let names = 'production';
-  for (let index = 0; index < args.length; ++index) {
-    if (args[index] === '--configuration' || args[index] === '-c') names = args[index + 1];
-    else if (args[index].startsWith('--configuration='))
-      names = args[index].slice('--configuration='.length);
-  }
-  let define = options.define;
-  for (const name of names.split(',')) define = configurations[name]?.define ?? define;
-
-  return Object.entries({ ...define, ...postHog }).flatMap(([name, value]) => [
+  const define = workspace.projects.scrapworks.architect.build.options.define;
+  return Object.entries({ ...define, ...analytics }).flatMap(([name, value]) => [
     '--define',
     `${name}=${value}`,
   ]);

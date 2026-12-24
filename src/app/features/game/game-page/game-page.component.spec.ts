@@ -7,11 +7,82 @@ import type { GameState } from '@contracts/game-state';
 import axe from 'axe-core';
 import { BehaviorSubject, firstValueFrom, fromEvent } from 'rxjs';
 import { GAME_CLIENT_LOADER } from '../game-client-factory';
+import {
+  ANALYTICS_CLIENT_LOADER,
+  ANALYTICS_SETTINGS,
+} from '../../../shared/analytics/analytics-client';
+import { AnalyticsService } from '../../../shared/analytics/analytics.service';
 import { GameRuntimeService } from '../game-runtime.service';
 import { GamePageComponent } from './game-page.component';
 import { AFTER_PAINT } from '../../../shared/loading/after-paint';
 import { waitForSignal } from '../../../../testing/wait-for-state';
 import { page as browserPage, userEvent } from 'vitest/browser';
+
+describe('GamePageComponent sharing question', () => {
+  it('asks once on the ready menu, keeps focus in the question and returns it to New Game', async () => {
+    const notices = clientNotifications();
+    const load = vi.fn(() => Promise.reject(new Error('blocked')));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: GAME_CLIENT_LOADER,
+          useValue: async () => () => ({
+            ...notices,
+            input: testInputPort(),
+            destroy: vi.fn(),
+            setScene: vi.fn(),
+            setInputEnabled: vi.fn(),
+            setDebugDrawSettings: vi.fn(),
+          }),
+        },
+        {
+          provide: AFTER_PAINT,
+          useValue: (work: () => void) => {
+            work();
+            return () => undefined;
+          },
+        },
+        {
+          provide: ANALYTICS_SETTINGS,
+          useValue: { token: 'token', host: 'https://example.test', version: 'v1' },
+        },
+        { provide: ANALYTICS_CLIENT_LOADER, useValue: load },
+      ],
+    });
+    const analytics = TestBed.inject(AnalyticsService);
+    const fixture = TestBed.createComponent(GamePageComponent);
+    const dialogs = TestBed.inject(Dialog);
+    const root = fixture.nativeElement as HTMLElement;
+    await analytics.ready;
+    await waitForSignal(
+      fixture.componentInstance.saves.status,
+      (status) => status.phase !== 'checking',
+      fixture.componentRef.injector,
+    );
+    await fixture.whenStable();
+    expect(dialogs.openDialogs).toHaveLength(0);
+    notices.state$.next({ phase: 'ready', sceneKey: 'MainMenu', errorMessage: null });
+    await fixture.whenStable();
+    expect(dialogs.openDialogs).toHaveLength(1);
+    const overlay = dialogs.openDialogs[0].overlayRef.overlayElement;
+    await vi.waitFor(() => expect(overlay.contains(document.activeElement)).toBe(true));
+    expect((await axe.run(overlay)).violations).toEqual([]);
+    [...overlay.querySelectorAll('button')]
+      .find((element) => element.textContent?.trim() === 'No thanks')!
+      .click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(analytics.consent()).toBe('declined'));
+    expect(dialogs.openDialogs).toHaveLength(0);
+    expect(load).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(root.querySelector('[data-play]'));
+    root.querySelector<HTMLButtonElement>('[data-privacy]')!.click();
+    await fixture.whenStable();
+    expect(dialogs.openDialogs[0].overlayRef.overlayElement.textContent).toContain(
+      'You are not sharing anything.',
+    );
+    fixture.destroy();
+  });
+});
 
 describe('GamePageComponent integration', () => {
   let fixture: ComponentFixture<GamePageComponent>;
