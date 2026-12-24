@@ -71,6 +71,19 @@ test('the real factory runs at the rates the tool shows', () => {
   }
 });
 
+test('scrap extractors have their own speed', () => {
+  const slower = machineWork(balanceRules({ numbers: { scrapExtractionSeconds: 4 } }));
+
+  const made = (id: string) =>
+    rates(
+      slower.find((entry) => entry.id === id)!,
+      'outputs',
+    );
+
+  assert.deepEqual(made('extractor:scrap'), { scrap: 60 });
+  assert.deepEqual(made('extractor:coal'), { coal: 120 });
+});
+
 test('a machine lists what keeps pace with it on both sides', () => {
   const downstream = matches(find('extractor:scrap'), work, 'outputs');
   assert.equal(downstream.find((match) => match.work.id === 'recycler')?.count, 2);

@@ -7,7 +7,9 @@ import type { ItemStack } from '@contracts/simulation';
  * have been tuned since, and wins. This file has no runtime imports, so Node tools can load it.
  */
 export const STARTING_NUMBERS = Object.freeze({
+  /** Ore, coal and everything else that is not scrap. */
   extractionSeconds: 2,
+  scrapExtractionSeconds: 2,
   extractionQuantity: 4,
   recyclerSeconds: 8,
   recyclerInput: 8,

@@ -54,7 +54,7 @@ describe('BalancePageComponent', () => {
     expect(find('[data-state]').textContent).toBe('1 change not saved.');
     await click('#changes-tab');
     expect(find('[data-changes]').textContent).toContain(
-      'Extractor: seconds for each batch: 2 → 4',
+      'Extractor: seconds for each batch of scrap: 2 → 4',
     );
     expect((await axe.run(root)).violations).toEqual([]);
   });

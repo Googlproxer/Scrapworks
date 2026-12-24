@@ -1,5 +1,6 @@
 import { ENVIRONMENT_SETTINGS } from '@content/environment';
 import { supportsFabrication, type FabricationTier } from '@content/first-factory';
+import { extractionTime } from '@content/factory';
 import type { OpeningRecipe } from '@content/opening';
 import { RESOURCE_IDS } from '@content/resources';
 import type { MachineKind } from '@contracts/factory';
@@ -111,7 +112,7 @@ export function machineWork(rules: BalanceRules): readonly MachineWork[] {
     id: `extractor:${item}`,
     machine: 'extractor',
     name: itemName(item),
-    seconds: numbers.extractionSeconds,
+    seconds: extractionTime(item, numbers),
     watts: machines.extractor.watts,
     inputs: [],
     outputs: [{ item, quantity: numbers.extractionQuantity }],

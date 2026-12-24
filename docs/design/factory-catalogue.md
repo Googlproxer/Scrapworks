@@ -42,13 +42,13 @@ Each operation commits eight scrap and takes eight full-power seconds. Shuffle t
 
 | Plates | Wire | Returned scrap | Refined solid value | Total solid value |
 | ------ | ---- | -------------- | ------------------- | ----------------- |
-| 3      | 1    | 1              | 7                   | 8                 |
-| 1      | 4    | 2              | 6                   | 8                 |
-| 2      | 3    | 1              | 7                   | 8                 |
-| 0      | 6    | 2              | 6                   | 8                 |
 | 3      | 0    | 2              | 6                   | 8                 |
+| 2      | 3    | 1              | 7                   | 8                 |
+| 3      | 1    | 1              | 7                   | 8                 |
+| 2      | 2    | 2              | 6                   | 8                 |
+| 2      | 2    | 2              | 6                   | 8                 |
 
-There is only one plate-free and one wire-free outcome in each five-result bag. Across a shuffle boundary, at most two consecutive batches can omit either material, so **every three consecutive completed batches contain both plates and wire**. Useful refined yield is at least six scrap-value units per batch; averages are 1.8 plates, 2.8 wire and 1.6 returned scrap. Every outcome satisfies `2 × plates + wire + returned scrap = 8`. Returned scrap is residual input and earns no production/extraction history. The complete outcome must fit the output buffer atomically. Contents never spill automatically.
+These are the [tuned results](balance/README.md#first-laboratory-factory) of 24 December 2026. Every result has plates, and only one in each five-result bag has no wire. Across a shuffle boundary, at most two consecutive batches can omit wire, so **every three consecutive completed batches contain both plates and wire**. Useful refined yield is at least six scrap-value units per batch; averages are 2.4 plates, 1.6 wire and 1.6 returned scrap. Every outcome satisfies `2 × plates + wire + returned scrap = 8`. Returned scrap is residual input and earns no production/extraction history. The complete outcome must fit the output buffer atomically. Contents never spill automatically.
 
 ## Power, extraction and shared research
 
@@ -56,7 +56,7 @@ Use watts, joules and simulation seconds. A day lasts 240 s and begins at phase 
 
 Explicit edges form separate connected components. Generate each source once, including cyclic networks. Allocate each runnable consumer `requested × min(1, supply / total runnable demand)`. Missing-input, disabled, idle and blocked consumers request no productive power. Work scales by the fraction and useful work caps actual energy consumption; unused generation/allocation is curtailed. A solar panel plus turbine produces up to 850–1,100 W at solar maximum; the recycler, both fabrication tiers, extractor and two labs request 620 W together. The wind floor alone permits a 250/620 = 40.3% shared rate at night when all six consumers are runnable. Shortage retains work and does not create a fail state.
 
-An extractor completes up to four scrap in two full-power seconds, limited by the finite deposit's current remainder. Its prospective result still belongs to the deposit until the atomic deposit/output/history commit; dismantling an uncommitted extraction job cannot refund that result. Manual salvage can consume unreserved remaining material, and the extractor revalidates quantity at commit. Depletion and blocked output never duplicate material.
+An extractor completes up to four scrap in four full-power seconds, or four of any other resource in two, limited by the finite deposit's current remainder. Its prospective result still belongs to the deposit until the atomic deposit/output/history commit; dismantling an uncommitted extraction job cannot refund that result. Manual salvage can consume unreserved remaining material, and the extractor revalidates quantity at commit. Depletion and blocked output never duplicate material.
 
 Each powered supplied lab contributes up to 4× field work from four local input slots. The existing single-head coordinator retains technology-owned partial work, stable lab ordering, source-local complete bundles and payment at cycle boundaries. It reports accepted work for energy accounting. Field Research remains power-free, uses uncommitted bag stock after manual/handcraft/MiniFab commitments and can finish every prototype technology. Queue edits never erase or redirect investment.
 

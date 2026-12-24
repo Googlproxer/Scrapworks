@@ -1,7 +1,12 @@
 import type { EquipmentId, MachineKind } from '../contracts/factory';
 import type { OpeningRecipe } from './opening';
 import { BALANCE_TUNING } from '@content/balance-tuning';
-import { balanceNumbers, STARTING_OUTCOMES, type BalanceTuning } from './balance';
+import {
+  balanceNumbers,
+  STARTING_OUTCOMES,
+  type BalanceNumbers,
+  type BalanceTuning,
+} from './balance';
 import { EQUIPMENT_BLUEPRINTS, type EquipmentBlueprint } from './first-factory';
 import { isTransportKind } from './transport';
 import { isVehicleModel } from '../contracts/vehicle';
@@ -15,8 +20,13 @@ const utilityMachines = Object.fromEntries(
   ]),
 ) as Record<UtilityKind, { watts: number; inputSlots: number; outputSlots: number }>;
 
-const { extractionSeconds, extractionQuantity, recyclerSeconds, recyclerInput } =
-  balanceNumbers(BALANCE_TUNING);
+const {
+  extractionSeconds,
+  scrapExtractionSeconds,
+  extractionQuantity,
+  recyclerSeconds,
+  recyclerInput,
+} = balanceNumbers(BALANCE_TUNING);
 
 /** Provisional playtest values, using metres, watts, joules and simulation seconds. */
 export const FACTORY_SETTINGS = Object.freeze({
@@ -32,8 +42,17 @@ export const FACTORY_SETTINGS = Object.freeze({
   recyclerInput,
   recyclerWindow: 3,
   extractionSeconds,
+  scrapExtractionSeconds,
   extractionQuantity,
 });
+
+/** Scrap paces the first factory, so its extractors have their own speed. */
+export const extractionTime = (
+  item: string,
+  numbers: ExtractionTimes = FACTORY_SETTINGS,
+): number => (item === 'scrap' ? numbers.scrapExtractionSeconds : numbers.extractionSeconds);
+
+type ExtractionTimes = Pick<BalanceNumbers, 'extractionSeconds' | 'scrapExtractionSeconds'>;
 
 type MachineRules = Readonly<
   Record<

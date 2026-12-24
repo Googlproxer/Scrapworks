@@ -153,7 +153,8 @@ export class MachineEditorComponent {
     this.store.setRecipe(this.work()!.recipe!, { personalSeconds: seconds });
   }
 
-  private secondsKey({ machine }: MachineWork): BalanceNumber {
-    return machine === 'extractor' ? 'extractionSeconds' : 'recyclerSeconds';
+  private secondsKey({ machine, outputs }: MachineWork): BalanceNumber {
+    if (machine !== 'extractor') return 'recyclerSeconds';
+    return outputs[0].item === 'scrap' ? 'scrapExtractionSeconds' : 'extractionSeconds';
   }
 }

@@ -1,7 +1,12 @@
 import { Component, computed, signal, linkedSignal, viewChild, ElementRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { machineRunsRecipe } from '@content/first-factory';
-import { FACTORY_SETTINGS, RECYCLER_OUTCOMES, isMachineKind } from '@content/factory';
+import {
+  extractionTime,
+  FACTORY_SETTINGS,
+  RECYCLER_OUTCOMES,
+  isMachineKind,
+} from '@content/factory';
 import { OPENING_SETTINGS } from '@content/opening';
 import { machineMaterials } from '@content/machine-materials';
 import type { FactoryCommand } from '@contracts/factory';
@@ -139,7 +144,7 @@ export class MachineInspectionComponent extends OpeningPanel {
     if (!job) return 0;
     const seconds =
       job.recipe === 'extract-scrap'
-        ? this.settings.extractionSeconds
+        ? extractionTime(job.outputs[0].item)
         : job.recipe === 'recycle-scrap'
           ? this.settings.recyclerSeconds
           : this.catalogue().content.recipes[job.recipe]?.seconds;
