@@ -56,7 +56,7 @@ import type {
 import type { WorldSessionBridge } from '@contracts/game-client';
 import { filter, firstValueFrom, Subject } from 'rxjs';
 import { AnalyticsService } from '../../shared/analytics/analytics.service';
-import type { AnalyticsContext, FailureStage } from '../../shared/analytics/analytics-events';
+import type { FailureStage } from '../../shared/analytics/analytics-events';
 
 @Service({ autoProvided: false })
 export class GameRuntimeService {
@@ -267,6 +267,13 @@ export class GameRuntimeService {
   private inspectorReturnFocus?: HTMLElement;
 
   private frameSeconds = 0;
+  /** Frames drawn with a world open since the page loaded. */
+  public frameCount = 0;
+  private graphicsCardName: string | null = null;
+  private readonly failureValue = signal<unknown>(null);
+  /** What caused the current error screen, with its original stack where there is one. */
+  public readonly failure = this.failureValue.asReadonly();
+  private sceneError: unknown;
   private salvageHeld = false;
   private retainingRendererSession = false;
 
@@ -300,11 +307,6 @@ export class GameRuntimeService {
       const profile = this.settings.profile();
       this.inputCoordinator.updateBindings(profile);
     });
-    const stopDescribing = this.analytics.describeGame(() => this.analyticsContext());
-    const progress = this.events$.subscribe(({ event }) => {
-      if (event.kind === 'research-completed')
-        this.analytics.capture('research_completed', { technology: event.technology });
-    });
     const failures = this.sessions.failures$.subscribe((error) => {
       if (this.disposed) return;
       this.reportFailure('simulation', error);
@@ -322,8 +324,6 @@ export class GameRuntimeService {
       this.disposed = true;
       this.unmount();
       failures.unsubscribe();
-      progress.unsubscribe();
-      stopDescribing();
       this.deconstruction.dispose();
       this.interactionMessages.complete();
       this.sessions.destroy();
@@ -360,6 +360,7 @@ export class GameRuntimeService {
       const options: GameClientOptions = {
         resources: this.resources,
         onMenuReady: () => this.preloadMenu(generation),
+        onError: (error) => (this.sceneError = error),
         bindings: this.settings.profile(),
         graphicsSettings: this.graphicsPreferences.settings(),
         developerFixture: !!environment.dev,
@@ -461,6 +462,7 @@ export class GameRuntimeService {
           },
           frame: (seconds, movement, sprint, active, simulationActive = active) => {
             if (!this.session) throw new Error('The world is not initialized.');
+            this.frameCount++;
             if (this.saveHolds) return this.sessions.pin(this.session.readView());
             if (generation !== this.generation) return this.session.readView();
             if (this.session.failed) {
@@ -672,7 +674,11 @@ export class GameRuntimeService {
             this.inputCoordinator.invalidate();
             // A failed simulation has already been reported with its own stack.
             if (state.phase === 'error' && !this.session?.failed)
-              this.reportFailure('scene', new Error(state.errorMessage ?? 'The scene failed'));
+              this.reportFailure(
+                'scene',
+                this.sceneError ?? new Error(state.errorMessage ?? 'The scene failed'),
+              );
+            this.sceneError = undefined;
             this.stateValue.set(
               this.session?.failed && state.sceneKey === 'Game'
                 ? {
@@ -716,17 +722,13 @@ export class GameRuntimeService {
     }
   }
 
-  private analyticsContext(): AnalyticsContext {
-    const world = untracked(this.world);
-    return {
-      playthrough_id: untracked(this.runId),
-      active_minutes: world ? Math.round((world.tick * world.stepSeconds) / 6) / 10 : null,
-      map: this.definition?.id ?? null,
-      content_version: world?.opening?.contentVersion ?? null,
-    };
+  /** The graphics card the browser names, kept after a failure closes the renderer. */
+  public graphicsCard(): string | null {
+    return (this.graphicsCardName = this.client?.graphicsCard?.() ?? this.graphicsCardName);
   }
 
   private reportFailure(stage: FailureStage, error: unknown): void {
+    this.failureValue.set(error);
     this.analytics.capture('game_failed', { stage });
     this.analytics.captureError(error);
   }

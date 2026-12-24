@@ -1,5 +1,6 @@
-import posthog, { type CaptureResult } from 'posthog-js';
+import posthog, { type CaptureResult, type PostHogConfig } from 'posthog-js';
 import type { AnalyticsClient, AnalyticsSettings } from './analytics-client';
+import type { AnalyticsProperties } from './analytics-events';
 
 const MAX_MESSAGE_LENGTH = 500;
 
@@ -17,11 +18,9 @@ const UNUSED_PROPERTIES = [
 ];
 
 /** Everything PostHog could collect by itself is off, whatever the project's own settings say. */
-export function createPostHogClient(settings: AnalyticsSettings): AnalyticsClient {
-  let sending = true;
-  posthog.init(settings.token, {
+function quietConfig(settings: AnalyticsSettings): Partial<PostHogConfig> {
+  return {
     api_host: settings.host,
-    persistence: 'localStorage',
     person_profiles: 'never',
     autocapture: false,
     rageclick: false,
@@ -41,6 +40,14 @@ export function createPostHogClient(settings: AnalyticsSettings): AnalyticsClien
     save_referrer: false,
     save_campaign_params: false,
     property_denylist: UNUSED_PROPERTIES,
+  };
+}
+
+export function createPostHogClient(settings: AnalyticsSettings): AnalyticsClient {
+  let sending = true;
+  posthog.init(settings.token, {
+    ...quietConfig(settings),
+    persistence: 'localStorage',
     before_send: (event) => (sending && event ? withoutPrivateDetails(event) : null),
   });
   return {
@@ -50,9 +57,7 @@ export function createPostHogClient(settings: AnalyticsSettings): AnalyticsClien
       sending = false;
       posthog.reset(true);
       posthog.set_config({ disable_persistence: true });
-      // PostHog leaves its window IDs behind until the tab closes.
-      for (const key of Object.keys(sessionStorage))
-        if (key.startsWith(`ph_${settings.token}_`)) sessionStorage.removeItem(key);
+      removeWindowIds(settings.token);
     },
     resume: () => {
       posthog.set_config({ disable_persistence: false });
@@ -60,6 +65,58 @@ export function createPostHogClient(settings: AnalyticsSettings): AnalyticsClien
       sending = true;
     },
   };
+}
+
+/**
+ * Sends one error report for a player who has not agreed to share play data. PostHog only describes
+ * the error here: the report is posted directly, so that nothing is stored or retried and the player
+ * can be told whether it arrived.
+ */
+export async function sendPostHogReport(
+  settings: AnalyticsSettings,
+  error: unknown,
+  properties: AnalyticsProperties,
+): Promise<void> {
+  const name = `report-${crypto.randomUUID()}`;
+  let report: CaptureResult | null = null;
+  const reporter = posthog.init(
+    settings.token,
+    {
+      ...quietConfig(settings),
+      persistence: 'memory',
+      persistence_name: name,
+      before_send: (event) => {
+        if (event?.event === '$exception') report = withoutPrivateDetails(event);
+        return null;
+      },
+    },
+    name,
+  );
+  try {
+    reporter.captureException(error, properties);
+  } finally {
+    removeWindowIds(name);
+  }
+  if (!report) throw new Error('The error could not be described.');
+  const { event, properties: details, timestamp } = report as CaptureResult;
+  const response = await fetch(new URL('/i/v0/e/', settings.host), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      api_key: settings.token,
+      distinct_id: details['distinct_id'],
+      event,
+      properties: details,
+      timestamp,
+    }),
+  });
+  if (!response.ok) throw new Error(`The report was refused (${response.status}).`);
+}
+
+/** PostHog leaves its window IDs behind until the tab closes. */
+function removeWindowIds(name: string): void {
+  for (const key of Object.keys(sessionStorage))
+    if (key.startsWith(`ph_${name}_`)) sessionStorage.removeItem(key);
 }
 
 function withoutPrivateDetails(event: CaptureResult): CaptureResult {

@@ -70,6 +70,8 @@ export interface SaveStatus {
 export type SaveStart = 'new' | 'continue' | 'load';
 
 export type SaveOutcome =
+  /** A game was chosen, and any question about unsaved progress answered. */
+  | { readonly kind: 'opening'; readonly start: SaveStart }
   | { readonly kind: 'started'; readonly start: SaveStart }
   | { readonly kind: 'failed'; readonly phase: SaveStatus['phase']; readonly error: unknown };
 
@@ -410,6 +412,7 @@ export class SaveCoordinator {
           return;
         }
         this.valid(binding);
+        this.outcomeSource.next({ kind: 'opening', start });
         // The metadata alone can explain an unplayable revision, so its payload is not read first.
         const known = fresh
           ? undefined

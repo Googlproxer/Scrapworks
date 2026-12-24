@@ -82,6 +82,21 @@ describe('GamePageComponent sharing question', () => {
     expect(dialogs.openDialogs[0].overlayRef.overlayElement.textContent).toContain(
       'You are not sharing anything.',
     );
+    dialogs.closeAll();
+
+    // Without sharing, the player is offered to send the error that stopped the game.
+    expect(root.querySelector('app-error-report')).toBeNull();
+    const reportOnce = vi.spyOn(analytics, 'reportOnce').mockResolvedValue(undefined);
+    notices.state$.next({ phase: 'error', sceneKey: 'MainMenu', errorMessage: 'Scene failed' });
+    await fixture.whenStable();
+    root.querySelector<HTMLButtonElement>('app-error-report button')!.click();
+    expect(reportOnce).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Scene failed' }),
+    );
+    expect((await axe.run(root.querySelector('app-loading-screen')!)).violations).toEqual([]);
+    await analytics.setConsent('allowed');
+    await fixture.whenStable();
+    expect(root.querySelector('app-error-report')).toBeNull();
     fixture.destroy();
   });
 });

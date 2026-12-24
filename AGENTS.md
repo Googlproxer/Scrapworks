@@ -12,6 +12,10 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 * Do NOT add virtual or full gameplay playthroughs to any CI/GitHub Actions workflow, including opening/factory routes or accelerated-clock variants. Keep these diagnostics local and manually invoked. CI runtime and cost are a hard user constraint; use focused unit/component tests and fixture-based integration checks for CI coverage.
 * Real-renderer integration suites and the longer production loading/stall, save/research and development-reload browser diagnostics are also local/manual only. CI uses `test:ci` for focused Chromium/AXE/IndexedDB coverage and `test:worker:smoke` for the bounded built-worker fixture. Keep local-only guards intact; do not replace them with manual GitHub Actions jobs.
 
+## Player analytics
+
+* When a change adds a feature that players progress through (a new machine, resource, region, vehicle or goal), add its milestone or event in the same change. [Player analytics](docs/design/player-analytics.md#adding-to-it) shows how; most need one name and one rule.
+
 ## Event handling
 
 * Prefer RxJS for application-owned programmatic event handling: `fromEvent` for DOM/EventTarget events and `fromEventPattern` for SDK add/remove callbacks. Use the shared `fromBabylonObservable` adapter for Babylon observers so its extra `EventState` argument does not change the emitted value.

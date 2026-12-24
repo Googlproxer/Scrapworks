@@ -193,8 +193,10 @@ test('restored pause and full resync remain clean, but steps, pending commands a
     await coordinator.load(work.token, 'continue');
     await coordinator.load('missing');
     assert.deepEqual(
-      outcomes.map((outcome) => (outcome.kind === 'started' ? outcome.start : outcome.phase)),
-      ['continue', 'loading'],
+      outcomes.map((outcome) =>
+        outcome.kind === 'failed' ? outcome.phase : [outcome.kind, outcome.start],
+      ),
+      [['opening', 'continue'], ['started', 'continue'], ['opening', 'load'], 'loading'],
     );
     await coordinator.load(work.token);
     assert.equal(coordinator.dirty, false);

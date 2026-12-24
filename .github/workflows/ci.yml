@@ -156,6 +156,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # Kept apart from the build so that they are never published with it.
+      - name: Upload source maps for the published build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v7
+        with:
+          name: scrapworks-source-maps
+          path: dist/scrapworks/source-maps/
+          if-no-files-found: error
+          retention-days: 7
+
   # Publishes the production build that `validate` already made, so every master
   # change becomes a playable test build without a second install or build.
   playtest:
@@ -179,14 +189,39 @@ jobs:
 
       # Pages serves the game under /<repository>/, not the domain root: make the
       # base and the absolute UI-kit stylesheet URLs relative. Pages ignores the
-      # Brotli sidecars, so leave them out of the upload.
+      # Brotli sidecars, so leave them out of the upload. The space keeps every line of
+      # the scripts the same length, because the source maps point at exact columns.
       - name: Prepare build for a project subpath
         run: |
           find site -name '*.br' -delete
           sed -i 's#<base href="/">#<base href="./">#' site/index.html
           grep -q '<base href="./">' site/index.html
-          grep -rlZ 'url(/assets' site | xargs -0 -r sed -i 's#url(/assets#url(assets#g'
+          grep -rlZ 'url(/assets' site | xargs -0 -r sed -i 's#url(/assets#url( assets#g'
           ! grep -rq 'url(/assets' site
+
+      - name: Download source maps
+        uses: actions/download-artifact@v8
+        with:
+          name: scrapworks-source-maps
+          path: source-maps
+
+      # Lets PostHog show error reports with the game's own file names and lines. PostHog trusts
+      # this workflow by its GitHub identity (see docs/design/player-analytics.md), so there is no
+      # key to store. A failure only leaves this version's reports unreadable.
+      - name: Send source maps to PostHog
+        if: vars.NG_APP_POSTHOG_PROJECT_TOKEN != ''
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          HOG_HOST: https://eu.posthog.com
+          HOG_PROJECT_ID: '415823'
+        run: |
+          cp -r source-maps/. site/
+          npx --yes hog@1.3.4 error-tracking process site \
+            --release-name scrapworks --release-version "${GITHUB_SHA::7}"
+
+      - name: Leave source maps out of the published build
+        run: find site -name '*.map' -delete
 
       - name: Upload Pages content
         uses: actions/upload-pages-artifact@v5

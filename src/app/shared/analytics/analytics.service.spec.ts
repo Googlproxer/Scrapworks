@@ -4,19 +4,28 @@ import { Dexie } from 'dexie';
 import { expectConsoleMessage } from '../../../testing/console-policy';
 import {
   ANALYTICS_CLIENT_LOADER,
+  ANALYTICS_REPORT_SENDER,
   ANALYTICS_SETTINGS,
   type AnalyticsClient,
+  type AnalyticsReportSender,
   type AnalyticsSettings,
 } from './analytics-client';
 import { AnalyticsErrorHandler } from './analytics-error-handler';
+import type { GameDescription } from './analytics-events';
 import { AnalyticsService } from './analytics.service';
 
 const settings: AnalyticsSettings = { token: 'token', host: 'https://example.test', version: 'v1' };
+
+const game: GameDescription = {
+  context: { playthrough_id: 'run', active_minutes: 12.5, map: 'basin', content_version: 'v7' },
+  faultDetails: { last_milestone: 'first_scrap', buildings: 3, graphics_card: 'Card' },
+};
 
 describe('AnalyticsService', () => {
   let database: Dexie;
   let client: { [K in keyof AnalyticsClient]: ReturnType<typeof vi.fn<AnalyticsClient[K]>> };
   let load: ReturnType<typeof vi.fn<() => Promise<AnalyticsClient>>>;
+  let sendReport: ReturnType<typeof vi.fn<AnalyticsReportSender>>;
 
   beforeEach(async () => {
     database = new Dexie('ScrapworksSettings');
@@ -24,6 +33,7 @@ describe('AnalyticsService', () => {
     await database.table('preferences').delete('analytics');
     client = { capture: vi.fn(), captureError: vi.fn(), stop: vi.fn(), resume: vi.fn() };
     load = vi.fn(async () => client);
+    sendReport = vi.fn<AnalyticsReportSender>(async () => undefined);
   });
 
   afterEach(async () => {
@@ -37,6 +47,7 @@ describe('AnalyticsService', () => {
       providers: [
         { provide: ANALYTICS_SETTINGS, useValue: value },
         { provide: ANALYTICS_CLIENT_LOADER, useValue: load },
+        { provide: ANALYTICS_REPORT_SENDER, useValue: sendReport },
         { provide: ErrorHandler, useClass: AnalyticsErrorHandler },
       ],
     });
@@ -76,22 +87,59 @@ describe('AnalyticsService', () => {
     await create().setConsent('allowed');
     TestBed.resetTestingModule();
     const analytics = create();
-    const game = {
-      playthrough_id: 'run',
-      active_minutes: 12.5,
-      map: 'basin',
-      content_version: 'content',
-    };
     const forget = analytics.describeGame(() => game);
-    analytics.capture('research_completed', { technology: 'smelting' });
+    analytics.capture('research_completed', { technology: 'smelting', source: 'field' });
+    analytics.capture('game_started', { start: 'load' }, { outsideGame: true });
+    const fault = new Error('fault');
+    analytics.captureError(fault);
     forget();
     analytics.capture('game_failed', { stage: 'renderer' });
     await settled(analytics);
     const common = { platform: 'web', game_version: 'v1', team: false };
     expect(client.capture.mock.calls).toEqual([
-      ['research_completed', { ...common, ...game, technology: 'smelting' }],
+      [
+        'research_completed',
+        { ...common, ...game.context, technology: 'smelting', source: 'field' },
+      ],
+      ['game_started', { ...common, start: 'load' }],
       ['game_failed', { ...common, stage: 'renderer' }],
     ]);
+    expect(client.captureError).toHaveBeenCalledExactlyOnceWith(fault, {
+      ...common,
+      ...game.context,
+      ...game.faultDetails,
+    });
+  });
+
+  it('sends a single requested report without agreeing to anything else', async () => {
+    const analytics = create();
+    await analytics.setConsent('declined');
+    analytics.describeGame(() => game);
+    const fault = new Error('fault');
+    await analytics.reportOnce(fault);
+    expect(sendReport).toHaveBeenCalledExactlyOnceWith(settings, fault, {
+      ...{ platform: 'web', game_version: 'v1', team: false },
+      ...game.context,
+      ...game.faultDetails,
+    });
+    expect(analytics.consent()).toBe('declined');
+    expect(load).not.toHaveBeenCalled();
+    sendReport.mockRejectedValue(new Error('offline'));
+    await expect(analytics.reportOnce(fault)).rejects.toThrow('offline');
+  });
+
+  it('remembers things only while the player shares, and forgets them all afterwards', async () => {
+    const analytics = create();
+
+    const add = (value: number[] | undefined) => [...(value ?? []), 1];
+
+    await analytics.remember('list', add);
+    expect(await analytics.recall('list')).toBeUndefined();
+    await analytics.setConsent('allowed');
+    await Promise.all([analytics.remember('list', add), analytics.remember('list', add)]);
+    expect(await analytics.recall('list')).toEqual([1, 1]);
+    await analytics.setConsent('declined');
+    expect(await analytics.recall('list')).toBeUndefined();
   });
 
   it('stops at once when the player changes their mind, and can start again', async () => {

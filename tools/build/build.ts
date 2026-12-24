@@ -5,6 +5,7 @@ import path from 'node:path';
 import { compressBuild, printCompression } from './compress.ts';
 import { hasCode, readJson } from '../shared.ts';
 import { analyticsDefines, buildConfiguration } from './analytics.ts';
+import { detachSourceMaps } from './source-maps.ts';
 import { prepareUiKit } from '../art/prepare-ui-kit.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -47,6 +48,12 @@ if (!help && !process.exitCode) {
     if (!hasCode(error, 'ENOENT')) throw error;
   }
   await fs.copyFile(path.join(root, 'LICENSE'), path.resolve(root, output, 'browser/LICENSE.txt'));
+  // Development builds serve their maps beside the scripts instead.
+  if (buildConfiguration(args) === 'production')
+    await detachSourceMaps(
+      path.resolve(root, output, 'browser'),
+      path.resolve(root, output, 'source-maps'),
+    );
   console.log(`Compressing build output in ${path.resolve(root, output, 'browser')}...`);
   printCompression(await compressBuild(path.resolve(root, output, 'browser')));
 }

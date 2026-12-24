@@ -268,7 +268,12 @@ describe('GameRuntimeService', () => {
     game.emit({ phase: 'ready', sceneKey: 'MainMenu', errorMessage: null });
     expect(service.isReady()).toBe(true);
     const capture = vi.spyOn(TestBed.inject(AnalyticsService), 'capture');
+    const captureError = vi.spyOn(TestBed.inject(AnalyticsService), 'captureError');
+    const cause = new Error('Failed asset');
+    factory.mock.lastCall![1]!.onError!(cause);
     game.emit({ phase: 'error', sceneKey: 'Game', errorMessage: 'Failed asset' });
+    expect(captureError).toHaveBeenCalledExactlyOnceWith(cause);
+    expect(service.failure()).toBe(cause);
     expect(capture).toHaveBeenCalledExactlyOnceWith('game_failed', { stage: 'scene' });
     expect(service.errorMessage()).toBe('Failed asset');
     expect(service.isReady()).toBe(false);

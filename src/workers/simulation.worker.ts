@@ -5,6 +5,7 @@ import {
   isBootstrapMessage,
   isBootstrapVersion,
   SIMULATION_READY,
+  type ChunkIdScope,
   type SimulationFault,
 } from '../contracts/worker-bootstrap';
 
@@ -24,7 +25,11 @@ function fatal(error: unknown): void {
   if (failed) return;
   failed = true;
   if (error instanceof Error && error.stack)
-    postMessage({ kind: 'simulation-fault', stack: error.stack } satisfies SimulationFault);
+    postMessage({
+      kind: 'simulation-fault',
+      stack: error.stack,
+      chunkIds: (globalThis as ChunkIdScope)._posthogChunkIds,
+    } satisfies SimulationFault);
   // Surface asynchronous bootstrap failures through the existing native worker error boundary.
   queueMicrotask(() => {
     throw error instanceof Error ? error : new Error(String(error));

@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  margin-block-start: 8px;
+}
+p {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+a {
+  color: inherit;
+  white-space: nowrap;
+}
+// The error screen lies outside the UI kit's scope.
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+// Holds its place, so the buttons do not move when the result appears.
+.status {
+  min-block-size: 1.45em;
+}

@@ -71,6 +71,12 @@
   border-image: url('/assets/ui/kit/v1/inset.svg') 12 fill / 6px / 0 stretch;
   background: transparent;
 }
+// An error screen with a report to send is taller, so it grows upwards from the bottom edge.
+.loading-content:has(app-error-report) {
+  top: auto;
+  bottom: 16px;
+  max-height: calc(100% - 32px);
+}
 .loading-track {
   height: 22px;
   padding: 1px;

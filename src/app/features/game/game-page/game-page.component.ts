@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { ControlsComponent } from '@app/features/controls/controls/controls.component';
 import { GraphicsSettingsComponent } from '@app/features/graphics/graphics-settings/graphics-settings.component';
+import { ErrorReportComponent } from '@app/features/privacy/error-report/error-report.component';
 import { PrivacyBannerComponent } from '@app/features/privacy/privacy-banner/privacy-banner.component';
 import { PrivacySettingsComponent } from '@app/features/privacy/privacy-settings/privacy-settings.component';
 import { UiInputAdapterService } from '@app/features/ui/ui-input-adapter.service';
@@ -28,6 +29,7 @@ import { DevPageLinksComponent } from '../dev-page-links/dev-page-links.componen
 import { FieldKitComponent } from '../field-kit/field-kit.component';
 import { GameRuntimeService } from '../game-runtime.service';
 import { FactoryProblemsService } from '../factory-problems/factory-problems.service';
+import { PlayAnalyticsService } from '../play-analytics/play-analytics.service';
 import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
 
 @Component({
@@ -41,6 +43,7 @@ import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
     GameplayHudComponent,
     NotificationStackComponent,
     PrivacyBannerComponent,
+    ErrorReportComponent,
     LoadingIndicatorComponent,
     LoadingScreenComponent,
   ],
@@ -50,6 +53,7 @@ import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
   providers: [
     GameRuntimeService,
     FactoryProblemsService,
+    PlayAnalyticsService,
     UiService,
     UiInputAdapterService,
     GameplaySaveService,
@@ -68,6 +72,8 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
   private wasBusy = false;
 
   public constructor() {
+    // Nothing on the page shows it, so it has to be started here.
+    inject(PlayAnalyticsService);
     afterRenderEffect(() => {
       const busy = this.gameRuntimeService.isBusy();
       if (this.gameRuntimeService.errorMessage()) {

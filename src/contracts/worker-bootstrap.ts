@@ -7,6 +7,13 @@ export const SIMULATION_READY = { kind: 'simulation-ready', version: 1 } as cons
 export interface SimulationFault {
   readonly kind: 'simulation-fault';
   readonly stack: string;
+  /** Which source map belongs to each worker file, in builds whose maps were sent to PostHog. */
+  readonly chunkIds?: Readonly<Record<string, string>>;
+}
+
+/** Filled in by the files themselves once `hog` has processed a release, separately per thread. */
+export interface ChunkIdScope {
+  _posthogChunkIds?: Record<string, string>;
 }
 
 export function isSimulationFault(value: unknown): value is SimulationFault {
