@@ -32,7 +32,7 @@ Only a production build with both settings in its environment can send anything.
 - CI reads the repository variables `NG_APP_POSTHOG_PROJECT_TOKEN` and `NG_APP_POSTHOG_HOST` (`https://eu.i.posthog.com`). The project token is public by design. Personal API keys are not, and are never needed by the game.
 - To try it locally, set both variables in the shell and run `yarn build:prod`.
 - Open the game with `?team=on` once to mark a browser as ours, which sets `team` on its events so they can be filtered out. `?team=off` clears the mark.
-- The PostHog project must keep "IP data capture" off, which is the default for EU organisations.
+- "Discard client IP data" must stay on in the PostHog project, under Settings > Project > Privacy. The privacy page promises it.
 
 ## Not built yet
 
