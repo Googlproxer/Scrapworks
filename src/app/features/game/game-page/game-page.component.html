@@ -92,6 +92,14 @@
     </div>
   }
 
+  @if (
+    analytics.available &&
+    analytics.consent() === 'unanswered' &&
+    gameRuntimeService.currentSceneKey() !== 'Game'
+  ) {
+    <app-privacy-banner (answered)="focusMenu()" />
+  }
+
   @let inGame = gameRuntimeService.currentSceneKey() === 'Game';
   <!-- In play, the status strip owns the top-right corner; settings live in the pause menu. -->
   @if (!inGame || developer) {

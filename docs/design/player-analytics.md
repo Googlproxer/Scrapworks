@@ -4,7 +4,7 @@ Scrapworks can send gameplay events and error reports to PostHog (EU), so we can
 
 ## Rules
 
-- **Nothing is sent or stored before the player agrees.** The main menu asks once. Privacy on the main menu and pause menu changes the answer. PostHog is a separate download, requested only after a yes.
+- **Nothing is sent or stored before the player agrees.** A banner in the corner of the main menu asks until it is answered. Privacy on the main menu and pause menu changes the answer. PostHog is a separate download, requested only after a yes.
 - **Only our own events are sent.** Click tracking, page views, session recording, surveys and remote switches are all off in [`posthog-client.ts`](../../src/app/shared/analytics/posthog-client.ts).
 - **Never send** names, save names, typed text or error text that contains them.
 - **Send milestones, not actions.** A large factory has over 100,000 buildings and the free plan allows one million events a month, so nothing may be sent per building, craft or tick.

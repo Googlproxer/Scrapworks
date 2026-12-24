@@ -2,7 +2,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { Component, computed, inject } from '@angular/core';
 import { AnalyticsService } from '../../../shared/analytics/analytics.service';
 
-/** Asks whether to share play data, and lets the player change the answer later. */
+/** Shows whether play data is shared and lets the player change it. */
 @Component({
   host: { class: 'sw-shell sw-dialog' },
   selector: 'app-privacy-settings',

@@ -19,7 +19,7 @@ import { waitForSignal } from '../../../../testing/wait-for-state';
 import { page as browserPage, userEvent } from 'vitest/browser';
 
 describe('GamePageComponent sharing question', () => {
-  it('asks once on the ready menu, keeps focus in the question and returns it to New Game', async () => {
+  it('asks in a banner that leaves the menu focused, until the player answers', async () => {
     const notices = clientNotifications();
     const load = vi.fn(() => Promise.reject(new Error('blocked')));
     TestBed.configureTestingModule({
@@ -60,21 +60,23 @@ describe('GamePageComponent sharing question', () => {
       fixture.componentRef.injector,
     );
     await fixture.whenStable();
-    expect(dialogs.openDialogs).toHaveLength(0);
     notices.state$.next({ phase: 'ready', sceneKey: 'MainMenu', errorMessage: null });
     await fixture.whenStable();
-    expect(dialogs.openDialogs).toHaveLength(1);
-    const overlay = dialogs.openDialogs[0].overlayRef.overlayElement;
-    await vi.waitFor(() => expect(overlay.contains(document.activeElement)).toBe(true));
-    expect((await axe.run(overlay)).violations).toEqual([]);
-    [...overlay.querySelectorAll('button')]
+
+    const banner = () => root.querySelector('app-privacy-banner');
+
+    const play = root.querySelector('[data-play]');
+    expect(banner()).not.toBeNull();
+    expect(dialogs.openDialogs).toHaveLength(0);
+    expect(document.activeElement).toBe(play);
+    [...banner()!.querySelectorAll('button')]
       .find((element) => element.textContent?.trim() === 'No thanks')!
       .click();
-    await fixture.whenStable();
     await vi.waitFor(() => expect(analytics.consent()).toBe('declined'));
-    expect(dialogs.openDialogs).toHaveLength(0);
+    await fixture.whenStable();
+    expect(banner()).toBeNull();
     expect(load).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(root.querySelector('[data-play]'));
+    expect(document.activeElement).toBe(play);
     root.querySelector<HTMLButtonElement>('[data-privacy]')!.click();
     await fixture.whenStable();
     expect(dialogs.openDialogs[0].overlayRef.overlayElement.textContent).toContain(
