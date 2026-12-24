@@ -180,6 +180,8 @@ Distant terrain retains health colour. The nine nearby detail patches share a tr
 
 ## 8. Regional progression and objectives
 
+The proposed design for regions, goals and the optional guide is in [Exploration and regional goals](exploration-and-regional-goals.md).
+
 Retain the original 40 m all-cell completion milestone for regression purposes. For the main handcrafted world, use named ecological regions with meaningful restoration milestones, overall finite-world health and optional full-restoration completion. Do not require chasing isolated last pixels as the only way to progress. Keep achievement latches distinct from current health, which can decrease under pollution.
 
 Calculate current regional health as sum of health × applicable restorable area divided by total applicable restorable area. Include untouched areas in the denominator; account for partial cells and explicit land/water eligibility. Avoid averaging unequal-sized regions equally or silently omitting unloaded chunks. Show current health and area/coverage, and explain thresholds and exceptions. Define region membership, industrial footprint treatment, water inclusion, thresholds and completion criteria before implementing the objective. Regional objectives are independent of technical chunk boundaries.
