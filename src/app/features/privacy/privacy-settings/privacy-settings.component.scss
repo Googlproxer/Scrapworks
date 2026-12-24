@@ -17,6 +17,10 @@ p {
   margin-block: 0 12px;
   line-height: 1.5;
 }
+// Focused only so that reading starts at the top; it is not a control.
+h2:focus {
+  outline: none;
+}
 a {
   color: var(--sw-highlight);
 }
