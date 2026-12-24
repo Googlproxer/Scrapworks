@@ -9,6 +9,7 @@ import { scatterFits } from '@core/terrain-scatter';
 import { terrainHeight } from '@core/world-terrain';
 import { SCENE_UNITS_PER_METRE as units } from '@core/world-grid';
 import { flowerGeometry } from './flower-geometry';
+import { showInstances } from './show-instances';
 import {
   createGardenFlowers,
   FLOWER_RADIUS,
@@ -101,8 +102,7 @@ export class LandscapeFlowers {
         count++ * 16,
       );
     }
-    mesh.thinInstanceCount = count;
-    mesh.setEnabled(count > 0);
+    showInstances(mesh, count);
     if (!count) return;
     mesh.thinInstanceBufferUpdated('matrix');
     mesh.thinInstanceBufferUpdated('color');

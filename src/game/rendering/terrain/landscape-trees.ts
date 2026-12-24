@@ -15,6 +15,7 @@ import {
   type TreeSite,
 } from '@core/tree-sites';
 import { SCENE_UNITS_PER_METRE as units } from '@core/world-grid';
+import { showInstances } from './show-instances';
 import { kaykitTree } from '../../../../art/world/kaykit-forest-v1/runtime/tree';
 import { featheredCell } from '../../../../art/shaders/protagonist-builtins/feathered-cell';
 
@@ -149,8 +150,7 @@ export class LandscapeTrees {
           i * 16,
         );
       }
-      this.mesh.thinInstanceCount = this.instances.length;
-      this.mesh.setEnabled(this.instances.length > 0);
+      showInstances(this.mesh, this.instances.length);
       if (this.instances.length) {
         this.mesh.thinInstanceBufferUpdated('matrix');
         this.mesh.thinInstanceRefreshBoundingInfo();

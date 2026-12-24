@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -114,6 +115,30 @@ describe('gardens in the landscape', () => {
     );
     settle(near, healthy, new Set(tiles), [garden]);
     expect(plants().flowers).toBeLessThan(flowers);
+  });
+
+  test('restored ground turns fully green inside a garden, near or far from the player', () => {
+    /** Greenness at the garden's centre and outside it, in the same patch. */
+    const greenness = () => {
+      const ground = scene.getMeshByName('environment-cells:0,0')!;
+      const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
+      const colours = ground.getVerticesData(VertexBuffer.ColorKind)!;
+      return [32, 56].map((x) => {
+        const vertex = positions.findIndex(
+          (value, i) => i % 3 === 0 && value === x * 100 && positions[i + 2] === 3200,
+        );
+        return colours[(vertex / 3) * 4];
+      });
+    };
+
+    settle(far, healthy, clear, []);
+    expect(greenness()).toEqual([1, 1]);
+    settle(far, healthy, clear, [garden]);
+    const [inside, outside] = greenness();
+    expect(inside).toBeGreaterThan(1.5);
+    expect(outside).toBe(1);
+    settle(far, {}, clear, [garden]);
+    expect(greenness()).toEqual([0, 0]);
   });
 
   test('grass on high ground grows as thickly as in a valley inside a garden', () => {

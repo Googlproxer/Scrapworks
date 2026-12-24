@@ -25,6 +25,7 @@ import { terrainMaterial } from './terrain-material';
 import { landSample, terrainProfile } from '@core/land-ecology';
 import { gardenAt, gardenTouchesPatch } from '@core/tree-sites';
 import { LandscapeFlowers } from './landscape-flowers';
+import { showInstances } from './show-instances';
 import { LandscapeTrees, type DrawnTree } from './landscape-trees';
 
 type HealthChunks = LandscapeHealthUpdate['chunks'];
@@ -53,6 +54,12 @@ interface Patch {
   /** Something it depends on besides its own land health changed. */
   stale?: boolean;
 }
+
+/**
+ * How much greener than other land a garden's ground is at the same health. The painted soil
+ * keeps bare patches up to a greenness of about 1.55, so restored land outside gardens shows some.
+ */
+const GARDEN_GREENNESS = 1.55;
 
 const NO_GARDENS: readonly Garden[] = [];
 
@@ -267,6 +274,10 @@ export class LandscapeTerrain {
     return { minX: x, minZ: z, maxX: x + WORLD_CHUNK_METRES, maxZ: z + WORLD_CHUNK_METRES };
   }
 
+  private gardensIn({ x, z }: Patch): readonly Garden[] {
+    return this.gardens.filter((garden) => gardenTouchesPatch(garden, x, z));
+  }
+
   /** Trees and flowers depend on the gardens; grass, shrubs and stones keep their places. */
   private plantGardens(patch: Patch): void {
     patch.treeSites = this.trees.sites(patch.x, patch.z, this.gardens);
@@ -282,8 +293,11 @@ export class LandscapeTerrain {
       ...[...before].filter(([key]) => !after.has(key)),
       ...[...after].filter(([key]) => !before.has(key)),
     ];
-    for (const patch of this.detail) {
+    for (const patch of this.patches.values()) {
       if (!changed.some(([, garden]) => gardenTouchesPatch(garden, patch.x, patch.z))) continue;
+      // Forget what the ground was painted for, so it is painted again.
+      patch.health = undefined;
+      if (!this.detail.has(patch)) continue;
       this.plantGardens(patch);
       patch.stale = true;
     }
@@ -327,7 +341,7 @@ export class LandscapeTerrain {
 
     this.trees.update(key, patch.treeSites!, healthAt, blocked);
     this.flowers.update(key, healthAt, blocked);
-    const gardens = this.gardens.filter((garden) => gardenTouchesPatch(garden, patch.x, patch.z));
+    const gardens = this.gardensIn(patch);
     for (const batch of patch.scatter) {
       let count = 0;
       for (const candidate of batch.candidates) {
@@ -386,8 +400,7 @@ export class LandscapeTerrain {
           count++ * 16,
         );
       }
-      batch.mesh.thinInstanceCount = count;
-      batch.mesh.setEnabled(count > 0);
+      showInstances(batch.mesh, count);
       if (count) {
         batch.mesh.thinInstanceBufferUpdated('matrix');
         batch.mesh.thinInstanceBufferUpdated('color');
@@ -469,7 +482,7 @@ export class LandscapeTerrain {
     this.health = health;
     this.markClearanceChanges(blocked);
     this.blocked = blocked;
-    for (const patch of recolour ? this.patches.values() : created)
+    for (const patch of recolour || replanted ? this.patches.values() : created)
       this.updateColours(patch, health);
     for (let dz = -1; dz <= 1; dz++)
       for (let dx = -1; dx <= 1; dx++) {
@@ -503,12 +516,13 @@ export class LandscapeTerrain {
       !patch.health || neighbors.some((neighbor, index) => neighbor !== patch.health![index]);
     if (changed) {
       patch.health = neighbors;
-      for (let i = 0; i < patch.positions.length; i += 3)
-        patch.colours[(i / 3) * 4] = this.blendedHealth(
-          health,
-          patch.x + patch.positions[i],
-          patch.z + patch.positions[i + 2],
-        );
+      const gardens = this.gardensIn(patch);
+      for (let i = 0; i < patch.positions.length; i += 3) {
+        const x = patch.x + patch.positions[i],
+          z = patch.z + patch.positions[i + 2];
+        const greenness = gardenAt(gardens, x, z) ? GARDEN_GREENNESS : 1;
+        patch.colours[(i / 3) * 4] = this.blendedHealth(health, x, z) * greenness;
+      }
       patch.ground.updateVerticesData(VertexBuffer.ColorKind, patch.colours);
       if (patch.water) {
         for (const [sampleIndex, { x, z, id }] of patch.waterSamples.entries()) {

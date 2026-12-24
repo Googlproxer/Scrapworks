@@ -176,6 +176,8 @@ The ground shader and stable scatter share the same habitat query. Only changed 
 
 Mature open valley has about one tree candidate per 200 m² after density selection. Shoreline density is lower and rocky highlands exclude trees. Forests, meadows and thinned paths [painted in Terrain Lab](../../tools/world/README.md#terrain-lab-basin-and-ecology) override this scattering, on highlands too. Individual trees between the player and camera fade to 25% visibility. Free Cam restores them. A tree turns solid once it is half grown, at 95% land health: its trunk stops the player and vehicles, while its crown and all smaller vegetation stay passable. Placement ignores trees, and one that a building displaces loses its trunk too. A tree that somebody stands in waits until they have moved.
 
+Land a greenhouse has worked is a **garden**, saved by position and reach. It grows 20 to 50 trees on any habitat from 50% health, flowers from 35%, and valley grass. Its ground is painted greener for the same health, and trees leave 5 m free around its centre. The placement rules are in `src/core/tree-sites.ts` and `terrain-layout.ts`.
+
 Distant terrain retains health colour. The nine nearby detail patches share a tree batch, with thin instances for smaller vegetation. Occupancy edits invalidate only nearby patches, including cross-border crowns.
 
 ## 8. Regional progression and objectives

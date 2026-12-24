@@ -3,6 +3,8 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import '@babylonjs/core/Shaders/default.fragment';
+import '@babylonjs/core/Shaders/default.vertex';
 import { kaykitTree } from '../../../../art/world/kaykit-forest-v1/runtime/tree';
 import type { Garden } from '../../../contracts/environment';
 import type { WorldDefinition } from '../../../contracts/world';
@@ -250,6 +252,32 @@ describe('gardens', () => {
     expect(treeGrowth(0.75)).toBe(0);
     expect(treeGrowth(0.95)).toBeCloseTo(0.5);
   });
+});
+
+test('trees that appear after loading on bare land are drawn with their own opacity', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const layer = new LandscapeTrees(new TransformNode('trees', scene), world);
+  const mesh = scene.getMeshByName('landscape-trees') as Mesh;
+  const [part] = mesh.subMeshes;
+
+  const usesOpacity = () => {
+    mesh.material!.isReadyForSubMesh(mesh, part, mesh.hasThinInstances);
+    return (part.materialDefines as unknown as Record<string, unknown>)['INSTANCESCOLOR'];
+  };
+
+  try {
+    // Loading prepares every material, before anything has grown.
+    expect(usesOpacity()).toBe(false);
+    const tree = { x: 10, z: 10, y: 6, height: 2.5, yaw: 0, radius: 1, opacity: 1 };
+    layer.update('0,0', [tree], () => 1, new Set());
+    layer.frame(undefined, world.spawn, 0);
+    expect(usesOpacity()).toBe(true);
+  } finally {
+    layer.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
 });
 
 test('only obstructing trees fade, clear on camera rotation and Free Cam, and regrow after dismantling', () => {

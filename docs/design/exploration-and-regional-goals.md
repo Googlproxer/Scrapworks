@@ -59,7 +59,7 @@ Measured on 24 December 2026.
 
 ### Reach and speed
 
-| | Today | Proposed |
+| | Before | Now |
 | --- | --- | --- |
 | Reach | 12 m | 16 m |
 | Restoration work | 40 points/s | 70 points/s |
@@ -72,10 +72,11 @@ The times come from running the landscape health rules for one always-supplied g
 
 Restoration already works from the greenhouse outwards. The plants should make that visible as a wave of growth.
 
-- Every greenhouse creates a **garden** over the land it can reach. A garden grows many more trees than ordinary land, plus flowers, which the game does not have yet.
+- Every greenhouse creates a **garden** over the land it can reach. A garden grows many more trees than ordinary land, plus flowers.
 - Grass and flowers follow the wave outwards. Trees start growing earlier than elsewhere, so the grove is well under way when the circle finishes.
 - A garden overrides the rule that rocky highland grows no trees. Water, steep ground, buildings, painted meadows and tree corridors stay clear, and so does a walkable ring around the greenhouse.
 - The game saves the garden's position and reach, so it remains after the greenhouse is removed. Pollution makes the plants retreat as it does now.
+- The painted ground is fully green in a garden at full health. Other restored land keeps some bare soil in its pattern.
 - Land outside the garden stays brown except for the existing thin rim of natural growth. That contrast is the point.
 
 Garden trees are solid like other grown trees. Growth must keep the existing rule that a tree waits until nobody is standing in it.
