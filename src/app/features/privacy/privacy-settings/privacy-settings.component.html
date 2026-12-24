@@ -1,0 +1,23 @@
+<section aria-labelledby="privacy-title">
+  <h2 class="sw-title" id="privacy-title" tabindex="-1">Help improve Scrapworks</h2>
+  <p>
+    Can we collect anonymised gameplay analytics and bug reports? They use a random ID, never your
+    name, and help us fix problems and see where players get stuck.
+  </p>
+  <p>
+    <a href="privacy.html" target="_blank" rel="noopener"
+      >What we collect<span class="sw-visually-hidden"> (opens in a new tab)</span></a
+    >
+  </p>
+  <p class="current">{{ current() }} You can change this at any time under Privacy in the menu.</p>
+  @if (analytics.error(); as error) {
+    <p role="alert">{{ error }}</p>
+  }
+  @if (analytics.team()) {
+    <p class="current">This browser is marked as the team's.</p>
+  }
+  <div class="sw-dialog-actions">
+    <button type="button" class="button" (click)="choose('declined')">No thanks</button>
+    <button type="button" class="button" (click)="choose('allowed')">Allow</button>
+  </div>
+</section>

@@ -87,6 +87,7 @@
     "babylonjs-editor-tools": "5.5.4-alpha.4",
     "dexie": "^4.4.7",
     "miniplex": "^2.0.0",
+    "posthog-js": "^1.467.12",
     "rxjs": "^7.8.2",
     "tslib": "^2.9.1"
   },

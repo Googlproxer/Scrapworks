@@ -14,14 +14,24 @@ import {
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom, fromEvent, Subscription, timer, finalize } from 'rxjs';
 import type { SaveMetadata, SaveRepository } from '@contracts/save';
-import { saveCompatibility, type SaveCompatibility } from '../../../persistence/save-compatibility';
-import { SaveCoordinator, type SaveStatus } from '../../../persistence/save-coordinator';
+import {
+  saveCompatibility,
+  SaveIncompatibleError,
+  type SaveCompatibility,
+} from '../../../persistence/save-compatibility';
+import {
+  SaveCoordinator,
+  type SaveOutcome,
+  type SaveStatus,
+} from '../../../persistence/save-coordinator';
+import { SaveConflictError } from '../../../persistence/revision-policy';
 import { GameRuntimeService } from '../game/game-runtime.service';
 import { SaveConfirmationComponent } from './save-confirmation/save-confirmation.component';
 import { MAX_BACKUP_BYTES } from '../../../persistence/save-backup';
 import { UiDialogRegistry } from '../ui/ui-dialog-registry';
 import type { NotificationRef } from '../ui/notifications';
 import { UiService } from '../ui/ui.service';
+import { AnalyticsService } from '../../shared/analytics/analytics.service';
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 
 export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
@@ -30,6 +40,7 @@ export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
 
 @Service({ autoProvided: false })
 export class GameplaySaveService {
+  private readonly analytics = inject(AnalyticsService);
   private readonly runtime = inject(GameRuntimeService);
   private readonly ui = inject(UiService, { optional: true });
   private readonly dialog = inject(Dialog);
@@ -131,6 +142,7 @@ export class GameplaySaveService {
       if (status.message === 'Game loaded.' || status.message === 'New game started.')
         this.runName.set({ name: this.coordinator.name });
     });
+    this.lifetime.add(this.coordinator.outcomes$.subscribe((outcome) => this.report(outcome)));
     let observed: { run: string; tick: number } | undefined;
     effect(() => {
       const world = this.runtime.world(),
@@ -184,6 +196,26 @@ export class GameplaySaveService {
       this.lifetime.unsubscribe();
       this.coordinator.dispose();
     });
+  }
+
+  private report(outcome: SaveOutcome): void {
+    if (outcome.kind === 'started') {
+      this.analytics.capture('game_started', { start: outcome.start });
+      return;
+    }
+    const { phase, error } = outcome;
+    // Failures in other phases are refused requests, such as saving with no game open.
+    if (phase !== 'saving' && phase !== 'loading' && phase !== 'new-game') return;
+    const reason =
+      error instanceof SaveConflictError
+        ? 'conflict'
+        : error instanceof SaveIncompatibleError
+          ? 'incompatible'
+          : error instanceof Error
+            ? error.name
+            : 'unknown';
+    this.analytics.capture('save_failed', { operation: phase, reason });
+    if (reason !== 'conflict') this.analytics.captureError(error);
   }
 
   private askToWait(): void {
@@ -256,6 +288,11 @@ export class GameplaySaveService {
 
   public load(token?: string): Promise<void> {
     return this.operation(() => this.coordinator.load(token));
+  }
+
+  /** Loads the newest save from the main menu's Continue button. */
+  public continue(): Promise<void> {
+    return this.operation(() => this.coordinator.load(undefined, 'continue'));
   }
 
   public newGame(): Promise<void> {

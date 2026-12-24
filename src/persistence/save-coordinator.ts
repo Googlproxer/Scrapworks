@@ -66,6 +66,13 @@ export interface SaveStatus {
   readonly loadFailures: Readonly<Record<string, string>>;
 }
 
+/** How a run was opened, for callers that need the result rather than the status text. */
+export type SaveStart = 'new' | 'continue' | 'load';
+
+export type SaveOutcome =
+  | { readonly kind: 'started'; readonly start: SaveStart }
+  | { readonly kind: 'failed'; readonly phase: SaveStatus['phase']; readonly error: unknown };
+
 interface Operation {
   readonly work: () => Promise<void>;
   readonly finish: () => void;
@@ -77,6 +84,8 @@ export const AUTOSAVE_SECONDS = 120;
 export class SaveCoordinator {
   private readonly source = new Subject<SaveStatus>();
   public readonly changes$ = this.source.asObservable();
+  private readonly outcomeSource = new Subject<SaveOutcome>();
+  public readonly outcomes$ = this.outcomeSource.asObservable();
   public status: SaveStatus = {
     phase: 'checking',
     message: 'Checking local saves…',
@@ -180,10 +189,12 @@ export class SaveCoordinator {
         try {
           await operation.work();
         } catch (error) {
+          const phase = this.status.phase;
           this.update(
             'error',
             error instanceof Error ? error.message : 'Local save operation failed.',
           );
+          if (!this.closed) this.outcomeSource.next({ kind: 'failed', phase, error });
         } finally {
           operation.finish();
         }
@@ -365,15 +376,19 @@ export class SaveCoordinator {
     );
   }
 
-  public load(token = this.status.slot?.token): Promise<void> {
-    return this.replace(false, token);
+  public load(
+    token = this.status.slot?.token,
+    start: Exclude<SaveStart, 'new'> = 'load',
+  ): Promise<void> {
+    return this.replace(start, token);
   }
 
   public newGame(): Promise<void> {
-    return this.replace(true);
+    return this.replace('new');
   }
 
-  private replace(fresh: boolean, token?: string): Promise<void> {
+  private replace(start: SaveStart, token?: string): Promise<void> {
+    const fresh = start === 'new';
     const binding = this.host.binding();
     this.cancelAutomatic();
     this.replacements++;
@@ -441,6 +456,7 @@ export class SaveCoordinator {
           issues,
           slot: save ? saveMetadata(save) : this.status.slot,
         });
+        if (!this.closed) this.outcomeSource.next({ kind: 'started', start });
       } finally {
         release();
       }

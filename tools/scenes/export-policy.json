@@ -8,6 +8,10 @@
       "consumer": "src/app/features/game/game-page/game-page.component.html"
     },
     {
+      "path": "privacy.html",
+      "consumer": "src/app/features/privacy/privacy-settings/privacy-settings.component.html"
+    },
+    {
       "path": "favicon.png",
       "consumer": "src/index.html"
     },

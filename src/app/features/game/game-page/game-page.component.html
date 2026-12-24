@@ -68,7 +68,7 @@
           type="button"
           class="button"
           data-continue
-          (click)="saves.load()"
+          (click)="saves.continue()"
           [attr.aria-describedby]="continueStatus.id + '-detail'"
           [disabled]="saves.busy() || !gameRuntimeService.isReady() || verdict?.playable === false"
         >
@@ -92,6 +92,14 @@
     </div>
   }
 
+  @if (
+    analytics.available &&
+    analytics.consent() === 'unanswered' &&
+    gameRuntimeService.currentSceneKey() !== 'Game'
+  ) {
+    <app-privacy-banner (answered)="focusMenu()" />
+  }
+
   @let inGame = gameRuntimeService.currentSceneKey() === 'Game';
   <!-- In play, the status strip owns the top-right corner; settings live in the pause menu. -->
   @if (!inGame || developer) {
@@ -104,6 +112,11 @@
           <button class="button" type="button" data-graphics (click)="openGraphics()">
             Graphics
           </button>
+          @if (analytics.available) {
+            <button class="button" type="button" data-privacy (click)="openPrivacy()">
+              Privacy
+            </button>
+          }
         }
         @if (developer) {
           @if (inGame) {

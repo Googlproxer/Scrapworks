@@ -3,7 +3,8 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { compressBuild, printCompression } from './compress.ts';
-import { hasCode } from '../shared.ts';
+import { hasCode, readJson } from '../shared.ts';
+import { analyticsDefines, buildConfiguration } from './analytics.ts';
 import { prepareUiKit } from '../art/prepare-ui-kit.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -12,9 +13,10 @@ const cli = path.join(path.dirname(require.resolve('@angular/cli/package.json'))
 const args = process.argv.slice(2);
 const help = args.includes('--help') || args.includes('-h');
 if (!help) await prepareUiKit(root);
+const defineArgs = help ? [] : await analyticsArguments();
 const commands = [
   ...(help ? [] : [[path.join(root, 'tools/scenes/export.ts')]]),
-  [cli, 'build', ...args],
+  [cli, 'build', ...args, ...defineArgs],
 ];
 
 for (const command of commands) {
@@ -47,4 +49,21 @@ if (!help && !process.exitCode) {
   await fs.copyFile(path.join(root, 'LICENSE'), path.resolve(root, output, 'browser/LICENSE.txt'));
   console.log(`Compressing build output in ${path.resolve(root, output, 'browser')}...`);
   printCompression(await compressBuild(path.resolve(root, output, 'browser')));
+}
+
+// `ng build --define` replaces the configured `define` map, so repeat that map with the additions.
+async function analyticsArguments(): Promise<string[]> {
+  const configuration = buildConfiguration(args);
+  const analytics = analyticsDefines(configuration, process.env);
+  if (!Object.keys(analytics).length) return [];
+
+  type Options = { define?: Record<string, string> };
+  const workspace = await readJson<{
+    projects: { scrapworks: { architect: { build: { options: Options } } } };
+  }>(path.join(root, 'angular.json'));
+  const define = workspace.projects.scrapworks.architect.build.options.define;
+  return Object.entries({ ...define, ...analytics }).flatMap(([name, value]) => [
+    '--define',
+    `${name}=${value}`,
+  ]);
 }

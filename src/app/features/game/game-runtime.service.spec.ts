@@ -26,6 +26,7 @@ import { SIMULATION_PORT_FACTORY } from './simulation-port-factory';
 import type { GameState } from '@contracts/game-state';
 import { GAME_CLIENT_LOADER, type GameClientLoader } from './game-client-factory';
 import { GameRuntimeService } from './game-runtime.service';
+import { AnalyticsService } from '../../shared/analytics/analytics.service';
 import { AFTER_PAINT, type AfterPaint } from '../../shared/loading/after-paint';
 import { GameSessionOwner } from './game-session-owner';
 import type { SaveSnapshot } from '@contracts/save';
@@ -266,7 +267,9 @@ describe('GameRuntimeService', () => {
     expect(service.currentSceneKey()).toBe('MainMenu');
     game.emit({ phase: 'ready', sceneKey: 'MainMenu', errorMessage: null });
     expect(service.isReady()).toBe(true);
+    const capture = vi.spyOn(TestBed.inject(AnalyticsService), 'capture');
     game.emit({ phase: 'error', sceneKey: 'Game', errorMessage: 'Failed asset' });
+    expect(capture).toHaveBeenCalledExactlyOnceWith('game_failed', { stage: 'scene' });
     expect(service.errorMessage()).toBe('Failed asset');
     expect(service.isReady()).toBe(false);
   });
@@ -443,11 +446,16 @@ describe('GameRuntimeService', () => {
   it('reports factory failures and allows a later mount to retry', async () => {
     const error = new Error('Renderer failed');
     expectConsoleMessage('error', error);
+    const analytics = TestBed.inject(AnalyticsService);
+    const capture = vi.spyOn(analytics, 'capture');
+    const captureError = vi.spyOn(analytics, 'captureError');
     factory.mockImplementationOnce(() => {
       throw error;
     });
     const host = document.createElement('div');
     await mount(host);
+    expect(capture).toHaveBeenCalledExactlyOnceWith('game_failed', { stage: 'renderer' });
+    expect(captureError).toHaveBeenCalledExactlyOnceWith(error);
     expect(service.state()).toEqual({
       phase: 'error',
       sceneKey: null,

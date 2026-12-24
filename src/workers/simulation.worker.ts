@@ -5,6 +5,7 @@ import {
   isBootstrapMessage,
   isBootstrapVersion,
   SIMULATION_READY,
+  type SimulationFault,
 } from '../contracts/worker-bootstrap';
 
 // The worker bundler inherits build constants and bypasses environment file replacements.
@@ -22,6 +23,8 @@ let failed = false;
 function fatal(error: unknown): void {
   if (failed) return;
   failed = true;
+  if (error instanceof Error && error.stack)
+    postMessage({ kind: 'simulation-fault', stack: error.stack } satisfies SimulationFault);
   // Surface asynchronous bootstrap failures through the existing native worker error boundary.
   queueMicrotask(() => {
     throw error instanceof Error ? error : new Error(String(error));

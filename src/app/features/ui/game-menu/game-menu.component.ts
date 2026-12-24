@@ -3,6 +3,8 @@ import { Component, inject } from '@angular/core';
 import { ControlsComponent } from '../../controls/controls/controls.component';
 import { GraphicsSettingsComponent } from '../../graphics/graphics-settings/graphics-settings.component';
 import { GameRuntimeService } from '../../game/game-runtime.service';
+import { PrivacySettingsComponent } from '../../privacy/privacy-settings/privacy-settings.component';
+import { AnalyticsService } from '../../../shared/analytics/analytics.service';
 import { UiService } from '../ui.service';
 import { GameplaySavesComponent } from '../../save/gameplay-saves/gameplay-saves.component';
 
@@ -17,6 +19,7 @@ export class GameMenuComponent {
   private readonly ref = inject(DialogRef);
   private readonly ui = inject(UiService);
   private readonly runtime = inject(GameRuntimeService);
+  protected readonly privacyAvailable = inject(AnalyticsService).available;
 
   public resume(): void {
     this.ref.close();
@@ -37,6 +40,13 @@ export class GameMenuComponent {
   public graphics(): void {
     this.ui.openUIDialog('graphics', GraphicsSettingsComponent, {
       ariaLabel: 'Graphics',
+    });
+  }
+
+  protected privacy(): void {
+    this.ui.openUIDialog('privacy', PrivacySettingsComponent, {
+      ariaLabelledBy: 'privacy-title',
+      autoFocus: '#privacy-title',
     });
   }
 }

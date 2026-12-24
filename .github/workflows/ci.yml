@@ -99,6 +99,9 @@ jobs:
         run: yarn test:ci
 
       - name: Build production application
+        env:
+          NG_APP_POSTHOG_PROJECT_TOKEN: ${{ vars.NG_APP_POSTHOG_PROJECT_TOKEN }}
+          NG_APP_POSTHOG_HOST: ${{ vars.NG_APP_POSTHOG_HOST }}
         run: yarn build:prod:stats
 
       # Inspect the production build graph only; this does not run benchmarks.

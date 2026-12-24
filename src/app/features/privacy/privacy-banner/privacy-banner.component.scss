@@ -1,0 +1,41 @@
+:host {
+  position: absolute;
+  inset-block-end: 16px;
+  inset-inline-start: 16px;
+  z-index: 2;
+  // Ends before the centred menu buttons on screens at least 1024 px wide.
+  inline-size: min(336px, calc(100vw - 32px));
+  box-sizing: border-box;
+  font-size: 0.875rem;
+}
+p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+a {
+  color: var(--sw-highlight);
+  white-space: nowrap;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.actions button {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  :host {
+    inset-block-end: 8px;
+    inset-inline-start: 8px;
+    inline-size: calc(100vw - 16px);
+  }
+}
+// Short screens keep the menu buttons at the bottom, so the free corner is at the top.
+@media (max-height: 480px) {
+  :host {
+    inset-block: 8px auto;
+    inset-inline-start: 8px;
+    inline-size: min(336px, calc(100vw - 16px));
+  }
+}

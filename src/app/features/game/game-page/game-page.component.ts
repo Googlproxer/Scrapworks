@@ -9,10 +9,13 @@ import {
 } from '@angular/core';
 import { ControlsComponent } from '@app/features/controls/controls/controls.component';
 import { GraphicsSettingsComponent } from '@app/features/graphics/graphics-settings/graphics-settings.component';
+import { PrivacyBannerComponent } from '@app/features/privacy/privacy-banner/privacy-banner.component';
+import { PrivacySettingsComponent } from '@app/features/privacy/privacy-settings/privacy-settings.component';
 import { UiInputAdapterService } from '@app/features/ui/ui-input-adapter.service';
 import { UiService } from '@app/features/ui/ui.service';
 import { environment } from '@environments/environment';
 import { IndexedDbSaveRepository } from '../../../../persistence/indexeddb-save-repository';
+import { AnalyticsService } from '../../../shared/analytics/analytics.service';
 import { LoadingIndicatorComponent } from '../../../shared/loading/loading-indicator/loading-indicator.component';
 import { LoadingScreenComponent } from '../../../shared/loading/loading-screen/loading-screen.component';
 import { MenuLogoComponent } from '../../../shared/loading/menu-logo/menu-logo.component';
@@ -37,6 +40,7 @@ import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
     FieldKitComponent,
     GameplayHudComponent,
     NotificationStackComponent,
+    PrivacyBannerComponent,
     LoadingIndicatorComponent,
     LoadingScreenComponent,
   ],
@@ -60,6 +64,7 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   public readonly developer = !!environment.dev;
   public readonly saves = inject(GameplaySaveService);
+  protected readonly analytics = inject(AnalyticsService);
   private wasBusy = false;
 
   public constructor() {
@@ -106,6 +111,20 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
   public openGraphics(): void {
     this.uiService.openUIDialog('graphics', GraphicsSettingsComponent, {
       ariaLabel: 'Graphics',
+    });
+  }
+
+  /** The banner disappears with the button that had focus. */
+  protected focusMenu(): void {
+    this.element.nativeElement
+      .querySelector<HTMLButtonElement>('[data-play]')
+      ?.focus({ preventScroll: true });
+  }
+
+  protected openPrivacy(): void {
+    this.uiService.openUIDialog('privacy', PrivacySettingsComponent, {
+      ariaLabelledBy: 'privacy-title',
+      autoFocus: '#privacy-title',
     });
   }
 
