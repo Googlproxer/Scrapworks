@@ -40,7 +40,8 @@ interface Coverage {
 }
 
 function range(kind: string): number {
-  return kind === 'greenhouse' ? 12 : kind === 'air-scrubber' ? 8 : 0;
+  if (kind === 'greenhouse') return settings.greenhouseReach;
+  return kind === 'air-scrubber' ? settings.scrubberReach : 0;
 }
 
 /** Simulation-owned storage. All iteration is over actual water or changed/affected samples. */
