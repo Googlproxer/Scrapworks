@@ -135,6 +135,19 @@ test('worker failure notification respects unsubscribe and replays the terminal 
   assert.deepEqual(late, received);
 });
 
+test('a worker crash keeps the stack from inside the simulation', () => {
+  const worker = new FakeWorker();
+  const port = new WorkerSimulationPort(worker as unknown as Worker);
+  const received: Error[] = [];
+  port.subscribeFailure((error) => received.push(error));
+  const stack = 'Error: belt jam\n    at step (simulation.worker.js:10:5)';
+  worker.dispatchEvent(new MessageEvent('message', { data: { kind: 'simulation-fault', stack } }));
+  assert.equal(received.length, 0);
+  worker.crash('Uncaught Error: belt jam');
+  assert.equal(received[0].message, 'Uncaught Error: belt jam');
+  assert.equal(received[0].stack, stack);
+});
+
 test('warmup is shared, sends no world initialization, and waits for versioned readiness', async () => {
   const worker = new FakeWorker();
   const port = new WorkerSimulationPort(worker as unknown as Worker);

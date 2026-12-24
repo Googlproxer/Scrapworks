@@ -6,6 +6,10 @@
 /out-tsc
 /bazel-out
 
+# Local environment settings
+.env
+.env.local
+
 # Local reports and verification evidence
 /docs/reports/
 

@@ -16,7 +16,9 @@ import { inspectorLayout, type InspectorLayout } from '../game/machine-inspectio
 import { DevToolsComponent } from '../game/dev-tools/dev-tools.component';
 import { environment } from '@environments/environment';
 
-export type DialogKey = 'controls' | 'graphics' | 'game-menu' | 'machine-inspection' | 'dev-tools';
+export type DialogKey =
+  'controls' | 'graphics' | 'privacy' | 'game-menu' | 'machine-inspection' | 'dev-tools';
+
 export type DialogSimulationPolicy = 'paused' | 'live';
 
 @Service({ autoProvided: false })

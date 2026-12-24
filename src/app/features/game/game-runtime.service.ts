@@ -55,6 +55,8 @@ import type {
 } from '../../../persistence/save-coordinator';
 import type { WorldSessionBridge } from '@contracts/game-client';
 import { filter, firstValueFrom, Subject } from 'rxjs';
+import { AnalyticsService } from '../../shared/analytics/analytics.service';
+import type { AnalyticsContext, FailureStage } from '../../shared/analytics/analytics-events';
 
 @Service({ autoProvided: false })
 export class GameRuntimeService {
@@ -64,6 +66,7 @@ export class GameRuntimeService {
     errorMessage: null,
   });
 
+  private readonly analytics = inject(AnalyticsService);
   private readonly loadClient = inject(GAME_CLIENT_LOADER);
   private readonly afterPaint = inject(AFTER_PAINT);
   private cancelPaint?: () => void;
@@ -297,8 +300,14 @@ export class GameRuntimeService {
       const profile = this.settings.profile();
       this.inputCoordinator.updateBindings(profile);
     });
+    const stopDescribing = this.analytics.describeGame(() => this.analyticsContext());
+    const progress = this.events$.subscribe(({ event }) => {
+      if (event.kind === 'research-completed')
+        this.analytics.capture('research_completed', { technology: event.technology });
+    });
     const failures = this.sessions.failures$.subscribe((error) => {
       if (this.disposed) return;
+      this.reportFailure('simulation', error);
       this.stateValue.set({
         phase: 'error',
         sceneKey: 'Game',
@@ -313,6 +322,8 @@ export class GameRuntimeService {
       this.disposed = true;
       this.unmount();
       failures.unsubscribe();
+      progress.unsubscribe();
+      stopDescribing();
       this.deconstruction.dispose();
       this.interactionMessages.complete();
       this.sessions.destroy();
@@ -659,6 +670,9 @@ export class GameRuntimeService {
             )
               return;
             this.inputCoordinator.invalidate();
+            // A failed simulation has already been reported with its own stack.
+            if (state.phase === 'error' && !this.session?.failed)
+              this.reportFailure('scene', new Error(state.errorMessage ?? 'The scene failed'));
             this.stateValue.set(
               this.session?.failed && state.sceneKey === 'Game'
                 ? {
@@ -702,8 +716,24 @@ export class GameRuntimeService {
     }
   }
 
+  private analyticsContext(): AnalyticsContext {
+    const world = untracked(this.world);
+    return {
+      playthrough_id: untracked(this.runId),
+      active_minutes: world ? Math.round((world.tick * world.stepSeconds) / 6) / 10 : null,
+      map: this.definition?.id ?? null,
+      content_version: world?.opening?.contentVersion ?? null,
+    };
+  }
+
+  private reportFailure(stage: FailureStage, error: unknown): void {
+    this.analytics.capture('game_failed', { stage });
+    this.analytics.captureError(error);
+  }
+
   private mountFailed(host: HTMLElement, generation: number, error: unknown): void {
     if (generation !== this.generation || this.disposed) return;
+    this.reportFailure('renderer', error);
     this.unmount();
     console.error(error);
     if (this.disposed) return;
@@ -797,6 +827,7 @@ export class GameRuntimeService {
       try {
         client.setScene(key);
       } catch (error) {
+        this.reportFailure('scene', error);
         this.pendingScene = undefined;
         this.loadingValue.set(null);
         this.stateValue.set({
@@ -817,6 +848,7 @@ export class GameRuntimeService {
       this.client.setInputEnabled(on);
       this.updateInputContext();
     } catch (error) {
+      this.reportFailure('renderer', error);
       this.stateValue.set({
         phase: 'error',
         sceneKey: this.state().sceneKey,

@@ -5,12 +5,14 @@ import { fromEvent, ReplaySubject, Subscription } from 'rxjs';
 import {
   isBootstrapMessage,
   isBootstrapVersion,
+  isSimulationFault,
   SIMULATION_WARMUP,
 } from '../contracts/worker-bootstrap';
 
 export class WorkerSimulationPort implements SimulationPort {
   private worker?: Worker;
   private failure?: Error;
+  private faultStack?: string;
   private readonly subscriptions = new Subscription();
   private readonly failures = new ReplaySubject<Error>(1);
   private readonly pending = new Map<
@@ -52,6 +54,10 @@ export class WorkerSimulationPort implements SimulationPort {
           }
           return;
         }
+        if (isSimulationFault(event.data)) {
+          this.faultStack = event.data.stack;
+          return;
+        }
         const begin = observeReceipt ? performance.now() : 0;
         const reply = event.data;
         const pending = this.pending.get(reply.id);
@@ -65,7 +71,9 @@ export class WorkerSimulationPort implements SimulationPort {
     this.subscriptions.add(
       fromEvent<ErrorEvent>(worker, 'error').subscribe((event) => {
         event.preventDefault();
-        this.fail(new Error(event.message || 'Simulation worker failed'));
+        const error = new Error(event.message || 'Simulation worker failed');
+        if (this.faultStack) error.stack = this.faultStack;
+        this.fail(error);
       }),
     );
     this.subscriptions.add(
