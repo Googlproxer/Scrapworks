@@ -15,6 +15,8 @@ import {
   ENVIRONMENT_SETTINGS as settings,
   energyRules,
   fluidPortCardinal,
+  GREENHOUSES,
+  isGreenhouse,
   UTILITIES,
   isUtilityKind,
 } from '@content/environment';
@@ -192,7 +194,7 @@ export class ReferenceEnvironment {
 
   private eligibleWater(batches: readonly WaterBatch[], target: SimulationEntity): WaterBatch[] {
     return batches.filter(
-      (b) => target.building!.buildingId !== 'greenhouse' || b.quality >= 100 - epsilon,
+      (b) => !isGreenhouse(target.building!.buildingId) || b.quality >= 100 - epsilon,
     );
   }
 
@@ -562,7 +564,7 @@ export class ReferenceEnvironment {
     if (!isUtilityKind(kind) || !entity.machine!.enabled) return 0;
     if (
       this.landscape &&
-      (kind === 'greenhouse' || kind === 'air-scrubber') &&
+      (isGreenhouse(kind) || kind === 'air-scrubber') &&
       !this.landscape.hasRoom(entity.id, entity.building!.position, kind, () => this.pollution)
     )
       return 0;
@@ -578,7 +580,7 @@ export class ReferenceEnvironment {
         ? UTILITIES[kind].watts *
             (1 - waterQuality(data.water.filter((b) => b.quality < 100 - epsilon)) / 100)
         : 0;
-    if (kind === 'greenhouse')
+    if (isGreenhouse(kind))
       return data.water.some((b) => b.quality >= 100 - epsilon) ? UTILITIES[kind].watts : 0;
     return kind === 'air-scrubber' ? UTILITIES[kind].watts : 0;
   }
@@ -613,10 +615,11 @@ export class ReferenceEnvironment {
       }
       data.water = data.water.filter((b) => b.volume > 0);
       seconds = (amount / settings.treatmentRate) * costFraction;
-    } else if (kind === 'greenhouse') {
+    } else if (isGreenhouse(kind)) {
+      const { influence, water } = GREENHOUSES[kind];
       const clean = data.water.filter((b) => b.quality >= 100 - epsilon);
-      seconds = Math.min(seconds, waterVolume(clean) / settings.greenhouseWater);
-      const amount = seconds * settings.greenhouseWater,
+      seconds = Math.min(seconds, waterVolume(clean) / water);
+      const amount = seconds * water,
         total = waterVolume(clean);
       for (const batch of clean) {
         const used = (amount * batch.volume) / total;
@@ -624,7 +627,7 @@ export class ReferenceEnvironment {
         this.state.sources.find((s) => s.id === batch.source)!.consumed += used;
       }
       data.water = data.water.filter((b) => b.volume > 0);
-      data.positive += settings.greenhouseInfluence * seconds;
+      data.positive += influence * seconds;
     } else if (kind === 'air-scrubber') data.positive += settings.scrubberInfluence * seconds;
     this.restorationRate +=
       (data.positive - previousInfluence) / this.context.resources.stepSeconds;

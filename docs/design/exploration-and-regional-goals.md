@@ -1,6 +1,6 @@
 # Exploration and regional goals
 
-**Status:** Agreed direction, 24 December 2026. Only [the first restoration](../plans/first-restoration.md) is built. All numbers are provisional playtest values.  
+**Status:** Agreed direction, 24 December 2026. [The first restoration](../plans/first-restoration.md) and the [second greenhouse tier](progression-expansion.md#heated-greenhouse) are built. All numbers are provisional playtest values.  
 **Related:** [Progression expansion](progression-expansion.md) · [World architecture and environmental restoration](world-architecture-and-environmental-restoration.md) · [Restoration catalogue](restoration-catalogue.md) · [Standalone world authoring](standalone-world-authoring.md) · [HUD layout](hud-layout.md)
 
 ## Intent
@@ -30,7 +30,7 @@ The guide and goals sit on top of that as an optional layer. A player who knows 
 
 Measured on 24 December 2026.
 
-- With the regional catalogue, 24 of 25 technologies can be paid for with starting scrap alone. Only Electric smelting needs another region, for the copper in its Survey kits.
+- With the regional catalogue, all but two technologies can be paid for with starting scrap alone. Electric smelting and Heated greenhouses need another region, for the copper in their Survey kits.
 - Silica, lithium salt and tourmaline are not used by any recipe.
 - The guide leads to the first greenhouse, then shows "Restore land around your factory" permanently. Hiding it is not remembered between sessions.
 - There is no in-game map or compass, and deposits are about 2 m across.
@@ -92,7 +92,7 @@ Better greenhouses need resources from further out. The table estimates how many
 | Tier | Reach | Needs | Greenhouses to cover the start zone |
 | --- | --- | --- | --- |
 | Basic | 16 m | Scrap only | about 75 |
-| Second | 24 m | Copper, and the coal used to smelt it early on | about 33 |
+| Second: [Heated greenhouse](progression-expansion.md#heated-greenhouse) (built) | 24 m | Copper, and the coal used to smelt it early on | about 33 |
 | Third | 36 m | Glass made from silica | about 15 |
 
 - The second tier uses the existing chain: Coal power, then Ore smelting, then copper coils. Its research needs Survey kits, which also need copper.
@@ -182,7 +182,7 @@ Release Basin needs a new layout. Its silica is about 480 to 580 m from water, e
 Each step is its own piece of work and pull request.
 
 1. **First restoration:** the larger reach and gardens. This can be judged on the current map.
-2. **Second greenhouse tier**, using copper.
+2. **Second greenhouse tier**, using copper (built).
 3. **Discovery:** regions, field notes, region health and "not found yet" in research.
 4. **Terrain Lab tools:** the map check and views.
 5. **Release Basin redesign**, with landmarks.
@@ -193,7 +193,7 @@ Each step is its own piece of work and pull request.
 ## Left to the builder
 
 - How garden plants are placed, within the current drawing budget.
-- Recipes, kit costs, and power and water use for the new tiers.
+- Recipes, kit costs, and power and water use for the third tier.
 - The exact discovery distance and the wording of notes.
 - Where the shared map rules live.
 
@@ -203,4 +203,5 @@ New controls and panels use the [UI kit](../art/ui-kit.md) and follow the [layou
 
 - Whether 16 m feels big enough, and whether about 75 greenhouses still feels ridiculous.
 - Whether players with the guide off find copper without help.
+- Whether the heated greenhouse feels worth the trip for copper.
 - Whether solid garden trees get in the way of building near the first greenhouse.

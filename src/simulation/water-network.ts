@@ -1,4 +1,8 @@
-import { ENVIRONMENT_SETTINGS as settings, fluidPortCardinal } from '@content/environment';
+import {
+  ENVIRONMENT_SETTINGS as settings,
+  fluidPortCardinal,
+  isGreenhouse,
+} from '@content/environment';
 import type { FluidConnection, WaterBatch } from '@contracts/environment';
 import type { MaterialPort } from '@contracts/transport';
 import type { SimulationEntity } from './opening-context';
@@ -87,7 +91,7 @@ const output = ({ vessel, entity }: Cell): WaterBatch[] =>
       ? entity.machine!.utility!.clean
       : entity.machine!.utility!.water;
 
-const acceptsDirty = (cell: Cell) => cell.vessel.kind !== 'greenhouse';
+const acceptsDirty = (cell: Cell) => !isGreenhouse(cell.vessel.kind);
 
 const eligibleVolume = (batches: readonly WaterBatch[], target: Cell): number => {
   if (acceptsDirty(target)) return waterVolume(batches);

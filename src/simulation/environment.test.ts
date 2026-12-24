@@ -1025,27 +1025,30 @@ test.each([
   },
 );
 
-test('a junction sends residual dirty water to overflow after reserving clean water for a greenhouse', () => {
-  const f = fixture(),
-    junction = f.add('pipe-junction', 2, 2),
-    greenhouse = f.add('greenhouse', 2, 3),
-    overflow = f.add('water-treatment', 3, 2);
-  f.fill(junction, 0.1, 100);
-  f.fill(junction, 0.4, 0);
-  junction.machine!.utility!.overflow = 'east';
-  f.resources.environment!.connections = [
-    { id: 'normal', from: junction.id, to: greenhouse.id, output: 'front', input: 'back' },
-    { id: 'overflow', from: junction.id, to: overflow.id, output: 'right', input: 'left' },
-  ];
+test.each(['greenhouse', 'heated-greenhouse'] as const)(
+  'a junction sends residual dirty water to overflow after reserving clean water for a %s',
+  (kind) => {
+    const f = fixture(),
+      junction = f.add('pipe-junction', 2, 2),
+      greenhouse = f.add(kind, 2, 3),
+      overflow = f.add('water-treatment', 3, 2);
+    f.fill(junction, 0.1, 100);
+    f.fill(junction, 0.4, 0);
+    junction.machine!.utility!.overflow = 'east';
+    f.resources.environment!.connections = [
+      { id: 'normal', from: junction.id, to: greenhouse.id, output: 'front', input: 'back' },
+      { id: 'overflow', from: junction.id, to: overflow.id, output: 'right', input: 'left' },
+    ];
 
-  f.begin(0.05);
+    f.begin(0.05);
 
-  assert(Math.abs(waterVolume(greenhouse.machine!.utility!.water) - 0.1) < 1e-8);
-  assert.equal(waterQuality(greenhouse.machine!.utility!.water), 100);
-  assert(Math.abs(waterVolume(overflow.machine!.utility!.water) - 0.3) < 1e-8);
-  assert.equal(waterQuality(overflow.machine!.utility!.water), 0);
-  assert(Math.abs(waterVolume(junction.machine!.utility!.water) - 0.1) < 1e-8);
-});
+    assert(Math.abs(waterVolume(greenhouse.machine!.utility!.water) - 0.1) < 1e-8);
+    assert.equal(waterQuality(greenhouse.machine!.utility!.water), 100);
+    assert(Math.abs(waterVolume(overflow.machine!.utility!.water) - 0.3) < 1e-8);
+    assert.equal(waterQuality(overflow.machine!.utility!.water), 0);
+    assert(Math.abs(waterVolume(junction.machine!.utility!.water) - 0.1) < 1e-8);
+  },
+);
 
 test('reachable treatment keeps normal priority when it can clean water for a downstream greenhouse', () => {
   const f = fixture(),

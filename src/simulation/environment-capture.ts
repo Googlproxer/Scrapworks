@@ -5,6 +5,8 @@ import type { WorldDefinition } from '@contracts/world';
 import {
   ENVIRONMENT_SETTINGS as settings,
   energyRules,
+  GREENHOUSES,
+  isGreenhouse,
   isUtilityKind,
   isPipe,
 } from '@content/environment';
@@ -359,7 +361,10 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
         finite(data.transition, settings.coalStartSeconds) &&
         finite(data.hold, settings.coalHoldSeconds) &&
         finite(data.generated, settings.coalWatts) &&
-        finite(data.positive, settings.greenhouseInfluence) &&
+        finite(
+          data.positive,
+          isGreenhouse(kind) ? GREENHOUSES[kind].influence : settings.scrubberInfluence,
+        ) &&
         finite(data.negative, settings.coalWatts * rules.coalPollutionPerJoule * 2),
       'Invalid utility work/transition',
     );
@@ -381,7 +386,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
             : data.transition === 0,
         'Invalid coal ramp',
       );
-    if (kind !== 'greenhouse' && kind !== 'air-scrubber')
+    if (!isGreenhouse(kind) && kind !== 'air-scrubber')
       check(data.positive === 0, 'Unexpected restoration work');
     for (const batches of [data.water, data.clean]) {
       check(Array.isArray(batches) && batches.length <= 8192, 'Invalid water buffer');

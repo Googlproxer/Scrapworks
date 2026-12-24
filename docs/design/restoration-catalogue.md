@@ -6,7 +6,7 @@ The [environment settings](../../src/content/environment.ts) and [landscape heal
 
 Adjacent water buildings connect automatically wherever compatible ports face each other across a shared tile edge. Built-in couplers bridge foundation height differences up to 0.5 m. Straight pipe ends meet at the height of the facing port, and couplers bridge the step at corner pipes. The N marker on a junction identifies world north (+Z), and the amber arrow points out through its configured overflow port.
 
-Every simulation second the worker spends actual industrial work on the nearest unsaturated land within 16 m of a greenhouse or 8 m of an air scrubber. These ranges use horizontal sample-centre distance. Coal distributes damage over land and water within 6 m by Manhattan distance. Signed work shares demand at saturation. Area-weighted health includes untouched land, partial samples and independent water slots. Only fully restored area counts toward the 100% area readout.
+Every simulation second the worker spends actual industrial work on the nearest unsaturated land within 16 m of a greenhouse, 24 m of a [heated greenhouse](progression-expansion.md#heated-greenhouse) or 8 m of an air scrubber. These ranges use horizontal sample-centre distance. Coal distributes damage over land and water within 6 m by Manhattan distance. Signed work shares demand at saturation. Area-weighted health includes untouched land, partial samples and independent water slots. Only fully restored area counts toward the 100% area readout.
 
 | Local condition | Result |
 | --- | --- |
@@ -41,6 +41,8 @@ Energy storage costs four Basic kits/50 field seconds after electrical engineeri
 | Grid battery    |     4 |    4 |          0 |          3 | 120 kJ, 1.2 kW each way, 95% charge efficiency |                  0 L |
 | Coal generator  |    10 |    0 |          4 |          3 | 12 kW, 500 kJ per coal                         |                 24 L |
 | Air scrubber    |     6 |    0 |          2 |          3 | 120 W, 24 health points/s                      |                  0 L |
+
+The regional catalogue adds the [heated greenhouse](progression-expansion.md#heated-greenhouse), built from 4 frames, 4 mechanical parts, 8 copper coils and 2 circuit boards. It uses 360 W and 0.4 L/s, supplies 160 health points/s and holds 24 L.
 
 Assemblies take 12 s, and a straight-pipe assembly takes 4 s and yields two pieces. Straight pipe pieces stack to 40. A 2 m run has the same 12 L buffer and assembly cost as before. Pipe and junction segments are walkable single cells. Other machinery uses the [spatial contract](machinery-spatial-contract.md). Rotated pump and return attachments sample water beyond the shoreline edge in the authored terrain. Existing extractors can claim the new coal deposit and output coal rather than scrap; manual salvage can extract either raw resource. Coal has no scrap-equivalent solid value and is not a recipe for minting scrap. Fuel consumption is irreversible; unburned buffered coal remains recoverable.
 

@@ -37,7 +37,7 @@ const KINDS: readonly MachineKind[] = [
   'water-treatment',
   'water-treatment',
   'greenhouse',
-  'greenhouse',
+  'heated-greenhouse',
   'coal-generator',
   'water-return',
 ];
@@ -143,7 +143,7 @@ function build(random: Random, sides: readonly FactoryFixture[]): void {
   // Give most powered machines a source, sometimes shared and too small.
   const [{ entities }] = sides;
   const powered = entities.filter(({ building }) =>
-    ['water-pump', 'water-treatment', 'greenhouse', 'coal-generator'].includes(
+    ['water-pump', 'water-treatment', 'greenhouse', 'heated-greenhouse', 'coal-generator'].includes(
       building!.buildingId,
     ),
   );

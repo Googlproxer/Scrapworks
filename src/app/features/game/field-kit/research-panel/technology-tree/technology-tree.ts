@@ -26,6 +26,7 @@ const positions: Readonly<Record<string, readonly [column: number, row: number]>
   'electric-smelting': [8, 3],
   'advanced-fabrication': [6, 1],
   greenhouse: [7, 2],
+  'heated-greenhouse': [8, 2],
   'pollution-mitigation': [7, 6],
 };
 

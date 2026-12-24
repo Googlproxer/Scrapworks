@@ -91,9 +91,28 @@ The regional catalogue adds the first tiered kit. **Advanced fabrication** (Medi
 | Circuit board | 2 electrical parts + 1 copper coil, 6 s | Medium Fabricator, by hand or MiniFab | 12 |
 | Survey research kit | 1 gearbox + 1 circuit board + 1 frame, 12 s | Advanced Fabricator only | 32 |
 
-Copper itself needs no coal (decided 19 December 2026); only the coal-fired Smelter burns coal to make it faster. Electric smelting is the first technology that spends Survey kits; more tier 2 technologies arrive with the reach tools.
+Copper itself needs no coal (decided 19 December 2026); only the coal-fired Smelter burns coal to make it faster. Electric smelting and [Heated greenhouses](#heated-greenhouse) are the first technologies that spend Survey kits; more tier 2 technologies arrive with the reach tools.
 
 Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15, Advanced fabrication 20 and Power pylons 10. Older saves keep their prices.
+
+## Heated greenhouse
+
+The second [greenhouse tier](exploration-and-regional-goals.md#the-wall-and-the-way-past-it) is the first reason to leave the start zone that shows on the land itself. **Heated greenhouses** (Greenhouse restoration, Ore smelting and Advanced fabrication, 20 Basic and 20 Survey kits) unlocks it. Both the kits and the building need copper.
+
+| | Greenhouse | Heated greenhouse |
+| --- | --- | --- |
+| Built from | 8 plates, 3 mechanical parts, 3 electrical parts | 4 frames, 4 mechanical parts, 8 copper coils, 2 circuit boards |
+| Reach | 16 m, about 800 m² | 24 m, about 1,800 m² |
+| Restoration work | 70 points/s | 160 points/s |
+| Time to fully restore the circle | 4 min 40 s | 4 min 28 s |
+| Power and water | 180 W, 0.2 L/s | 360 W, 0.4 L/s |
+
+- It has the same 4 × 3 m footprint and connections as the first greenhouse, so it can replace one on the same site. The first is returned whole, its garden stays, and the new one grows a larger garden over it.
+- Double the power and water for 2.25 times the land makes it cheaper to run for each square metre.
+- Any of the usual assembly routes can build it: by hand, in the MiniFab or in the Advanced Fabricator.
+- It works in existing saves that use the regional catalogue. Older saves keep their own tree.
+
+The times come from running the landscape health rules for one always-supplied greenhouse on open, flat land. All values are provisional.
 
 ## Power pylons
 
@@ -114,7 +133,7 @@ The full proposal grows the tree from 20 to about 56 technologies across four ti
 1. **Resources and gated deposits** (done).
 2. **Coal and smelting** (done): the `regional-progression-1` content version, regional coal rules, the coal-fired and Electric Smelters, and restricted flow from damaged deposits.
 3. **Tiered kits and tree.** Done so far: the Advanced Fabricator, its parts and the Survey kit, and the higher tier 1 kit prices. Still to come: the Nursery (grown seedling trays), ceramics, and the Ecology and Expedition kits, each needing materials from another region, and planned technologies shown in the Research tab with layout positions for the new tree.
-4. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades. Done so far: [power pylons](#power-pylons).
+4. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades. Done so far: [power pylons](#power-pylons) and the [heated greenhouse](#heated-greenhouse), which replaces the proposed 20 m greenhouse range upgrade.
 5. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
 
 The water ladder runs from pipes, to carried canisters for early outposts, to rail tank wagons for dry regions at scale.

@@ -38,8 +38,7 @@ export function fluidPorts(
   if (kind === 'water-pump') return { input: [], output: ['back', 'left', 'right'] };
   if (kind === 'water-return') return { input: ['back', 'left', 'right'], output: [] };
   if (kind === 'water-treatment') return { input: ['back', 'left', 'right'], output: ['front'] };
-  if (kind === 'greenhouse' || kind === 'coal-generator')
-    return { input: MATERIAL_PORTS, output: [] };
+  if (isGreenhouse(kind) || kind === 'coal-generator') return { input: MATERIAL_PORTS, output: [] };
   if (kind === 'pipe') {
     const ports = ['back', conveyorExit(turn)] as const;
     return { input: ports, output: ports };
@@ -81,10 +80,7 @@ export const ENVIRONMENT_SETTINGS = Object.freeze({
   pipeRate: 8,
   treatmentRate: 4,
   returnRate: 4,
-  greenhouseWater: 0.2,
-  greenhouseInfluence: 70,
-  /** Horizontal metres to the centres of the land samples a machine can restore. */
-  greenhouseReach: 16,
+  /** Horizontal metres to the centres of the land samples a scrubber can restore. */
   scrubberReach: 8,
   scrubberInfluence: 24,
   returnInfluence: 4,
@@ -101,6 +97,34 @@ export const ENVIRONMENT_SETTINGS = Object.freeze({
   batteryWatts: 1200,
   batteryEfficiency: 0.95,
 });
+
+/**
+ * What each tier of greenhouse does with clean water and power. A better one covers more land in
+ * about the same time, for less power and water per square metre.
+ */
+export const GREENHOUSES = Object.freeze({
+  greenhouse: { reach: 16, influence: 70, water: 0.2 },
+  'heated-greenhouse': { reach: 24, influence: 160, water: 0.4 },
+}) satisfies Partial<
+  Readonly<
+    Record<
+      UtilityKind,
+      {
+        /** Horizontal metres to the centres of the land samples it can restore. */
+        readonly reach: number;
+        /** Health points a second. */
+        readonly influence: number;
+        /** Litres a second. */
+        readonly water: number;
+      }
+    >
+  >
+>;
+
+export type GreenhouseKind = keyof typeof GREENHOUSES;
+
+export const isGreenhouse = (kind: unknown): kind is GreenhouseKind =>
+  kind === 'greenhouse' || kind === 'heated-greenhouse';
 
 /** Coal and pollution balance owned by a content version, so a save keeps its own rules. */
 export interface EnergyRules {
@@ -141,6 +165,7 @@ export const UTILITIES: Readonly<Record<UtilityKind, { watts: number; litres: nu
   'water-tank': { watts: 0, litres: 200 },
   'water-return': { watts: 0, litres: 12 },
   greenhouse: { watts: 180, litres: 12 },
+  'heated-greenhouse': { watts: 360, litres: 24 },
   battery: { watts: 0, litres: 0 },
   'coal-generator': { watts: 0, litres: 24 },
   'air-scrubber': { watts: 120, litres: 0 },

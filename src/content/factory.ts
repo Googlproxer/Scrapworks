@@ -87,6 +87,8 @@ const values: Readonly<Record<string, number>> = {
   wire: 1,
   'mechanical-part': 4,
   'electrical-part': 4,
+  'copper-coil': 4,
+  frame: 6,
   'circuit-board': 12,
 };
 

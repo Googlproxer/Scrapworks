@@ -48,6 +48,7 @@ const COLOURS: Readonly<Partial<Record<BuildingView['buildingId'], string>>> = {
   'item-storage': '#9b7048',
   'water-return': '#77a9b4',
   greenhouse: '#72965b',
+  'heated-greenhouse': '#8cc7a1',
   battery: '#a59554',
   'coal-generator': '#53534c',
   'air-scrubber': '#8fa98a',
@@ -254,6 +255,17 @@ export function machineGeometry(
       box('greenhouse-frame', 100, 95, 110, 0, 60, 0);
       box('roof-ridge', 20, 25, 115, 0, 120, 0);
       break;
+    case 'heated-greenhouse': {
+      // A long arched house over the whole footprint, so it never reads as the first greenhouse.
+      box('walls', 300, 90, 200, 150, 65, 100);
+      cylinder('arched-roof', 200, 300, 150, 110, 100).rotation.z = Math.PI / 2;
+      for (const x of [0, 100, 200, 300])
+        cylinder(`rib-${x}`, 218, 12, x, 110, 100).rotation.z = Math.PI / 2;
+      cylinder('vent', 45, 45, 150, 225, 100);
+      for (const y of [42, 66])
+        cylinder(`heating-pipe-${y}`, 14, 300, 150, y, -14).rotation.z = Math.PI / 2;
+      break;
+    }
     case 'air-scrubber':
       cylinder('air-filter', 80, 120, 0, 70, 0);
       box('fan-housing', 90, 20, 90, 0, 140, 0);

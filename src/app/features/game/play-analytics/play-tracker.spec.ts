@@ -64,6 +64,28 @@ describe('PlayTracker', () => {
     expect(milestones()).toEqual([{ milestone: 'water_researched', minutes_since_last: null }]);
   });
 
+  it('marks the step from basic greenhouses to heated ones', () => {
+    const { heated_greenhouse_researched: researched, heated_greenhouse_running: running } =
+      MILESTONE_RULES;
+    const factory = workshop.factory!;
+    const [building] = workshop.buildings;
+
+    const restoring = (
+      buildingId: 'greenhouse' | 'heated-greenhouse',
+      restorationRate: number,
+    ) => ({
+      ...workshop,
+      buildings: [{ ...building, buildingId }],
+      factory: { ...factory, environment: { ...factory.environment!, restorationRate } },
+    });
+
+    expect(researched(workshop)).toBe(false);
+    expect(researched({ ...workshop, research: ['heated-greenhouse'] })).toBe(true);
+    expect(running(restoring('greenhouse', 70))).toBe(false);
+    expect(running(restoring('heated-greenhouse', 0))).toBe(false);
+    expect(running(restoring('heated-greenhouse', 160))).toBe(true);
+  });
+
   it('describes the game every five active minutes', () => {
     const saved: PlayProgress = {
       reached: Object.keys(MILESTONE_RULES) as Milestone[],

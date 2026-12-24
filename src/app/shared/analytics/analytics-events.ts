@@ -50,7 +50,9 @@ export type Milestone =
   | 'greenhouse_placed'
   | 'greenhouse_running'
   | 'land_restored'
-  | 'buggy_placed';
+  | 'buggy_placed'
+  | 'heated_greenhouse_researched'
+  | 'heated_greenhouse_running';
 
 export type AnalyticsProperties = Readonly<Record<string, string | number | boolean | null>>;
 

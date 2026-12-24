@@ -8,6 +8,7 @@ export type UtilityKind =
   | 'water-tank'
   | 'water-return'
   | 'greenhouse'
+  | 'heated-greenhouse'
   | 'battery'
   | 'coal-generator'
   | 'air-scrubber';

@@ -103,6 +103,7 @@ export function machineAdvice(
     case 'water-treatment':
       return MACHINE_ADVICE.treatment;
     case 'greenhouse':
+    case 'heated-greenhouse':
       return machine.status === 'working' ? MACHINE_ADVICE.restoring : MACHINE_ADVICE.greenhouse;
     case 'pipe':
     case 'pipe-junction':

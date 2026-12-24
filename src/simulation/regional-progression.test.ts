@@ -235,6 +235,32 @@ test('new games use the regional catalogue, where only smelters refine ore', () 
   assert.equal(PROTOTYPE_ENERGY_RULES.coalJoules, settings.coalJoules);
 });
 
+test('the heated greenhouse needs copper and Survey kits, and only regional games have it', () => {
+  const technology = catalogue.technologies.find(({ id }) => id === 'heated-greenhouse')!;
+  assert.deepEqual(technology.requires, ['greenhouse', 'ore-smelting', 'advanced-fabrication']);
+  assert.deepEqual(technology.costs, [
+    { item: 'research-kit', quantity: 20 },
+    { item: 'survey-kit', quantity: 20 },
+  ]);
+  assert.equal(technology.seconds, 600);
+
+  const assembly = recipe('assemble-heated-greenhouse');
+  assert.equal(assembly.technology, 'heated-greenhouse');
+  assert(assembly.inputs.some(({ item }) => item === 'copper-coil'));
+  // It can be built by hand like the first greenhouse, or by the Advanced Fabricator.
+  assert(assembly.handcraft && assembly.minifab);
+  assert(canFabricate(assembly, 'advanced', allResearch));
+  // The first greenhouse still costs only what scrap can make.
+  assert.deepEqual(
+    recipe('assemble-greenhouse').inputs.map(({ item }) => item),
+    ['plate', 'mechanical-part', 'electrical-part'],
+  );
+  for (const older of [LEGACY_OPENING, REVISED_OPENING]) {
+    assert(!older.content.technologies.includes('heated-greenhouse'));
+    assert(!Object.hasOwn(older.content.items, 'heated-greenhouse'));
+  }
+});
+
 test('regional coal burns a coal every 4 s and steel smelting pollutes like a generator at full output', () => {
   assert.equal(energyRules(catalogue), REGIONAL_ENERGY_RULES);
   assert.equal(REGIONAL_ENERGY_RULES.coalJoules / settings.coalWatts, 4);
