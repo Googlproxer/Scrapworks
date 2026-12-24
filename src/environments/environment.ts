@@ -1,3 +1,4 @@
 import { Environment } from './environment.api';
+import { postHogEnvironment } from './environment.posthog';
 
-export const environment: Environment = {};
+export const environment: Environment = { ...postHogEnvironment };

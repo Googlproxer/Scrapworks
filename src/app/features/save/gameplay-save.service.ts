@@ -23,6 +23,7 @@ import { UiDialogRegistry } from '../ui/ui-dialog-registry';
 import type { NotificationRef } from '../ui/notifications';
 import { UiService } from '../ui/ui.service';
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
+import { PostHogService } from '@app/shared/posthog/posthog.service';
 
 export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
   'Gameplay save repository',
@@ -30,6 +31,7 @@ export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
 
 @Service({ autoProvided: false })
 export class GameplaySaveService {
+  private readonly posthog = inject(PostHogService);
   private readonly runtime = inject(GameRuntimeService);
   private readonly ui = inject(UiService, { optional: true });
   private readonly dialog = inject(Dialog);
@@ -109,6 +111,7 @@ export class GameplaySaveService {
 
   public constructor() {
     const subscription = this.coordinator.changes$.subscribe((status) => {
+      this.captureOutcome(this.statusValue(), status);
       this.statusValue.set(status);
       const told = this.reportWhileLeaving(status.phase);
       // The in-game HUD no longer shows save status text, so failures surface as notices.
@@ -184,6 +187,31 @@ export class GameplaySaveService {
       this.lifetime.unsubscribe();
       this.coordinator.dispose();
     });
+  }
+
+  /** Selecting a revision republishes the last status, so unchanged outcomes are skipped. */
+  private captureOutcome(previous: SaveStatus, status: SaveStatus): void {
+    if (
+      previous.phase === status.phase &&
+      previous.message === status.message &&
+      previous.revisions === status.revisions
+    )
+      return;
+    const client = this.posthog.posthog;
+    if (status.phase === 'error') {
+      client?.capture('save_operation_failed', { operation: previous.phase });
+      client?.logger.warn('save operation failed', { operation: previous.phase });
+    } else if (status.message === 'New game started.') client?.capture('game_started');
+    else if (status.message === 'Game loaded.') {
+      client?.capture('game_loaded', {
+        removed_research_count: status.removedResearch.length,
+      });
+      client?.logger.info('saved game loaded', {
+        removed_research_count: status.removedResearch.length,
+      });
+    } else if (status.message === 'Game saved.') client?.capture('game_saved');
+    else if (status.message.startsWith('Backup imported')) client?.capture('save_imported');
+    else if (status.message.includes('deleted.')) client?.capture('save_deleted');
   }
 
   private askToWait(): void {
@@ -315,6 +343,9 @@ export class GameplaySaveService {
       link.href = url;
       link.download = backup.filename;
       link.click();
+      this.posthog.posthog?.capture('save_backup_downloaded', {
+        source: token ? 'saved_revision' : 'current_game',
+      });
       this.lifetime.add(
         timer(1000)
           .pipe(finalize(() => URL.revokeObjectURL(url)))

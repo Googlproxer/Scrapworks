@@ -6,6 +6,10 @@
 /out-tsc
 /bazel-out
 
+# Local environment settings
+.env
+.env.local
+
 # Local reports and verification evidence
 /docs/reports/
 
@@ -62,3 +66,4 @@ Thumbs.db
 /art/characters/Protag/v1/Female Locomotion Pack.zip
 /art/characters/Protag/v1/Protag-v1-mixamo-ref.fbx
 /art/characters/Protag/v3/Protag_v3_rigged.zip
+.env

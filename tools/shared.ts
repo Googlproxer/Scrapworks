@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 
 /** Read repository-owned JSON using the caller's declared file schema. */
 export async function readJson<T>(file: string | URL): Promise<T> {
@@ -11,6 +12,22 @@ export function errorMessage(error: unknown): string {
 
 export function hasCode(error: unknown, code: string): boolean {
   return !!error && typeof error === 'object' && 'code' in error && error.code === code;
+}
+
+/** Angular `define` values for the PostHog settings in the shell or `.env`; unset ones are omitted. */
+export function postHogDefines(root: string): Record<string, string> {
+  try {
+    // Variables already set in the shell take precedence over the file.
+    process.loadEnvFile(path.join(root, '.env'));
+  } catch (error) {
+    if (!hasCode(error, 'ENOENT')) throw error;
+  }
+  const defines: Record<string, string> = {};
+  for (const name of ['NG_APP_POSTHOG_PROJECT_TOKEN', 'NG_APP_POSTHOG_HOST']) {
+    const value = process.env[name];
+    if (value) defines[name] = JSON.stringify(value);
+  }
+  return defines;
 }
 
 export interface ExportPolicy {

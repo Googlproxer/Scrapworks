@@ -1,4 +1,5 @@
 import { DestroyRef, inject, Service, signal } from '@angular/core';
+import { PostHogService } from '@app/shared/posthog/posthog.service';
 import { Dexie, type Table } from 'dexie';
 import {
   defaultGraphicsSettings,
@@ -14,6 +15,7 @@ interface GraphicsRecord {
 /** Shares the preference store, never the gameplay-save database or controls key. */
 @Service()
 export class GraphicsSettingsService {
+  private readonly posthog = inject(PostHogService);
   private readonly database = new Dexie('ScrapworksSettings');
   private readonly table: Table<GraphicsRecord, string>;
   private revision = 0;
@@ -65,6 +67,11 @@ export class GraphicsSettingsService {
         () => undefined,
       );
       await write;
+      this.posthog.posthog?.capture('graphics_settings_saved', {
+        preset: settings.preset,
+        shadows: settings.shadows,
+        render_scale: settings.renderScale,
+      });
       if (!this.disposed && revision === this.revision) {
         this.settingsValue.set(settings);
         this.errorValue.set(null);
