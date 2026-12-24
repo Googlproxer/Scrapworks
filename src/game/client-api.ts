@@ -40,6 +40,8 @@ export interface GameClientOptions {
   readonly graphicsSettings?: GraphicsSettings;
   readonly resources?: StartupResources;
   readonly onMenuReady?: () => void;
+  /** Receives the original error just before the client publishes its error state. */
+  readonly onError?: (error: unknown) => void;
 }
 
 export interface GameClient {
@@ -61,6 +63,8 @@ export interface GameClient {
   toggleFreeCam(): void;
   /** Whether any part of a placed building lies inside the gameplay camera's view. */
   isBuildingOnScreen(id: string): boolean;
+  /** The graphics card the browser names, for error reports. */
+  graphicsCard?(): string | null;
   prepareWorld?(
     definition: WorldDefinition,
     session: WorldSessionBridge,

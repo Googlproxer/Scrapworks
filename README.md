@@ -156,7 +156,7 @@ ESLint Stylistic requires a blank line around functions, interfaces, multiline t
 yarn build:prod
 ```
 
-The production configuration enables optimization (minification, tree-shaking and dead-code elimination), hashes output filenames, extracts licenses and disables source maps. Development builds use `yarn build`, retaining source maps, Inspector and debug drawing support with optimization disabled. Both modes write the static browser application to `dist/scrapworks/browser/`, replacing the previous build. Use `--output-path <directory>` to keep builds separately.
+The production configuration enables optimization (minification, tree-shaking and dead-code elimination), hashes output filenames, extracts licenses and moves source maps out of the deployable directory to `dist/scrapworks/source-maps/`. Development builds use `yarn build`, retaining source maps, Inspector and debug drawing support with optimization disabled. Both modes write the static browser application to `dist/scrapworks/browser/`, replacing the previous build. Use `--output-path <directory>` to keep builds separately.
 
 Use `yarn build:stats` for development analysis or `yarn build:prod:stats` for production analysis. Angular writes `dist/scrapworks/browser-stats.json`, outside the deployable `browser/` directory; a custom output path moves it to `<directory>/browser-stats.json`.
 

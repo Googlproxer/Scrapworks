@@ -63,6 +63,26 @@ describe('PostHog client', () => {
     expect(resumed.properties['start']).toBe('continue');
     expect(resumed.properties['distinct_id']).not.toBe(started.properties['distinct_id']);
     client.stop();
+
+    // One requested report arrives by itself, and the player learns when it does not.
+    const { sendPostHogReport } = await import('./posthog-client');
+    const settings = { token: 'phc_test', host: 'https://analytics.test', version: 'v1' };
+    await sendPostHogReport(settings, new Error('y'.repeat(2000)), { platform: 'web' });
+    expect(storedKeys()).toEqual(before);
+    expect(await sent()).toHaveLength(4);
+    const report = (await sent())[3];
+    expect(report).toMatchObject({ api_key: 'phc_test', event: '$exception' });
+    expect(report.properties).toMatchObject({ platform: 'web', $geoip_disable: true });
+    expect(report.properties).not.toHaveProperty('$current_url');
+    expect(report.properties['distinct_id']).not.toBe(resumed.properties['distinct_id']);
+    const [reported] = report.properties['$exception_list'] as {
+      value: string;
+      stacktrace: { frames: unknown[] };
+    }[];
+    expect(reported.value).toHaveLength(500);
+    expect(reported.stacktrace.frames.length).toBeGreaterThan(0);
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('', { status: 503 }));
+    await expect(sendPostHogReport(settings, new Error('z'), {})).rejects.toThrow('503');
     expect(beacon).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   }, 30_000);

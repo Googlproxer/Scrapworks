@@ -15,6 +15,13 @@
     <button type="button" class="button" data-retry (click)="gameRuntimeService.retry()">
       Retry
     </button>
+    @if (
+      analytics.available &&
+      ['unanswered', 'declined'].includes(analytics.consent()) &&
+      gameRuntimeService.failure()
+    ) {
+      <app-error-report [error]="gameRuntimeService.failure()" />
+    }
   </app-loading-screen>
 } @else if (gameRuntimeService.loading(); as loading) {
   <app-loading-screen>

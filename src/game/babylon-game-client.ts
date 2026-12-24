@@ -500,6 +500,10 @@ export class BabylonGameClient implements GameClient {
     if (host) await this.inspector.toggle(this.currentScene, host);
   }
 
+  public graphicsCard(): string | null {
+    return this.engine?.getGlInfo().renderer ?? null;
+  }
+
   public isBuildingOnScreen(id: string): boolean {
     return this.world?.isBuildingOnScreen(id) ?? false;
   }
@@ -798,6 +802,7 @@ export class BabylonGameClient implements GameClient {
     const failedTransition = ++this.transition;
     this.disposeCurrentScene();
     this.inputManager.clear();
+    this.options.onError?.(error);
     this.stateSubject.next({
       phase: 'error',
       sceneKey,

@@ -1,0 +1,28 @@
+<button
+  type="button"
+  class="button"
+  [attr.aria-disabled]="status() === 'sending' || status() === 'sent' ? true : null"
+  aria-describedby="error-report-note"
+  (click)="send()"
+>
+  Send error report
+</button>
+<p id="error-report-note">
+  Sends this error once, without turning on sharing.
+  <a href="privacy.html" target="_blank" rel="noopener"
+    >What we collect<span class="visually-hidden"> (opens in a new tab)</span></a
+  >
+</p>
+<p class="status" role="status">
+  @switch (status()) {
+    @case ('sending') {
+      Sending…
+    }
+    @case ('sent') {
+      Report sent. Thank you.
+    }
+    @case ('failed') {
+      The report could not be sent. You can try again.
+    }
+  }
+</p>

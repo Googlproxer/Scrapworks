@@ -5,7 +5,11 @@ const { WorkerSimulationPort } = await import('./worker-port.ts');
 const { GameSession } = await import('./game-session.ts');
 const { SimulationRuntime } = await import('./runtime.ts');
 import { worldFixture } from '../../tests/support/world-fixture.ts';
-import { SIMULATION_READY, SIMULATION_WARMUP } from '../contracts/worker-bootstrap.ts';
+import {
+  SIMULATION_READY,
+  SIMULATION_WARMUP,
+  type ChunkIdScope,
+} from '../contracts/worker-bootstrap.ts';
 const definition = worldFixture();
 
 class FakeWorker extends EventTarget {
@@ -141,7 +145,15 @@ test('a worker crash keeps the stack from inside the simulation', () => {
   const received: Error[] = [];
   port.subscribeFailure((error) => received.push(error));
   const stack = 'Error: belt jam\n    at step (simulation.worker.js:10:5)';
-  worker.dispatchEvent(new MessageEvent('message', { data: { kind: 'simulation-fault', stack } }));
+  const scope = globalThis as ChunkIdScope;
+  scope._posthogChunkIds = { page: 'page-map' };
+  worker.dispatchEvent(
+    new MessageEvent('message', {
+      data: { kind: 'simulation-fault', stack, chunkIds: { worker: 'worker-map' } },
+    }),
+  );
+  assert.deepEqual(scope._posthogChunkIds, { page: 'page-map', worker: 'worker-map' });
+  delete scope._posthogChunkIds;
   assert.equal(received.length, 0);
   worker.crash('Uncaught Error: belt jam');
   assert.equal(received[0].message, 'Uncaught Error: belt jam');

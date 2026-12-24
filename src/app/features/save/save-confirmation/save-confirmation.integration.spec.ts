@@ -20,6 +20,7 @@ import { AFTER_PAINT } from '../../../shared/loading/after-paint';
 import { UiInputAdapterService } from '../../ui/ui-input-adapter.service';
 import { UiService } from '../../ui/ui.service';
 import { UiDialogRegistry } from '../../ui/ui-dialog-registry';
+import { AnalyticsService } from '../../../shared/analytics/analytics.service';
 import { GameplaySaveService, GAMEPLAY_SAVE_REPOSITORY } from '../gameplay-save.service';
 
 @Component({
@@ -145,11 +146,28 @@ describe('Controller save confirmation integration', () => {
     };
   }
 
+  it('reports a game when it is chosen and again when it can be played', async () => {
+    const h = await setup(false);
+    const capture = vi.spyOn(TestBed.inject(AnalyticsService), 'capture');
+    const opened = firstValueFrom(h.dialog.afterOpened);
+    const request = h.saves.continue();
+    const ref = await opened;
+    await h.fixture.whenStable();
+    expect(capture).not.toHaveBeenCalled();
+    ref.overlayRef.overlayElement.querySelectorAll<HTMLButtonElement>('button')[1].click();
+    await request;
+    expect(capture.mock.calls).toEqual([
+      ['game_started', { start: 'continue' }, { outsideGame: true }],
+      ['world_ready', { start: 'continue', load_seconds: expect.any(Number) }],
+    ]);
+  });
+
   it.each(['load', 'newGame'] as const)(
     'allows controller navigation and cancellation of %s while preserving invested work',
     async (operation) => {
       const h = await setup();
       const before = await (await h.runtime.captureForSave()).packed;
+      const capture = vi.spyOn(TestBed.inject(AnalyticsService), 'capture');
       const opened = firstValueFrom(h.dialog.afterOpened);
       const request = h.saves[operation]();
       const ref = await opened;
@@ -171,6 +189,7 @@ describe('Controller save confirmation integration', () => {
       expect(h.dialog.openDialogs).toHaveLength(0);
       expect(await (await h.runtime.captureForSave()).packed).toEqual(before);
       expect(h.saves.status().message).toBe('Operation canceled.');
+      expect(capture).not.toHaveBeenCalled();
     },
   );
 

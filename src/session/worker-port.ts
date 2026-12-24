@@ -7,6 +7,7 @@ import {
   isBootstrapVersion,
   isSimulationFault,
   SIMULATION_WARMUP,
+  type ChunkIdScope,
 } from '../contracts/worker-bootstrap';
 
 export class WorkerSimulationPort implements SimulationPort {
@@ -56,6 +57,10 @@ export class WorkerSimulationPort implements SimulationPort {
         }
         if (isSimulationFault(event.data)) {
           this.faultStack = event.data.stack;
+          // Error reports are made on this thread, which has not loaded the worker's files.
+          const scope = globalThis as ChunkIdScope;
+          if (event.data.chunkIds)
+            scope._posthogChunkIds = { ...scope._posthogChunkIds, ...event.data.chunkIds };
           return;
         }
         const begin = observeReceipt ? performance.now() : 0;

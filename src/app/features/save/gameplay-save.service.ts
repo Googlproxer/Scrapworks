@@ -51,6 +51,7 @@ export class GameplaySaveService {
   private fileReadSerial = 0;
   /** The player tried to leave during a save, and is told when it is done. */
   private leaving = false;
+  private openingSince = 0;
   private waitNotice?: NotificationRef;
   private readonly coordinator = new SaveCoordinator(
     inject(GAMEPLAY_SAVE_REPOSITORY),
@@ -199,8 +200,16 @@ export class GameplaySaveService {
   }
 
   private report(outcome: SaveOutcome): void {
+    if (outcome.kind === 'opening') {
+      this.openingSince = performance.now();
+      this.analytics.capture('game_started', { start: outcome.start }, { outsideGame: true });
+      return;
+    }
     if (outcome.kind === 'started') {
-      this.analytics.capture('game_started', { start: outcome.start });
+      this.analytics.capture('world_ready', {
+        start: outcome.start,
+        load_seconds: Math.round((performance.now() - this.openingSince) / 100) / 10,
+      });
       return;
     }
     const { phase, error } = outcome;

@@ -17,6 +17,12 @@ export interface AnalyticsClient {
 
 export type AnalyticsClientLoader = (settings: AnalyticsSettings) => Promise<AnalyticsClient>;
 
+export type AnalyticsReportSender = (
+  settings: AnalyticsSettings,
+  error: unknown,
+  properties: AnalyticsProperties,
+) => Promise<void>;
+
 /** Null wherever nothing may be sent, which includes every development build. */
 export const ANALYTICS_SETTINGS = new InjectionToken<AnalyticsSettings | null>(
   'Analytics settings',
@@ -29,5 +35,16 @@ export const ANALYTICS_CLIENT_LOADER = new InjectionToken<AnalyticsClientLoader>
   {
     factory: () => async (settings) =>
       (await import('./posthog-client')).createPostHogClient(settings),
+  },
+);
+
+/** Sends one report without starting the analytics client. */
+export const ANALYTICS_REPORT_SENDER = new InjectionToken<AnalyticsReportSender>(
+  'Analytics report sender',
+  {
+    factory:
+      () =>
+      async (...report) =>
+        (await import('./posthog-client')).sendPostHogReport(...report),
   },
 );
