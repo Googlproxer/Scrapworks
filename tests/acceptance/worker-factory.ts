@@ -33,6 +33,7 @@ export function installFactoryMerge(): void {
         junctionOverflows: Object.fromEntries(
           [...merge('overflows', changes).values()].map(({ id, direction }) => [id, direction]),
         ),
+        gardens: [...merge('gardens', changes).values()],
       },
       transport: {
         connections: [...merge('routes', changes).values()],

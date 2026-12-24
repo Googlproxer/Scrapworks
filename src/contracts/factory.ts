@@ -5,6 +5,7 @@ import type {
   EnvironmentTotals,
   FluidCommand,
   FluidConnection,
+  Garden,
   UtilityData,
   UtilityKind,
 } from './environment';
@@ -183,6 +184,7 @@ export interface FactoryChanges {
   readonly alerts?: ListChanges<MachineAlert>;
   readonly pipes?: ListChanges<Readonly<FluidConnection>>;
   readonly overflows?: ListChanges<JunctionOverflow>;
+  readonly gardens?: ListChanges<Garden>;
   readonly routes?: ListChanges<MaterialRoute>;
   readonly belts?: ListChanges<BeltView>;
   readonly jams?: ListChanges<TransportJam>;

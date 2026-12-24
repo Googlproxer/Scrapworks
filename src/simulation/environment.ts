@@ -4,6 +4,7 @@ import type {
   EnvironmentTotals,
   FluidCommand,
   FluidConnection,
+  Garden,
   WaterBatch,
 } from '@contracts/environment';
 import type { FactoryChanges, JunctionOverflow } from '@contracts/factory';
@@ -28,6 +29,7 @@ import { advanceWeather, newWeather } from './weather';
 import { restoreCells } from './restoration';
 import { LandscapeHealth } from './landscape-health';
 import { ListTracker } from './list-tracker';
+import { withGarden } from './gardens';
 import { WaterNetwork } from './water-network';
 import { automaticFluidRoutes, fluidPairKey, fluidRouteKey } from './fluid-topology';
 
@@ -64,6 +66,9 @@ const emitsWhileSmelting = ({ building, machine }: SimulationEntity) =>
 const processesWater = ({ building }: SimulationEntity) =>
   building!.buildingId === 'water-return' || building!.buildingId === 'water-treatment';
 
+/** One shared list, so having no gardens is not a change. */
+const NO_GARDENS: readonly Garden[] = [];
+
 export class EnvironmentSystem {
   /** All are in ID order and kept until buildings change. */
   private utilities?: readonly SimulationEntity[];
@@ -73,6 +78,7 @@ export class EnvironmentSystem {
   private overflows?: readonly JunctionOverflow[];
   private readonly sentPipes = new ListTracker<Readonly<FluidConnection>>();
   private readonly sentOverflows = new ListTracker<JunctionOverflow>();
+  private readonly sentGardens = new ListTracker<Garden>();
   private readonly landscape?: LandscapeHealth;
   /** Owns the water in plain pipes until the layout changes. Without one, the records do. */
   private network?: WaterNetwork;
@@ -537,6 +543,13 @@ export class EnvironmentSystem {
           ...entities.map((e) => this.influence(e)),
           ...emitters.map((e) => this.emission(e)),
         ].filter((entry) => entry.positive > 0 || entry.negative > 0);
+        for (const { kind, position, positive } of work)
+          if (kind === 'greenhouse' && positive > 0)
+            this.state.gardens = withGarden(
+              this.state.gardens ?? NO_GARDENS,
+              position,
+              settings.greenhouseReach,
+            );
         const returns = this.state.returnedWork!;
         const recovery = tick >= this.state.nextRecovery!;
         if (recovery) this.state.nextRecovery = tick + settings.recoveryTicks;
@@ -602,12 +615,13 @@ export class EnvironmentSystem {
   }
 
   /** Changes to the pipes since the last call. */
-  public changes(full: boolean): Pick<FactoryChanges, 'pipes' | 'overflows'> {
-    const { connections } = this.state;
+  public changes(full: boolean): Pick<FactoryChanges, 'pipes' | 'overflows' | 'gardens'> {
+    const { connections, gardens = NO_GARDENS } = this.state;
     const overflows = this.listOverflows();
     return {
       pipes: this.sentPipes.changes(connections, () => connections.map((e) => ({ ...e })), full),
       overflows: this.sentOverflows.changes(overflows, () => overflows, full),
+      gardens: this.sentGardens.changes(gardens, () => gardens, full),
     };
   }
 
@@ -625,6 +639,7 @@ export class EnvironmentSystem {
       junctionOverflows: Object.fromEntries(
         this.listOverflows().map(({ id, direction }) => [id, direction]),
       ),
+      gardens: this.state.gardens ?? NO_GARDENS,
     };
   }
 

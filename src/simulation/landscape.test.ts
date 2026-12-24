@@ -422,7 +422,7 @@ test('a supplied greenhouse restores 16 m of open land in under five minutes', (
   let seconds = 0;
   while (seconds < 600 && health.landHealthAround(position, 16) < 100 - 1e-6) {
     seconds++;
-    for (const _ of health.plan([work], {}, seconds % 10 === 0));
+    Array.from(health.plan([work], {}, seconds % 10 === 0));
   }
 
   expect(health.landHealthAround(position, 16)).toBeCloseTo(100, 5);

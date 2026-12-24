@@ -1,5 +1,7 @@
 import type { SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
+import type { Garden } from '@contracts/environment';
+import type { WorldDefinition } from '@contracts/world';
 import {
   ENVIRONMENT_SETTINGS as settings,
   energyRules,
@@ -40,6 +42,27 @@ const integer = (n: unknown, max = Number.MAX_SAFE_INTEGER): boolean =>
 
 const close = (a: number, b: number) => Math.abs(a - b) <= 1e-5;
 
+function assertGardens(gardens: readonly Garden[] | undefined, { grid }: WorldDefinition): void {
+  if (gardens === undefined) return;
+  check(Array.isArray(gardens), 'Invalid gardens');
+
+  const inside = (at: number, from: number, cells: number) =>
+    Number.isFinite(at) && at >= from && at <= from + cells * grid.metresPerCell;
+
+  for (const garden of gardens) {
+    record(garden, ['id', 'x', 'z', 'radius']);
+    check(
+      typeof garden.id === 'string' &&
+        inside(garden.x, grid.origin.x, grid.columns) &&
+        inside(garden.z, grid.origin.z, grid.rows) &&
+        finite(garden.radius, 256) &&
+        garden.radius > 0,
+      'Invalid garden',
+    );
+  }
+  check(new Set(gardens.map(({ id }) => id)).size === gardens.length, 'Duplicate garden ID');
+}
+
 /** Environmental ownership and source conservation are checked before native-world reconstruction. */
 export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
   const rules = energyRules(openingCatalogue(save.contentVersion));
@@ -64,6 +87,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
     'epoch',
     'nextRecovery',
     'suppressedLand',
+    'gardens',
   ]);
   check(
     state.automaticConnections === undefined || state.automaticConnections === true,
@@ -142,6 +166,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
         );
       }
     }
+    assertGardens(state.gardens, save.definition);
     const epoch = state.epoch;
     if (epoch) {
       record(epoch, ['work', 'returns', 'visits', 'recovery']);
@@ -181,6 +206,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       state.landscapeHealth === undefined &&
         state.nextRecovery === undefined &&
         state.suppressedLand === undefined &&
+        state.gardens === undefined &&
         state.returnedWork === undefined &&
         state.detachedWork === undefined &&
         state.epoch === undefined,
