@@ -1,6 +1,6 @@
 # Exploration and regional goals
 
-**Status:** Agreed direction, 24 December 2026. Nothing here is built. All numbers are provisional playtest values. The first step has an [implementation plan](../plans/first-restoration.md).  
+**Status:** Agreed direction, 24 December 2026. Only [the first restoration](../plans/first-restoration.md) is built. All numbers are provisional playtest values.  
 **Related:** [Progression expansion](progression-expansion.md) · [World architecture and environmental restoration](world-architecture-and-environmental-restoration.md) · [Restoration catalogue](restoration-catalogue.md) · [Standalone world authoring](standalone-world-authoring.md) · [HUD layout](hud-layout.md)
 
 ## Intent
