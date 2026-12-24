@@ -5,6 +5,7 @@ import { preparePlayerSave } from './player-save';
 import { MAX_WADING_DEPTH, terrainHeight, terrainWaterAt } from '../core/world-terrain';
 import { environmentAddress, environmentAreas } from '../core/environment-grid';
 import { LandscapeHealth } from './landscape-health';
+import { ENVIRONMENT_SETTINGS as settings } from '../content/environment';
 import type { PlaceableKind } from '../contracts/factory';
 import type { ConveyorTurn } from '../contracts/transport';
 import type { QuarterTurn, WorldDefinition } from '../contracts/world';
@@ -395,4 +396,37 @@ test('bounded local work has the same sparse outcome on larger maps and leaves w
   expect(smallHealth.quality('shore')).toBe(0);
   expect(visits(smallHealth.plan([], { shore: 400 }))).toBeGreaterThan(0);
   expect(smallHealth.quality('shore')).toBe(100);
+});
+
+test('a supplied greenhouse restores 16 m of open land in under five minutes', () => {
+  const world: WorldDefinition = {
+    version: 2,
+    id: 'open-land',
+    grid: { origin: { x: -100, z: -100 }, columns: 100, rows: 100, metresPerCell: 2 },
+    terrain: [],
+    landscape: { elevationSpacing: 2, defaultElevation: 6, elevation: [], water: [] },
+    spawn: { x: 0, y: 6, z: 0 },
+    deposits: [],
+    blockers: [],
+  };
+  const position = { x: 1, y: 6, z: 1 };
+  const health = new LandscapeHealth(world, {}, []);
+  const work = {
+    id: 'greenhouse',
+    kind: 'greenhouse',
+    position,
+    positive: settings.greenhouseInfluence * 4,
+    negative: 0,
+  };
+
+  let seconds = 0;
+  while (seconds < 600 && health.landHealthAround(position, 16) < 100 - 1e-6) {
+    seconds++;
+    Array.from(health.plan([work], {}, seconds % 10 === 0));
+  }
+
+  expect(health.landHealthAround(position, 16)).toBeCloseTo(100, 5);
+  expect(seconds).toBeGreaterThan(240);
+  expect(seconds).toBeLessThan(300);
+  expect(health.landHealthAround({ ...position, x: position.x + 30 }, 4)).toBe(0);
 });

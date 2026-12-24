@@ -5,7 +5,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { LandscapeHealthUpdate } from '@contracts/environment';
+import type { Garden, LandscapeHealthUpdate } from '@contracts/environment';
 import type { ChunkCoordinate, WorldDefinition, WorldPosition } from '@contracts/world';
 import { ENVIRONMENT_SAMPLE_METRES, sampleHealth, environmentCell } from '@core/environment-grid';
 import { scatterFits } from '@core/terrain-scatter';
@@ -20,9 +20,12 @@ import {
 } from '@core/world-terrain';
 import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes';
 import { featheredCell } from '../../../../art/shaders/protagonist-builtins/feathered-cell';
-import { createTerrainScatter, type ScatterCandidate } from './terrain-layout';
+import { createTerrainScatter, type PatchBounds, type ScatterCandidate } from './terrain-layout';
 import { terrainMaterial } from './terrain-material';
 import { landSample, terrainProfile } from '@core/land-ecology';
+import { gardenAt, gardenTouchesPatch } from '@core/tree-sites';
+import { LandscapeFlowers } from './landscape-flowers';
+import { showInstances } from './show-instances';
 import { LandscapeTrees, type DrawnTree } from './landscape-trees';
 
 type HealthChunks = LandscapeHealthUpdate['chunks'];
@@ -48,11 +51,24 @@ interface Patch {
   treeSites?: DrawnTree[];
   scatterHealth?: HealthChunks[string];
   health?: readonly HealthChunks[string][];
-  clearanceChanged?: boolean;
+  /** Something it depends on besides its own land health changed. */
+  stale?: boolean;
 }
+
+/**
+ * How much greener than other land a garden's ground is at the same health. The painted soil
+ * keeps bare patches up to a greenness of about 1.55, so restored land outside gardens shows some.
+ */
+const GARDEN_GREENNESS = 1.55;
+
+const NO_GARDENS: readonly Garden[] = [];
+
+/** The same whenever two gardens grow the same plants, whichever publication they came in. */
+const gardenKey = ({ x, z, radius }: Garden) => `${x},${z},${radius}`;
 
 export class LandscapeTerrain {
   public readonly trees: LandscapeTrees;
+  private readonly flowers: LandscapeFlowers;
   private readonly scene;
   private readonly material;
   private readonly waterMaterial;
@@ -62,6 +78,7 @@ export class LandscapeTerrain {
   private terrainQueue: ChunkCoordinate[] = [];
   private health?: HealthChunks;
   private blocked?: ReadonlySet<number>;
+  private gardens = NO_GARDENS;
   private readonly detail = new Set<Patch>();
 
   public constructor(
@@ -96,6 +113,10 @@ export class LandscapeTerrain {
       grass: this.colourMaterial('landscape-grass', Color3.FromHexString('#82984e')),
       shrub: this.colourMaterial('landscape-shrub', Color3.FromHexString('#637836')),
     };
+    this.flowers = new LandscapeFlowers(
+      definition,
+      this.colourMaterial('landscape-flower', Color3.White()),
+    );
     const placeholder = this.scene.getMeshByName('ground');
     if (placeholder) placeholder.setEnabled(false);
   }
@@ -249,15 +270,43 @@ export class LandscapeTerrain {
     return { data, samples, colours };
   }
 
+  private bounds({ x, z }: Patch): PatchBounds {
+    return { minX: x, minZ: z, maxX: x + WORLD_CHUNK_METRES, maxZ: z + WORLD_CHUNK_METRES };
+  }
+
+  private gardensIn({ x, z }: Patch): readonly Garden[] {
+    return this.gardens.filter((garden) => gardenTouchesPatch(garden, x, z));
+  }
+
+  /** Trees and flowers depend on the gardens; grass, shrubs and stones keep their places. */
+  private plantGardens(patch: Patch): void {
+    patch.treeSites = this.trees.sites(patch.x, patch.z, this.gardens);
+    const key = worldChunkKey(patch.coordinate);
+    this.flowers.plant(key, patch.ground, this.bounds(patch), this.gardens);
+  }
+
+  private changeGardens(gardens: readonly Garden[]): void {
+    const before = new Map(this.gardens.map((garden) => [gardenKey(garden), garden]));
+    const after = new Map(gardens.map((garden) => [gardenKey(garden), garden]));
+    this.gardens = gardens;
+    const changed = [
+      ...[...before].filter(([key]) => !after.has(key)),
+      ...[...after].filter(([key]) => !before.has(key)),
+    ];
+    for (const patch of this.patches.values()) {
+      if (!changed.some(([, garden]) => gardenTouchesPatch(garden, patch.x, patch.z))) continue;
+      // Forget what the ground was painted for, so it is painted again.
+      patch.health = undefined;
+      if (!this.detail.has(patch)) continue;
+      this.plantGardens(patch);
+      patch.stale = true;
+    }
+  }
+
   private addScatter(patch: Patch): void {
-    patch.treeSites = this.trees.sites(patch.x, patch.z);
+    this.plantGardens(patch);
     const groups = new Map<number, ScatterCandidate[]>();
-    for (const candidate of createTerrainScatter(this.definition, {
-      minX: patch.x,
-      minZ: patch.z,
-      maxX: patch.x + WORLD_CHUNK_METRES,
-      maxZ: patch.z + WORLD_CHUNK_METRES,
-    })) {
+    for (const candidate of createTerrainScatter(this.definition, this.bounds(patch))) {
       const group = groups.get(candidate.model) ?? [];
       group.push(candidate);
       groups.set(candidate.model, group);
@@ -286,12 +335,13 @@ export class LandscapeTerrain {
   }
 
   private updateScatter(patch: Patch, health: HealthChunks, blocked: ReadonlySet<number>): void {
-    this.trees.update(
-      worldChunkKey(patch.coordinate),
-      patch.treeSites!,
-      (x, z) => this.healthAt(health, x, z),
-      blocked,
-    );
+    const key = worldChunkKey(patch.coordinate);
+
+    const healthAt = (x: number, z: number) => this.healthAt(health, x, z);
+
+    this.trees.update(key, patch.treeSites!, healthAt, blocked);
+    this.flowers.update(key, healthAt, blocked);
+    const gardens = this.gardensIn(patch);
     for (const batch of patch.scatter) {
       let count = 0;
       for (const candidate of batch.candidates) {
@@ -302,7 +352,7 @@ export class LandscapeTerrain {
           this.definition,
           environmentCell(this.definition, candidate.x, candidate.z),
         )?.habitat;
-        const rocky = habitat === 'highland',
+        const rocky = habitat === 'highland' && !gardenAt(gardens, candidate.x, candidate.z),
           bank = habitat === 'shoreline';
         // Keep a few early pioneers on stone. Higher-ranked plants never take root here.
         const threshold = candidate.rank * (rocky ? 1.55 : 1);
@@ -350,8 +400,7 @@ export class LandscapeTerrain {
           count++ * 16,
         );
       }
-      batch.mesh.thinInstanceCount = count;
-      batch.mesh.setEnabled(count > 0);
+      showInstances(batch.mesh, count);
       if (count) {
         batch.mesh.thinInstanceBufferUpdated('matrix');
         batch.mesh.thinInstanceBufferUpdated('color');
@@ -377,14 +426,19 @@ export class LandscapeTerrain {
           z + metresPerCell >= patch.z - margin &&
           z <= patch.z + WORLD_CHUNK_METRES + margin
         )
-          patch.clearanceChanged = true;
+          patch.stale = true;
     };
 
     for (const index of before) if (!blocked.has(index)) mark(index);
     for (const index of blocked) if (!before.has(index)) mark(index);
   }
 
-  public update(position: WorldPosition, health: HealthChunks, blocked: ReadonlySet<number>): void {
+  public update(
+    position: WorldPosition,
+    health: HealthChunks,
+    blocked: ReadonlySet<number>,
+    gardens = NO_GARDENS,
+  ): void {
     const { origin, columns, rows, metresPerCell } = this.definition.grid;
     const centre = chunkAt(position.x, position.z, origin);
     const moved = this.centre?.column !== centre.column || this.centre.row !== centre.row;
@@ -406,6 +460,7 @@ export class LandscapeTerrain {
         if (distance(patch.coordinate) <= 1) continue;
         for (const batch of patch.scatter) batch.mesh.dispose();
         this.trees.remove(worldChunkKey(patch.coordinate));
+        this.flowers.remove(worldChunkKey(patch.coordinate));
         patch.treeSites = undefined;
         patch.scatter.length = 0;
         this.detail.delete(patch);
@@ -421,11 +476,13 @@ export class LandscapeTerrain {
       created.push(patch);
     }
     const recolour = this.health !== health;
-    if (!moved && !recolour && this.blocked === blocked && !created.length) return;
+    const replanted = this.gardens !== gardens;
+    if (!moved && !recolour && !replanted && this.blocked === blocked && !created.length) return;
+    if (replanted) this.changeGardens(gardens);
     this.health = health;
     this.markClearanceChanges(blocked);
     this.blocked = blocked;
-    for (const patch of recolour ? this.patches.values() : created)
+    for (const patch of recolour || replanted ? this.patches.values() : created)
       this.updateColours(patch, health);
     for (let dz = -1; dz <= 1; dz++)
       for (let dx = -1; dx <= 1; dx++) {
@@ -439,14 +496,11 @@ export class LandscapeTerrain {
         if (!this.detail.has(patch)) {
           this.detail.add(patch);
           this.addScatter(patch);
-        } else if (
-          patch.scatterHealth === health[worldChunkKey(patch.coordinate)] &&
-          !patch.clearanceChanged
-        )
+        } else if (patch.scatterHealth === health[worldChunkKey(patch.coordinate)] && !patch.stale)
           continue;
         this.updateScatter(patch, health, blocked);
         patch.scatterHealth = health[worldChunkKey(patch.coordinate)];
-        patch.clearanceChanged = false;
+        patch.stale = false;
       }
   }
 
@@ -462,12 +516,13 @@ export class LandscapeTerrain {
       !patch.health || neighbors.some((neighbor, index) => neighbor !== patch.health![index]);
     if (changed) {
       patch.health = neighbors;
-      for (let i = 0; i < patch.positions.length; i += 3)
-        patch.colours[(i / 3) * 4] = this.blendedHealth(
-          health,
-          patch.x + patch.positions[i],
-          patch.z + patch.positions[i + 2],
-        );
+      const gardens = this.gardensIn(patch);
+      for (let i = 0; i < patch.positions.length; i += 3) {
+        const x = patch.x + patch.positions[i],
+          z = patch.z + patch.positions[i + 2];
+        const greenness = gardenAt(gardens, x, z) ? GARDEN_GREENNESS : 1;
+        patch.colours[(i / 3) * 4] = this.blendedHealth(health, x, z) * greenness;
+      }
       patch.ground.updateVerticesData(VertexBuffer.ColorKind, patch.colours);
       if (patch.water) {
         for (const [sampleIndex, { x, z, id }] of patch.waterSamples.entries()) {
@@ -482,6 +537,7 @@ export class LandscapeTerrain {
 
   public dispose(): void {
     this.trees.dispose();
+    this.flowers.dispose();
     for (const patch of this.patches.values()) {
       patch.water?.dispose();
       patch.ground.dispose();

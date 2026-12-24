@@ -132,6 +132,20 @@ test('the browser probes rebuild the same factory as the page', () => {
   }
 });
 
+test('a garden is published once, when it is planted', () => {
+  const row = beltRow(20);
+  row.publish(true);
+  assert.equal(row.publish().gardens, undefined);
+  const garden = { id: 'garden:0', x: 5, z: 1, radius: 16 };
+  row.resources.environment!.gardens = [garden];
+  assert.deepEqual(row.publish().gardens, { full: false, set: [garden], removed: [] });
+  row.step();
+  assert.equal(row.publish().gardens, undefined);
+  assert.deepEqual(new FactoryCache().apply(row.system.publish(true)).environment!.gardens, [
+    garden,
+  ]);
+});
+
 test('a list is read only when its source changes, and reports the difference', () => {
   const tracker = new ListTracker<{ id: string; to: string }>();
   const first = [

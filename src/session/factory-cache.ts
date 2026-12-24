@@ -30,6 +30,7 @@ export class FactoryCache {
   private readonly alerts = new CachedList<Changed<'alerts'>>();
   private readonly pipes = new CachedList<Changed<'pipes'>>();
   private readonly overflows = new CachedList<Changed<'overflows'>>();
+  private readonly gardens = new CachedList<Changed<'gardens'>>();
   private readonly routes = new CachedList<Changed<'routes'>>();
   private readonly belts = new CachedList<Changed<'belts'>>();
   private readonly jams = new CachedList<Changed<'jams'>>();
@@ -56,6 +57,7 @@ export class FactoryCache {
         ...environment,
         connections: this.pipes.apply(changes.pipes),
         junctionOverflows: this.directions,
+        gardens: this.gardens.apply(changes.gardens),
       },
       transport: this.transport,
       networks: networks.map((network) => {

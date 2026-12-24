@@ -847,6 +847,7 @@ export class ReferenceEnvironment {
           return direction ? [[e.id, direction] as const] : [];
         }),
       ),
+      gardens: this.state.gardens ?? [],
       weather: { ...this.state.weather },
       average:
         this.landscape?.average ??

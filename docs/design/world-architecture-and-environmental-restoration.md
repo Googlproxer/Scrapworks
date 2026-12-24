@@ -19,7 +19,7 @@ Scrapworks is a browser-first 3D factory-restoration game with an Angular UI, Ba
 - The Editor Game scene owns the starting valley, East Lake, the northern ridge, the western wreck field and the southeast coal basin. The opening salvage and level construction land sit near the spawn. The lake inlet has a level shoreline work area. Deposits sit on existing ground with dry, gently sloped clearance around their footprints.
 - East Lake's bank defines the visible waterline. The player can wade to a depth of 45 cm. Pumps and returns can be installed on dry or shallow ground with suitable foundations. Their attachments can reach 1.5 m ahead of the front port with up to 0.4 m of sideways reach.
 - The 1 m construction grid, 2 m elevation lattice and 4 m environmental sampling share world coordinates. A 64 m chunk owns the elevation quads and environmental addresses within its boundaries. Terrain height is piecewise linear across the southwest-to-northeast diagonal. The worker and renderer use the same triangle geometry. Babylon progressively loads the basin's ground and water, nearest patches first. Instanced scatter follows the player in normal play and the camera in Free Cam. Worker collision residency follows the player and physical actors. Factory production stays independent of presentation and collision residency.
-- Greenhouses reach 12 m and scrubbers reach 8 m by horizontal sample-centre distance. Coal retains a 6 m Manhattan pollution range. Clean water returns contribute to the receiving lake. Work uses applicable area and preserves separate land and lake health at the same shoreline sample. Worker credits process saved environmental epochs in 2,048-visit slices. If a second epoch is due while one is in flight, the worker drains the current epoch before accepting another gameplay tick.
+- Greenhouses reach 16 m and scrubbers reach 8 m by horizontal sample-centre distance. Coal retains a 6 m Manhattan pollution range. Clean water returns contribute to the receiving lake. Work uses applicable area and preserves separate land and lake health at the same shoreline sample. Worker credits process saved environmental epochs in 2,048-visit slices. If a second epoch is due while one is in flight, the worker drains the current epoch before accepting another gameplay tick.
 - Land at 80% or higher supports its four immediate neighbours up to 60%. A restored site keeps supporting growth after dismantling. Field Kit → Factory → Local ecology shows the habitat underfoot, its health, the current recovery rate and what is limiting growth.
 - New gameplay saves use landscape snapshot version 5. The authored fingerprint covers terrain, shoreline, deposits and spawn. Existing Basin saves resume on the same map. The save catalogue keeps previous-world revisions available for backup and deletion.
 
@@ -86,7 +86,7 @@ Illustrative five-stage greenhouse range candidates (geometric circular coverage
 
 | Stage | Maximum radius | Potential coverage |
 | --- | ---: | ---: |
-| 1 | 12 m | 452 m² |
+| 1 | 16 m | 804 m² |
 | 2 | 20 m | 1,257 m² |
 | 3 | 32 m | 3,217 m² |
 | 4 | 48 m | 7,238 m² |
@@ -176,11 +176,13 @@ The ground shader and stable scatter share the same habitat query. Only changed 
 
 Mature open valley has about one tree candidate per 200 m² after density selection. Shoreline density is lower and rocky highlands exclude trees. Forests, meadows and thinned paths [painted in Terrain Lab](../../tools/world/README.md#terrain-lab-basin-and-ecology) override this scattering, on highlands too. Individual trees between the player and camera fade to 25% visibility. Free Cam restores them. A tree turns solid once it is half grown, at 95% land health: its trunk stops the player and vehicles, while its crown and all smaller vegetation stay passable. Placement ignores trees, and one that a building displaces loses its trunk too. A tree that somebody stands in waits until they have moved.
 
+Land a greenhouse has worked is a **garden**, saved by position and reach. It grows 20 to 50 trees on any habitat from 50% health, flowers from 35%, and valley grass. Its ground is painted greener for the same health, and trees leave 5 m free around its centre. The placement rules are in `src/core/tree-sites.ts` and `terrain-layout.ts`.
+
 Distant terrain retains health colour. The nine nearby detail patches share a tree batch, with thin instances for smaller vegetation. Occupancy edits invalidate only nearby patches, including cross-border crowns.
 
 ## 8. Regional progression and objectives
 
-The proposed design for regions, goals and the optional guide is in [Exploration and regional goals](exploration-and-regional-goals.md).
+The agreed design for regions, goals and the optional guide is in [Exploration and regional goals](exploration-and-regional-goals.md).
 
 Retain the original 40 m all-cell completion milestone for regression purposes. For the main handcrafted world, use named ecological regions with meaningful restoration milestones, overall finite-world health and optional full-restoration completion. Do not require chasing isolated last pixels as the only way to progress. Keep achievement latches distinct from current health, which can decrease under pollution.
 

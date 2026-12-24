@@ -1,6 +1,7 @@
 import { savedCopy } from '../../tests/support/save-fixture.ts';
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'vitest';
+import type { Garden } from '../contracts/environment';
 import type { SimulationSnapshot } from '../contracts/simulation';
 import type { WorldDefinition, WorldPosition } from '../contracts/world';
 import { ENVIRONMENT_CHUNK_SAMPLES } from '../core/environment-grid';
@@ -65,13 +66,18 @@ interface Start {
   readonly player: Pick<WorldPosition, 'x' | 'z'>;
   readonly health: number;
   readonly buggy?: Pick<WorldPosition, 'x' | 'z'>;
+  readonly gardens?: readonly Garden[];
 }
 
-function start({ player, health, buggy }: Start, trees?: WorldDefinition['trees']): Simulation {
+function start(
+  { player, health, buggy, gardens }: Start,
+  trees?: WorldDefinition['trees'],
+): Simulation {
   const fresh = new Simulation(valley());
   owned.push(fresh);
   const snapshot = fresh.capture();
   setHealth(snapshot, health);
+  if (gardens) snapshot.resources.environment!.gardens = gardens;
   const entity = snapshot.entities.find((entry) => entry.kind === 'player')!;
   entity.transform!.position = { ...player, y: 6 };
   if (buggy)
@@ -101,6 +107,8 @@ const run = (sim: Simulation, ticks: number, input: Parameters<Simulation['step'
   for (let n = 0; n < ticks; n++) sim.step(input);
 };
 
+const garden: Garden = { id: 'garden:0', x: 0, z: 0, radius: 16 };
+
 const southOfTree = { x: tree.x, z: tree.z - 2 };
 
 /** Where 4 m of walking north, straight at the tree, leaves the player. */
@@ -129,6 +137,31 @@ describe('on foot', () => {
     run(sim, 20);
     run(sim, 80, { x: 0, z: -1, sprint: false });
     assert(sim.view.player.position.z > tree.z);
+  });
+
+  test('a tree that only a garden grows is solid earlier, and is not there without the garden', () => {
+    const grove = [-64, 0].flatMap((x) =>
+      [-64, 0].flatMap((z) => treeSites(valley(), x, z, [garden])),
+    );
+    const planted = grove.find(
+      (site) =>
+        !sites.some(({ x, z }) => x === site.x && z === site.z) &&
+        [...grove, ...sites].every(
+          ({ x, z }) =>
+            (x === site.x && z === site.z) ||
+            Math.abs(x - site.x) > 1.2 ||
+            Math.abs(z - site.z) > 4,
+        ),
+    )!;
+
+    const passes = (health: number, gardens?: readonly Garden[]) => {
+      const player = { x: planted.x, z: planted.z - 2 };
+      return walk(start({ player, health, gardens })).z > planted.z;
+    };
+
+    assert(!passes(80, [garden]));
+    assert(passes(70, [garden]));
+    assert(passes(100));
   });
 
   test('building beside a tree clears its trunk along with the tree', () => {

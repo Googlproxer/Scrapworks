@@ -113,6 +113,7 @@ export class EnvironmentViews extends PresentationBehavior {
         focus,
         environment?.landscapeHealth?.chunks ?? this.emptyHealth,
         this.occupied,
+        environment?.gardens,
       );
     }
     if (!view || !environment) return;

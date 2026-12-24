@@ -82,7 +82,10 @@ export const ENVIRONMENT_SETTINGS = Object.freeze({
   treatmentRate: 4,
   returnRate: 4,
   greenhouseWater: 0.2,
-  greenhouseInfluence: 40,
+  greenhouseInfluence: 70,
+  /** Horizontal metres to the centres of the land samples a machine can restore. */
+  greenhouseReach: 16,
+  scrubberReach: 8,
   scrubberInfluence: 24,
   returnInfluence: 4,
   coalWatts: 12000,

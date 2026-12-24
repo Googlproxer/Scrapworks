@@ -67,6 +67,14 @@ export interface WeatherState {
   nextDuration: number;
 }
 
+/** Land a greenhouse has worked. It keeps its plants after the greenhouse is gone. */
+export interface Garden {
+  readonly id: string;
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
 export interface EnvironmentResources {
   health: number[];
   landscapeHealth?: LandscapeHealthChunks;
@@ -76,6 +84,8 @@ export interface EnvironmentResources {
   /** Land addresses hit by emissions since the last natural recovery interval. */
   suppressedLand?: Record<string, true>;
   nextRecovery?: number;
+  /** Absent until the first greenhouse works, and in saves from before gardens. */
+  gardens?: readonly Garden[];
   sources: WaterSource[];
   weather: WeatherState;
   connections: FluidConnection[];
@@ -134,6 +144,7 @@ export interface EnvironmentSummary {
   })[];
   readonly connections: readonly Readonly<FluidConnection>[];
   readonly junctionOverflows?: Readonly<Partial<Record<string, CardinalDirection>>>;
+  readonly gardens?: readonly Garden[];
   readonly weather: Readonly<WeatherState>;
   readonly average: number;
   readonly restored: number;
@@ -149,7 +160,10 @@ export interface EnvironmentSummary {
   readonly restorationRate: number;
 }
 
-export type EnvironmentTotals = Omit<EnvironmentSummary, 'connections' | 'junctionOverflows'>;
+export type EnvironmentTotals = Omit<
+  EnvironmentSummary,
+  'connections' | 'junctionOverflows' | 'gardens'
+>;
 
 export interface FluidCommand {
   type: 'fluid-overflow';

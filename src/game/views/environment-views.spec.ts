@@ -87,3 +87,53 @@ describe('Environmental world presentation', () => {
     }
   });
 });
+
+describe('Gardens in the world view', () => {
+  it('draws the flowers of a published garden', () => {
+    const engine = new NullEngine(),
+      scene = new Scene(engine),
+      frame = new WorldFrame(testScenePorts());
+    const definition = {
+      version: 2 as const,
+      id: 'garden-presentation',
+      grid: { origin: { x: 0, z: 0 }, columns: 32, rows: 32, metresPerCell: 2 },
+      landscape: { defaultElevation: 27, elevationSpacing: 2, elevation: [], water: [] },
+      terrain: [],
+      spawn: { x: 32, y: 27, z: 60 },
+      deposits: [],
+      blockers: [],
+    };
+    const sim = new Simulation(definition),
+      view = editableView(sim.view);
+    sim.dispose();
+    frame.view = view;
+    const camera = new FreeCamera('player-camera', Vector3.Zero(), scene);
+    const projection = new Projection(
+      new TransformNode('garden', scene),
+      definition,
+      frame,
+      camera,
+    );
+    try {
+      const environment = view.factory!.environment!;
+      environment.landscapeHealth = {
+        ...environment.landscapeHealth!,
+        chunks: {
+          '0,0': Object.fromEntries(Array.from({ length: 256 }, (_, slot) => [slot, 100])),
+        },
+      };
+      projection.pulse();
+      expect(scene.getMeshByName('landscape-flowers:0,0')).toBeNull();
+      environment.gardens = [{ id: 'garden:0', x: 32, z: 32, radius: 16 }];
+      projection.pulse();
+      const flowers = scene.getMeshByName('landscape-flowers:0,0') as Mesh;
+      expect(flowers.isEnabled()).toBe(true);
+      expect(flowers.thinInstanceCount).toBeGreaterThan(60);
+      projection.dispose();
+      expect(flowers.isDisposed()).toBe(true);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+});

@@ -1,5 +1,7 @@
+import type { Garden } from '@contracts/environment';
 import type { WorldDefinition, GridDefinition } from '@contracts/world';
 import { scatterFits, terrainHash, terrainSeed } from '@core/terrain-scatter';
+import { gardenAt } from '@core/tree-sites';
 import { worldToCell } from '@core/world-grid';
 import { terrainWaterAt } from '@core/world-terrain';
 import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes';
@@ -18,6 +20,24 @@ export interface ScatterCandidate {
   readonly chunk: string;
 }
 
+/** The part of the world to lay out, in metres. The far edges belong to the next patch. */
+export interface PatchBounds {
+  readonly minX: number;
+  readonly minZ: number;
+  readonly maxX: number;
+  readonly maxZ: number;
+}
+
+export interface FlowerCandidate {
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly height: number;
+  /** Land health, from 0 to 1, that the flower needs before it appears. */
+  readonly rank: number;
+  readonly colour: string;
+}
+
 export function terrainNoise(x: number, z: number, seed: number): number {
   const ix = Math.floor(x),
     iz = Math.floor(z);
@@ -34,12 +54,7 @@ export function terrainNoise(x: number, z: number, seed: number): number {
 
 export function createTerrainScatter(
   definition: WorldDefinition,
-  bounds?: {
-    readonly minX: number;
-    readonly minZ: number;
-    readonly maxX: number;
-    readonly maxZ: number;
-  },
+  bounds?: PatchBounds,
 ): readonly ScatterCandidate[] {
   const seed = terrainSeed(definition.id),
     grid = definition.grid;
@@ -122,6 +137,56 @@ export function createTerrainScatter(
       }
   }
   return samples;
+}
+
+/** Cream, coral and yellow, from the shared palette in the art bible. */
+const FLOWER_COLOURS = ['#f1e1bd', '#ea8054', '#f4ce72'] as const;
+const FLOWER_SPACING = 1.2;
+const FLOWER_CHANCE = 0.4;
+
+/** Ground a flower keeps free around its stem. */
+export const FLOWER_RADIUS = 0.15;
+
+/** The flowers that recovered land grows in the gardens reaching one patch. */
+export function createGardenFlowers(
+  definition: WorldDefinition,
+  { minX, minZ, maxX, maxZ }: PatchBounds,
+  gardens: readonly Garden[],
+): readonly FlowerCandidate[] {
+  const near = gardens.filter(
+    ({ x, z, radius }) =>
+      x + radius >= minX && x - radius < maxX && z + radius >= minZ && z - radius < maxZ,
+  );
+  const flowers: FlowerCandidate[] = [];
+  if (!near.length) return flowers;
+  const { origin } = definition.grid;
+  const seed = terrainSeed(definition.id);
+  const lastRow = Math.floor((maxZ - origin.z) / FLOWER_SPACING),
+    lastColumn = Math.floor((maxX - origin.x) / FLOWER_SPACING);
+  for (let row = Math.floor((minZ - origin.z) / FLOWER_SPACING); row <= lastRow; row++)
+    for (
+      let column = Math.floor((minX - origin.x) / FLOWER_SPACING);
+      column <= lastColumn;
+      column++
+    ) {
+      const random = (stream: number) => terrainHash(column, row, seed ^ (4517 + stream * 7919));
+
+      const x = origin.x + (column + random(0)) * FLOWER_SPACING,
+        z = origin.z + (row + random(1)) * FLOWER_SPACING;
+      if (x < minX || x >= maxX || z < minZ || z >= maxZ) continue;
+      if (random(2) >= FLOWER_CHANCE || !gardenAt(near, x, z)) continue;
+      if (terrainWaterAt(definition, x, z)) continue;
+      if (!scatterFits({ x, z, radius: FLOWER_RADIUS }, definition, new Set())) continue;
+      flowers.push({
+        x,
+        z,
+        yaw: random(3) * Math.PI * 2,
+        height: 0.2 + random(4) * 0.15,
+        rank: 0.35 + random(5) * 0.4,
+        colour: FLOWER_COLOURS[Math.floor(random(6) * FLOWER_COLOURS.length)],
+      });
+    }
+  return flowers;
 }
 
 /** Shared corner averages keep neighbouring quads continuous at health boundaries. */

@@ -6,7 +6,7 @@ The [environment settings](../../src/content/environment.ts) and [landscape heal
 
 Adjacent water buildings connect automatically wherever compatible ports face each other across a shared tile edge. Built-in couplers bridge foundation height differences up to 0.5 m. Straight pipe ends meet at the height of the facing port, and couplers bridge the step at corner pipes. The N marker on a junction identifies world north (+Z), and the amber arrow points out through its configured overflow port.
 
-Every simulation second the worker spends actual industrial work on the nearest unsaturated land within 12 m of a greenhouse or 8 m of an air scrubber. These ranges use horizontal sample-centre distance. Coal distributes damage over land and water within 6 m by Manhattan distance. Signed work shares demand at saturation. Area-weighted health includes untouched land, partial samples and independent water slots. Only fully restored area counts toward the 100% area readout.
+Every simulation second the worker spends actual industrial work on the nearest unsaturated land within 16 m of a greenhouse or 8 m of an air scrubber. These ranges use horizontal sample-centre distance. Coal distributes damage over land and water within 6 m by Manhattan distance. Signed work shares demand at saturation. Area-weighted health includes untouched land, partial samples and independent water slots. Only fully restored area counts toward the 100% area readout.
 
 | Local condition | Result |
 | --- | --- |
@@ -37,7 +37,7 @@ Energy storage costs four Basic kits/50 field seconds after electrical engineeri
 | Water treatment |     6 |    0 |          2 |          2 | 160 W, 4 L/s                                   | 24 L total raw/clean |
 | Water tank      |     6 |    0 |          0 |          0 | power-free                                     |                200 L |
 | Water return    |     2 |    0 |          1 |          0 | power-free, 4 L/s                              |                 12 L |
-| Greenhouse      |     8 |    0 |          3 |          3 | 180 W, 0.2 L/s, 40 health points/s             |                 12 L |
+| Greenhouse      |     8 |    0 |          3 |          3 | 180 W, 0.2 L/s, 70 health points/s             |                 12 L |
 | Grid battery    |     4 |    4 |          0 |          3 | 120 kJ, 1.2 kW each way, 95% charge efficiency |                  0 L |
 | Coal generator  |    10 |    0 |          4 |          3 | 12 kW, 500 kJ per coal                         |                 24 L |
 | Air scrubber    |     6 |    0 |          2 |          3 | 120 W, 24 health points/s                      |                  0 L |
@@ -46,7 +46,7 @@ Assemblies take 12 s, and a straight-pipe assembly takes 4 s and yields two piec
 
 The local green acceptance layout adds one battery, two turbines, pump/treatment/junction/tank/return, three greenhouses, two spare pipes and fifteen cables to earned renewables. Its equipment costs 332 scrap-equivalent and its 18 kits cost 144, for 476 additional scrap before experimentation. The optional coal/scrubber branch, ten kits and four cables add 176. The diagnostic gathers 800 scrap, leaving 148 scrap-equivalent recovery/rebuild margin; each of the three authored scrap deposits supplies 250,000. The full industry/transport route and dedicated M8 Field Research route share this numerical budget. This is a conservative bootstrap budget, not a human pacing measurement.
 
-Three greenhouses request 540 W and 0.6 L/s; the pump and fully dirty treatment bring the water/restoration chain to 760 W. Three turbines plus the earned solar panel and a 120 kJ battery cover ordinary variability; a 75-second event at the full 760 W load needs at most 57 kJ before counting event generation. Work slows safely if storage is insufficient. Three supplied greenhouses produce 120 health points/s against 40,000 total map points, a nominal 333.3 seconds before positive-return benefits, startup and shortages. Their nominal consumed water is 200 L, well within the eight-cell lake's 8,000 L capacity. A full 12 kW coal generator consumes 2.4 L/s, within the 4 L/s treatment and 6 L/s pumping limits.
+Three greenhouses request 540 W and 0.6 L/s; the pump and fully dirty treatment bring the water/restoration chain to 760 W. Three turbines plus the earned solar panel and a 120 kJ battery cover ordinary variability; a 75-second event at the full 760 W load needs at most 57 kJ before counting event generation. Work slows safely if storage is insufficient. Three supplied greenhouses produce 210 health points/s against 40,000 total map points, a nominal 190.5 seconds before positive-return benefits, startup and shortages. Their nominal consumed water is 114 L, well within the eight-cell lake's 8,000 L capacity. A full 12 kW coal generator consumes 2.4 L/s, within the 4 L/s treatment and 6 L/s pumping limits.
 
 ### Local health
 
