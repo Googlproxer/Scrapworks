@@ -132,7 +132,7 @@ Simon answered the proposal's open questions on 20 December 2026:
 
 ## Open questions
 
-- Regions are provisional.
+- Regions are provisional. [Exploration and regional goals](exploration-and-regional-goals.md) proposes how the game works them out from any map.
 - The 8 m radius, the 50% and 30% thresholds and the 10% trickle need playtesting on Release Basin.
 - Whether a canister is carried as an item, fitted as a tool or loaded only into vehicles.
 - How biochar is made: which restored-land material feeds it, and in which machine. Ceramics are assumed to need no coal.
