@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { WorldDefinition } from '../../../contracts/world.ts';
 import { scatterFits, terrainBlockedCells } from '../../../core/terrain-scatter.ts';
-import { createTerrainScatter, cornerHealth } from './terrain-layout.ts';
+import { createGardenFlowers, createTerrainScatter, cornerHealth } from './terrain-layout.ts';
+import { flowerGeometry } from './flower-geometry.ts';
 import { kaykitScatter } from '../../../../art/world/kaykit-forest-v1/runtime/meshes.ts';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 
@@ -88,5 +89,75 @@ describe('layered terrain placement', () => {
           aligned++;
       expect(aligned / (normals.length / 3)).toBeGreaterThan(0.95);
     }
+  });
+});
+
+describe('garden flowers', () => {
+  const world: WorldDefinition = {
+    version: 2,
+    id: 'flower-test',
+    grid: { origin: { x: -64, z: -64 }, columns: 64, rows: 64, metresPerCell: 2 },
+    landscape: {
+      defaultElevation: 27,
+      elevationSpacing: 2,
+      elevation: [],
+      water: [
+        {
+          id: 'pond',
+          elevation: 27,
+          runs: [
+            { column: 34, row: 34, length: 3 },
+            { column: 34, row: 35, length: 3 },
+          ],
+        },
+      ],
+    },
+    terrain: [],
+    spawn: { x: -50, y: 27, z: -50 },
+    deposits: [],
+    blockers: [],
+  };
+  const garden = { id: 'garden:0', x: 0, z: 0, radius: 16 };
+
+  const flowers = (minX: number, minZ: number, gardens = [garden]) =>
+    createGardenFlowers(world, { minX, minZ, maxX: minX + 64, maxZ: minZ + 64 }, gardens);
+
+  it('scatters the same flowers every time, inside the garden and clear of water', () => {
+    const patch = flowers(0, 0);
+    expect(patch.length).toBeGreaterThan(30);
+    expect(flowers(0, 0)).toEqual(patch);
+    expect(flowers(0, 0, [])).toEqual([]);
+    for (const { x, z, height, rank } of patch) {
+      expect(Math.hypot(x, z)).toBeLessThanOrEqual(16);
+      expect(x > 4 && x < 10 && z > 4 && z < 8).toBe(false);
+      expect(height).toBeGreaterThanOrEqual(0.2);
+      expect(height).toBeLessThanOrEqual(0.35);
+      expect(rank).toBeGreaterThanOrEqual(0.35);
+      expect(rank).toBeLessThanOrEqual(0.75);
+    }
+    expect(new Set(patch.map(({ colour }) => colour)).size).toBe(3);
+  });
+
+  it('gives each flower to one patch when a garden crosses their edges', () => {
+    const corners = [-64, 0];
+    const all = corners.flatMap((x) => corners.flatMap((z) => flowers(x, z)));
+    expect(new Set(all.map(({ x, z }) => `${x},${z}`)).size).toBe(all.length);
+    const whole = createGardenFlowers(world, { minX: -32, minZ: -32, maxX: 32, maxZ: 32 }, [
+      garden,
+    ]);
+    expect(whole).toHaveLength(all.length);
+    expect(whole).toEqual(expect.arrayContaining(all));
+  });
+
+  it('draws a flower one unit tall within a small triangle budget', () => {
+    const { positions, indices, normals, colours } = flowerGeometry();
+    expect(indices.length / 3).toBeLessThanOrEqual(40);
+    expect(normals).toHaveLength(positions.length);
+    expect(colours).toHaveLength((positions.length / 3) * 4);
+    const heights = positions.filter((_, i) => i % 3 === 1);
+    expect(Math.min(...heights)).toBe(0);
+    expect(Math.max(...heights)).toBeCloseTo(1);
+    for (let i = 0; i < normals.length; i += 3)
+      expect(Math.hypot(normals[i], normals[i + 1], normals[i + 2])).toBeCloseTo(1);
   });
 });

@@ -170,8 +170,9 @@ describe('gardens', () => {
   const garden: Garden = { id: 'garden:0', x: 32, z: 32, radius: 16 };
   const highland = { ...world, landscape: { ...world.landscape!, defaultElevation: 27 } };
 
-  const fromCentre = (p: { x: number; z: number }, { x, z } = garden) =>
-    Math.hypot(p.x - x, p.z - z);
+  type Point = Pick<Garden, 'x' | 'z'>;
+
+  const fromCentre = (p: Point, { x, z }: Point = garden) => Math.hypot(p.x - x, p.z - z);
 
   test('a garden grows a grove on bare high ground, around an open ring', () => {
     expect(treeSites(highland, 0, 0, [])).toEqual([]);
@@ -193,7 +194,9 @@ describe('gardens', () => {
 
   test('meadows, corridors, water and slopes stay clear inside a garden', () => {
     const count = (definition: WorldDefinition) => treeSites(definition, 0, 0, [garden]).length;
+
     const areas = (code: string) => ({ columns: 64, rows: 64, runs: `4096${code}` });
+
     const open = count(highland);
     expect(count({ ...highland, trees: { areas: areas('m') } })).toBe(0);
     expect(count({ ...highland, trees: { areas: areas('f') } })).toBeGreaterThan(open);

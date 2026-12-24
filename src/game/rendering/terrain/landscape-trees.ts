@@ -3,6 +3,7 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { Garden } from '@contracts/environment';
 import type { WorldDefinition, WorldPosition } from '@contracts/world';
 import {
   distanceAlong,
@@ -86,8 +87,8 @@ export class LandscapeTrees {
     mesh.setEnabled(false);
   }
 
-  public sites(left: number, bottom: number): DrawnTree[] {
-    return treeSites(this.world, left, bottom).map((tree) => ({ ...tree, opacity: 1 }));
+  public sites(left: number, bottom: number, gardens?: readonly Garden[]): DrawnTree[] {
+    return treeSites(this.world, left, bottom, gardens).map((tree) => ({ ...tree, opacity: 1 }));
   }
 
   public update(
@@ -98,7 +99,7 @@ export class LandscapeTrees {
   ): void {
     const visible = [];
     for (const tree of sites) {
-      const growth = treeGrowth(health(tree.x, tree.z));
+      const growth = treeGrowth(health(tree.x, tree.z), tree.garden);
       if (growth <= 0.01 || !treeHasRoom(tree, this.world, blocked)) continue;
       visible.push({ tree, growth });
     }

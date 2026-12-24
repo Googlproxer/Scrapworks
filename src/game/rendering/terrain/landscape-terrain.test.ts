@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Garden } from '../../../contracts/environment';
+import type { WorldDefinition } from '../../../contracts/world';
+import { LandscapeTerrain } from './landscape-terrain';
+
+/** Five patches of bare high ground in a row, where only a garden grows trees and flowers. */
+const world: WorldDefinition = {
+  version: 2,
+  id: 'garden-terrain',
+  grid: { origin: { x: 0, z: 0 }, columns: 160, rows: 32, metresPerCell: 2 },
+  landscape: { defaultElevation: 27, elevationSpacing: 2, elevation: [], water: [] },
+  terrain: [],
+  spawn: { x: 32, y: 27, z: 60 },
+  deposits: [],
+  blockers: [],
+};
+const garden: Garden = { id: 'garden:0', x: 32, z: 32, radius: 16 };
+const near = { x: 32, y: 27, z: 32 };
+const far = { x: 288, y: 27, z: 32 };
+const clear: ReadonlySet<number> = new Set();
+
+/** Every patch at the same land health. */
+const land = (health: number) =>
+  Object.fromEntries(
+    Array.from({ length: 5 }, (_, column) => [
+      `${column},0`,
+      Object.fromEntries(Array.from({ length: 256 }, (_, slot) => [slot, health])),
+    ]),
+  );
+
+const healthy = land(100);
+
+let engine: NullEngine, scene: Scene, terrain: LandscapeTerrain;
+beforeEach(() => {
+  engine = new NullEngine();
+  scene = new Scene(engine);
+  terrain = new LandscapeTerrain(new TransformNode('world', scene), world);
+});
+afterEach(() => {
+  terrain.dispose();
+  expect(scene.meshes).toHaveLength(0);
+  expect(scene.materials).toHaveLength(0);
+  scene.dispose();
+  engine.dispose();
+});
+
+/** Two patches of ground are built each update, so give all five time to appear. */
+const settle = (...input: Parameters<LandscapeTerrain['update']>) => {
+  for (let i = 0; i < 4; i++) terrain.update(...input);
+  terrain.trees.frame(undefined, near, 0);
+};
+
+const drawn = (name: string) =>
+  scene.meshes
+    .filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.name.startsWith(name))
+    .reduce((count, mesh) => count + (mesh.isEnabled() ? mesh.thinInstanceCount : 0), 0);
+
+const plants = () => ({ flowers: drawn('landscape-flowers'), trees: drawn('landscape-trees') });
+
+const matrices = (name: string) =>
+  [...(scene.getMeshByName(name) as Mesh).thinInstanceGetWorldMatrices()].map((matrix) => [
+    ...matrix.asArray(),
+  ]);
+
+describe('gardens in the landscape', () => {
+  test('a new garden grows flowers and trees in its own patch and leaves the others alone', () => {
+    const second: Garden = { id: 'garden:1', x: 96, z: 32, radius: 16 };
+    settle(near, healthy, clear, [second]);
+    const other = scene.getMeshByName('landscape-flowers:1,0');
+    const before = plants();
+    expect(before.flowers).toBeGreaterThan(60);
+    settle(near, healthy, clear, [second, garden]);
+    expect(scene.getMeshByName('landscape-flowers:1,0')).toBe(other);
+    expect(plants().flowers).toBeGreaterThan(before.flowers + 60);
+    expect(plants().trees).toBeGreaterThan(before.trees + 15);
+    settle(near, healthy, clear, []);
+    expect(plants()).toEqual({ flowers: 0, trees: 0 });
+  });
+
+  test('a garden started out of sight is there when the player arrives', () => {
+    settle(far, healthy, clear, []);
+    settle(far, healthy, clear, [garden]);
+    expect(plants()).toEqual({ flowers: 0, trees: 0 });
+    settle(near, healthy, clear, [garden]);
+    expect(plants().flowers).toBeGreaterThan(60);
+    expect(plants().trees).toBeGreaterThan(15);
+    settle(far, healthy, clear, [garden]);
+    expect(plants()).toEqual({ flowers: 0, trees: 0 });
+  });
+
+  test('plants retreat with land health and the same ones return', () => {
+    settle(near, healthy, clear, [garden]);
+    const grown = plants();
+    const places = matrices('landscape-flowers:0,0');
+    settle(near, land(55), clear, [garden]);
+    expect(plants().flowers).toBeGreaterThan(0);
+    expect(plants().flowers).toBeLessThan(grown.flowers);
+    settle(near, {}, clear, [garden]);
+    expect(plants()).toEqual({ flowers: 0, trees: 0 });
+    settle(near, healthy, clear, [garden]);
+    expect(plants()).toEqual(grown);
+    expect(matrices('landscape-flowers:0,0')).toEqual(places);
+  });
+
+  test('flowers make room for a building', () => {
+    settle(near, healthy, clear, [garden]);
+    const { flowers } = plants();
+    const tiles = [14, 15, 16, 17].flatMap((row) =>
+      [14, 15, 16, 17].map((column) => row * world.grid.columns + column),
+    );
+    settle(near, healthy, new Set(tiles), [garden]);
+    expect(plants().flowers).toBeLessThan(flowers);
+  });
+
+  test('grass on high ground grows as thickly as in a valley inside a garden', () => {
+    settle(near, land(80), clear, []);
+    const bare = drawn('landscape-scatter:0,0');
+    settle(near, land(80), clear, [garden]);
+    expect(drawn('landscape-scatter:0,0')).toBeGreaterThan(bare);
+  });
+});
