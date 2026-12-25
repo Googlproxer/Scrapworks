@@ -15,6 +15,7 @@
   @let research = ledgers();
   @for (recipe of visible(); track recipe.id) {
     @let locked = research && !research[recipe.technology]?.unlocked;
+    @let detail = details()[recipe.id];
     <li>
       <!-- Icon-only tiles of one size; the name lives in the tooltip and accessible name. -->
       <button
@@ -22,8 +23,10 @@
         [attr.data-recipe]="recipe.id"
         [attr.aria-label]="recipe.name"
         [attr.aria-pressed]="recipe.id === selected()"
-        [attr.aria-description]="locked ? 'Research required' : null"
-        [title]="locked ? recipe.name + ' · Locked' : recipe.name"
+        [attr.aria-description]="locked ? 'Research required' : (detail ?? null)"
+        [title]="
+          locked ? recipe.name + ' · Locked' : detail ? recipe.name + ' · ' + detail : recipe.name
+        "
         [disabled]="disabled()"
         [class.locked]="locked"
         (click)="choose.emit(recipe.id)"

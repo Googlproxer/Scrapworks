@@ -18,7 +18,6 @@ import {
   validateOpeningCatalogue,
   type OpeningCatalogue,
   type OpeningRecipe,
-  type OpeningTechnology,
 } from '@content/opening';
 import { sameData } from '@core/data-equality';
 
@@ -212,13 +211,4 @@ export function balanceProblems(rules: BalanceRules): readonly string[] {
       problems.push(error instanceof Error ? error.message : String(error));
     }
   return problems;
-}
-
-/** Research is paid in equal cycles, each taking one of every item still owed. */
-export function researchCycles({ costs, seconds }: OpeningTechnology): {
-  readonly cycles: number;
-  readonly secondsPerCycle: number;
-} {
-  const cycles = Math.max(...costs.map(({ quantity }) => quantity));
-  return { cycles, secondsPerCycle: seconds / cycles };
 }

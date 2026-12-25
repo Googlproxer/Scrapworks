@@ -64,6 +64,8 @@ export class RecipeBrowser {
   public readonly label = input('Recipes');
   public readonly showCategories = input(true);
   public readonly disabled = input(false);
+  /** An extra line for a recipe's tooltip, by recipe id. */
+  public readonly details = input<Readonly<Record<string, string>>>({});
   public readonly choose = output<string>();
   public readonly categories = categories;
   public readonly category = linkedSignal<string, Category>({

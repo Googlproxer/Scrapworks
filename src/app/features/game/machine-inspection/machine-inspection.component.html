@@ -20,7 +20,7 @@
           (collectOutput)="send({ type: 'factory-collect-output', target: entity.id })"
           (requestStatus)="lastRequest.set($event)"
         >
-          @if (workExamples().length) {
+          @if (hasCycle()) {
             <div class="machine-work">
               <div class="work-heading">
                 <h3>Cycle</h3>
@@ -40,53 +40,7 @@
                   aria-label="Current cycle progress"
                 ></progress>
               </div>
-              <ng-template #workText let-job>
-                <span class="work-stacks">
-                  @for (stack of job.inputs; track $index) {
-                    <span class="work-stack" [title]="name(stack.item)">
-                      <app-item-sprite [item]="stack.item" [size]="32" />{{ stack.quantity }}
-                    </span>
-                  }
-                </span>
-                <img
-                  class="work-arrow"
-                  src="/assets/ui/kit/v1/select-arrow.svg"
-                  alt=""
-                  width="16"
-                  height="12"
-                />
-                <span class="work-stacks">
-                  @for (stack of job.outputs; track $index) {
-                    <span class="work-stack" [title]="name(stack.item)">
-                      <app-item-sprite [item]="stack.item" [size]="32" />{{ stack.quantity }}
-                    </span>
-                  }
-                </span>
-                <span class="sw-visually-hidden"
-                  >Committed ingredients: {{ materials(job.inputs) }}. Pending result:
-                  {{ materials(job.outputs) }}.</span
-                >
-              </ng-template>
-              <div class="stable-summary work-flow">
-                @for (example of workExamples(); track $index) {
-                  <p class="layout-reservation" aria-hidden="true">
-                    <ng-container
-                      [ngTemplateOutlet]="workText"
-                      [ngTemplateOutletContext]="{ $implicit: example }"
-                    />
-                  </p>
-                }
-                <p
-                  data-machine-work
-                  [style.visibility]="machine.job ? 'visible' : 'hidden'"
-                  [attr.aria-hidden]="!machine.job"
-                >
-                  <ng-container
-                    [ngTemplateOutlet]="workText"
-                    [ngTemplateOutletContext]="{ $implicit: machine.job ?? emptyWork }"
-                  />
-                </p>
-              </div>
+              <app-machine-rates [showBatch]="!isRecycler()" data-machine-work />
             </div>
           }
           @if (isLaboratory()) {
@@ -109,6 +63,7 @@
                   aria-label="Shared laboratory research progress"
                 ></progress>
               </div>
+              <app-machine-rates />
             </div>
           }
         </app-machine-buffer-transfer>
@@ -146,6 +101,7 @@
               [selected]="machine.recipe ?? ''"
               [disabled]="!!machine.job || runtime.inspectionOutOfReach()"
               [showCategories]="false"
+              [details]="recipeRates()"
               (choose)="chooseRecipe($event)"
             />
           </div>

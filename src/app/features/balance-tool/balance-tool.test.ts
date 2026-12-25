@@ -5,6 +5,7 @@ import { worldFixture } from '../../../../tests/support/world-fixture';
 import type { MachineKind } from '../../../contracts/factory';
 import { FactorySystem } from '../../../simulation/factory';
 import { emptyInventory, transact } from '../../../simulation/domain/inventory';
+import { perMinute } from '../../../content/machine-rates';
 import { REGIONAL_OPENING } from '../../../content/opening';
 import {
   balanceChanges,
@@ -14,7 +15,7 @@ import {
   STARTING_RULES,
 } from './balance-rules';
 import { planFactory, type PlanRequest } from './factory-plan';
-import { machineWork, matches, perMinute, type MachineWork } from './machine-work';
+import { machineWork, matches, type MachineWork } from './machine-work';
 import { handWork, researchRoute } from './research-pace';
 
 const work = machineWork(STARTING_RULES);

@@ -104,39 +104,10 @@ button:disabled {
   .machine-work {
     grid-template-columns: 11rem minmax(14rem, 1fr) minmax(12rem, auto);
   }
-}
-.stable-summary {
-  display: grid;
-  font-variant-numeric: tabular-nums;
-}
-.stable-summary > p {
-  grid-area: 1 / 1;
-  margin: 0;
-  min-inline-size: 0;
-}
-.layout-reservation {
-  visibility: hidden;
-  pointer-events: none;
-}
-.work-flow > p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-.work-stacks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-.work-stack {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-weight: 700;
-}
-.work-arrow {
-  transform: rotate(-90deg);
+  /* A fixed width, so the meter stays put as research with other costs comes up. */
+  .lab-work {
+    grid-template-columns: 11rem minmax(14rem, 1fr) 18rem;
+  }
 }
 .fabrication-recipes {
   min-inline-size: 0;

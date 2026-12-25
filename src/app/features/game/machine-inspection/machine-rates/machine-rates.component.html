@@ -1,0 +1,23 @@
+<ng-template #stack let-entry>
+  <span class="stack" [title]="name(entry.item)" [attr.data-rate]="entry.item">
+    <app-item-sprite [item]="entry.item" [size]="32" />
+    <span class="amounts">
+      @if (showBatch()) {
+        <strong>{{ entry.batch }}</strong>
+      }
+      <span [class.sw-muted]="showBatch()">{{ entry.rate }}/min</span>
+    </span>
+  </span>
+</ng-template>
+<span class="stacks" aria-hidden="true">
+  @for (entry of inputs(); track entry.item) {
+    <ng-container [ngTemplateOutlet]="stack" [ngTemplateOutletContext]="{ $implicit: entry }" />
+  }
+  @if (outputs().length) {
+    <img class="arrow" src="/assets/ui/kit/v1/select-arrow.svg" alt="" width="16" height="12" />
+  }
+  @for (entry of outputs(); track entry.item) {
+    <ng-container [ngTemplateOutlet]="stack" [ngTemplateOutletContext]="{ $implicit: entry }" />
+  }
+</span>
+<span class="sw-visually-hidden">{{ text() }}</span>

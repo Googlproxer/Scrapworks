@@ -322,6 +322,121 @@ describe('Factory controls', () => {
     expect((await axe.run(root)).violations).toEqual([]);
   });
 
+  describe('rates per minute', () => {
+    /** The amounts and rates shown for each item, in order. */
+    const rates = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLElement>('app-machine-rates [data-rate]')].map((entry) =>
+        [
+          entry.dataset['rate'],
+          ...[...entry.querySelector('.amounts')!.children].map((part) => part.textContent),
+        ].join(' '),
+      );
+
+    const spoken = (root: HTMLElement) =>
+      root.querySelector('app-machine-rates > .sw-visually-hidden')!.textContent;
+
+    async function open(kind: MachineKind, overrides: Partial<MachineData> = {}) {
+      inspectMachine(kind, overrides);
+      const fixture = TestBed.createComponent(MachineInspectionComponent);
+      await fixture.whenStable();
+      return { fixture, root: fixture.nativeElement as HTMLElement };
+    }
+
+    it('states only a recycler’s steady rates, whatever batch is running', async () => {
+      const { fixture, root } = await open('recycler');
+      const idle = rates(root);
+      expect(idle).toEqual([
+        'scrap 60/min',
+        expect.stringMatching(/^plate [\d.]+\/min$/),
+        expect.stringMatching(/^wire [\d.]+\/min$/),
+        'scrap 12/min',
+      ]);
+      expect(spoken(root)).toMatch(/^Uses 60 Mixed scrap a minute\. Makes /);
+      inspectMachine('recycler', {
+        status: 'working',
+        job: {
+          recipe: 'recycle-scrap',
+          remaining: 4,
+          inputs: [{ item: 'scrap', quantity: 8 }],
+          outputs: [{ item: 'plate', quantity: 4 }],
+          outputCommitted: false,
+        },
+      });
+      await fixture.whenStable();
+      expect(rates(root)).toEqual(idle);
+    });
+
+    it.each([
+      ['extractor', 120],
+      ['deep-extractor', 240],
+    ] as const)('states the output of an %s and slows it with the land', async (kind, full) => {
+      const job: FactoryJob = {
+        recipe: 'extract-scrap',
+        remaining: 1,
+        inputs: [],
+        outputs: [{ item: 'coal', quantity: 4 }],
+        outputCommitted: false,
+      };
+      const view = editableView(world()!);
+      view.deposits = [
+        {
+          id: 'seam',
+          kind: 'coal',
+          quantity: 100,
+          position: { x: 3, y: 0, z: 1 },
+          footprint: { width: 1, depth: 1 },
+          rotation: 0,
+        },
+      ];
+      world.set(view);
+      const { fixture, root } = await open(kind, { deposit: 'seam', job });
+      expect(rates(root)).toEqual([`coal 4 ${full}/min`]);
+      inspectMachine(kind, { deposit: 'seam', job: { ...job, flow: 0.4 } });
+      await fixture.whenStable();
+      expect(rates(root)).toEqual([`coal 4 ${full * 0.4}/min`]);
+    });
+
+    it('states a fabricator’s chosen recipe, and the other choices in their tooltips', async () => {
+      const view = editableView(world()!);
+      view.research = ['electrical-assembly', 'laboratory-research'];
+      world.set(view);
+      const { root } = await open('medium-fabricator', { recipe: 'electrical-part' });
+      expect(spoken(root)).toMatch(/^Uses 10 Metal plate, 20 Recovered wire a minute\. Makes 10 /);
+      expect(rates(root)).toEqual(['plate 1 10/min', 'wire 2 20/min', 'electrical-part 1 10/min']);
+      const kit = root.querySelector<HTMLElement>('[data-recipe="basic-research-kit"]')!;
+      const choice =
+        'Uses 7.5 Mechanical part, 7.5 Electrical part a minute. Makes 7.5 Basic research kit a minute.';
+      expect(kit.title).toBe(`Basic research kit · ${choice}`);
+      expect(kit.getAttribute('aria-description')).toBe(choice);
+      expect((await axe.run(root)).violations).toEqual([]);
+    });
+
+    it('follows the queued research in a laboratory without moving its slots', async () => {
+      const { fixture, root } = await open('laboratory');
+
+      const top = () =>
+        root.querySelector('[aria-label="Machine input slots"]')!.getBoundingClientRect().top;
+
+      const before = top();
+      expect(rates(root)).toEqual([]);
+      const view = editableView(world()!);
+      view.opening!.state.researchQueue = ['sorting-logistics'];
+      world.set(view);
+      await fixture.whenStable();
+      expect(rates(root)).toEqual([expect.stringMatching(/^research-kit [\d.]+\/min$/)]);
+      expect(top()).toBe(before);
+      expect((await axe.run(root)).violations).toEqual([]);
+    });
+
+    it('states the coal a generator burns, and nothing for storage', async () => {
+      const { fixture, root } = await open('coal-generator');
+      expect(rates(root)).toEqual([expect.stringMatching(/^coal [\d.]+\/min$/)]);
+      inspectMachine('item-storage');
+      await fixture.whenStable();
+      expect(root.querySelector('app-machine-rates')).toBeNull();
+    });
+  });
+
   it('opens simple equipment as a side panel and keeps rules behind help', async () => {
     inspectMachine('pipe-junction');
     const fixture = TestBed.createComponent(MachineInspectionComponent);
@@ -975,15 +1090,9 @@ describe('Factory controls', () => {
           expect(
             root.querySelector<HTMLProgressElement>('.machine-work progress')!.value,
           ).toBeCloseTo(1 - 0.9 / { extractor: 2, 'deep-extractor': 1, recycler: 8 }[kind]);
-          expect(getComputedStyle(root.querySelector('[data-machine-work]')!).visibility).toBe(
-            'visible',
-          );
           publish(null, true); // Between operations, with output appearing/stacking.
           await fixture.whenStable();
           expect(geometry()).toEqual(baseline);
-          expect(getComputedStyle(root.querySelector('[data-machine-work]')!).visibility).toBe(
-            'hidden',
-          );
           publish({ ...job, remaining: 0, outputCommitted: kind === 'recycler' }, true, true);
           await fixture.whenStable();
           expect(geometry()).toEqual(baseline);

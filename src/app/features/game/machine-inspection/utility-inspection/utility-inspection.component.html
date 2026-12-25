@@ -60,6 +60,7 @@
             label="Coal generation help"
             text="Supply coal and piped water. Untreated water increases local emissions. Coal starts and stops slowly, supplies base load and may charge batteries."
           />
+          <app-machine-rates />
         </div>
         <p class="stable-status">
           Coal {{ utility.phase }} · Fuel remaining {{ seconds(utility.fuelEnergy / 1000) }} kJ ·

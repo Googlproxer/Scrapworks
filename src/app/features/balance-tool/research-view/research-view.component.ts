@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
-import { itemName, researchCycles } from '../balance-rules';
+import { researchCycles } from '@content/machine-rates';
+import { itemName } from '../balance-rules';
 import { BalanceStore } from '../balance-store';
 import { NumberFieldComponent } from '../number-field/number-field.component';
 import { handWork, researchRoute } from '../research-pace';

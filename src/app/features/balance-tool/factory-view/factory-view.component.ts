@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { itemName, researchCycles } from '../balance-rules';
+import { researchCycles, roundRate } from '@content/machine-rates';
+import { itemName } from '../balance-rules';
 import { BalanceStore } from '../balance-store';
 import {
   AVERAGE_WIND_WATTS,
@@ -12,7 +13,6 @@ import {
   type PlanRequest,
   type PlateSource,
 } from '../factory-plan';
-import { roundRate } from '../machine-work';
 import { NumberFieldComponent } from '../number-field/number-field.component';
 
 const BASES: readonly { readonly id: PlanBasis; readonly label: string }[] = [

@@ -1,0 +1,31 @@
+:host {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+}
+
+/* The line keeps its height while a laboratory has nothing queued. */
+.stacks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-block-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.amounts {
+  display: grid;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.arrow {
+  transform: rotate(-90deg);
+}

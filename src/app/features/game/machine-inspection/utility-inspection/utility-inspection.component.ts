@@ -1,13 +1,14 @@
 import { Component, computed, signal } from '@angular/core';
 import type { CardinalDirection, FluidCommand } from '@contracts/environment';
 import { ENVIRONMENT_SETTINGS, UTILITIES, isUtilityKind } from '@content/environment';
+import { MachineRatesComponent } from '../machine-rates/machine-rates.component';
 import { OpeningPanel } from '../../field-kit/opening-panel';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
 
 @Component({
-  imports: [ItemSprite, HelpHint],
+  imports: [ItemSprite, HelpHint, MachineRatesComponent],
   selector: 'app-utility-inspection',
   styleUrl: './utility-inspection.component.scss',
   templateUrl: './utility-inspection.component.html',
