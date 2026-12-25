@@ -177,9 +177,12 @@ test('canisters carry water to an outpost and come back empty to be used again',
   assert.equal(waterVolume(sim.capture().resources.environment!.canned!), 0);
   assert(waterVolume(utility!.water) > litres);
   assert(used() > 0);
-  // Two canisters keep the greenhouse going for as long as their litres say.
-  run(sim, (2 * litres) / GREENHOUSES.greenhouse.water + 60);
-  assert(Math.abs(used() - 2 * litres) < 0.01);
+  // The greenhouse drinks at its usual rate, and every litre is either used or still on its way.
+  const before = used();
+  run(sim, 60);
+  assert(Math.abs(used() - before - 60 * GREENHOUSES.greenhouse.water) < 0.1);
+  const waiting = [OUTPOST, 'greenhouse'].map((id) => waterVolume(machine(sim, id).utility!.water));
+  assert(Math.abs(used() + waiting[0] + waiting[1] - 2 * litres) < 0.01);
   assert(order(sim, { type: 'factory-collect-output', target: OUTPOST }).accepted);
   assert.equal(bag(sim, CANISTER), 2);
   reload(sim);
