@@ -24,6 +24,7 @@ import type {
   TransitUnit,
   TransportCommand,
 } from '@contracts/transport';
+import { isExtractor, isItemStorage } from '@contracts/factory';
 import type { InventoryData, ItemStack } from '@contracts/simulation';
 import type { BuildingView, CommandResult } from '@contracts/world';
 import { buildingDistance } from '@simulation/construction';
@@ -46,7 +47,7 @@ const result = (reason: CommandResult['reason'] = null): CommandResult => ({
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function outboundBag(entity: SimulationEntity): InventoryData | undefined {
-  return entity.building!.buildingId === 'item-storage'
+  return isItemStorage(entity.building!.buildingId)
     ? entity.machine!.enabled
       ? entity.machine!.input
       : undefined
@@ -249,7 +250,7 @@ export class ReferenceTransport {
       const ordered = [...edges.slice(last + 1), ...edges.slice(0, last + 1)];
       const target = byId.get(id)!;
       const targetKind = target.building!.buildingId;
-      if (targetKind === 'item-storage' && !target.machine!.enabled) continue;
+      if (isItemStorage(targetKind) && !target.machine!.enabled) continue;
 
       const isMerge = (edge: MaterialConnection) =>
         targetKind === 'conveyor' &&
@@ -331,7 +332,7 @@ export class ReferenceTransport {
             offer.item === 'scrap'
               ? offer.unit
                 ? this.extractedFrom.get(offer.unit)
-                : source.building!.buildingId === 'extractor'
+                : isExtractor(source.building!.buildingId)
                   ? source.id
                   : undefined
               : undefined;
@@ -346,7 +347,7 @@ export class ReferenceTransport {
               target.transport.lastAnyLane = lane;
           } else {
             destBags.set(id, { slots: addition! });
-            if (targetKind === 'item-storage') {
+            if (isItemStorage(targetKind)) {
               const received = storageArrivals.get(id) ?? [];
               received.push(...bundle);
               storageArrivals.set(id, received);
@@ -366,7 +367,7 @@ export class ReferenceTransport {
     for (const e of entities) {
       const spent = sourceBags.get(e.id),
         received = destBags.get(e.id);
-      if (e.building!.buildingId === 'item-storage') {
+      if (isItemStorage(e.building!.buildingId)) {
         // Reserve against phase-start stock and space, then commit both sides to one inventory.
         if (spent && received)
           e.machine!.input.slots = planTransaction(

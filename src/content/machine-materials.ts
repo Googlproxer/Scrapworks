@@ -1,4 +1,4 @@
-import type { MachineKind } from '@contracts/factory';
+import { isExtractor, isItemStorage, type MachineKind } from '@contracts/factory';
 import { LEGACY_OPENING, type OpeningCatalogue } from './opening';
 import { RECYCLER_OUTCOMES } from './factory';
 import { machineRunsRecipe } from './first-factory';
@@ -15,13 +15,13 @@ export function machineMaterials(
 } {
   const unique = (items: readonly string[]) => [...new Set(items)].sort();
 
-  if (kind === 'item-storage') return { input: Object.keys(catalogue.content.items), output: [] };
+  if (isItemStorage(kind)) return { input: Object.keys(catalogue.content.items), output: [] };
   if (kind === 'recycler')
     return {
       input: ['scrap'],
       output: unique(RECYCLER_OUTCOMES.flatMap((r) => r.map((s) => s.item))),
     };
-  if (kind === 'extractor') return { input: [], output: [...RESOURCE_IDS] };
+  if (isExtractor(kind)) return { input: [], output: [...RESOURCE_IDS] };
   if (kind === 'coal-generator') return { input: ['coal'], output: [] };
   if (kind === 'laboratory')
     return {
@@ -43,7 +43,7 @@ export function acceptsMachineMaterial(
   catalogue: OpeningCatalogue,
   item: string,
 ): boolean {
-  return kind === 'item-storage'
+  return isItemStorage(kind)
     ? Object.hasOwn(catalogue.content.items, item)
     : machineMaterials(kind, recipe, catalogue).input.includes(item);
 }

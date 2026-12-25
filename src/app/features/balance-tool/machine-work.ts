@@ -3,7 +3,7 @@ import { supportsFabrication, type FabricationTier } from '@content/first-factor
 import { extractionTime } from '@content/factory';
 import type { OpeningRecipe } from '@content/opening';
 import { RESOURCE_IDS } from '@content/resources';
-import type { MachineKind } from '@contracts/factory';
+import type { ExtractorKind, MachineKind } from '@contracts/factory';
 import { itemName, researchCycles, type BalanceRules } from './balance-rules';
 
 /** An average amount, so it can be a fraction. */
@@ -27,6 +27,7 @@ export interface MachineWork {
 
 /** Hand-only recovery of raw scrap, which no fabricator runs. */
 const HAND_ONLY = ['metal-plate', 'recovered-wire'];
+const EXTRACTORS: readonly ExtractorKind[] = ['extractor', 'deep-extractor'];
 const TIERS: readonly FabricationTier[] = ['basic', 'medium', 'advanced'];
 
 export function recipeMachine(recipe: OpeningRecipe): MachineKind | null {
@@ -108,15 +109,17 @@ export function machineWork(rules: BalanceRules): readonly MachineWork[] {
   };
   const consumers = [recycler, ...recipes, ...laboratories.values(), generator];
   const used = new Set(consumers.flatMap(({ inputs }) => inputs.map(({ item }) => item)));
-  const extractors = RESOURCE_IDS.filter((item) => used.has(item)).map((item): MachineWork => ({
-    id: `extractor:${item}`,
-    machine: 'extractor',
-    name: itemName(item),
-    seconds: extractionTime(item, numbers),
-    watts: machines.extractor.watts,
-    inputs: [],
-    outputs: [{ item, quantity: numbers.extractionQuantity }],
-  }));
+  const extractors = EXTRACTORS.flatMap((machine) =>
+    RESOURCE_IDS.filter((item) => used.has(item)).map((item): MachineWork => ({
+      id: `${machine}:${item}`,
+      machine,
+      name: itemName(item),
+      seconds: extractionTime(machine, item, numbers),
+      watts: machines[machine].watts,
+      inputs: [],
+      outputs: [{ item, quantity: numbers.extractionQuantity }],
+    })),
+  );
   return [...extractors, ...consumers];
 }
 

@@ -1,7 +1,7 @@
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
-import type { MachineData } from '@contracts/factory';
+import { isItemStorage, type MachineData } from '@contracts/factory';
 
 export const MACHINE_STATUS: Readonly<Record<MachineData['status'], string>> = {
   working: 'Running',
@@ -78,7 +78,7 @@ export function machineAdvice(
   const machine = entity?.machine;
   if (!machine) return '';
   const kind = entity.building?.buildingId;
-  if (kind === 'item-storage')
+  if (isItemStorage(kind))
     return machine.enabled ? MACHINE_ADVICE.storage : MACHINE_ADVICE.storagePaused;
   if (!machine.enabled || machine.status === 'disabled') return MACHINE_ADVICE.disabled;
   if (machine.status === 'no-power') return MACHINE_ADVICE.noPower;
@@ -131,6 +131,7 @@ export function machineAdvice(
       if (!machine.recipe) return MACHINE_ADVICE.recipe;
       break;
     case 'extractor':
+    case 'deep-extractor':
       return MACHINE_ADVICE.extracting;
   }
   return machine.status === 'missing-input' ? MACHINE_ADVICE.missingInput : MACHINE_ADVICE.working;

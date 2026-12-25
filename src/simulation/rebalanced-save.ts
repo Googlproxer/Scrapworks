@@ -1,6 +1,11 @@
 import { extractionTime, FACTORY_SETTINGS, MACHINES, RECYCLER_OUTCOMES } from '@content/factory';
 import { openingCatalogue, personalWorkSeconds, type OpeningCatalogue } from '@content/opening';
-import type { FactoryJob, MachineData, MachineKind } from '@contracts/factory';
+import {
+  isExtractor,
+  type FactoryJob,
+  type MachineData,
+  type MachineKind,
+} from '@contracts/factory';
 import type { OpeningData } from '@contracts/opening';
 import type { InventoryData, ItemStack, SimulationSnapshot } from '@contracts/simulation';
 import { sameData } from '@core/data-equality';
@@ -99,9 +104,9 @@ function fitMachine(machine: MachineData, kind: MachineKind, { recipes }: Openin
       [{ item: 'scrap', quantity: FACTORY_SETTINGS.recyclerInput }],
       RECYCLER_OUTCOMES[random.sequence[random.cursor - 1]],
     );
-  else if (kind === 'extractor')
+  else if (isExtractor(kind))
     fit(
-      extractionTime(job.outputs[0].item),
+      extractionTime(kind, job.outputs[0].item),
       job.inputs,
       job.outputs.map(({ item, quantity }) => ({
         item,

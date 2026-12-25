@@ -1,6 +1,6 @@
 import { FACTORY_SETTINGS } from '@content/factory';
 import type { OpeningRecipe } from '@content/opening';
-import type { PowerNetworkSummary } from '@contracts/factory';
+import { isItemStorage, type PowerNetworkSummary } from '@contracts/factory';
 import type { Inspection } from '@contracts/simulation';
 import type { BuildingView } from '@contracts/world';
 import { MACHINE_STATUS } from '../../field-kit/machine-advice';
@@ -53,7 +53,7 @@ export function machineStatusLine(
   const machine = entity.machine;
   const kind = entity.building?.buildingId;
   if (!machine) return { label: '', reason: '', tone: 'idle' };
-  if (kind === 'item-storage')
+  if (isItemStorage(kind))
     return machine.enabled
       ? { label: 'Transfers enabled', reason: '', tone: 'ok' }
       : { label: 'Transfers paused', reason: 'bag transfers still work', tone: 'idle' };

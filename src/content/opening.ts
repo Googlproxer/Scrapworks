@@ -330,12 +330,28 @@ const HEATED_GREENHOUSE_BLUEPRINT: EquipmentBlueprint = {
     stack('circuit-board', 2),
   ],
 };
+/** The second extractor. Its drill needs copper, so it follows the first trip to the outskirts. */
+const DEEP_EXTRACTOR_BLUEPRINT: EquipmentBlueprint = {
+  id: 'deep-extractor',
+  name: 'Deep extractor',
+  technology: 'deep-extraction',
+  inputs: [stack('frame', 4), stack('gearbox', 2), stack('circuit-board', 2)],
+};
+/** Plates alone make one, so outposts can build them without parts from another region. */
+const DEPOT_STORAGE_BLUEPRINT: EquipmentBlueprint = {
+  id: 'depot-storage',
+  name: 'Depot storage',
+  technology: 'depot-storage',
+  inputs: [stack('frame', 4), stack('mechanical-part', 2)],
+};
 const REGIONAL_BLUEPRINTS = [
   POWER_PYLON_BLUEPRINT,
   COAL_SMELTER_BLUEPRINT,
   ADVANCED_FABRICATOR_BLUEPRINT,
   SMELTER_BLUEPRINT,
   HEATED_GREENHOUSE_BLUEPRINT,
+  DEEP_EXTRACTOR_BLUEPRINT,
+  DEPOT_STORAGE_BLUEPRINT,
   SCRAP_BUGGY_BLUEPRINT,
 ];
 
@@ -390,6 +406,18 @@ const HEATED_GREENHOUSE = surveyTechnology(
   ['greenhouse', 'ore-smelting', 'advanced-fabrication'],
   20,
 );
+const DEEP_EXTRACTION = surveyTechnology(
+  'deep-extraction',
+  'Deep extraction',
+  ['ore-smelting', 'advanced-fabrication'],
+  20,
+);
+const DEPOT_STORAGE = surveyTechnology(
+  'depot-storage',
+  'Depot storage',
+  ['sorting-logistics', 'ore-smelting', 'advanced-fabrication'],
+  10,
+);
 const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTechnology[] => {
   const name = regionalNames[technology.id] ?? technology.name;
   const balanced = BASIC_KIT_COSTS[technology.id]
@@ -408,6 +436,8 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
         'laboratory-research',
       ]),
       ELECTRIC_SMELTING,
+      DEEP_EXTRACTION,
+      DEPOT_STORAGE,
       // Early enough to reach the first distant lake, which Water treatment needs power for.
       kitTechnology('power-pylons', 'Power pylons', [
         'electrical-engineering',

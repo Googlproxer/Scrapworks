@@ -23,7 +23,7 @@ import type {
   PowerConnection,
   PowerNetworkMembers,
 } from '@contracts/factory';
-import { POWER_TERMINAL_ID } from '@contracts/factory';
+import { isExtractor, POWER_TERMINAL_ID } from '@contracts/factory';
 import { isVehicleModel } from '@contracts/vehicle';
 import type { ItemStack, WorldResources } from '@contracts/simulation';
 import type { CommandResult, DepositView, WorldDefinition } from '@contracts/world';
@@ -257,7 +257,7 @@ export class FactorySystem {
   private openingMachines(machines: readonly SimulationEntity[]): void {
     this.extractor = machines.find(
       (entity) =>
-        entity.building!.buildingId === 'extractor' &&
+        isExtractor(entity.building!.buildingId) &&
         this.context.get(entity.machine!.deposit!)?.deposit?.kind === 'scrap',
     );
     this.recycler = machines.find((entity) => entity.building!.buildingId === 'recycler');
@@ -526,7 +526,7 @@ export class FactorySystem {
         if (!bag) return result('capacity');
         this.bag.slots = bag;
         machine.output.slots = machine.output.slots.map(() => null);
-        if (kind === 'extractor' && contents.some(({ item }) => item === 'scrap'))
+        if (isExtractor(kind) && contents.some(({ item }) => item === 'scrap'))
           this.collectedExtractorOutput = true;
         if (kind === 'recycler' && this.recycledDeliveredScrap) this.collectedRecyclerOutput = true;
       } else if (command.type === 'factory-transfer') {
@@ -555,7 +555,7 @@ export class FactorySystem {
         if (!loading) {
           if (kind === 'recycler' && command.buffer === 'input' && command.item === 'scrap')
             this.forgetWithdrawnScrap(machine, command.quantity);
-          if (kind === 'extractor' && command.buffer === 'output' && command.item === 'scrap')
+          if (isExtractor(kind) && command.buffer === 'output' && command.item === 'scrap')
             this.collectedExtractorOutput = true;
           if (kind === 'recycler' && command.buffer === 'output' && this.recycledDeliveredScrap)
             this.collectedRecyclerOutput = true;
@@ -571,7 +571,7 @@ export class FactorySystem {
         const contents = [
           ...stacks(machine.input),
           ...stacks(machine.output),
-          ...(machine.job && kind !== 'extractor'
+          ...(machine.job && !isExtractor(kind)
             ? machine.job.remaining > 0
               ? machine.job.inputs
               : machine.job.outputs
@@ -649,7 +649,7 @@ export class FactorySystem {
     }
     for (const node of schedule.advance(delta)) {
       const entity = schedule.entities[node];
-      if (entity.building!.buildingId !== 'extractor') this.finishManufacture(entity);
+      if (!isExtractor(entity.building!.buildingId)) this.finishManufacture(entity);
       if (!this.commit(entity)) entity.machine!.status = 'blocked';
     }
     const labs: ResearchSource[] = [];
@@ -675,7 +675,7 @@ export class FactorySystem {
       return;
     }
     // Deposits change without the extractor's own stock changing, so it keeps looking.
-    if (kind === 'extractor') schedule.wakeNode(node);
+    if (isExtractor(kind)) schedule.wakeNode(node);
   }
 
   /** Ask for power on behalf of a laboratory or water machine. */
@@ -762,7 +762,7 @@ export class FactorySystem {
   private prepare(entity: SimulationEntity): boolean {
     const machine = entity.machine!,
       kind = entity.building!.buildingId;
-    if (kind === 'extractor') {
+    if (isExtractor(kind)) {
       const deposit = this.context.get(machine.deposit!)?.deposit;
       if (!deposit?.quantity) {
         machine.status = 'depleted';
@@ -781,7 +781,7 @@ export class FactorySystem {
       );
       machine.job = {
         recipe: 'extract-scrap',
-        remaining: extractionTime(deposit.kind),
+        remaining: extractionTime(kind, deposit.kind),
         inputs: [],
         outputCommitted: false,
         outputs: [
@@ -830,7 +830,7 @@ export class FactorySystem {
   private commit(entity: SimulationEntity): boolean {
     const machine = entity.machine!,
       job = machine.job!;
-    const extraction = entity.building!.buildingId === 'extractor';
+    const extraction = isExtractor(entity.building!.buildingId);
     const deposit = extraction ? this.context.get(machine.deposit!) : undefined;
     if (extraction) {
       const count = Math.min(settings.extractionQuantity, deposit?.deposit?.quantity ?? 0);

@@ -1,6 +1,11 @@
 import { emptyTransport } from '@content/transport';
 import { REGIONAL_OPENING } from '@content/opening';
-import type { FactoryCommand, MachineKind, PlaceableKind } from '@contracts/factory';
+import {
+  isExtractor,
+  type FactoryCommand,
+  type MachineKind,
+  type PlaceableKind,
+} from '@contracts/factory';
 import type { FluidCommand, WaterBatch } from '@contracts/environment';
 import type { ItemStack, WorldResources } from '@contracts/simulation';
 import type { ConveyorTurn } from '@contracts/transport';
@@ -140,7 +145,7 @@ export function factoryFixture(
       }: { site?: number; rotation?: QuarterTurn; turn?: ConveyorTurn } = {},
     ) {
       const id = context.allocateId('building');
-      const deposit = kind === 'extractor' ? deposits[site].id : null;
+      const deposit = isExtractor(kind) ? deposits[site].id : null;
       const entity: SimulationEntity = {
         id,
         kind: 'building',

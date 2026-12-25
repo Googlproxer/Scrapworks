@@ -1,4 +1,4 @@
-import type { PlaceableKind } from '@contracts/factory';
+import { isExtractor, type PlaceableKind } from '@contracts/factory';
 import type {
   BuildingView,
   GridCell,
@@ -109,7 +109,7 @@ export function checkConstructionSite(
     }
   }
   const deposits = new Set(cells.flatMap((cell) => index.depositsAt(cell).filter(hasDeposit)));
-  if (building.buildingId === 'extractor') {
+  if (isExtractor(building.buildingId)) {
     const deposit = deposits.size === 1 ? [...deposits][0] : undefined;
     if (!deposit) return reject('deposit-required');
     return { valid: true, reason: null, ...geometry, deposit };

@@ -8,6 +8,7 @@ import type {
 } from '../contracts/transport';
 import type { BuildingView, GridCell, QuarterTurn } from '../contracts/world';
 import { ANY_TRANSPORT_FILTER } from '../contracts/transport';
+import { isItemStorage } from '../contracts/factory';
 import { buildingPort, MAX_PORT_STEP, PORT_DIRECTIONS, portFacing } from './machinery-spatial';
 import { rotateOffset } from '@core/world-grid';
 
@@ -56,8 +57,10 @@ export function materialPorts(
 ): { input: readonly MaterialPort[]; output: readonly MaterialPort[] } {
   if (kind === 'conveyor') return { input: ['back'], output: [conveyorExit(turn)] };
   if (kind === 'sorter') return { input: ['back'], output: SORTER_OUTPUTS };
-  if (kind === 'item-storage') return { input: ['back', 'left', 'right'], output: ['front'] };
+  if (isItemStorage(kind)) return { input: ['back', 'left', 'right'], output: ['front'] };
   if (kind === 'extractor') return { input: [], output: ['front'] };
+  // One connection carries 120 items a minute and this makes up to 240, so it has two.
+  if (kind === 'deep-extractor') return { input: [], output: ['front', 'back'] };
   if (kind === 'laboratory' || kind === 'coal-generator')
     return { input: MATERIAL_PORTS, output: [] };
   if (kind === 'recycler' || kind === 'advanced-fabricator')
