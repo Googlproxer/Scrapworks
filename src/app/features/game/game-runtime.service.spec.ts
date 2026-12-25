@@ -28,6 +28,10 @@ import { GAME_CLIENT_LOADER, type GameClientLoader } from './game-client-factory
 import { GameRuntimeService } from './game-runtime.service';
 import { AnalyticsService } from '../../shared/analytics/analytics.service';
 import { AFTER_PAINT, type AfterPaint } from '../../shared/loading/after-paint';
+import {
+  MISSING_FILE_RELOAD,
+  type MissingFileReload,
+} from '../../shared/loading/missing-file-reload';
 import { GameSessionOwner } from './game-session-owner';
 import type { SaveSnapshot } from '@contracts/save';
 
@@ -92,6 +96,7 @@ describe('GameRuntimeService', () => {
   let service: GameRuntimeService;
   let loader: ReturnType<typeof vi.fn<GameClientLoader>>;
   let paint: ReturnType<typeof vi.fn<AfterPaint>>;
+  let reloadForMissingFile: ReturnType<typeof vi.fn<MissingFileReload>>;
   let createPort: ReturnType<typeof vi.fn<() => InlineSimulationPort>>;
   let settings: { profile: ReturnType<typeof signal<BindingProfile>> };
 
@@ -103,6 +108,7 @@ describe('GameRuntimeService', () => {
       work();
       return () => undefined;
     });
+    reloadForMissingFile = vi.fn(() => false);
     settings = { profile: signal<BindingProfile>(structuredClone(defaultProfile)) };
     TestBed.configureTestingModule({
       providers: [
@@ -110,6 +116,7 @@ describe('GameRuntimeService', () => {
         { provide: SIMULATION_PORT_FACTORY, useValue: createPort },
         { provide: GAME_CLIENT_LOADER, useValue: loader },
         { provide: AFTER_PAINT, useValue: paint },
+        { provide: MISSING_FILE_RELOAD, useValue: reloadForMissingFile },
         { provide: ControlSettingsService, useValue: settings },
       ],
     });
@@ -164,6 +171,16 @@ describe('GameRuntimeService', () => {
     await retry();
     expect(loader).toHaveBeenCalledTimes(2);
     expect(factory).toHaveBeenCalledOnce();
+  });
+
+  it('keeps loading while the page reloads for a renderer file that no longer exists', async () => {
+    const error = new TypeError('Failed to fetch dynamically imported module: chunk-OLD.js');
+    reloadForMissingFile.mockReturnValueOnce(true);
+    loader.mockRejectedValueOnce(error);
+    service.mount(document.createElement('div'));
+    await vi.waitFor(() => expect(reloadForMissingFile).toHaveBeenCalledWith(error));
+    expect(service.errorMessage()).toBeNull();
+    expect(service.isBusy()).toBe(true);
   });
 
   it('keeps progress independent of input and covers a pause before the first ready frame', async () => {
