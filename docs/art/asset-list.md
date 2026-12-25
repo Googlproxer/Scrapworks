@@ -44,7 +44,7 @@ Make these first, because every machine uses them.
 
 ## Machines and buildings
 
-All of these are placeholders in the game: simple shapes in one colour. Sizes are width × depth from the [spatial contract](../design/machinery-spatial-contract.md) and override anything printed on a sheet. "Stepped" means the outline is not a full rectangle.
+All of these are placeholders in the game: simple shapes in one colour that fill the footprint and show the working part, redrawn on 25 December 2026 from the stage 1 sheets where there is one. Sizes are width × depth from the [spatial contract](../design/machinery-spatial-contract.md) and override anything printed on a sheet. "Stepped" means the outline is not a full rectangle.
 
 "Approved" here means the detailed sheets for all five stages were accepted. Where only the overview is marked approved, the five-stage comparison was accepted but no decision on the detailed sheets is recorded. Model stage 1 of each machine first, as the [art bible](art-bible.md#the-five-stages) explains. Four machines have an overview and sheets with no recorded decision on either, so they are drafts.
 
