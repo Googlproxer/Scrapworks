@@ -48,7 +48,8 @@ function behind(kind: BuildingView['buildingId']): BuildingView {
   batches.set(building);
   batches.flush();
   const { x, y, z } = building.position;
-  player.position.set(x * 100, y * 100, z * 100 + (building.footprint.depth / 2) * 100 + 30);
+  const { width, depth } = building.footprint;
+  player.position.set((x + (width - 1) / 2) * 100, y * 100, (z + depth / 2) * 100 + 30);
   return building;
 }
 
@@ -72,7 +73,7 @@ it('keeps the building in front of the player faded until the view is clear', ()
 it('fades a building again after it changes, and lets go of one that is removed', () => {
   const building = behind('item-storage');
   controller.follow(0.016);
-  batches.set({ ...building, rotation: 2 });
+  batches.set({ ...building, rotation: 1 });
   batches.flush();
   controller.follow(0.016);
   controller.follow(0.016);

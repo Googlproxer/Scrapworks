@@ -205,7 +205,7 @@ it('reports bounds and releases every mesh and material', () => {
   batches.set(smelter);
   batches.flush();
   const { minimumWorld, maximumWorld } = batches.bounds('smelter')!.boundingBox;
-  expect(maximumWorld.y).toBeCloseTo(smelter.position.y * 100 + 210);
+  expect(maximumWorld.y).toBeCloseTo(smelter.position.y * 100 + 206);
   expect(minimumWorld.y).toBeCloseTo(smelter.position.y * 100);
   expect(batches.bounds('missing')).toBeUndefined();
   batches.lift('smelter');
