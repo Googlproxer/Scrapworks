@@ -1,3 +1,4 @@
+import { CANNING_JOBS, canningJob } from '@content/canisters';
 import { energyRules } from '@content/environment';
 import { FACTORY_SETTINGS, RECYCLER_OUTCOMES } from '@content/factory';
 import { RESEARCH_LAB_RULES } from '@content/first-factory';
@@ -37,6 +38,8 @@ export function machineCycle(
     }
     case 'coal-generator':
       return generatorCycle(energyRules(catalogue).coalJoules);
+    case 'canning-station':
+      return canningJob(machine.job?.recipe) ?? CANNING_JOBS[0];
     default:
       return catalogue.recipes.find(({ id }) => id === machine.recipe) ?? null;
   }

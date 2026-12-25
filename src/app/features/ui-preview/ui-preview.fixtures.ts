@@ -1,3 +1,4 @@
+import { CANNING_JOBS } from '@content/canisters';
 import { extractionTime, FACTORY_SETTINGS, MACHINES } from '@content/factory';
 import { REGIONAL_OPENING, REVISED_OPENING } from '@content/opening';
 import type { EnvironmentSummary } from '@contracts/environment';
@@ -31,6 +32,7 @@ const inspectionFixtures = [
   { id: 'storage', label: 'Item storage' },
   { id: 'depot-storage', label: 'Depot storage' },
   { id: 'deep-extractor', label: 'Deep extractor' },
+  { id: 'canning-station', label: 'Canning station' },
   { id: 'pipe-junction', label: 'Pipe junction' },
   { id: 'sorter', label: 'Sorter' },
   { id: 'sorter-distant', label: 'Sorter out of reach' },
@@ -242,8 +244,10 @@ function world(fixture: PreviewFixtureId): WorldView {
     player: { position: { x: 2.5, y: 0, z: 2.5 }, moving: false, sprinting: false, facing: 0 },
     inventory,
     opening: {
-      // Only the current maps have these two buildings.
-      contentVersion: (fixture === 'depot-storage' || fixture === 'deep-extractor'
+      // Only the current maps have these buildings.
+      contentVersion: (fixture === 'depot-storage' ||
+      fixture === 'deep-extractor' ||
+      fixture === 'canning-station'
         ? REGIONAL_OPENING
         : REVISED_OPENING
       ).content.version,
@@ -338,6 +342,7 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
     'depot-storage': 'depot-storage',
     extractor: 'extractor',
     'deep-extractor': 'deep-extractor',
+    'canning-station': 'canning-station',
     fabricator: 'medium-fabricator',
     laboratory: 'laboratory',
     generator: 'coal-generator',
@@ -395,6 +400,21 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
         outputCommitted: false,
       };
     }
+  } else if (kind === 'canning-station') {
+    const [fill] = CANNING_JOBS;
+    machine.requested = machine.allocated = MACHINES[kind].watts;
+    machine.status = 'working';
+    for (const slot of [0, 1, 2]) machine.input.slots[slot] = { ...fill.inputs[0] };
+    for (const slot of [0, 1]) machine.output.slots[slot] = { ...fill.outputs[0] };
+    machine.job = {
+      recipe: fill.id,
+      remaining: fill.seconds * 0.4,
+      inputs: [...fill.inputs],
+      outputs: [...fill.outputs],
+      outputCommitted: false,
+    };
+    machine.utility!.water = [{ source: 'Basin lake', volume: 64, quality: 100 }];
+    machine.utility!.clean = [{ source: 'Basin lake', volume: 100, quality: 100 }];
   } else if (machine.utility) {
     machine.utility.overflow = 'west';
     machine.utility.water = [{ source: 'Basin lake', volume: 3, quality: 31 }];

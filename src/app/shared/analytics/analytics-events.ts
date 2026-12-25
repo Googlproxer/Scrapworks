@@ -54,7 +54,9 @@ export type Milestone =
   | 'heated_greenhouse_researched'
   | 'heated_greenhouse_running'
   | 'depot_storage_placed'
-  | 'deep_extractor_placed';
+  | 'deep_extractor_placed'
+  | 'canister_made'
+  | 'canister_filled';
 
 export type AnalyticsProperties = Readonly<Record<string, string | number | boolean | null>>;
 

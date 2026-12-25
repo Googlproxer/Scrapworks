@@ -93,7 +93,7 @@ The regional catalogue adds the first tiered kit. **Advanced fabrication** (Medi
 
 Copper itself needs no coal (decided 19 December 2026); only the coal-fired Smelter burns coal to make it faster. Electric smelting and [Heated greenhouses](#heated-greenhouse) were the first technologies to spend Survey kits, followed by [Depot storage](#depot-storage) and [Deep extraction](#deep-extraction).
 
-Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15, Advanced fabrication 20 and Power pylons 10. Older saves keep their prices.
+Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15, Advanced fabrication 20, Power pylons 10 and [Canisters](#canisters) 15. Older saves keep their prices.
 
 ## Heated greenhouse
 
@@ -125,6 +125,29 @@ The times come from running the landscape health rules for one always-supplied g
 - Terrain does not block a cable. In 4,000 random 36 m spans on Release Basin, one touched the ground.
 
 The reach, height, recipe and price are provisional.
+
+## Canisters
+
+**Canisters** (Water treatment, 15 Basic kits) lets the player carry water to land that no pipe reaches. It needs nothing from another region. The numbers live in [`canisters.ts`](../../src/content/canisters.ts) and the [environment catalogue](../../src/content/environment.ts).
+
+| | Canister | Canning station |
+| --- | --- | --- |
+| Built from | 12 plates, 4 mechanical parts | 6 plates, 2 mechanical parts, 2 electrical parts |
+| Holds | 100 L of clean water | 200 L tank, 8 canisters waiting, 8 finished |
+| Size | One bag or cargo slot each | 2 × 2 m |
+| Power | None | 60 W |
+
+- A canister is an ordinary item. The player moves it between the bag, a vehicle's cargo and a canning station by hand. A buggy's eight slots carry 800 L, which runs one greenhouse for 67 minutes or one heated greenhouse for 33.
+- It costs as much material as a greenhouse because it is reused for ever (Simon, 25 December 2026). Emptying one gives the canister back.
+- One station does both jobs. Beside a lake it stands on the clean side of water treatment and fills the empty canisters put in it. At an outpost it empties full ones into its tank, which feeds greenhouses through a pipe. Each canister takes 10 seconds.
+- Its four pipe connections work both ways, like those of a water tank. It takes clean water only.
+- It has no belt connections. Loading vehicles automatically is out of scope for now.
+- An empty canister and a water canister are two different items, so another fluid later is one more item and one more pair of jobs.
+- Water in a canister still belongs to the lake it came from. The lake does not refill that share until the water is used, just as for water in a pipe or tank.
+- Deconstructing a station returns its canisters. One that was being emptied comes back full. One that was being filled comes back empty, and its water returns to the lake with the rest of the station's.
+- A full canister cannot be taken apart for scrap. Empty it first.
+
+All numbers are provisional.
 
 ## Depot storage
 
@@ -170,10 +193,10 @@ The full proposal grows the tree from 20 to about 56 technologies across four ti
 1. **Resources and gated deposits** (done).
 2. **Coal and smelting** (done): the `regional-progression-1` content version, regional coal rules, the coal-fired and Electric Smelters, and restricted flow from damaged deposits.
 3. **Tiered kits and tree.** Done so far: the Advanced Fabricator, its parts and the Survey kit, and the higher tier 1 kit prices. Still to come: the Nursery (grown seedling trays), ceramics, and the Ecology and Expedition kits, each needing materials from another region, and planned technologies shown in the Research tab with layout positions for the new tree.
-4. **Reach tools on existing systems**, such as longer reach, larger packs and lab upgrades. Done so far: [power pylons](#power-pylons), [depot storage](#depot-storage), [deep extraction](#deep-extraction) and the [heated greenhouse](#heated-greenhouse), which replaces the proposed 20 m greenhouse range upgrade.
+4. **Reach tools on existing systems**, such as longer reach, larger packs and lab upgrades. Done so far: [power pylons](#power-pylons), [depot storage](#depot-storage), [deep extraction](#deep-extraction), [canisters](#canisters) and the [heated greenhouse](#heated-greenhouse), which replaces the proposed 20 m greenhouse range upgrade.
 5. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
 
-The water ladder runs from pipes, to carried canisters for early outposts, to rail tank wagons for dry regions at scale.
+The water ladder runs from pipes, to [carried canisters](#canisters) for early outposts, to rail tank wagons for dry regions at scale.
 
 ## Decisions on the open questions
 
@@ -181,7 +204,7 @@ Simon answered the proposal's open questions on 20 December 2026:
 
 - **Names.** Iron ore, copper ore, lithium salt and coal stay. Wetland silt is now **Silica** (`silica`). Rare crystals are now **Tourmaline** (`tourmaline`), chosen the same day. The resource list will grow as the game matures.
 - **Opened deposits stay open,** with their flow restricted on damaged land, as described above.
-- **Canisters** are the low-volume link before rail. Canning stays fluid-agnostic: a canister holds whichever fluid it was filled with, so fluids other than water can be added later. On 25 December 2026 Simon decided that a canister is an item: the player carries it in the bag and can move it into a vehicle's cargo. Loading vehicles automatically is out of scope for now.
+- **Canisters** are the low-volume link before rail. Canning stays fluid-agnostic: a canister holds whichever fluid it was filled with, so fluids other than water can be added later. On 25 December 2026 Simon decided that a canister is an item: the player carries it in the bag and can move it into a vehicle's cargo. Loading vehicles automatically is out of scope for now. [Canisters](#canisters) records what was built.
 - **Dual-purpose restoration infrastructure** is wanted, but not from the start. Restoration machines first only restore; a researched upgrade later lets them also feed research, for example a Nursery that grows seedling trays for Ecology kits.
 - **Saves.** Changing the regional tree in place and invalidating playtest saves is acceptable. Clearer feedback on whether a save works with the current version is separate work in its own thread.
 - **Biochar** replaces coal in steel; copper needs no coal.

@@ -26,6 +26,7 @@
         <section
           class="transfer-area"
           [attr.data-buffer]="buffer"
+          [class.eight-slots]="machine()[buffer].slots.length === 8"
           [class.many-slots]="machine()[buffer].slots.length > 8"
           [attr.aria-labelledby]="'machine-' + buffer + '-title'"
           [class.drop-ready]="
@@ -71,5 +72,7 @@
           : 'Drag or Shift-click a stack to move it, or press Enter on it.'
       }}
     </p>
+    <!-- Water and fuel sit under the stacks, beside the bag, to stay in view on short windows. -->
+    <ng-content select="app-utility-inspection" />
   </div>
 </div>

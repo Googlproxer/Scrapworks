@@ -66,6 +66,9 @@
               <app-machine-rates />
             </div>
           }
+          @if (machine.utility) {
+            <app-utility-inspection />
+          }
         </app-machine-buffer-transfer>
       }
       @if (eligibleRecipes().length) {
@@ -107,7 +110,7 @@
           </div>
         </section>
       }
-      @if (entity.machine?.utility) {
+      @if (machine.utility && !hasBuffers()) {
         <app-utility-inspection />
       }
     }

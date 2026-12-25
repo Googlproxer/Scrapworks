@@ -6,6 +6,7 @@ import {
   RECYCLER_OUTCOMES,
 } from '@content/factory';
 import { configurableMachine, machineRunsRecipe } from '@content/first-factory';
+import { canningJob } from '@content/canisters';
 import type { OpeningCatalogue } from '@content/opening';
 import type { ContentDefinition, ItemStack, SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
@@ -220,6 +221,15 @@ export function assertFactorySnapshot(
           job.outputs[0].item === deposits.get(machine.deposit!)!.kind &&
           job.outputs[0].quantity <= FACTORY_SETTINGS.extractionQuantity,
         'Invalid extraction job',
+      );
+    } else if (kind === 'canning-station') {
+      const canning = canningJob(job.recipe);
+      check(
+        canning &&
+          job.remaining <= canning.seconds &&
+          sameStock(job.inputs, canning.inputs) &&
+          sameStock(job.outputs, canning.outputs),
+        'Invalid canning job',
       );
     } else
       check(

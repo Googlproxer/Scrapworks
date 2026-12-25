@@ -49,6 +49,7 @@ const COLOURS: Readonly<Partial<Record<BuildingView['buildingId'], string>>> = {
   'item-storage': '#9b7048',
   'depot-storage': '#b07a3c',
   'water-return': '#77a9b4',
+  'canning-station': '#5f8f9f',
   greenhouse: '#72965b',
   'heated-greenhouse': '#8cc7a1',
   battery: '#a59554',
@@ -239,6 +240,16 @@ export function machineGeometry(
       break;
     case 'water-tank':
       cylinder('reservoir', 95, 120, 52, 70, 52);
+      break;
+    case 'canning-station':
+      // A tank at the back and a rack of canisters under its filling arm at the front.
+      cylinder('tank', 84, 130, 10, 87, 92);
+      cylinder('tank-cap', 40, 16, 10, 160, 92);
+      box('rack', 164, 14, 62, 50, 58, -2);
+      for (const x of [-10, 30, 70, 110]) box(`canister-${x}`, 28, 44, 40, x, 87, -2);
+      box('post', 14, 150, 14, 112, 97, 92);
+      box('filling-arm', 14, 14, 104, 112, 172, 47);
+      cylinder('nozzle', 14, 40, 112, 146, 2);
       break;
     case 'item-storage':
       box('storage-bin', 162, 87, 156, 50, 63, 50);

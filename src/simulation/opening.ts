@@ -21,6 +21,7 @@ import { researchRemovalGroup, validResearchQueue } from '@core/research-prerequ
 import { sameData } from '@core/data-equality';
 import type { OpeningContext, SimulationEntity } from './opening-context';
 import { planTestingCheckpoint } from './testing-checkpoint';
+import { WATER_CANISTER } from '@content/canisters';
 import { depositSealed, isResourceId } from '@content/resources';
 
 const copy = (items: readonly ItemStack[]): ItemStack[] => items.map((item) => ({ ...item }));
@@ -429,7 +430,9 @@ export class OpeningSystem {
           state.minifab = newOpening().minifab;
         } else {
           const item = this.catalogue.content.items[command.item];
-          if (!item || isResourceId(command.item)) return this.result('invalid-request');
+          // A filled canister has to be emptied first, so that its water is never lost.
+          if (!item || isResourceId(command.item) || command.item === WATER_CANISTER)
+            return this.result('invalid-request');
           const equipped = this.player.equipment!.tool === command.item;
           if (!equipped && !quantity(this.bag, command.item)) return this.result('invalid-request');
           if (

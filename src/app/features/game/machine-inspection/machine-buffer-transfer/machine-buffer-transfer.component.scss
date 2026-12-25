@@ -93,6 +93,14 @@
   max-inline-size: 22rem;
 }
 
+/* Eight in and eight out, like a canning station: two rows of four each, so that whatever
+   follows the stacks stays in view. */
+.transfer-area.eight-slots app-inventory-slots,
+.transfer-area.eight-slots[data-buffer='output'] app-inventory-slots {
+  --sw-transfer-columns: 4;
+  max-inline-size: 19rem;
+}
+
 /* A depot holds as much as a bag, so its slots are as small as the bag's. */
 .buffer-grid .transfer-area.many-slots app-inventory-slots {
   --sw-transfer-columns: 6;
@@ -116,6 +124,10 @@
     grid-template-columns: 11rem 17rem;
     justify-content: start;
     gap: 16px;
+  }
+
+  .buffer-grid:has(.eight-slots) {
+    grid-template-columns: repeat(2, minmax(0, 19rem));
   }
 
   .buffer-grid:not(:has([data-buffer='output'])) {

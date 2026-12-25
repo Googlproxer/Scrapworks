@@ -344,6 +344,26 @@ const DEPOT_STORAGE_BLUEPRINT: EquipmentBlueprint = {
   technology: 'depot-storage',
   inputs: [stack('frame', 4), stack('mechanical-part', 2)],
 };
+const CANNING_STATION_BLUEPRINT: EquipmentBlueprint = {
+  id: 'canning-station',
+  name: 'Canning station',
+  technology: 'canning',
+  inputs: [stack('plate', 6), stack('mechanical-part', 2), stack('electrical-part', 2)],
+};
+/**
+ * Canisters are used again and again, so each costs about as much material as a greenhouse. The
+ * price needs only scrap, because canisters supply the first outposts.
+ */
+const CANISTER_RECIPE: OpeningRecipe = {
+  id: 'canister',
+  name: 'Empty canister',
+  technology: 'canning',
+  inputs: [stack('plate', 12), stack('mechanical-part', 4)],
+  outputs: [stack('canister', 1)],
+  seconds: 12,
+  handcraft: true,
+  minifab: true,
+};
 const REGIONAL_BLUEPRINTS = [
   POWER_PYLON_BLUEPRINT,
   COAL_SMELTER_BLUEPRINT,
@@ -352,6 +372,7 @@ const REGIONAL_BLUEPRINTS = [
   HEATED_GREENHOUSE_BLUEPRINT,
   DEEP_EXTRACTOR_BLUEPRINT,
   DEPOT_STORAGE_BLUEPRINT,
+  CANNING_STATION_BLUEPRINT,
   SCRAP_BUGGY_BLUEPRINT,
 ];
 
@@ -365,6 +386,7 @@ const BASIC_KIT_COSTS: Readonly<Record<string, number>> = {
   'power-pylons': 10,
   storage: 15,
   'water-treatment': 20,
+  canning: 15,
   greenhouse: 30,
   'coal-power': 20,
   'pollution-mitigation': 25,
@@ -425,6 +447,9 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
     : { ...technology, name };
   if (technology.id === 'coal-power')
     return [balanced, kitTechnology('ore-smelting', 'Ore smelting', ['coal-power', 'extraction'])];
+  // Basic kits only, so that canisters are ready for the first outpost.
+  if (technology.id === 'water-treatment')
+    return [balanced, kitTechnology('canning', 'Canisters', ['water-treatment'])];
   if (technology.id === 'greenhouse') return [balanced, HEATED_GREENHOUSE];
   // The first vehicle comes early: the larger regional maps are slow to cross on foot.
   if (technology.id === 'basic-fabrication') return [balanced, SCRAP_BUGGY_TECHNOLOGY];
@@ -487,6 +512,7 @@ const part = (
 const regionalRecipes: readonly OpeningRecipe[] = [
   ...revisedRecipes,
   ...REGIONAL_BLUEPRINTS.map(equipmentRecipe),
+  CANISTER_RECIPE,
   // Coal-fired: twice the output of an electric smelter, paid for with a coal of fuel per batch
   // on top of steel's carbon, and every coal pollutes.
   smelt(
@@ -555,6 +581,9 @@ const STARTING_REGIONAL_OPENING: OpeningCatalogue = {
       gearbox: { stackLimit: 50, solidValue: 14 },
       'circuit-board': { stackLimit: 50, solidValue: 12 },
       'survey-kit': { stackLimit: 50, solidValue: 32 },
+      // One to a slot, so a load is limited by room rather than by how many were made.
+      canister: { stackLimit: 1, solidValue: 40 },
+      'water-canister': { stackLimit: 1, solidValue: 40 },
     },
     recipes: Object.fromEntries(regionalRecipes.map((recipe) => [recipe.id, recipe])),
     technologies: regionalTechnologies.map((technology) => technology.id),
@@ -661,6 +690,8 @@ export const ITEM_NAMES: Readonly<Record<string, string>> = {
   gearbox: 'Gearbox',
   'circuit-board': 'Circuit board',
   'survey-kit': 'Survey research kit',
+  canister: 'Empty canister',
+  'water-canister': 'Water canister',
 };
 
 export const OPENING_SOURCE_IDS = {

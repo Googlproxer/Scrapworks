@@ -3,6 +3,7 @@ import { LEGACY_OPENING, type OpeningCatalogue } from './opening';
 import { RECYCLER_OUTCOMES } from './factory';
 import { machineRunsRecipe } from './first-factory';
 import { RESOURCE_IDS } from './resources';
+import { CANISTER, WATER_CANISTER } from './canisters';
 
 /** Actual configured process IO, shared by worker validation and inspection controls. */
 export function machineMaterials(
@@ -22,6 +23,8 @@ export function machineMaterials(
       output: unique(RECYCLER_OUTCOMES.flatMap((r) => r.map((s) => s.item))),
     };
   if (isExtractor(kind)) return { input: [], output: [...RESOURCE_IDS] };
+  if (kind === 'canning-station')
+    return { input: [CANISTER, WATER_CANISTER], output: [CANISTER, WATER_CANISTER] };
   if (kind === 'coal-generator') return { input: ['coal'], output: [] };
   if (kind === 'laboratory')
     return {

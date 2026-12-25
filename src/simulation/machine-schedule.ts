@@ -52,7 +52,11 @@ export class MachineSchedule implements RunningMachines {
     this.flow = new Float64Array(size);
     const polled = entities.map(({ building }) => {
       const kind = building!.buildingId as MachineKind;
-      return kind === 'laboratory' || (isUtilityKind(kind) && MACHINES[kind].watts > 0);
+      return (
+        kind === 'laboratory' ||
+        // A canning station works in jobs, like a fabricator.
+        (isUtilityKind(kind) && kind !== 'canning-station' && MACHINES[kind].watts > 0)
+      );
     });
     this.polled = [...entities.keys()].filter((node) => polled[node]);
     this.smelters = [...entities.keys()].filter((node) => {

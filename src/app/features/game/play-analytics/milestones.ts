@@ -1,3 +1,4 @@
+import { CANISTER, WATER_CANISTER } from '@content/canisters';
 import type { WorldView } from '@contracts/world';
 import type { PlaceableKind } from '@contracts/factory';
 import type { Milestone } from '../../../shared/analytics/analytics-events';
@@ -53,4 +54,7 @@ export const MILESTONE_RULES: Readonly<Record<Milestone, Rule>> = {
   heated_greenhouse_running: restoring('heated-greenhouse'),
   depot_storage_placed: placed('depot-storage'),
   deep_extractor_placed: placed('deep-extractor'),
+  canister_made: made(CANISTER),
+  // Filling one takes a canning station, and it has to pass through the bag to go anywhere.
+  canister_filled: ({ inventory }) => (inventory[WATER_CANISTER] ?? 0) > 0,
 };

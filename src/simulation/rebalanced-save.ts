@@ -8,6 +8,7 @@ import {
 } from '@contracts/factory';
 import type { OpeningData } from '@contracts/opening';
 import type { InventoryData, ItemStack, SimulationSnapshot } from '@contracts/simulation';
+import { canningJob } from '@content/canisters';
 import { sameData } from '@core/data-equality';
 import { transact } from './domain/inventory';
 import { preparePlayerSave } from './player-save';
@@ -114,7 +115,7 @@ function fitMachine(machine: MachineData, kind: MachineKind, { recipes }: Openin
       })),
     );
   else {
-    const recipe = recipes.find(({ id }) => id === machine.recipe)!;
+    const recipe = canningJob(job.recipe) ?? recipes.find(({ id }) => id === machine.recipe)!;
     fit(recipe.seconds, recipe.inputs, recipe.outputs);
   }
 }

@@ -1,5 +1,6 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import type { OpeningRecipe } from '@content/opening';
+import { CANISTER } from '@content/canisters';
 import { isPlaceable } from '@content/factory';
 import { isTransportKind } from '@content/transport';
 import { isItemStorage } from '@contracts/factory';
@@ -40,6 +41,8 @@ function categoryFor(recipe: OpeningRecipe): Category {
       'water-return',
       'water-treatment',
       'water-tank',
+      'canning-station',
+      CANISTER,
       'greenhouse',
       'heated-greenhouse',
       'air-scrubber',

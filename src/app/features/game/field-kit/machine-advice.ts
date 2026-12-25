@@ -54,6 +54,9 @@ export const MACHINE_ADVICE = {
     'Add or collect items from the bag. Facing belts and machines can load the side and rear ports or take stored items from the front. Pause transfers to hold the stock.',
   storagePaused:
     'Automatic transfers are paused. You can still move items between storage and your bag.',
+  canning:
+    'Add empty canisters to fill them from its tank, or full ones to pour them into its tank. Connect clean piped water to fill, or a greenhouse or tank to supply. It needs power.',
+  canningOutput: 'Collect the finished canisters to make room for the next ones.',
   waterReturn:
     'Connect clean piped water to this lake-facing return to improve lake health. No power connection is needed.',
   scrubber:
@@ -85,6 +88,8 @@ export function machineAdvice(
   if (machine.status === 'depleted') return MACHINE_ADVICE.depleted;
   if (machine.status === 'needs-restoration') return MACHINE_ADVICE.needsRestoration;
   if (machine.status === 'restricted') return MACHINE_ADVICE.restricted;
+  if (kind === 'canning-station')
+    return machine.status === 'blocked' ? MACHINE_ADVICE.canningOutput : MACHINE_ADVICE.canning;
   if (machine.status === 'blocked')
     return machine.utility ? MACHINE_ADVICE.waterBlocked : MACHINE_ADVICE.blocked;
 
