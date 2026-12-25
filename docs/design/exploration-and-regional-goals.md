@@ -163,15 +163,15 @@ Highland is currently decided by a fixed elevation, about 14.6 m. That makes hab
 
 ## Terrain Lab tools
 
-The authoring tool already sculpts terrain, sets water levels, paints trees and places the spawn and deposits. These additions would support the map rules:
+The authoring tool already sculpts terrain, sets water levels, paints trees and places the spawn and deposits. These additions support the map rules, and are described in Terrain Lab's [authoring guide](https://github.com/Googlproxer/Terrain-Lab/blob/main/authoring/README.md):
 
 1. **Map check:** a live list of the rules above, showing pass or fail and marking the problem on the map.
 2. **Distance view:** walking distance and buggy time from the spawn.
-3. **Region view:** the regions the game will work out, with their names and optional overrides.
+3. **Region view:** the regions the game will work out, with their names. Overrides are left until the game has regions.
 4. **Ground view:** level building space, highland, and distance to water.
 5. **Garden preview:** a greenhouse circle to drag around, showing how it would look when restored.
 
-The rules should live in one place that both the game and Terrain Lab can use, so the two never disagree.
+The rules live in Terrain Lab's `shared/game-rules.ts`. The game does not read that file. Instead, `npm run check:game` in Terrain Lab compares it with a Scrapworks checkout, so run it after changing resources, greenhouses, movement, tree placement or habitat here.
 
 ## Release Basin
 
@@ -184,7 +184,7 @@ Each step is its own piece of work and pull request.
 1. **First restoration:** the larger reach and gardens. This can be judged on the current map.
 2. **Second greenhouse tier**, using copper (built).
 3. **Discovery:** regions, field notes, region health and "not found yet" in research.
-4. **Terrain Lab tools:** the map check and views.
+4. **Terrain Lab tools:** the map check and views (built).
 5. **Release Basin redesign**, with landmarks.
 6. **Third greenhouse tier**, using silica and glass, alongside canisters.
 7. **Optional guide and pinned goals**, once the parts they describe exist.
