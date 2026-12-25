@@ -12,6 +12,9 @@ const buggy = VEHICLE_SETTINGS['scrap-buggy'];
 /** Centimetres from the chassis centre down to the ground when the buggy rests on its wheels. */
 export const BUGGY_REST_HEIGHT = 78;
 
+/** Centimetres across a tyre. */
+const WHEEL_WIDTH = 26;
+
 export interface BuggyParts {
   readonly root: Mesh;
   /** Steering pivots for the two front wheels. */
@@ -103,7 +106,7 @@ export function buggyGeometry(
   // Seat, steering column and wheel.
   box('seat', 'seat', [52, 12, 46], [0, 2, -24]);
   box('backrest', 'seat', [52, 56, 10], [0, 30, -48]);
-  box('steering-column', 'cage', [5, 5, 40], [0, 26, 24]).rotation.x = -0.7;
+  box('steering-column', 'cage', [5, 5, 40], [0, 26, 24]).rotation.x = 0.7;
   const steeringWheel = MeshBuilder.CreateTorus(
     `${id}:steering-wheel`,
     { diameter: 30, thickness: 4, tessellation: 16 },
@@ -132,21 +135,20 @@ export function buggyGeometry(
     spinner.parent = hub;
     const wheel = MeshBuilder.CreateCylinder(
       `${id}:wheel-${index}`,
-      { diameter, height: 26, tessellation: 14 },
+      { diameter, height: WHEEL_WIDTH, tessellation: 14 },
       scene,
     );
     wheel.parent = spinner;
     wheel.rotation.z = Math.PI / 2;
     wheel.material = pick('tyre');
-    // A hub cap shows the wheel turning.
+    // A bar across the outer face shows the wheel turning. The cylinder's +Y points to local -X.
     const cap = MeshBuilder.CreateBox(
       `${id}:hub-cap-${index}`,
-      { width: 28, height: diameter * 0.55, depth: 8 },
+      { width: diameter * 0.55, height: 4, depth: 8 },
       scene,
     );
     cap.parent = wheel;
-    cap.position.y = 13;
-    cap.rotation.y = Math.PI / 2;
+    cap.position.y = -Math.sign(x) * (WHEEL_WIDTH / 2);
     cap.material = pick('cage');
     wheels.push(spinner);
   }
