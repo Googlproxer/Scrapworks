@@ -1,3 +1,4 @@
+import { CANISTER, CANNING_SETTINGS, WATER_CANISTER } from '@content/canisters';
 import { FACTORY_SETTINGS } from '@content/factory';
 import type { OpeningRecipe } from '@content/opening';
 import { isItemStorage, type PowerNetworkSummary } from '@contracts/factory';
@@ -40,6 +41,14 @@ export function machinesOnNetwork(
   return members.filter((id) => !pylons.has(id)).length;
 }
 
+/** What an idle canning station is waiting for. */
+function canningWait({ input }: NonNullable<Inspection['entity']['machine']>): string {
+  const holds = (item: string) => input.slots.some((slot) => slot?.item === item);
+
+  if (holds(CANISTER)) return `needs ${CANNING_SETTINGS.litres} L of clean water`;
+  return holds(WATER_CANISTER) ? 'its tank is full' : 'no canisters';
+}
+
 /**
  * Reads the simulation's status into a badge and reason, such as "Output blocked · output full".
  * `name` resolves item names; `recipe` is the machine's configured recipe, when it has one.
@@ -74,12 +83,14 @@ export function machineStatusLine(
     case 'blocked':
       return {
         label,
-        reason: machine.utility ? 'water buffers full' : 'output full',
+        reason:
+          machine.utility && kind !== 'canning-station' ? 'water buffers full' : 'output full',
         tone: 'alert',
       };
     case 'depleted':
       return { label, reason: 'deposit empty', tone: 'alert' };
     case 'missing-input': {
+      if (kind === 'canning-station') return { label, reason: 'needs clean water', tone: 'alert' };
       const stock = new Map<string, number>();
       for (const slot of machine.input.slots)
         if (slot) stock.set(slot.item, (stock.get(slot.item) ?? 0) + slot.quantity);
@@ -97,6 +108,7 @@ export function machineStatusLine(
     case 'working':
       return { label, reason: '', tone: 'ok' };
     default:
+      if (kind === 'canning-station') return { label, reason: canningWait(machine), tone: 'idle' };
       return {
         label,
         reason:

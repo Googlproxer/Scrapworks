@@ -43,7 +43,7 @@ export function fluidPorts(
     const ports = ['back', conveyorExit(turn)] as const;
     return { input: ports, output: ports };
   }
-  if (kind === 'pipe-junction' || kind === 'water-tank')
+  if (kind === 'pipe-junction' || kind === 'water-tank' || kind === 'canning-station')
     return { input: MATERIAL_PORTS, output: MATERIAL_PORTS };
   return { input: [], output: [] };
 }
@@ -126,6 +126,10 @@ export type GreenhouseKind = keyof typeof GREENHOUSES;
 export const isGreenhouse = (kind: unknown): kind is GreenhouseKind =>
   kind === 'greenhouse' || kind === 'heated-greenhouse';
 
+/** Buildings that only take clean water, so untreated water stays in the pipe. */
+export const needsCleanWater = (kind: unknown): boolean =>
+  isGreenhouse(kind) || kind === 'canning-station';
+
 /** Coal and pollution balance owned by a content version, so a save keeps its own rules. */
 export interface EnergyRules {
   readonly coalJoules: number;
@@ -164,6 +168,8 @@ export const UTILITIES: Readonly<Record<UtilityKind, { watts: number; litres: nu
   'water-treatment': { watts: 160, litres: 24 },
   'water-tank': { watts: 0, litres: 200 },
   'water-return': { watts: 0, litres: 12 },
+  // Room for two canisters, so one can be poured in while the last is still draining away.
+  'canning-station': { watts: 60, litres: 200 },
   greenhouse: { watts: 180, litres: 12 },
   'heated-greenhouse': { watts: 360, litres: 24 },
   battery: { watts: 0, litres: 0 },

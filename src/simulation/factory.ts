@@ -44,7 +44,8 @@ import { nearestPylon, validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
 import { emptyTransport, isTransportKind } from '@content/transport';
 import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/environment';
-import { newUtility, waterSpace } from './water';
+import { CANNING_JOBS, canningJob, WATER_CANISTER } from '@content/canisters';
+import { newUtility, waterSpace, waterVolume } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
 import { AttentionTracker, ListTracker } from './list-tracker';
@@ -568,15 +569,13 @@ export class FactorySystem {
         // deconstruct mode cannot tear down a running line.
         if (machine.status === 'working' && !command.confirmed) return result('busy');
         // Extraction's prospective result still belongs to its deposit until the output commit.
-        const contents = [
-          ...stacks(machine.input),
-          ...stacks(machine.output),
-          ...(machine.job && !isExtractor(kind)
+        const unfinished =
+          machine.job && !isExtractor(kind)
             ? machine.job.remaining > 0
               ? machine.job.inputs
               : machine.job.outputs
-            : []),
-        ];
+            : [];
+        const contents = [...stacks(machine.input), ...stacks(machine.output), ...unfinished];
         if (
           !transact(
             this.bag,
@@ -593,6 +592,8 @@ export class FactorySystem {
           return result('capacity');
         this.state.connections = this.state.connections.filter((c) => !edges.includes(c));
         this.transport.detach(target.id);
+        // A canister handed back full keeps its water. Any other water drains to the lakes.
+        if (unfinished.some(({ item }) => item === WATER_CANISTER)) this.environment.seal(target);
         this.environment.detach(target);
         this.changes.remove(target);
         this.context.remove(target.id);
@@ -675,7 +676,9 @@ export class FactorySystem {
       return;
     }
     // Deposits change without the extractor's own stock changing, so it keeps looking.
-    if (isExtractor(kind)) schedule.wakeNode(node);
+    // Water reaches a canning station the same way.
+    if (isExtractor(kind) || (kind === 'canning-station' && machine.input.slots.some(Boolean)))
+      schedule.wakeNode(node);
   }
 
   /** Ask for power on behalf of a laboratory or water machine. */
@@ -791,6 +794,7 @@ export class FactorySystem {
       };
       return true;
     }
+    if (kind === 'canning-station') return this.prepareCanning(entity);
     const recipe =
       kind === 'recycler'
         ? {
@@ -827,6 +831,37 @@ export class FactorySystem {
     return true;
   }
 
+  /** Take the first canister that can be filled or emptied now. */
+  private prepareCanning(entity: SimulationEntity): boolean {
+    const machine = entity.machine!;
+    const { content } = this.catalogue;
+    const loaded = CANNING_JOBS.filter(({ inputs }) => quantity(machine.input, inputs[0].item));
+    if (!loaded.length) return false;
+    const unloadable = loaded.filter(({ outputs }) =>
+      planTransaction(machine.output, [], outputs, content),
+    );
+    if (!unloadable.length) {
+      machine.status = 'blocked';
+      return false;
+    }
+    const next = unloadable.find(({ id }) => this.environment.startCanning(entity, id));
+    if (!next) {
+      // A part-filled tank or a full one is only waiting. A dry one needs the player.
+      if (waterVolume(machine.utility!.water) < 1e-8) machine.status = 'missing-input';
+      return false;
+    }
+    transact(machine.input, next.inputs, [], content);
+    this.transport.stockChanged(entity.id);
+    machine.job = {
+      recipe: next.id,
+      remaining: next.seconds,
+      inputs: next.inputs.map((s) => ({ ...s })),
+      outputs: next.outputs.map((s) => ({ ...s })),
+      outputCommitted: false,
+    };
+    return true;
+  }
+
   private commit(entity: SimulationEntity): boolean {
     const machine = entity.machine!,
       job = machine.job!;
@@ -853,6 +888,8 @@ export class FactorySystem {
         this.collisionChanged = true;
       }
     }
+    if (job.recipe === 'fill-canister') this.environment.seal(entity);
+    else if (job.recipe === 'empty-canister') this.environment.pour(entity);
     machine.job = null;
     return true;
   }
@@ -862,6 +899,8 @@ export class FactorySystem {
     if (job.outputCommitted) return;
     // The one-operation pending buffer owns finished output even when the main buffer is full.
     job.outputCommitted = true;
+    // Filling a canister makes nothing new.
+    if (canningJob(job.recipe)) return;
     if (this.connectedExtractor(entity.id, this.recyclerJobSources.get(job) ?? []))
       this.recycledDeliveredScrap = true;
     for (const stack of job.outputs)

@@ -100,6 +100,17 @@ describe('PlayTracker', () => {
     expect(extractor(placed('deep-extractor'))).toBe(true);
   });
 
+  it('marks the first canister made and the first one filled', () => {
+    const { canister_made: made, canister_filled: filled } = MILESTONE_RULES;
+    const { inventory, productionTotals } = workshop;
+
+    expect([made(workshop), filled(workshop)]).toEqual([false, false]);
+    expect(made({ ...workshop, productionTotals: { ...productionTotals, canister: 1 } })).toBe(
+      true,
+    );
+    expect(filled({ ...workshop, inventory: { ...inventory, 'water-canister': 1 } })).toBe(true);
+  });
+
   it('describes the game every five active minutes', () => {
     const saved: PlayProgress = {
       reached: Object.keys(MILESTONE_RULES) as Milestone[],

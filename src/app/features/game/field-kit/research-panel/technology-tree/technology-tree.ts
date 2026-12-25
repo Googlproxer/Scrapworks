@@ -28,6 +28,7 @@ const positions: Readonly<Record<string, readonly [column: number, row: number]>
   'depot-storage': [8, 1],
   'deep-extraction': [8, 4],
   greenhouse: [7, 2],
+  canning: [7, 3],
   'heated-greenhouse': [8, 2],
   'pollution-mitigation': [7, 6],
 };

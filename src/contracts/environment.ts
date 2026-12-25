@@ -7,6 +7,7 @@ export type UtilityKind =
   | 'water-treatment'
   | 'water-tank'
   | 'water-return'
+  | 'canning-station'
   | 'greenhouse'
   | 'heated-greenhouse'
   | 'battery'
@@ -37,6 +38,7 @@ export interface WaterSource {
 
 export interface UtilityData {
   water: WaterBatch[];
+  /** Treated water waiting to leave, or the water of the canister a canning station is working on. */
   clean: WaterBatch[];
   source: string | null;
   overflow: CardinalDirection | null;
@@ -88,6 +90,8 @@ export interface EnvironmentResources {
   /** Absent until the first greenhouse works, and in saves from before gardens. */
   gardens?: readonly Garden[];
   sources: WaterSource[];
+  /** Water inside filled canisters, wherever they are. Absent until the first one is filled. */
+  canned?: WaterBatch[];
   weather: WeatherState;
   connections: FluidConnection[];
   automaticConnections?: true;

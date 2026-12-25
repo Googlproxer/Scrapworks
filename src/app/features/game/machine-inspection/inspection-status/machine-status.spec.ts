@@ -73,6 +73,21 @@ describe('machineStatusLine', () => {
     ).toBe('water buffers full');
   });
 
+  it('says what a canning station is waiting for', () => {
+    const line = (status: MachineData['status'], item?: string) => {
+      const input = { slots: [item ? { item, quantity: 1 } : null] };
+      const station = entity('canning-station', { status, input });
+      const { reason, tone } = machineStatusLine(station, null, undefined, name);
+      return [reason, tone];
+    };
+
+    expect(line('idle')).toEqual(['no canisters', 'idle']);
+    expect(line('idle', 'canister')).toEqual(['needs 100 L of clean water', 'idle']);
+    expect(line('idle', 'water-canister')).toEqual(['its tank is full', 'idle']);
+    expect(line('missing-input', 'canister')).toEqual(['needs clean water', 'alert']);
+    expect(line('blocked')).toEqual(['output full', 'alert']);
+  });
+
   it('says whether a pylon is connected to a power source', () => {
     const wired = machineNetwork([network('a', ['machine-1'])], 'machine-1');
     const pylon = entity('power-pylon');

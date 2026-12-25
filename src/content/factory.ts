@@ -13,10 +13,16 @@ import { isVehicleModel } from '../contracts/vehicle';
 import { UTILITIES } from './environment';
 import type { UtilityKind } from '../contracts/environment';
 
+/** Item slots of the utilities that take items. A canning station takes a whole buggy load. */
+const UTILITY_SLOTS: Partial<Record<string, { inputSlots: number; outputSlots: number }>> = {
+  'coal-generator': { inputSlots: 2, outputSlots: 0 },
+  'canning-station': { inputSlots: 8, outputSlots: 8 },
+};
+
 const utilityMachines = Object.fromEntries(
-  Object.entries(UTILITIES).map(([id, value]) => [
+  Object.entries(UTILITIES).map(([id, { watts }]) => [
     id,
-    { watts: value.watts, inputSlots: id === 'coal-generator' ? 2 : 0, outputSlots: 0 },
+    { watts, ...(UTILITY_SLOTS[id] ?? { inputSlots: 0, outputSlots: 0 }) },
   ]),
 ) as Record<UtilityKind, { watts: number; inputSlots: number; outputSlots: number }>;
 

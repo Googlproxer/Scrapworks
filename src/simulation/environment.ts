@@ -26,6 +26,7 @@ import {
   shorelineCell,
 } from './construction';
 import { OPENING_SETTINGS } from '@content/opening';
+import { CANNING_SETTINGS, type CanningJobId } from '@content/canisters';
 import { addWater, lakeSources, takeWater, waterQuality, waterSpace, waterVolume } from './water';
 import { advanceWeather, newWeather } from './weather';
 import { restoreCells } from './restoration';
@@ -463,6 +464,34 @@ export class EnvironmentSystem {
         receiving.transferredIn += batch.volume;
       }
     }
+  }
+
+  /**
+   * Set aside the water of the next canister: from the station's tank to fill one, or out of a
+   * filled one to empty it. Returns false without enough water or enough room.
+   */
+  public startCanning(entity: SimulationEntity, job: CanningJobId): boolean {
+    const data = entity.machine!.utility!;
+    const filling = job === 'fill-canister';
+    const ready = filling ? waterVolume(data.water) : waterSpace(entity);
+    if (ready < CANNING_SETTINGS.litres - epsilon) return false;
+    data.clean = takeWater(
+      filling ? data.water : (this.state.canned ??= []),
+      CANNING_SETTINGS.litres,
+    );
+    return true;
+  }
+
+  /** The water set aside at a station leaves with a filled canister. */
+  public seal({ machine }: SimulationEntity): void {
+    addWater((this.state.canned ??= []), machine!.utility!.clean);
+    machine!.utility!.clean = [];
+  }
+
+  /** The water set aside at a station joins its tank. */
+  public pour({ machine }: SimulationEntity): void {
+    addWater(machine!.utility!.water, machine!.utility!.clean);
+    machine!.utility!.clean = [];
   }
 
   private quality(source: EnvironmentResources['sources'][number]): number {

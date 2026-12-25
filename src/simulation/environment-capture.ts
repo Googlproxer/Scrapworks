@@ -1,6 +1,6 @@
 import type { SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
-import type { Garden } from '@contracts/environment';
+import type { Garden, WaterBatch } from '@contracts/environment';
 import type { WorldDefinition } from '@contracts/world';
 import {
   ENVIRONMENT_SETTINGS as settings,
@@ -10,6 +10,7 @@ import {
   isUtilityKind,
   isPipe,
 } from '@content/environment';
+import { CANNING_SETTINGS, WATER_CANISTER } from '@content/canisters';
 import { openingCatalogue } from '@content/opening';
 import { lakeSources, waterCapacity, waterVolume } from './water';
 import { FLUID_PORT_HEIGHT, fluidPorts } from '@content/environment';
@@ -65,6 +66,18 @@ function assertGardens(gardens: readonly Garden[] | undefined, { grid }: WorldDe
   check(new Set(gardens.map(({ id }) => id)).size === gardens.length, 'Duplicate garden ID');
 }
 
+/** Filled canisters in bags, buildings, vehicles and on belts. One in a job has its water apart. */
+function filledCanisters({ entities }: SimulationSnapshot): number {
+  let count = 0;
+  for (const { inventory, machine, vehicle, transport } of entities) {
+    for (const bag of [inventory, machine?.input, machine?.output, vehicle?.cargo])
+      for (const slot of bag?.slots ?? [])
+        if (slot?.item === WATER_CANISTER) count += slot.quantity;
+    for (const unit of transport?.units ?? []) if (unit.item === WATER_CANISTER) count++;
+  }
+  return count;
+}
+
 /** Environmental ownership and source conservation are checked before native-world reconstruction. */
 export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
   const rules = energyRules(openingCatalogue(save.contentVersion));
@@ -90,6 +103,7 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
     'nextRecovery',
     'suppressedLand',
     'gardens',
+    'canned',
   ]);
   check(
     state.automaticConnections === undefined || state.automaticConnections === true,
@@ -304,6 +318,31 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
     );
     outstanding.set(source.id, 0);
   }
+
+  /** Count water that something holds against the lake it came from. */
+  const own = (batches: readonly WaterBatch[]) => {
+    check(Array.isArray(batches) && batches.length <= 8192, 'Invalid water buffer');
+    for (const batch of batches) {
+      record(batch, ['source', 'volume', 'quality']);
+      check(
+        outstanding.has(batch.source) &&
+          finite(batch.volume) &&
+          batch.volume > 0 &&
+          finite(batch.quality, 100),
+        'Invalid attributed water',
+      );
+      outstanding.set(batch.source, outstanding.get(batch.source)! + batch.volume);
+    }
+  };
+
+  const canned = state.canned ?? [];
+  own(canned);
+  check(
+    canned.every((batch) => batch.quality === 100) &&
+      // Rounding can leave a trace of each filling behind, so this allows for many of them.
+      Math.abs(waterVolume(canned) - filledCanisters(save) * CANNING_SETTINGS.litres) < 0.5,
+    'Filled canisters do not match their water',
+  );
   const utilities = save.entities.filter((e) => e.machine?.utility);
   check(
     close(
@@ -388,22 +427,15 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
       );
     if (!isGreenhouse(kind) && kind !== 'air-scrubber')
       check(data.positive === 0, 'Unexpected restoration work');
-    for (const batches of [data.water, data.clean]) {
-      check(Array.isArray(batches) && batches.length <= 8192, 'Invalid water buffer');
-      for (const batch of batches) {
-        record(batch, ['source', 'volume', 'quality']);
-        check(
-          outstanding.has(batch.source) &&
-            finite(batch.volume) &&
-            batch.volume > 0 &&
-            finite(batch.quality, 100),
-          'Invalid attributed water',
-        );
-        outstanding.set(batch.source, outstanding.get(batch.source)! + batch.volume);
-      }
-    }
+    own(data.water);
+    own(data.clean);
+    if (kind === 'canning-station')
+      check(
+        close(waterVolume(data.clean), entity.machine.job ? CANNING_SETTINGS.litres : 0),
+        'Invalid canister water',
+      );
     check(
-      (kind === 'water-treatment' || !data.clean.length) &&
+      (kind === 'water-treatment' || kind === 'canning-station' || !data.clean.length) &&
         data.clean.every((b) => b.quality === 100),
       'Invalid treated output',
     );
