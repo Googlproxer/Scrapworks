@@ -17,7 +17,12 @@ import { UiService } from '../../ui/ui.service';
 import { editableView } from '../../../../testing/editable-view';
 import { RECYCLER_OUTCOMES } from '@content/factory';
 import { emptyTransport } from '@content/transport';
-import type { FactoryJob, MachineData, MachineKind } from '@contracts/factory';
+import {
+  isExtractor,
+  type FactoryJob,
+  type MachineData,
+  type MachineKind,
+} from '@contracts/factory';
 
 describe('Factory controls', () => {
   const definition = {
@@ -158,6 +163,24 @@ describe('Factory controls', () => {
     expect(advice()).toContain('shared Research queue');
     expect((await axe.run(root)).violations).toEqual([]);
     expect(runtime.command).not.toHaveBeenCalled();
+  });
+
+  it('shows all 24 depot stacks in a grid as compact as the bag', async () => {
+    const machine = newMachine('depot-storage', 'advice-machine', null);
+    machine.input.slots[23] = { item: 'plate', quantity: 7 };
+    inspectMachine('depot-storage', machine);
+    const fixture = TestBed.createComponent(MachineInspectionComponent);
+    document.body.append(fixture.nativeElement);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.width = '1000px';
+    const slots = root.querySelector('[aria-label="Storage slots"]')!;
+    expect(slots.textContent).toContain('Metal plate');
+    const cells = [...slots.children].map((slot) => slot.getBoundingClientRect());
+    expect(cells).toHaveLength(24);
+    expect(new Set(cells.map(({ top }) => Math.round(top))).size).toBe(4);
+    expect((await axe.run(root)).violations).toEqual([]);
+    root.remove();
   });
 
   it('shows a single accessible item storage inventory and lets the player pause transfers', async () => {
@@ -865,7 +888,7 @@ describe('Factory controls', () => {
   it.each([1100, 350])(
     'anchors inspection controls across empty, working and blocked cycles at %i px',
     async (width) => {
-      for (const kind of ['extractor', 'recycler'] as const) {
+      for (const kind of ['extractor', 'deep-extractor', 'recycler'] as const) {
         const view = editableView(world()!);
         const building = {
           id: 'building-1',
@@ -878,7 +901,7 @@ describe('Factory controls', () => {
         view.buildings = [building];
         world.set(view);
         selected.set(building.id);
-        const machine = newMachine(kind, building.id, kind === 'extractor' ? 'scrap' : null);
+        const machine = newMachine(kind, building.id, isExtractor(kind) ? 'scrap' : null);
         let tick = 0;
 
         const publish = (job: FactoryJob | null, stocked: boolean, blocked = false) => {
@@ -888,7 +911,7 @@ describe('Factory controls', () => {
           machine.output.slots = machine.output.slots.map((_, i) =>
             stocked
               ? {
-                  item: kind === 'extractor' ? 'scrap' : ['plate', 'wire', 'scrap'][i % 3],
+                  item: isExtractor(kind) ? 'scrap' : ['plate', 'wire', 'scrap'][i % 3],
                   quantity: 100,
                 }
               : null,
@@ -941,7 +964,7 @@ describe('Factory controls', () => {
         for (const outputs of outcomes) {
           const job: FactoryJob = {
             recipe: kind === 'recycler' ? 'recycle-scrap' : 'extract-scrap',
-            remaining: 1.9,
+            remaining: 0.9,
             inputs: kind === 'recycler' ? [{ item: 'scrap', quantity: 8 }] : [],
             outputs: outputs.map((s) => ({ ...s })),
             outputCommitted: false,
@@ -951,7 +974,7 @@ describe('Factory controls', () => {
           expect(geometry()).toEqual(baseline);
           expect(
             root.querySelector<HTMLProgressElement>('.machine-work progress')!.value,
-          ).toBeCloseTo(1 - 1.9 / (kind === 'extractor' ? 2 : 8));
+          ).toBeCloseTo(1 - 0.9 / { extractor: 2, 'deep-extractor': 1, recycler: 8 }[kind]);
           expect(getComputedStyle(root.querySelector('[data-machine-work]')!).visibility).toBe(
             'visible',
           );

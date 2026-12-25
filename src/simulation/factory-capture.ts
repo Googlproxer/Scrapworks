@@ -15,7 +15,7 @@ import { sameData } from '@core/data-equality';
 import { ConstructionIndex } from './construction';
 import { checkConstructionSite } from './factory-placement';
 import { cableReaches } from './power-connection';
-import { POWER_TERMINAL_ID } from '@contracts/factory';
+import { isExtractor, POWER_TERMINAL_ID } from '@contracts/factory';
 import { hasPowerTerminal } from '@content/machinery-spatial';
 
 const record = (v: unknown, keys: readonly string[]): Record<string, unknown> => {
@@ -44,7 +44,7 @@ const sameStock = (left: readonly ItemStack[], right: readonly ItemStack[]) =>
 function stock(content: ContentDefinition, value: unknown, slots?: number): void {
   const items = slots === undefined ? value : record(value, ['slots'])['slots'];
   check(
-    Array.isArray(items) && items.length <= 8 && (slots === undefined || items.length === slots),
+    Array.isArray(items) && (slots === undefined ? items.length <= 8 : items.length === slots),
     'Invalid factory buffer',
   );
   for (const value of items) {
@@ -166,7 +166,7 @@ export function assertFactorySnapshot(
         Number(random['cursor']) <= random['sequence'].length,
       'Invalid recycler sequence',
     );
-    if (kind === 'extractor') {
+    if (isExtractor(kind)) {
       const deposit = machine.deposit && deposits.get(machine.deposit);
       check(deposit && !claimed.has(machine.deposit!), 'Invalid/exclusive extractor claim');
       claimed.add(machine.deposit!);
@@ -184,7 +184,7 @@ export function assertFactorySnapshot(
     record(job, ['recipe', 'remaining', 'inputs', 'outputs', 'outputCommitted', 'flow']);
     check(
       job.flow === undefined ||
-        (kind === 'extractor' &&
+        (isExtractor(kind) &&
           finite(job.flow) &&
           job.flow >= MIN_DEPOSIT_FLOW &&
           job.flow < 1 &&
@@ -196,7 +196,7 @@ export function assertFactorySnapshot(
     check(finite(job.remaining), 'Invalid machine work');
     check(
       typeof job.outputCommitted === 'boolean' &&
-        job.outputCommitted === (kind !== 'extractor' && job.remaining === 0),
+        job.outputCommitted === (!isExtractor(kind) && job.remaining === 0),
       'Invalid pending-output history marker',
     );
     if (kind === 'recycler') {
@@ -211,10 +211,10 @@ export function assertFactorySnapshot(
           ),
         'Invalid recycler job',
       );
-    } else if (kind === 'extractor') {
+    } else if (isExtractor(kind)) {
       check(
         job.recipe === 'extract-scrap' &&
-          job.remaining <= extractionTime(deposits.get(machine.deposit!)!.kind) &&
+          job.remaining <= extractionTime(kind, deposits.get(machine.deposit!)!.kind) &&
           job.inputs.length === 0 &&
           job.outputs.length === 1 &&
           job.outputs[0].item === deposits.get(machine.deposit!)!.kind &&

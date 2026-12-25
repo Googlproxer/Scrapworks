@@ -1,4 +1,4 @@
-import type { EquipmentId, MachineKind } from '../contracts/factory';
+import type { EquipmentId, ExtractorKind, MachineKind } from '../contracts/factory';
 import type { OpeningRecipe } from './opening';
 import { BALANCE_TUNING } from '@content/balance-tuning';
 import {
@@ -24,6 +24,7 @@ const {
   extractionSeconds,
   scrapExtractionSeconds,
   extractionQuantity,
+  deepExtractionSpeed,
   recyclerSeconds,
   recyclerInput,
 } = balanceNumbers(BALANCE_TUNING);
@@ -44,15 +45,22 @@ export const FACTORY_SETTINGS = Object.freeze({
   extractionSeconds,
   scrapExtractionSeconds,
   extractionQuantity,
+  deepExtractionSpeed,
 });
 
-/** Scrap paces the first factory, so its extractors have their own speed. */
+/** Seconds for each batch. Scrap paces the first factory, so it has its own speed. */
 export const extractionTime = (
+  kind: ExtractorKind,
   item: string,
   numbers: ExtractionTimes = FACTORY_SETTINGS,
-): number => (item === 'scrap' ? numbers.scrapExtractionSeconds : numbers.extractionSeconds);
+): number =>
+  (item === 'scrap' ? numbers.scrapExtractionSeconds : numbers.extractionSeconds) /
+  (kind === 'deep-extractor' ? numbers.deepExtractionSpeed : 1);
 
-type ExtractionTimes = Pick<BalanceNumbers, 'extractionSeconds' | 'scrapExtractionSeconds'>;
+type ExtractionTimes = Pick<
+  BalanceNumbers,
+  'extractionSeconds' | 'scrapExtractionSeconds' | 'deepExtractionSpeed'
+>;
 
 type MachineRules = Readonly<
   Record<
@@ -78,8 +86,10 @@ export const STARTING_MACHINES: MachineRules = Object.freeze({
   'coal-smelter': { watts: 60, inputSlots: 4, outputSlots: 4 },
   smelter: { watts: 1500, inputSlots: 4, outputSlots: 4 },
   extractor: { watts: 120, inputSlots: 0, outputSlots: 4 },
+  'deep-extractor': { watts: 300, inputSlots: 0, outputSlots: 4 },
   laboratory: { watts: 100, inputSlots: 4, outputSlots: 0 },
   'item-storage': { watts: 0, inputSlots: 8, outputSlots: 0 },
+  'depot-storage': { watts: 0, inputSlots: 24, outputSlots: 0 },
 });
 
 /** Every machine, with its power draw as tuned. */
@@ -108,6 +118,7 @@ const values: Readonly<Record<string, number>> = {
   'electrical-part': 4,
   'copper-coil': 4,
   frame: 6,
+  gearbox: 14,
   'circuit-board': 12,
 };
 

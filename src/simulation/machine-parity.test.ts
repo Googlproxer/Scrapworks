@@ -8,7 +8,12 @@ import { PublishedFactory } from '../../tests/support/published-factory';
 import { worldFixture } from '../../tests/support/world-fixture';
 import { buildingCells, buildingPort } from '../content/machinery-spatial';
 import { REGIONAL_OPENING } from '../content/opening';
-import type { FactoryCommand, MachineKind } from '../contracts/factory';
+import {
+  isExtractor,
+  isItemStorage,
+  type FactoryCommand,
+  type MachineKind,
+} from '../contracts/factory';
 import type { ItemStack } from '../contracts/simulation';
 import type { QuarterTurn, WorldDefinition } from '../contracts/world';
 import { makeBuilding } from './construction';
@@ -36,10 +41,12 @@ const KINDS: readonly MachineKind[] = [
   'recycler',
   'extractor',
   'extractor',
+  'deep-extractor',
   'laboratory',
   'air-scrubber',
   'item-storage',
   'item-storage',
+  'depot-storage',
   'solar-panel',
   'wind-turbine',
   'wind-turbine',
@@ -71,7 +78,7 @@ function randomCommand(random: Random, side: FactoryFixture): FactoryCommand {
   if (random.chance(0.05))
     return {
       type: 'factory-place',
-      equipment: random.pick([...KINDS.filter((k) => k !== 'extractor'), 'conveyor', 'conveyor']),
+      equipment: random.pick([...KINDS.filter((k) => !isExtractor(k)), 'conveyor', 'conveyor']),
       cell,
       rotation: random.below(4) as QuarterTurn,
     };
@@ -203,7 +210,7 @@ function compareFactories(seed: number): Record<string, number> {
       : (FEEDS[below.building!.buildingId as MachineKind] ?? 'scrap');
     for (const side of sides) {
       const { building, machine } = side.get(machines[n])!;
-      if (building!.buildingId === 'item-storage')
+      if (isItemStorage(building!.buildingId))
         transact(machine!.input, [], [{ item, quantity: 30 }], content);
       else machine!.output.slots = machine!.output.slots.map(() => ({ item, quantity: 5 }));
     }

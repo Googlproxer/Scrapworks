@@ -11,6 +11,8 @@ export const STARTING_NUMBERS = Object.freeze({
   extractionSeconds: 2,
   scrapExtractionSeconds: 2,
   extractionQuantity: 4,
+  /** How many times faster than the first extractor a deep extractor works. */
+  deepExtractionSpeed: 2,
   recyclerSeconds: 8,
   recyclerInput: 8,
   laboratoryRate: 4,

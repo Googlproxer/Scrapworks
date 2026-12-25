@@ -91,7 +91,7 @@ The regional catalogue adds the first tiered kit. **Advanced fabrication** (Medi
 | Circuit board | 2 electrical parts + 1 copper coil, 6 s | Medium Fabricator, by hand or MiniFab | 12 |
 | Survey research kit | 1 gearbox + 1 circuit board + 1 frame, 12 s | Advanced Fabricator only | 32 |
 
-Copper itself needs no coal (decided 19 December 2026); only the coal-fired Smelter burns coal to make it faster. Electric smelting and [Heated greenhouses](#heated-greenhouse) are the first technologies that spend Survey kits; more tier 2 technologies arrive with the reach tools.
+Copper itself needs no coal (decided 19 December 2026); only the coal-fired Smelter burns coal to make it faster. Electric smelting and [Heated greenhouses](#heated-greenhouse) were the first technologies to spend Survey kits, followed by [Depot storage](#depot-storage) and [Deep extraction](#deep-extraction).
 
 Tier 1 kit technologies now cost more Basic kits, each carrying 10 s of field work: Sorting logistics 10, Energy storage 15, Water treatment 20, Greenhouse restoration 30, Coal power 20, Pollution mitigation 25, Ore smelting 15, Advanced fabrication 20 and Power pylons 10. Older saves keep their prices.
 
@@ -126,6 +126,43 @@ The times come from running the landscape health rules for one always-supplied g
 
 The reach, height, recipe and price are provisional.
 
+## Depot storage
+
+**Depot storage** (Sorting logistics, Ore smelting and Advanced fabrication, 10 Basic and 10 Survey kits) unlocks a store for outposts and for the main base.
+
+| | Item storage | Depot storage |
+| --- | --- | --- |
+| Size | 2 × 2 m | 3 × 3 m |
+| Stacks | 8 | 24 |
+| Built from | 4 plates, 1 mechanical part | 4 frames, 2 mechanical parts |
+
+- It works like item storage: belts in at the back, left and right, belts out at the front, no power, and a switch that pauses transfers.
+- One output belt still carries 120 items a minute, so a depot holds more without moving more.
+- The building itself needs no copper, so an outpost can make more of them from scrap once the research is done.
+
+## Deep extraction
+
+**Deep extraction** (Ore smelting and Advanced fabrication, 20 Basic and 20 Survey kits) unlocks the second extractor. Only one extractor can claim a deposit, so this is the only way to take more than 120 a minute from one.
+
+| | Extractor | Deep extractor |
+| --- | --- | --- |
+| Scrap a minute | 60 | 120 |
+| Ore or coal a minute | 120 | 240 |
+| Power | 120 W | 300 W |
+| Outputs | Front | Front and back |
+| Built from | 2 plates, 1 mechanical part, 1 electrical part | 4 frames, 2 gearboxes, 2 circuit boards |
+
+- It has the same 3 × 3 m footprint, so it can replace the first extractor on the same site without moving the belt.
+- It needs both outputs. One belt connection carries 120 a minute, which the first extractor already fills with ore, so a single output would have hidden the extra speed. On scrap one belt is still enough.
+- One on iron ore feeds two Coal-fired Smelters, and one on coal feeds two of them or sixteen generators.
+- It costs two and a half times the power for twice the rate, so a second deposit is still the cheaper choice where there is one.
+- Damaged land slows it in the same proportion as the first extractor.
+- The [balancing tool](balance/README.md) sets how many times faster it is than the first extractor, so it follows any change to that one.
+
+Every Release Basin deposit holds 10,000 items. At 240 a minute one lasts about 42 minutes, against 83 minutes for the first extractor. That matters most for coal, which has a single deposit on the map.
+
+Both buildings work in existing saves that use the regional catalogue. All numbers are provisional.
+
 ## Planned research tree
 
 The full proposal grows the tree from 20 to about 56 technologies across four tiers. The later slices build it in this order:
@@ -133,7 +170,7 @@ The full proposal grows the tree from 20 to about 56 technologies across four ti
 1. **Resources and gated deposits** (done).
 2. **Coal and smelting** (done): the `regional-progression-1` content version, regional coal rules, the coal-fired and Electric Smelters, and restricted flow from damaged deposits.
 3. **Tiered kits and tree.** Done so far: the Advanced Fabricator, its parts and the Survey kit, and the higher tier 1 kit prices. Still to come: the Nursery (grown seedling trays), ceramics, and the Ecology and Expedition kits, each needing materials from another region, and planned technologies shown in the Research tab with layout positions for the new tree.
-4. **Reach tools on existing systems**, such as longer reach, larger packs, depot storage and lab upgrades. Done so far: [power pylons](#power-pylons) and the [heated greenhouse](#heated-greenhouse), which replaces the proposed 20 m greenhouse range upgrade.
+4. **Reach tools on existing systems**, such as longer reach, larger packs and lab upgrades. Done so far: [power pylons](#power-pylons), [depot storage](#depot-storage), [deep extraction](#deep-extraction) and the [heated greenhouse](#heated-greenhouse), which replaces the proposed 20 m greenhouse range upgrade.
 5. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
 
 The water ladder runs from pipes, to carried canisters for early outposts, to rail tank wagons for dry regions at scale.
@@ -144,7 +181,7 @@ Simon answered the proposal's open questions on 20 December 2026:
 
 - **Names.** Iron ore, copper ore, lithium salt and coal stay. Wetland silt is now **Silica** (`silica`). Rare crystals are now **Tourmaline** (`tourmaline`), chosen the same day. The resource list will grow as the game matures.
 - **Opened deposits stay open,** with their flow restricted on damaged land, as described above.
-- **Canisters** are the low-volume link before rail. Canning stays fluid-agnostic: a canister holds whichever fluid it was filled with, so fluids other than water can be added later.
+- **Canisters** are the low-volume link before rail. Canning stays fluid-agnostic: a canister holds whichever fluid it was filled with, so fluids other than water can be added later. On 25 December 2026 Simon decided that a canister is an item: the player carries it in the bag and can move it into a vehicle's cargo. Loading vehicles automatically is out of scope for now.
 - **Dual-purpose restoration infrastructure** is wanted, but not from the start. Restoration machines first only restore; a researched upgrade later lets them also feed research, for example a Nursery that grows seedling trays for Ecology kits.
 - **Saves.** Changing the regional tree in place and invalidating playtest saves is acceptable. Clearer feedback on whether a save works with the current version is separate work in its own thread.
 - **Biochar** replaces coal in steel; copper needs no coal.
@@ -153,7 +190,6 @@ Simon answered the proposal's open questions on 20 December 2026:
 
 - Regions are provisional. [Exploration and regional goals](exploration-and-regional-goals.md) proposes how the game works them out from any map.
 - The 8 m radius, the 50% and 30% thresholds and the 10% trickle need playtesting on Release Basin.
-- Whether a canister is carried as an item, fitted as a tool or loaded only into vehicles.
 - How biochar is made: which restored-land material feeds it, and in which machine. Ceramics are assumed to need no coal.
 
 ## Future design exploration

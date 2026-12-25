@@ -1,4 +1,5 @@
 import { Component, computed, output } from '@angular/core';
+import { isItemStorage } from '@contracts/factory';
 import { MACHINES, isMachineKind } from '@content/factory';
 import { hasPowerTerminal } from '@content/machinery-spatial';
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
@@ -34,7 +35,7 @@ export class InspectionStatusComponent extends OpeningPanel {
       : null;
   });
   private readonly kind = computed(() => this.entity()?.building?.buildingId);
-  public readonly isStorage = computed(() => this.kind() === 'item-storage');
+  public readonly isStorage = computed(() => isItemStorage(this.kind()));
   /** A pylon only carries cables, so there is nothing to switch off. */
   public readonly switchable = computed(() => this.kind() !== 'power-pylon');
   public readonly network = computed(() =>

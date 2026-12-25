@@ -33,6 +33,7 @@ Tuned on 24 December 2026, after Simon's playtest found the opening a little too
 - A kit takes 3 plates and 2 wire, and recyclers now make them in that proportion. Before, they made far more wire than kits use, and a recycler stops for good once its wire has nowhere to go.
 - Nothing is left over but scrap, which can go back into the recycler or into storage. There is no slack either: plates that all go to mechanical parts leave none for electrical parts, and the wire backs up again.
 - Only scrap slowed down. Ore and coal extractors still make 120 a minute, which feeds one Coal-fired Smelter or eight coal generators.
+- The later [deep extractor](../progression-expansion.md#deep-extraction) is set as a number of times faster than the first extractor, now 2, so it keeps that lead when the first one is tuned.
 
 ## Authoring history
 

@@ -1,4 +1,4 @@
-import type { PlaceableKind } from '@contracts/factory';
+import { isItemStorage, type PlaceableKind } from '@contracts/factory';
 import type { MaterialPort, PortFacing } from '@contracts/transport';
 import type { BuildingView, GridCell, QuarterTurn, WorldPosition } from '@contracts/world';
 import type { WorldCollider } from '@core/world-collision';
@@ -14,6 +14,8 @@ export const MAX_PORT_STEP = 0.5;
 const layouts = {
   'test-building': ['XXXX', 'XXXX'],
   extractor: ['XXX', 'XXX', 'XXX'],
+  // The same shape as the first, so it can take over the same deposit and front belt.
+  'deep-extractor': ['XXX', 'XXX', 'XXX'],
   recycler: ['XXX', 'XX.'],
   'basic-fabricator': ['XX', 'XX'],
   'medium-fabricator': ['XXX', 'XXX', 'XX.'],
@@ -34,6 +36,7 @@ const layouts = {
   'water-treatment': ['XXXX', 'XXXX', '.XXX'],
   'water-tank': ['XX', 'XX'],
   'item-storage': ['XX', 'XX'],
+  'depot-storage': ['XXX', 'XXX', 'XXX'],
   'water-return': ['XX', 'XX'],
   conveyor: ['X'],
   sorter: ['X'],
@@ -274,7 +277,7 @@ export function hasPowerTerminal(kind: BuildingKind): boolean {
     kind !== 'test-building' &&
     kind !== 'conveyor' &&
     kind !== 'sorter' &&
-    kind !== 'item-storage' &&
+    !isItemStorage(kind) &&
     kind !== 'scrap-buggy' &&
     kind !== 'pipe' &&
     kind !== 'pipe-junction'

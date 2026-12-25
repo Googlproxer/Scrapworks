@@ -1,7 +1,7 @@
 import { buildingCells } from '@content/machinery-spatial';
 import { isTransportKind, materialPorts, portDirection } from '@content/transport';
 import type { EnvironmentResources } from '@contracts/environment';
-import { POWER_SOURCE_KINDS } from '@contracts/factory';
+import { isItemStorage, POWER_SOURCE_KINDS } from '@contracts/factory';
 import type { WorldDefinition } from '@contracts/world';
 import {
   ENVIRONMENT_SAMPLE_METRES,
@@ -81,7 +81,7 @@ function colourOf({ type, entity }: SavedThing): string {
   if (entity.deposit) return MAP_COLOURS.deposit.colour;
   if (!entity.building) return MAP_COLOURS.other.colour;
   if (isTransportKind(type)) return MAP_COLOURS.belt.colour;
-  if (type === 'item-storage') return MAP_COLOURS.storage.colour;
+  if (isItemStorage(type)) return MAP_COLOURS.storage.colour;
   if (type === 'power-pylon' || (POWER_SOURCE_KINDS as readonly string[]).includes(type))
     return MAP_COLOURS.power.colour;
   const { input, output } = fluidPorts(type);

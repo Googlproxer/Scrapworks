@@ -2,6 +2,7 @@ import { TRANSPORT_SETTINGS } from '@content/transport';
 import { FACTORY_SETTINGS } from '@content/factory';
 import type { OpeningTechnology } from '@content/opening';
 import { isResourceId } from '@content/resources';
+import { isExtractor } from '@contracts/factory';
 import { itemName, researchCycles, scrapValue, type BalanceRules } from './balance-rules';
 import { buildsEquipment, machineWork, perMinute, type MachineWork } from './machine-work';
 
@@ -63,7 +64,7 @@ export function plannableItems(rules: BalanceRules): readonly string[] {
   return [
     ...new Set(
       machineWork(rules)
-        .filter((work) => work.machine !== 'extractor')
+        .filter((work) => !isExtractor(work.machine))
         .flatMap(({ outputs }) => outputs.map(({ item }) => item)),
     ),
   ].filter((item) => item !== 'scrap');

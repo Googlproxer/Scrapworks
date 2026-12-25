@@ -59,6 +59,20 @@ describe('BalancePageComponent', () => {
     expect((await axe.run(root)).violations).toEqual([]);
   });
 
+  it('tunes a deep extractor by how much faster it is than the first', async () => {
+    const { root, find, type, click } = await open();
+    await click('[data-work="deep-extractor:iron-ore"] button');
+    await type('[data-amount="outputs:iron-ore"] td:last-child input', '300');
+    expect(find('[data-work="deep-extractor:iron-ore"]').textContent).toContain('300 Iron ore');
+    // Every deposit follows, because the speed belongs to the machine.
+    expect(find('[data-work="deep-extractor:scrap"]').textContent).toContain('300 Mixed scrap');
+    await click('#changes-tab');
+    expect(find('[data-changes]').textContent).toContain(
+      'Deep extractor: speed compared with the first extractor: 2 → 2.5',
+    );
+    expect((await axe.run(root)).violations).toEqual([]);
+  });
+
   it('refuses to save numbers that make material from nothing', async () => {
     const { root, find, type, click } = await open();
     await click('[data-work="recycler"] button');

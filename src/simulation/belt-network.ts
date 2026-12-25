@@ -4,13 +4,14 @@ import type { SavedBelts } from '@contracts/save-frame';
 import type { OpeningCatalogue } from '@content/opening';
 import {
   MATERIAL_PORTS,
+  materialPorts,
   TRANSPORT_STATUSES,
   SORTER_OUTPUTS,
   transportCapacity,
   transportTravelTicks,
   TRANSPORT_SETTINGS as settings,
 } from '@content/transport';
-import type { MachineKind } from '@contracts/factory';
+import { isExtractor, isItemStorage, type MachineKind } from '@contracts/factory';
 import type { InventoryData, ItemStack } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
 import {
@@ -48,12 +49,15 @@ const kindOf = ({ building }: SimulationEntity): number =>
     ? CONVEYOR
     : building!.buildingId === 'sorter'
       ? SORTER
-      : building!.buildingId === 'item-storage'
+      : isItemStorage(building!.buildingId)
         ? STORAGE
         : MACHINE;
 
-const outputLane = (kind: number, port: MaterialPort): number =>
-  kind === SORTER ? SORTER_OUTPUTS.indexOf(port as (typeof SORTER_OUTPUTS)[number]) : 0;
+/** Each output of a building has a lane of its own. A belt has only one, whichever way it turns. */
+const outputLane = ({ building }: SimulationEntity, port: MaterialPort): number =>
+  building!.buildingId === 'conveyor'
+    ? 0
+    : materialPorts(building!.buildingId).output.indexOf(port);
 
 export interface BeltNetworkOptions {
   /** Every building that takes part in material routes, ordered by ID. */
@@ -187,7 +191,7 @@ export class BeltNetwork {
     connections.forEach((record, index) => {
       const from = this.nodes.get(record.from)!;
       const to = this.nodes.get(record.to)!;
-      const edge = from * OUTPUTS + outputLane(this.kind[from], record.output);
+      const edge = from * OUTPUTS + outputLane(this.entities[from], record.output);
       this.recordEdge[index] = edge;
       ids[edge] = record.id;
       this.edgeTo[edge] = to;
@@ -691,7 +695,7 @@ export class BeltNetwork {
       const name = names[(last + turn) % names.length];
       const item = this.itemCode(name);
       const origin =
-        item === this.scrap && entity.building!.buildingId === 'extractor'
+        item === this.scrap && isExtractor(entity.building!.buildingId)
           ? this.originCode(entity.id)
           : 0;
       if (!this.deliver(target, edge, item, origin)) continue;

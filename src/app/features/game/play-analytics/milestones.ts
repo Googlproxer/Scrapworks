@@ -51,4 +51,6 @@ export const MILESTONE_RULES: Readonly<Record<Milestone, Rule>> = {
   buggy_placed: (world) => !!world.vehicles?.length,
   heated_greenhouse_researched: researched('heated-greenhouse'),
   heated_greenhouse_running: restoring('heated-greenhouse'),
+  depot_storage_placed: placed('depot-storage'),
+  deep_extractor_placed: placed('deep-extractor'),
 };
