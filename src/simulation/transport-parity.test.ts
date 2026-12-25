@@ -6,7 +6,12 @@ import { worldFixture } from '../../tests/support/world-fixture';
 import { buildingCells, buildingPort } from '../content/machinery-spatial';
 import { OPENING_RECIPES, OPENING_TECHNOLOGIES } from '../content/opening';
 import { emptyTransport, matchesTransportFilter, transportTravelTicks } from '../content/transport';
-import type { MachineKind, PlaceableKind } from '../contracts/factory';
+import {
+  isExtractor,
+  isItemStorage,
+  type MachineKind,
+  type PlaceableKind,
+} from '../contracts/factory';
 import type { WorldResources } from '../contracts/simulation';
 import {
   ANY_TRANSPORT_FILTER,
@@ -30,9 +35,11 @@ const SIZE = 18;
 const ITEMS = ['scrap', 'plate', 'wire', 'coal'];
 const MACHINES: readonly MachineKind[] = [
   'extractor',
+  'deep-extractor',
   'recycler',
   'item-storage',
   'item-storage',
+  'depot-storage',
   'basic-fabricator',
   'medium-fabricator',
   'laboratory',
@@ -42,7 +49,9 @@ const MACHINES: readonly MachineKind[] = [
 const LINES: readonly (readonly [MachineKind, MachineKind])[] = [
   ['extractor', 'recycler'],
   ['extractor', 'recycler'],
+  ['deep-extractor', 'recycler'],
   ['item-storage', 'item-storage'],
+  ['depot-storage', 'item-storage'],
   ['recycler', 'item-storage'],
 ];
 
@@ -268,7 +277,7 @@ function randomChange(random: Random, target: Factory): Change | undefined {
 
 /** Stand in for production and players: fill some output slots and empty some inputs. */
 function randomStock(random: Random, { building, machine, id }: SimulationEntity): Change {
-  const extractor = building!.buildingId === 'extractor';
+  const extractor = isExtractor(building!.buildingId);
 
   const stock = (slots: number, filled: number) =>
     Array.from({ length: slots }, () =>
@@ -280,7 +289,7 @@ function randomStock(random: Random, { building, machine, id }: SimulationEntity
         : null,
     );
 
-  const storage = building!.buildingId === 'item-storage';
+  const storage = isItemStorage(building!.buildingId);
   const bag = !storage && random.chance(0.7) ? 'output' : 'input';
   const slots = stock(machine![bag].slots.length, bag === 'output' ? 0.6 : 0.15);
   return (side) => {
@@ -373,7 +382,7 @@ function compareFactories(seed: number): Record<string, number> {
       if (edge.cooldown !== 10) continue;
       seen['moves']++;
       if (edge.input !== 'back' && kinds.get(edge.from) === 'conveyor') seen['merges']++;
-      if (kinds.get(edge.from) === 'item-storage') seen['storage']++;
+      if (isItemStorage(kinds.get(edge.from)!)) seen['storage']++;
     }
     seen['deliveries'] += state.deliveries.length;
   }

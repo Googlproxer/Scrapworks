@@ -10,14 +10,13 @@ import {
 import { OPENING_SETTINGS } from '@content/opening';
 import { machineMaterials } from '@content/machine-materials';
 import { ratesText } from './machine-rates/rates-text';
-import type { FactoryCommand } from '@contracts/factory';
+import { isExtractor, isItemStorage, type FactoryCommand } from '@contracts/factory';
 import type { ItemStack } from '@contracts/simulation';
 import { OpeningPanel } from '../field-kit/opening-panel';
 import { TransportPanelComponent } from '../field-kit/transport-panel/transport-panel.component';
 import { UtilityInspectionComponent } from './utility-inspection/utility-inspection.component';
 import { MachineBufferTransferComponent } from './machine-buffer-transfer/machine-buffer-transfer.component';
 import { HandcraftExitWarningComponent } from '../handcraft-exit-warning/handcraft-exit-warning.component';
-import { MachineRatesComponent } from './machine-rates/machine-rates.component';
 import { InspectionStatusComponent } from './inspection-status/inspection-status.component';
 import { VehicleInspectionComponent } from './vehicle-inspection/vehicle-inspection.component';
 import { inspectorLayout } from './inspector-layout';
@@ -36,7 +35,6 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
   imports: [
     ItemSprite,
     InspectionStatusComponent,
-    MachineRatesComponent,
     VehicleInspectionComponent,
     NgTemplateOutlet,
     TransportPanelComponent,
@@ -86,9 +84,8 @@ export class MachineInspectionComponent extends OpeningPanel {
     return !!(machine?.input.slots.length || machine?.output.slots.length);
   });
   private readonly machineKind = computed(() => this.selected()?.building?.buildingId);
-  public readonly isStorage = computed(() => this.machineKind() === 'item-storage');
+  public readonly isStorage = computed(() => isItemStorage(this.machineKind()));
   public readonly isLaboratory = computed(() => this.machineKind() === 'laboratory');
-  public readonly isGenerator = computed(() => this.machineKind() === 'coal-generator');
   /** Rules for one kind of machine, behind its ? help rather than always on screen. */
   public readonly kindHelp = computed(() => {
     switch (this.machineKind()) {
@@ -98,6 +95,8 @@ export class MachineInspectionComponent extends OpeningPanel {
         return 'One shared research queue. This lab uses its own complete bundles at up to 4× field speed. Inputs: four slots. Queue edits retain technology progress.';
       case 'extractor':
         return 'Extracts from the deposit under it with available power. No input materials are needed.';
+      case 'deep-extractor':
+        return 'Works twice as fast as an extractor. It has two outputs, front and back: ore and coal come up faster than one belt can carry, so connect both.';
       default:
         return '';
     }
@@ -146,12 +145,12 @@ export class MachineInspectionComponent extends OpeningPanel {
   public readonly workProgress = computed(() => {
     const job = this.selected()?.machine?.job;
     if (!job) return 0;
-    const seconds =
-      job.recipe === 'extract-scrap'
-        ? extractionTime(job.outputs[0].item)
-        : job.recipe === 'recycle-scrap'
-          ? this.settings.recyclerSeconds
-          : this.catalogue().content.recipes[job.recipe]?.seconds;
+    const kind = this.machineKind();
+    const seconds = isExtractor(kind)
+      ? extractionTime(kind, job.outputs[0].item)
+      : job.recipe === 'recycle-scrap'
+        ? this.settings.recyclerSeconds
+        : this.catalogue().content.recipes[job.recipe]?.seconds;
     return seconds ? Math.min(1, Math.max(0, 1 - job.remaining / seconds)) : 0;
   });
   public readonly labResearch = computed(() => {
@@ -176,7 +175,7 @@ export class MachineInspectionComponent extends OpeningPanel {
         inputs: [{ item: 'scrap', quantity: this.settings.recyclerInput }],
         outputs,
       }));
-    if (kind === 'extractor')
+    if (isExtractor(kind))
       return [
         {
           inputs: [],

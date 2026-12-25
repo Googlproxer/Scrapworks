@@ -30,12 +30,16 @@ Turquoise arrows point in and mark material inputs. Amber arrows point out and m
 | Recycler                  | Back, back-2, left, right                                                        | Front                                                  |
 | Basic / Medium Fabricator | Back, left, right                                                                | Front                                                  |
 | Extractor                 | None                                                                             | Front                                                  |
+| Deep extractor            | None                                                                             | Front and back                                         |
+| Item / depot storage      | Back, left, right                                                                | Front                                                  |
 | Laboratory                | All four sides, into its local buffer                                            | None                                                   |
 | Solar / wind              | None                                                                             | None                                                   |
 
 Side inputs let two fabrication ingredients and extractor/returned-scrap supply merge through distinct real ports. Direct links use the same arbitration and rate rules as belts. Machine recipe/item compatibility is checked again during movement. A changed recipe can make an existing route wait; delivered stock is retained for manual recovery.
 
-Item storage unlocks with Basic logistics in the Basin. Assemble one bin from four metal plates and one mechanical part. The 2 × 2 m bin holds eight stacks in one inventory. Load and collect items from the bag, feed the left, right or back ports, or take items from the front. The bin needs no power. Pause automatic transfers to hold stock while keeping manual access available.
+Item storage unlocks with Basic logistics in the Basin. Assemble one bin from four metal plates and one mechanical part. The 2 × 2 m bin holds eight stacks in one inventory. Load and collect items from the bag, feed the left, right or back ports, or take items from the front. The bin needs no power. Pause automatic transfers to hold stock while keeping manual access available. [Depot storage](progression-expansion.md#depot-storage) works the same way and holds 24 stacks.
+
+A machine with two outputs, such as the [deep extractor](progression-expansion.md#deep-extraction), fills both from the same buffer. Each output keeps its own rate.
 
 ## Bounded movement and sorting
 

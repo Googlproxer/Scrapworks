@@ -94,8 +94,9 @@ describe('machineStatusLine', () => {
     expect(
       machineStatusLine(entity('recycler', { enabled: false }), null, undefined, name),
     ).toEqual({ label: 'Disabled', reason: 'switched off', tone: 'idle' });
-    expect(machineStatusLine(entity('item-storage'), null, undefined, name).label).toBe(
-      'Transfers enabled',
-    );
+    for (const kind of ['item-storage', 'depot-storage'] as const)
+      expect(machineStatusLine(entity(kind), null, undefined, name).label).toBe(
+        'Transfers enabled',
+      );
   });
 });

@@ -37,7 +37,13 @@ test('machines state what they use and make in a minute', () => {
 test('the real factory runs at the rates the tool shows', () => {
   const definition = { ...worldFixture(), blockers: [], deposits: [] };
   const minutes = 4;
-  for (const id of ['extractor:scrap', 'recycler', 'mechanical-part', 'basic-research-kit']) {
+  for (const id of [
+    'extractor:scrap',
+    'deep-extractor:scrap',
+    'recycler',
+    'mechanical-part',
+    'basic-research-kit',
+  ]) {
     const entry = find(id);
     const side = factoryFixture(definition, (context) => new FactorySystem(context));
     side.deposits[0].deposit!.quantity = 100_000;
@@ -83,6 +89,14 @@ test('scrap extractors have their own speed', () => {
 
   assert.deepEqual(made('extractor:scrap'), { scrap: 60 });
   assert.deepEqual(made('extractor:coal'), { coal: 120 });
+});
+
+test('deep extractors keep twice the pace of the first, on scrap and on ore', () => {
+  assert.deepEqual(rates(find('deep-extractor:scrap'), 'outputs'), { scrap: 240 });
+  assert.deepEqual(rates(find('deep-extractor:iron-ore'), 'outputs'), { 'iron-ore': 240 });
+  assert.equal(find('deep-extractor:scrap').watts, 300);
+  // Plans stay on the machine that every factory starts with.
+  assert(!planFactory(STARTING_RULES, request).rows.some(({ work: { id } }) => /^deep/.test(id)));
 });
 
 test('a machine lists what keeps pace with it on both sides', () => {

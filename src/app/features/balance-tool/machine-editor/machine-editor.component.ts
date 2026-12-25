@@ -1,5 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
+import { isExtractor } from '@contracts/factory';
 import type { ItemStack } from '@contracts/simulation';
+import { extractionTime } from '@content/factory';
 import { personalWorkSeconds } from '@content/opening';
 import type { BalanceNumber } from '@content/balance';
 import { perMinute, roundRate, type Amount } from '@content/machine-rates';
@@ -63,7 +65,7 @@ export class MachineEditorComponent {
           game: old?.quantity ?? null,
           gameRate: before && old ? perMinute(before, old) : null,
           editable:
-            work.machine === 'extractor' ||
+            isExtractor(work.machine) ||
             (work.machine === 'recycler' && side === 'inputs') ||
             (!!work.recipe && !(side === 'outputs' && buildsEquipment(work))),
         };
@@ -120,7 +122,11 @@ export class MachineEditorComponent {
     const work = this.work()!;
     const value = wholeSteps(seconds);
     if (work.recipe) this.store.setRecipe(work.recipe, { seconds: value });
-    else this.store.setNumber(this.secondsKey(work), value);
+    else if (work.machine === 'deep-extractor') {
+      // It works a number of times faster than the first extractor, whatever it extracts.
+      const first = extractionTime('extractor', work.outputs[0].item, this.store.rules().numbers);
+      this.store.setNumber('deepExtractionSpeed', first / value);
+    } else this.store.setNumber(this.secondsKey(work), value);
   }
 
   /** A rate is a batch size over a time. The batch stays and the time follows. */
@@ -131,7 +137,7 @@ export class MachineEditorComponent {
   protected setQuantity({ side, amount }: AmountRow, quantity: number): void {
     const work = this.work()!;
     if (!work.recipe) {
-      const key = work.machine === 'extractor' ? 'extractionQuantity' : 'recyclerInput';
+      const key = isExtractor(work.machine) ? 'extractionQuantity' : 'recyclerInput';
       return this.store.setNumber(key, quantity);
     }
     this.store.setRecipe(work.recipe, {

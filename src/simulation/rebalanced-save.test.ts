@@ -28,6 +28,8 @@ const start = (...args: ConstructorParameters<typeof Simulation>) => {
 const UNFINISHED = [
   'coal-power',
   'ore-smelting',
+  'depot-storage',
+  'deep-extraction',
   'electric-smelting',
   'heated-greenhouse',
   'pollution-mitigation',

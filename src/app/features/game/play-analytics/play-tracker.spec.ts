@@ -86,6 +86,20 @@ describe('PlayTracker', () => {
     expect(running(restoring('heated-greenhouse', 160))).toBe(true);
   });
 
+  it('marks the first depot and the first deep extractor', () => {
+    const { depot_storage_placed: depot, deep_extractor_placed: extractor } = MILESTONE_RULES;
+    const [building] = workshop.buildings;
+
+    const placed = (buildingId: 'depot-storage' | 'deep-extractor') => ({
+      ...workshop,
+      buildings: [...workshop.buildings, { ...building, buildingId }],
+    });
+
+    expect([depot(workshop), extractor(workshop)]).toEqual([false, false]);
+    expect(depot(placed('depot-storage'))).toBe(true);
+    expect(extractor(placed('deep-extractor'))).toBe(true);
+  });
+
   it('describes the game every five active minutes', () => {
     const saved: PlayProgress = {
       reached: Object.keys(MILESTONE_RULES) as Milestone[],

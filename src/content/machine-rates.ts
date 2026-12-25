@@ -1,3 +1,4 @@
+import type { ExtractorKind } from '@contracts/factory';
 import type { BalanceNumbers, RecyclerOutcomes } from './balance';
 import { ENVIRONMENT_SETTINGS } from './environment';
 import { extractionTime } from './factory';
@@ -43,13 +44,14 @@ export function researchCycles({ costs, seconds }: OpeningTechnology): {
 }
 
 export const extractionCycle = (
+  kind: ExtractorKind,
   item: string,
   numbers: Pick<
     BalanceNumbers,
-    'extractionSeconds' | 'scrapExtractionSeconds' | 'extractionQuantity'
+    'extractionSeconds' | 'scrapExtractionSeconds' | 'deepExtractionSpeed' | 'extractionQuantity'
   >,
 ): WorkCycle => ({
-  seconds: extractionTime(item, numbers),
+  seconds: extractionTime(kind, item, numbers),
   inputs: [],
   outputs: [{ item, quantity: numbers.extractionQuantity }],
 });

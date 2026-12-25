@@ -1,8 +1,8 @@
-import { FACTORY_SETTINGS, MACHINES } from '@content/factory';
-import { REVISED_OPENING } from '@content/opening';
+import { extractionTime, FACTORY_SETTINGS, MACHINES } from '@content/factory';
+import { REGIONAL_OPENING, REVISED_OPENING } from '@content/opening';
 import type { EnvironmentSummary } from '@contracts/environment';
 import type { FactorySummary, MachineKind } from '@contracts/factory';
-import { POWER_TERMINAL_ID } from '@contracts/factory';
+import { isExtractor, isItemStorage, POWER_TERMINAL_ID } from '@contracts/factory';
 import type { DeconstructionFeedback, PlacementFeedback } from '@contracts/game-client';
 import type { DeconstructionWarning } from '../game/deconstruction-ui-controller';
 import type { OpeningView } from '@contracts/opening';
@@ -29,6 +29,8 @@ const inspectionFixtures = [
   { id: 'laboratory', label: 'Laboratory working' },
   { id: 'generator', label: 'Coal generator' },
   { id: 'storage', label: 'Item storage' },
+  { id: 'depot-storage', label: 'Depot storage' },
+  { id: 'deep-extractor', label: 'Deep extractor' },
   { id: 'pipe-junction', label: 'Pipe junction' },
   { id: 'sorter', label: 'Sorter' },
   { id: 'sorter-distant', label: 'Sorter out of reach' },
@@ -240,7 +242,11 @@ function world(fixture: PreviewFixtureId): WorldView {
     player: { position: { x: 2.5, y: 0, z: 2.5 }, moving: false, sprinting: false, facing: 0 },
     inventory,
     opening: {
-      contentVersion: REVISED_OPENING.content.version,
+      // Only the current maps have these two buildings.
+      contentVersion: (fixture === 'depot-storage' || fixture === 'deep-extractor'
+        ? REGIONAL_OPENING
+        : REVISED_OPENING
+      ).content.version,
       bag,
       state,
       tool: stocked ? 'prybar' : null,
@@ -329,7 +335,9 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
   const kinds: Partial<Record<PreviewFixtureId, MachineKind>> = {
     'pipe-junction': 'pipe-junction',
     storage: 'item-storage',
+    'depot-storage': 'depot-storage',
     extractor: 'extractor',
+    'deep-extractor': 'deep-extractor',
     fabricator: 'medium-fabricator',
     laboratory: 'laboratory',
     generator: 'coal-generator',
@@ -355,19 +363,19 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
       outputs: [plate, wire],
       outputCommitted: blocked,
     };
-  } else if (kind === 'item-storage') {
+  } else if (isItemStorage(kind)) {
     machine.input.slots[0] = { ...wire };
     machine.input.slots[3] = { ...plate };
-  } else if (kind === 'extractor' || kind === 'medium-fabricator' || kind === 'laboratory') {
+  } else if (isExtractor(kind) || kind === 'medium-fabricator' || kind === 'laboratory') {
     machine.requested = machine.allocated = MACHINES[kind].watts;
     machine.status = 'working';
     machine.enabled = true;
-    if (kind === 'extractor') {
+    if (isExtractor(kind)) {
       machine.deposit = view.deposits[0].id;
       machine.output.slots[0] = { item: 'scrap', quantity: 12 };
       machine.job = {
         recipe: 'extract-scrap',
-        remaining: 1.5,
+        remaining: extractionTime(kind, 'scrap') * 0.4,
         inputs: [],
         outputs: [{ item: 'scrap', quantity: FACTORY_SETTINGS.extractionQuantity }],
         outputCommitted: false,

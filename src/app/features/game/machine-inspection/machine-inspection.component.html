@@ -16,6 +16,7 @@
           [target]="entity.id"
           [machine]="machine"
           [acceptedItems]="acceptedMaterials().input"
+          [showRates]="!isStorage()"
           [inputLabel]="isStorage() ? 'Storage' : 'Input'"
           (collectOutput)="send({ type: 'factory-collect-output', target: entity.id })"
           (requestStatus)="lastRequest.set($event)"
@@ -87,11 +88,7 @@
                   />
                 </p>
               </div>
-              <app-machine-rates />
             </div>
-          }
-          @if (isGenerator()) {
-            <div class="machine-work"><app-machine-rates /></div>
           }
           @if (isLaboratory()) {
             @let research = labResearch();
@@ -113,7 +110,6 @@
                   aria-label="Shared laboratory research progress"
                 ></progress>
               </div>
-              <app-machine-rates />
             </div>
           }
         </app-machine-buffer-transfer>

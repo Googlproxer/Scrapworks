@@ -39,6 +39,7 @@ const COLOURS: Readonly<Partial<Record<BuildingView['buildingId'], string>>> = {
   'coal-smelter': '#5e4a3f',
   smelter: '#7d5a48',
   extractor: '#ac9a54',
+  'deep-extractor': '#66788a',
   laboratory: '#6b9290',
   'water-pump': '#648b9c',
   pipe: '#729fa9',
@@ -46,6 +47,7 @@ const COLOURS: Readonly<Partial<Record<BuildingView['buildingId'], string>>> = {
   'water-treatment': '#77a9b4',
   'water-tank': '#688c9d',
   'item-storage': '#9b7048',
+  'depot-storage': '#b07a3c',
   'water-return': '#77a9b4',
   greenhouse: '#72965b',
   'heated-greenhouse': '#8cc7a1',
@@ -243,6 +245,15 @@ export function machineGeometry(
       box('lid', 173, 12, 165, 50, 112, 50);
       for (const x of [-24, 124]) box(`reinforcement-${x}`, 12, 97, 162, x, 64, 50);
       break;
+    case 'depot-storage':
+      // Three long bays side by side, so it reads as a warehouse rather than a larger bin.
+      box('hall', 262, 96, 262, 100, 68, 100);
+      for (const x of [14, 100, 186]) {
+        box(`bay-${x}`, 74, 44, 278, x, 132, 100);
+        box(`ridge-${x}`, 30, 14, 284, x, 160, 100);
+      }
+      for (const x of [-34, 57, 143, 234]) box(`post-${x}`, 12, 118, 276, x, 78, 100);
+      break;
     case 'battery':
       box('battery-bank', 95, 90, 70, 0, 60, 0);
       box('positive-terminal', 20, 15, 20, 25, 115, 0);
@@ -349,6 +360,22 @@ export function machineGeometry(
       cylinder('drill', 35, 110, 0, 70, 0);
       box('gantry', 105, 20, 100, 0, 130, 0);
       box('motor', 65, 50, 65, 0, 160, 0);
+      break;
+    case 'deep-extractor':
+      // An open derrick, twice the height of the first extractor's gantry.
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) box(`leg-${x}-${z}`, 16, 290, 16, 100 + x * 82, 160, 100 + z * 82);
+      for (const y of [120, 215])
+        for (const side of [-1, 1]) {
+          box(`rail-x-${y}-${side}`, 164, 10, 10, 100, y, 100 + side * 82);
+          box(`rail-z-${y}-${side}`, 10, 10, 164, 100 + side * 82, y, 100);
+        }
+      cylinder('drill', 58, 230, 100, 130, 100);
+      cylinder('collar', 104, 40, 100, 42, 100);
+      box('crown', 190, 24, 190, 100, 300, 100);
+      box('motor', 92, 60, 92, 100, 342, 100);
+      // One chute for each output belt.
+      for (const side of [-1, 1]) box(`chute-${side}`, 56, 34, 70, 100, 39, 100 + side * 106);
       break;
     case 'laboratory':
       box('desk', 105, 65, 85, 0, 45, 0);

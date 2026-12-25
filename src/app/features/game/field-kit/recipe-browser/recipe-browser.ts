@@ -2,6 +2,7 @@ import { Component, computed, input, linkedSignal, output } from '@angular/core'
 import type { OpeningRecipe } from '@content/opening';
 import { isPlaceable } from '@content/factory';
 import { isTransportKind } from '@content/transport';
+import { isItemStorage } from '@contracts/factory';
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 
 const categories = [
@@ -17,7 +18,7 @@ type Category = (typeof categories)[number];
 
 function categoryFor(recipe: OpeningRecipe): Category {
   const item = recipe.outputs[0]?.item;
-  if (item === 'item-storage' || isTransportKind(item)) return 'Transport';
+  if (isItemStorage(item) || isTransportKind(item)) return 'Transport';
   if (
     item &&
     [

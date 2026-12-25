@@ -10,7 +10,7 @@ import {
 } from '@content/machine-rates';
 import type { OpeningRecipe } from '@content/opening';
 import { RESOURCE_IDS } from '@content/resources';
-import type { MachineKind } from '@contracts/factory';
+import type { ExtractorKind, MachineKind } from '@contracts/factory';
 import { itemName, type BalanceRules } from './balance-rules';
 
 /** One thing a machine can be set to do, repeated in batches. */
@@ -25,6 +25,7 @@ export interface MachineWork extends WorkCycle {
 
 /** Hand-only recovery of raw scrap, which no fabricator runs. */
 const HAND_ONLY = ['metal-plate', 'recovered-wire'];
+const EXTRACTORS: readonly ExtractorKind[] = ['extractor', 'deep-extractor'];
 const TIERS: readonly FabricationTier[] = ['basic', 'medium', 'advanced'];
 
 export function recipeMachine(recipe: OpeningRecipe): MachineKind | null {
@@ -85,13 +86,15 @@ export function machineWork(rules: BalanceRules): readonly MachineWork[] {
   };
   const consumers = [recycler, ...recipes, ...laboratories.values(), generator];
   const used = new Set(consumers.flatMap(({ inputs }) => inputs.map(({ item }) => item)));
-  const extractors = RESOURCE_IDS.filter((item) => used.has(item)).map((item): MachineWork => ({
-    id: `extractor:${item}`,
-    machine: 'extractor',
-    name: itemName(item),
-    watts: machines.extractor.watts,
-    ...extractionCycle(item, numbers),
-  }));
+  const extractors = EXTRACTORS.flatMap((machine) =>
+    RESOURCE_IDS.filter((item) => used.has(item)).map((item): MachineWork => ({
+      id: `${machine}:${item}`,
+      machine,
+      name: itemName(item),
+      watts: machines[machine].watts,
+      ...extractionCycle(machine, item, numbers),
+    })),
+  );
   return [...extractors, ...consumers];
 }
 

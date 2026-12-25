@@ -1,38 +1,18 @@
-/* A second row of the inspector's work grid, so rates line up under the batch they belong to. */
-:host {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-  align-items: center;
-  gap: inherit;
-}
-
-h3,
-p {
-  margin: 0;
-}
-
-h3 {
-  font-size: 1rem;
-}
-
-/* The row keeps its height while a laboratory has nothing queued. */
-.flow {
+/* The line keeps its height while a machine has nothing to do, so the stacks stay put. */
+ul {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  min-block-size: 32px;
+  gap: 4px 12px;
+  min-block-size: 24px;
+  padding: 0;
+  margin: 0 0 8px;
   font-variant-numeric: tabular-nums;
+  list-style: none;
 }
 
-.rate {
+li {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  font-weight: 700;
-}
-
-img {
-  transform: rotate(-90deg);
+  gap: 4px;
 }

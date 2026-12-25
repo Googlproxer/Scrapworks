@@ -12,6 +12,7 @@ import type { Inspection, ItemStack } from '@contracts/simulation';
 import type { CommandSubmission } from '@contracts/session-event';
 import { OpeningPanel } from '../../field-kit/opening-panel';
 import { InventorySlotsComponent } from '../../inventory-slots/inventory-slots.component';
+import { MachineRatesComponent } from '../machine-rates/machine-rates.component';
 import { inventorySpace } from '../../inventory-slots/inventory-slot-capacity';
 
 type Inventory = 'bag' | 'input' | 'output';
@@ -42,7 +43,7 @@ const emptySlots: readonly null[] = [];
 
 @Component({
   selector: 'app-machine-buffer-transfer',
-  imports: [InventorySlotsComponent],
+  imports: [InventorySlotsComponent, MachineRatesComponent],
   host: { class: 'local-buffers' },
   templateUrl: './machine-buffer-transfer.component.html',
   styleUrl: './machine-buffer-transfer.component.scss',
@@ -52,6 +53,8 @@ export class MachineBufferTransferComponent extends OpeningPanel {
   public readonly machine = input.required<TransferBuffers>();
   public readonly acceptedItems = input.required<readonly string[]>();
   public readonly inputLabel = input('Input');
+  /** Whether the stacks belong to a machine that works through them at a steady rate. */
+  public readonly showRates = input(false);
   public readonly requestStatus = output<string>();
   public readonly collectOutput = output<void>();
 

@@ -1,20 +1,12 @@
-<h3>Per minute</h3>
-<p class="sw-muted" data-rates-note>{{ note() }}</p>
-<div class="flow" data-machine-rates>
-  <span class="flow" aria-hidden="true">
-    @for (entry of inputs(); track entry.item) {
-      <span class="rate" [title]="name(entry.item)">
-        <app-item-sprite [item]="entry.item" [size]="32" />{{ entry.rate }}
-      </span>
-    }
-    @if (inputs().length || outputs().length) {
-      <img src="/assets/ui/kit/v1/select-arrow.svg" alt="" width="16" height="12" />
-    }
-    @for (entry of outputs(); track entry.item) {
-      <span class="rate" [title]="name(entry.item)">
-        <app-item-sprite [item]="entry.item" [size]="32" />{{ entry.rate }}
-      </span>
-    }
-  </span>
-  <span class="sw-visually-hidden">{{ text() }}</span>
-</div>
+<ul [attr.aria-label]="side() === 'input' ? 'Uses at full power' : 'Makes at full power'">
+  @for (entry of rates(); track entry.item) {
+    <li [title]="entry.rate + ' ' + entry.name + ' a minute at full power'">
+      <app-item-sprite [item]="entry.item" [size]="24" />
+      <span class="sw-visually-hidden">{{ entry.name }}</span>&ngsp;
+      <span
+        ><strong>{{ entry.rate }}</strong
+        ><span class="sw-muted">/min</span></span
+      >
+    </li>
+  }
+</ul>

@@ -11,6 +11,7 @@ import {
   foundationPosition,
 } from '@core/world-grid';
 import { placementAnchor } from '@content/machinery-spatial';
+import { isExtractor } from '@contracts/factory';
 import { terrainHeight } from '@core/world-terrain';
 import { makeBuilding } from '@simulation/construction';
 import { actionPressed } from '../input/action-state';
@@ -210,7 +211,7 @@ export class PlacementController extends PresentationBehavior {
       });
       this.frame.validateOwnership();
     }
-    this.showFootprint(connecting, geometryKey === 'extractor' ? view.deposits : []);
+    this.showFootprint(connecting, isExtractor(geometryKey) ? view.deposits : []);
     this.showPreview(true, this.rotation, this.feedback?.valid ?? false);
     if (cell && actionPressed(input, 'confirm')) {
       if (!connecting) placement.place(cell, this.rotation);

@@ -17,7 +17,7 @@ The catalogues keep the starting numbers, and the tuning file holds only what di
 
 A recipe must make materials worth as much scrap as it uses, and the tool refuses to save one that does not. Buildings are worth whatever they cost, so their prices are free to change. The tool changes amounts and times; adding or swapping an ingredient is a change to the catalogue. Belt speed, water, coal burn and pollution are not in it.
 
-The game shows players the same rates, in the **Per minute** row of each machine's inspector and in the tooltips of a fabricator's recipe choices. Both work them out in [`machine-rates.ts`](../../../src/content/machine-rates.ts), so they cannot disagree.
+The game shows players the same rates, above the input and output slots of each machine's inspector and in the tooltips of a fabricator's recipe choices. Both work them out in [`machine-rates.ts`](../../../src/content/machine-rates.ts), so they cannot disagree.
 
 ## First laboratory factory
 
@@ -35,6 +35,7 @@ Tuned on 24 December 2026, after Simon's playtest found the opening a little too
 - A kit takes 3 plates and 2 wire, and recyclers now make them in that proportion. Before, they made far more wire than kits use, and a recycler stops for good once its wire has nowhere to go.
 - Nothing is left over but scrap, which can go back into the recycler or into storage. There is no slack either: plates that all go to mechanical parts leave none for electrical parts, and the wire backs up again.
 - Only scrap slowed down. Ore and coal extractors still make 120 a minute, which feeds one Coal-fired Smelter or eight coal generators.
+- The later [deep extractor](../progression-expansion.md#deep-extraction) is set as a number of times faster than the first extractor, now 2, so it keeps that lead when the first one is tuned.
 
 ## Authoring history
 

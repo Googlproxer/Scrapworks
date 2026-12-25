@@ -35,14 +35,28 @@ export type EquipmentId =
   | 'coal-smelter'
   | 'smelter'
   | 'extractor'
+  | 'deep-extractor'
   | 'laboratory'
   | 'item-storage'
+  | 'depot-storage'
   | VehicleModel
   | TransportKind;
 
 export type PlaceableKind = Exclude<EquipmentId, 'power-connection'>;
 
 export type MachineKind = Exclude<EquipmentId, 'power-connection' | TransportKind | VehicleModel>;
+
+/** Machines that dig up the deposit they stand on. */
+export type ExtractorKind = Extract<MachineKind, 'extractor' | 'deep-extractor'>;
+
+export const isExtractor = (id: unknown): id is ExtractorKind =>
+  id === 'extractor' || id === 'deep-extractor';
+
+/** Buildings that keep items in one inventory, which belts both fill and empty. */
+export type StorageKind = Extract<MachineKind, 'item-storage' | 'depot-storage'>;
+
+export const isItemStorage = (id: unknown): id is StorageKind =>
+  id === 'item-storage' || id === 'depot-storage';
 
 export interface FactoryJob {
   recipe: string;

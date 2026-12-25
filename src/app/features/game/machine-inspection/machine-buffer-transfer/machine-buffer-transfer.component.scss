@@ -93,6 +93,12 @@
   max-inline-size: 22rem;
 }
 
+/* A depot holds as much as a bag, so its slots are as small as the bag's. */
+.buffer-grid .transfer-area.many-slots app-inventory-slots {
+  --sw-transfer-columns: 6;
+  --sw-transfer-slot-size: 56px;
+}
+
 /* The bag is a narrow column beside the machine: six small slots wide, four rows tall. */
 .bag-area app-inventory-slots {
   max-inline-size: 22rem;
@@ -122,10 +128,6 @@
 }
 
 @media (max-height: 820px) {
-  .work-row {
-    margin-block-end: 8px;
-  }
-
   .bag-area app-inventory-slots {
     --sw-transfer-slot-size: 52px;
   }
@@ -147,7 +149,8 @@
 }
 
 @container machine-buffer-workspace (width < 24rem) {
-  .bag-area app-inventory-slots {
+  .bag-area app-inventory-slots,
+  .buffer-grid .transfer-area.many-slots app-inventory-slots {
     --sw-transfer-columns: 4;
     --sw-transfer-slot-size: 54px;
   }
