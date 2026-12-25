@@ -2,17 +2,10 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import type { ItemStack } from '@contracts/simulation';
 import { personalWorkSeconds } from '@content/opening';
 import type { BalanceNumber } from '@content/balance';
+import { perMinute, roundRate, type Amount } from '@content/machine-rates';
 import { itemName, scrapValue } from '../balance-rules';
 import { BalanceStore } from '../balance-store';
-import {
-  buildsEquipment,
-  matches,
-  perMinute,
-  roundRate,
-  wholeSteps,
-  type Amount,
-  type MachineWork,
-} from '../machine-work';
+import { buildsEquipment, matches, wholeSteps, type MachineWork } from '../machine-work';
 import { NumberFieldComponent } from '../number-field/number-field.component';
 
 type Side = 'inputs' | 'outputs';

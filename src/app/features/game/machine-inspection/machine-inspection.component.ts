@@ -9,6 +9,7 @@ import {
 } from '@content/factory';
 import { OPENING_SETTINGS } from '@content/opening';
 import { machineMaterials } from '@content/machine-materials';
+import { ratesText } from './machine-rates/rates-text';
 import type { FactoryCommand } from '@contracts/factory';
 import type { ItemStack } from '@contracts/simulation';
 import { OpeningPanel } from '../field-kit/opening-panel';
@@ -16,6 +17,7 @@ import { TransportPanelComponent } from '../field-kit/transport-panel/transport-
 import { UtilityInspectionComponent } from './utility-inspection/utility-inspection.component';
 import { MachineBufferTransferComponent } from './machine-buffer-transfer/machine-buffer-transfer.component';
 import { HandcraftExitWarningComponent } from '../handcraft-exit-warning/handcraft-exit-warning.component';
+import { MachineRatesComponent } from './machine-rates/machine-rates.component';
 import { InspectionStatusComponent } from './inspection-status/inspection-status.component';
 import { VehicleInspectionComponent } from './vehicle-inspection/vehicle-inspection.component';
 import { inspectorLayout } from './inspector-layout';
@@ -34,6 +36,7 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
   imports: [
     ItemSprite,
     InspectionStatusComponent,
+    MachineRatesComponent,
     VehicleInspectionComponent,
     NgTemplateOutlet,
     TransportPanelComponent,
@@ -85,6 +88,7 @@ export class MachineInspectionComponent extends OpeningPanel {
   private readonly machineKind = computed(() => this.selected()?.building?.buildingId);
   public readonly isStorage = computed(() => this.machineKind() === 'item-storage');
   public readonly isLaboratory = computed(() => this.machineKind() === 'laboratory');
+  public readonly isGenerator = computed(() => this.machineKind() === 'coal-generator');
   /** Rules for one kind of machine, behind its ? help rather than always on screen. */
   public readonly kindHelp = computed(() => {
     switch (this.machineKind()) {
@@ -193,6 +197,12 @@ export class MachineInspectionComponent extends OpeningPanel {
     const kind = this.selected()?.building?.buildingId;
     return this.recipes.filter((r) => machineRunsRecipe(kind, r, this.world()?.research ?? []));
   });
+  /** Rates for the choices' tooltips, so recipes can be compared before one is chosen. */
+  public readonly recipeRates = computed(() =>
+    Object.fromEntries(
+      this.eligibleRecipes().map((recipe) => [recipe.id, ratesText(recipe, this.name)]),
+    ),
+  );
   public readonly lastRequest = signal('');
   /** Reads from afar are free; the footer says how to unlock the controls. */
   public readonly reachNotice = computed(() => {

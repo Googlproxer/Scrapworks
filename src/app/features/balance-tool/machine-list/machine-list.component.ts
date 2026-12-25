@@ -1,13 +1,8 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { perMinute, roundRate, type Amount } from '@content/machine-rates';
 import { itemName } from '../balance-rules';
 import { BalanceStore } from '../balance-store';
-import {
-  buildsEquipment,
-  perMinute,
-  roundRate,
-  type Amount,
-  type MachineWork,
-} from '../machine-work';
+import { buildsEquipment, type MachineWork } from '../machine-work';
 
 /** Every machine and what it uses and makes in a minute, like the labels on the machines. */
 @Component({

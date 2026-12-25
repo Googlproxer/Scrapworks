@@ -1,9 +1,10 @@
 import { TRANSPORT_SETTINGS } from '@content/transport';
 import { FACTORY_SETTINGS } from '@content/factory';
 import type { OpeningTechnology } from '@content/opening';
+import { laboratoryCycle, perMinute, researchCycles } from '@content/machine-rates';
 import { isResourceId } from '@content/resources';
-import { itemName, researchCycles, scrapValue, type BalanceRules } from './balance-rules';
-import { buildsEquipment, machineWork, perMinute, type MachineWork } from './machine-work';
+import { itemName, scrapValue, type BalanceRules } from './balance-rules';
+import { buildsEquipment, machineWork, type MachineWork } from './machine-work';
 
 /** Where a factory gets its plates. Wire always comes from recycled scrap. */
 export type PlateSource = 'recycler' | 'coal-smelter' | 'smelter';
@@ -189,15 +190,12 @@ export function planFactory(rules: BalanceRules, request: PlanRequest): FactoryP
   const scale = request.amount / basis;
 
   if (technology) {
-    const { cycles } = researchCycles(technology);
     work.push({
       id: 'laboratory',
       machine: 'laboratory',
       name: technology.name,
-      seconds: researchCycles(technology).secondsPerCycle / rules.numbers.laboratoryRate,
       watts: rules.machines.laboratory.watts,
-      inputs: technology.costs.map(({ item, quantity }) => ({ item, quantity: quantity / cycles })),
-      outputs: [],
+      ...laboratoryCycle(technology, rules.numbers.laboratoryRate),
     });
   }
   const rows = work.flatMap((entry): PlanRow[] => {

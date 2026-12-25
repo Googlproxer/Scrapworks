@@ -7,7 +7,7 @@ import {
   input,
   output,
 } from '@angular/core';
-import { roundRate } from '../machine-work';
+import { roundRate } from '@content/machine-rates';
 
 /** One number of the balance, with what the game has now when the two differ. */
 @Component({

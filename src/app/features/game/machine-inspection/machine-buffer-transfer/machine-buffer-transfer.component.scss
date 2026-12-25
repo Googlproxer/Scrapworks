@@ -122,6 +122,10 @@
 }
 
 @media (max-height: 820px) {
+  .work-row {
+    margin-block-end: 8px;
+  }
+
   .bag-area app-inventory-slots {
     --sw-transfer-slot-size: 52px;
   }

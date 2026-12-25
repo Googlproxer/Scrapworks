@@ -1,0 +1,20 @@
+<h3>Per minute</h3>
+<p class="sw-muted" data-rates-note>{{ note() }}</p>
+<div class="flow" data-machine-rates>
+  <span class="flow" aria-hidden="true">
+    @for (entry of inputs(); track entry.item) {
+      <span class="rate" [title]="name(entry.item)">
+        <app-item-sprite [item]="entry.item" [size]="32" />{{ entry.rate }}
+      </span>
+    }
+    @if (inputs().length || outputs().length) {
+      <img src="/assets/ui/kit/v1/select-arrow.svg" alt="" width="16" height="12" />
+    }
+    @for (entry of outputs(); track entry.item) {
+      <span class="rate" [title]="name(entry.item)">
+        <app-item-sprite [item]="entry.item" [size]="32" />{{ entry.rate }}
+      </span>
+    }
+  </span>
+  <span class="sw-visually-hidden">{{ text() }}</span>
+</div>

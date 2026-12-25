@@ -531,6 +531,7 @@ export const FIELD_MANUAL: readonly FieldManualTopic[] = [
     icon: 'recycler',
     points: [
       'Interact with any machine you can see to inspect it, and move within two metres to use its controls. The Factory tab lists every machine that needs attention and can locate it.',
+      'A machine’s inspector states what it uses and makes in a minute at full power. Match one machine’s output to what the next machines use.',
       'Missing input: load the selected recipe’s materials. No power: connect a generator and check supply and demand.',
       'Blocked: collect output or make room downstream. Disabled: enable the machine.',
       'Idle: choose a researched recipe supported by its input count. Depleted: use another deposit.',

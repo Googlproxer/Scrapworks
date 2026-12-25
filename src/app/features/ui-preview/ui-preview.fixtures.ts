@@ -24,6 +24,10 @@ const inspectionFixtures = [
   { id: 'recycler-working', label: 'Recycler working' },
   { id: 'recycler-blocked', label: 'Recycler blocked' },
   { id: 'recycler-distant', label: 'Recycler out of reach' },
+  { id: 'extractor', label: 'Extractor working' },
+  { id: 'fabricator', label: 'Fabricator working' },
+  { id: 'laboratory', label: 'Laboratory working' },
+  { id: 'generator', label: 'Coal generator' },
   { id: 'storage', label: 'Item storage' },
   { id: 'pipe-junction', label: 'Pipe junction' },
   { id: 'sorter', label: 'Sorter' },
@@ -322,12 +326,15 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
     };
   }
 
-  const kind =
-    fixture === 'pipe-junction'
-      ? 'pipe-junction'
-      : fixture === 'storage'
-        ? 'item-storage'
-        : 'recycler';
+  const kinds: Partial<Record<PreviewFixtureId, MachineKind>> = {
+    'pipe-junction': 'pipe-junction',
+    storage: 'item-storage',
+    extractor: 'extractor',
+    fabricator: 'medium-fabricator',
+    laboratory: 'laboratory',
+    generator: 'coal-generator',
+  };
+  const kind = kinds[fixture] ?? 'recycler';
   const selected = building(kind, kind === 'recycler' ? 4 : 6);
   const machine = newMachine(kind, selected.id, null);
   if (kind === 'recycler') {
@@ -351,6 +358,35 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
   } else if (kind === 'item-storage') {
     machine.input.slots[0] = { ...wire };
     machine.input.slots[3] = { ...plate };
+  } else if (kind === 'extractor' || kind === 'medium-fabricator' || kind === 'laboratory') {
+    machine.requested = machine.allocated = MACHINES[kind].watts;
+    machine.status = 'working';
+    machine.enabled = true;
+    if (kind === 'extractor') {
+      machine.deposit = view.deposits[0].id;
+      machine.output.slots[0] = { item: 'scrap', quantity: 12 };
+      machine.job = {
+        recipe: 'extract-scrap',
+        remaining: 1.5,
+        inputs: [],
+        outputs: [{ item: 'scrap', quantity: FACTORY_SETTINGS.extractionQuantity }],
+        outputCommitted: false,
+      };
+    } else if (kind === 'laboratory') {
+      machine.input.slots[0] = { item: 'plate', quantity: 5 };
+    } else {
+      const recipe = REVISED_OPENING.recipes.find(({ id }) => id === 'electrical-part')!;
+      machine.recipe = recipe.id;
+      machine.input.slots[0] = { ...plate };
+      machine.input.slots[1] = { ...wire };
+      machine.job = {
+        recipe: recipe.id,
+        remaining: recipe.seconds / 2,
+        inputs: [...recipe.inputs],
+        outputs: [...recipe.outputs],
+        outputCommitted: false,
+      };
+    }
   } else if (machine.utility) {
     machine.utility.overflow = 'west';
     machine.utility.water = [{ source: 'Basin lake', volume: 3, quality: 31 }];
@@ -359,7 +395,12 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
   const buildings = [...view.buildings.filter((entry) => entry.id !== selected.id), selected];
   if (kind === 'pipe-junction') buildings.push(building('water-tank', 7));
   return {
-    world: { ...view, buildings },
+    world: {
+      ...view,
+      buildings,
+      // Two recipes for the fabricator to choose between.
+      research: [...view.research, 'electrical-assembly', 'laboratory-research'],
+    },
     inspection: {
       id: selected.id,
       tick: view.tick,

@@ -87,7 +87,11 @@
                   />
                 </p>
               </div>
+              <app-machine-rates />
             </div>
+          }
+          @if (isGenerator()) {
+            <div class="machine-work"><app-machine-rates /></div>
           }
           @if (isLaboratory()) {
             @let research = labResearch();
@@ -109,6 +113,7 @@
                   aria-label="Shared laboratory research progress"
                 ></progress>
               </div>
+              <app-machine-rates />
             </div>
           }
         </app-machine-buffer-transfer>
@@ -146,6 +151,7 @@
               [selected]="machine.recipe ?? ''"
               [disabled]="!!machine.job || runtime.inspectionOutOfReach()"
               [showCategories]="false"
+              [details]="recipeRates()"
               (choose)="chooseRecipe($event)"
             />
           </div>
