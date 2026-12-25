@@ -50,6 +50,15 @@ describe('Viewport notifications', () => {
       expect(root.querySelectorAll('article')).toHaveLength(5);
       expect(root.querySelector('article')?.getAttribute('aria-label')).toBe('Notice 2');
       expect(root.textContent).toContain('Notice 6');
+      const run = vi.fn();
+      center.clear();
+      center.open({ message: 'Reload when ready.', timeout: 0, action: { label: 'Reload', run } });
+      await fixture.whenStable();
+      expect((await axe.run(root)).violations).toEqual([]);
+      root.querySelector<HTMLButtonElement>('.action')!.click();
+      await fixture.whenStable();
+      expect(run).toHaveBeenCalledOnce();
+      expect(root.querySelector('article')).toBeNull();
     } finally {
       center.destroy();
     }

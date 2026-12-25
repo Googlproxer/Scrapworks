@@ -408,6 +408,9 @@ export class GameSession {
     if (this.advancing || this.capturing || this.resynchronizing) return;
     const steps = Math.min(5, Math.floor((this.elapsed + 1e-10) / 0.05));
     if (!steps) return;
+    // Started with play, not with the first save: publishing a newer version of the game removes
+    // the packer's script, and a game that is already open must still be able to save.
+    if (!this.packerLost) this.packer ??= this.port.createPacker?.();
     this.elapsed = Math.max(0, this.elapsed - steps * 0.05);
     this.outstanding = steps;
     const commands = this.commands;

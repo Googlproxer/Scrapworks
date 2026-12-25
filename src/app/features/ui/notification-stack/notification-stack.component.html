@@ -21,11 +21,21 @@
       </div>
       <button
         type="button"
+        class="dismiss"
         [attr.aria-label]="'Dismiss ' + (notice.title ?? 'notification')"
         (click)="ui.dismissNotification(notice.id)"
       >
         x
       </button>
+      @if (notice.action; as action) {
+        <button
+          type="button"
+          class="button action"
+          (click)="ui.dismissNotification(notice.id); action.run()"
+        >
+          {{ action.label }}
+        </button>
+      }
     </article>
   }
   @if (ui.queuedNotificationCount()) {

@@ -9,7 +9,9 @@ declare const NG_APP_BUILD_VERSION: string | undefined;
 const token =
   typeof NG_APP_POSTHOG_PROJECT_TOKEN === 'undefined' ? '' : NG_APP_POSTHOG_PROJECT_TOKEN;
 const host = typeof NG_APP_POSTHOG_HOST === 'undefined' ? '' : NG_APP_POSTHOG_HOST;
-const version = typeof NG_APP_BUILD_VERSION === 'undefined' ? 'local' : NG_APP_BUILD_VERSION;
+const version = typeof NG_APP_BUILD_VERSION === 'undefined' ? undefined : NG_APP_BUILD_VERSION;
 
-export const environment: Environment =
-  token && host ? { analytics: { token, host, version } } : {};
+export const environment: Environment = {
+  ...(version ? { version } : {}),
+  ...(token && host ? { analytics: { token, host, version: version ?? 'local' } } : {}),
+};

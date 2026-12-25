@@ -69,6 +69,10 @@ export interface SaveStatus {
 /** How a run was opened, for callers that need the result rather than the status text. */
 export type SaveStart = 'new' | 'continue' | 'load';
 
+/** Asked before unsaved progress is given up for another game. */
+export const discardQuestion = (start: SaveStart): string =>
+  `Discard unsaved progress and ${start === 'new' ? 'start a new game?' : 'load this revision?'}`;
+
 export type SaveOutcome =
   /** A game was chosen, and any question about unsaved progress answered. */
   | { readonly kind: 'opening'; readonly start: SaveStart }
@@ -305,14 +309,17 @@ export class SaveCoordinator {
     }, true);
   }
 
-  public save(): Promise<void> {
+  /** Resolves with the committed revision's token, or null if the save failed. */
+  public async save(): Promise<string | null> {
     const binding = this.host.binding();
+    let token: string | null = null;
     this.cancelAutomatic();
-    return this.queue(async () => {
+    await this.queue(async () => {
       this.valid(binding);
       if (!binding) throw new Error('Start a game before saving.');
-      await this.write(binding, 'manual');
+      token = await this.write(binding, 'manual');
     });
+    return token;
   }
 
   private snapshot(
@@ -338,7 +345,7 @@ export class SaveCoordinator {
     return (world) => createSave(world, binding.runId, token, savedAt, details);
   }
 
-  private async write(binding: SaveBinding, kind: SaveKind): Promise<void> {
+  private async write(binding: SaveBinding, kind: SaveKind): Promise<string> {
     if (this.conflicts.has(binding.runId)) throw new SaveConflictError();
     this.update('saving', kind === 'auto' ? 'Autosaving…' : 'Saving…');
     const { boundary, packed } = await this.host.capture();
@@ -376,6 +383,7 @@ export class SaveCoordinator {
           : 'Game saved.'
         : 'Previous game saved; current progress is unsaved.',
     );
+    return snapshot.token;
   }
 
   public load(
@@ -402,12 +410,7 @@ export class SaveCoordinator {
           fresh ? 'new-game' : 'loading',
           fresh ? 'Preparing new game…' : 'Loading selected revision…',
         );
-        if (
-          this.dirty &&
-          !(await this.confirm(
-            'Discard unsaved progress and ' + (fresh ? 'start a new game?' : 'load this revision?'),
-          ))
-        ) {
+        if (this.dirty && !(await this.confirm(discardQuestion(start)))) {
           this.update('idle', 'Operation canceled.');
           return;
         }

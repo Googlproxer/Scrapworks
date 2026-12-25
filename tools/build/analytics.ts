@@ -24,6 +24,5 @@ export function analyticsDefines(
   return {
     NG_APP_POSTHOG_PROJECT_TOKEN: JSON.stringify(token),
     NG_APP_POSTHOG_HOST: JSON.stringify(host),
-    NG_APP_BUILD_VERSION: JSON.stringify(environment['GITHUB_SHA']?.slice(0, 7) || 'local'),
   };
 }
