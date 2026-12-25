@@ -1,4 +1,4 @@
-import { FACTORY_SETTINGS, MACHINES, RECYCLER_OUTCOMES } from '@content/factory';
+import { extractionTime, FACTORY_SETTINGS, MACHINES, RECYCLER_OUTCOMES } from '@content/factory';
 import { openingCatalogue, personalWorkSeconds, type OpeningCatalogue } from '@content/opening';
 import type { FactoryJob, MachineData, MachineKind } from '@contracts/factory';
 import type { OpeningData } from '@contracts/opening';
@@ -101,7 +101,7 @@ function fitMachine(machine: MachineData, kind: MachineKind, { recipes }: Openin
     );
   else if (kind === 'extractor')
     fit(
-      FACTORY_SETTINGS.extractionSeconds,
+      extractionTime(job.outputs[0].item),
       job.inputs,
       job.outputs.map(({ item, quantity }) => ({
         item,

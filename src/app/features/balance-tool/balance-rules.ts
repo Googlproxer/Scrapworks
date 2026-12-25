@@ -42,7 +42,8 @@ export const STARTING_RULES = balanceRules({});
 export const itemName = (item: string): string => ITEM_NAMES[item] ?? item;
 
 export const NUMBER_LABELS: Readonly<Record<BalanceNumber, string>> = {
-  extractionSeconds: 'Extractor: seconds for each batch',
+  extractionSeconds: 'Extractor: seconds for each batch, except scrap',
+  scrapExtractionSeconds: 'Extractor: seconds for each batch of scrap',
   extractionQuantity: 'Extractor: items in each batch',
   recyclerSeconds: 'Recycler: seconds for each batch',
   recyclerInput: 'Recycler: scrap in each batch',

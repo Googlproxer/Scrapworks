@@ -1,4 +1,10 @@
-import { isMachineKind, MACHINES, FACTORY_SETTINGS, RECYCLER_OUTCOMES } from '@content/factory';
+import {
+  extractionTime,
+  isMachineKind,
+  MACHINES,
+  FACTORY_SETTINGS,
+  RECYCLER_OUTCOMES,
+} from '@content/factory';
 import { configurableMachine, machineRunsRecipe } from '@content/first-factory';
 import type { OpeningCatalogue } from '@content/opening';
 import type { ContentDefinition, ItemStack, SimulationSnapshot } from '@contracts/simulation';
@@ -208,7 +214,7 @@ export function assertFactorySnapshot(
     } else if (kind === 'extractor') {
       check(
         job.recipe === 'extract-scrap' &&
-          job.remaining <= FACTORY_SETTINGS.extractionSeconds &&
+          job.remaining <= extractionTime(deposits.get(machine.deposit!)!.kind) &&
           job.inputs.length === 0 &&
           job.outputs.length === 1 &&
           job.outputs[0].item === deposits.get(machine.deposit!)!.kind &&

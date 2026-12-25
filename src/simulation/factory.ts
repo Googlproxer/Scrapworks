@@ -5,6 +5,7 @@ import {
   FACTORY_SETTINGS as settings,
   MACHINES,
   RECYCLER_OUTCOMES,
+  extractionTime,
   isPlaceable,
 } from '@content/factory';
 import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
@@ -780,7 +781,7 @@ export class FactorySystem {
       );
       machine.job = {
         recipe: 'extract-scrap',
-        remaining: settings.extractionSeconds,
+        remaining: extractionTime(deposit.kind),
         inputs: [],
         outputCommitted: false,
         outputs: [

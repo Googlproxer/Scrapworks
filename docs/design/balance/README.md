@@ -17,6 +17,23 @@ The catalogues keep the starting numbers, and the tuning file holds only what di
 
 A recipe must make materials worth as much scrap as it uses, and the tool refuses to save one that does not. Buildings are worth whatever they cost, so their prices are free to change. The tool changes amounts and times; adding or swapping an ingredient is a change to the catalogue. Belt speed, water, coal burn and pollution are not in it.
 
+## First laboratory factory
+
+Tuned on 24 December 2026, after Simon's playtest found the opening a little too quick and one extractor outran two recyclers. The aim is that each machine keeps pace with the next, so one of each runs a first laboratory:
+
+| Machine | Uses each minute | Makes each minute | Share of its time |
+| --- | --- | --- | --- |
+| Extractor, on scrap | | 60 scrap | 100% |
+| Recycler | 60 scrap | 18 plates, 12 wire, 12 scrap | 100% |
+| Basic Fabricator, mechanical parts | 12 plates | 6 mechanical parts | 40% |
+| Medium Fabricator, electrical parts | 6 plates, 12 wire | 6 electrical parts | 60% |
+| Medium Fabricator, Basic research kits | 6 of each part | 6 kits | 80% |
+| Laboratory | 6 kits | | 25% |
+
+- A kit takes 3 plates and 2 wire, and recyclers now make them in that proportion. Before, they made far more wire than kits use, and a recycler stops for good once its wire has nowhere to go.
+- Nothing is left over but scrap, which can go back into the recycler or into storage. There is no slack either: plates that all go to mechanical parts leave none for electrical parts, and the wire backs up again.
+- Only scrap slowed down. Ore and coal extractors still make 120 a minute, which feeds one Coal-fired Smelter or eight coal generators.
+
 ## Authoring history
 
 Fibery was discontinued in December 2026; the Fibery references and links below preserve the earlier authoring record and may no longer work. Opening progression changes are maintained directly in the [runtime catalogue](../../../src/content/opening.ts) and [opening redesign](../scrapworks-opening-progression-redesign.md).
