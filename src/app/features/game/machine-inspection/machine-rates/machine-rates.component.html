@@ -1,12 +1,23 @@
-<ul [attr.aria-label]="side() === 'input' ? 'Uses at full power' : 'Makes at full power'">
-  @for (entry of rates(); track entry.item) {
-    <li [title]="entry.rate + ' ' + entry.name + ' a minute at full power'">
-      <app-item-sprite [item]="entry.item" [size]="24" />
-      <span class="sw-visually-hidden">{{ entry.name }}</span>&ngsp;
-      <span
-        ><strong>{{ entry.rate }}</strong
-        ><span class="sw-muted">/min</span></span
-      >
-    </li>
+<ng-template #stack let-entry>
+  <span class="stack" [title]="name(entry.item)" [attr.data-rate]="entry.item">
+    <app-item-sprite [item]="entry.item" [size]="32" />
+    <span class="amounts">
+      @if (showBatch()) {
+        <strong>{{ entry.batch }}</strong>
+      }
+      <span [class.sw-muted]="showBatch()">{{ entry.rate }}/min</span>
+    </span>
+  </span>
+</ng-template>
+<span class="stacks" aria-hidden="true">
+  @for (entry of inputs(); track entry.item) {
+    <ng-container [ngTemplateOutlet]="stack" [ngTemplateOutletContext]="{ $implicit: entry }" />
   }
-</ul>
+  @if (outputs().length) {
+    <img class="arrow" src="/assets/ui/kit/v1/select-arrow.svg" alt="" width="16" height="12" />
+  }
+  @for (entry of outputs(); track entry.item) {
+    <ng-container [ngTemplateOutlet]="stack" [ngTemplateOutletContext]="{ $implicit: entry }" />
+  }
+</span>
+<span class="sw-visually-hidden">{{ text() }}</span>

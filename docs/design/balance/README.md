@@ -17,7 +17,7 @@ The catalogues keep the starting numbers, and the tuning file holds only what di
 
 A recipe must make materials worth as much scrap as it uses, and the tool refuses to save one that does not. Buildings are worth whatever they cost, so their prices are free to change. The tool changes amounts and times; adding or swapping an ingredient is a change to the catalogue. Belt speed, water, coal burn and pollution are not in it.
 
-The game shows players the same rates, above the input and output slots of each machine's inspector and in the tooltips of a fabricator's recipe choices. Both work them out in [`machine-rates.ts`](../../../src/content/machine-rates.ts), so they cannot disagree.
+The game shows players the same rates, under the cycle amounts in each machine's inspector and in the tooltips of a fabricator's recipe choices. Both work them out in [`machine-rates.ts`](../../../src/content/machine-rates.ts), so they cannot disagree.
 
 ## First laboratory factory
 

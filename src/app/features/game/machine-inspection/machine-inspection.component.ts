@@ -1,14 +1,9 @@
 import { Component, computed, signal, linkedSignal, viewChild, ElementRef } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { machineRunsRecipe } from '@content/first-factory';
-import {
-  extractionTime,
-  FACTORY_SETTINGS,
-  RECYCLER_OUTCOMES,
-  isMachineKind,
-} from '@content/factory';
+import { extractionTime, FACTORY_SETTINGS, isMachineKind } from '@content/factory';
 import { OPENING_SETTINGS } from '@content/opening';
 import { machineMaterials } from '@content/machine-materials';
+import { MachineRatesComponent } from './machine-rates/machine-rates.component';
 import { ratesText } from './machine-rates/rates-text';
 import { isExtractor, isItemStorage, type FactoryCommand } from '@contracts/factory';
 import type { ItemStack } from '@contracts/simulation';
@@ -35,8 +30,8 @@ import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
   imports: [
     ItemSprite,
     InspectionStatusComponent,
+    MachineRatesComponent,
     VehicleInspectionComponent,
-    NgTemplateOutlet,
     TransportPanelComponent,
     UtilityInspectionComponent,
     MachineBufferTransferComponent,
@@ -85,6 +80,8 @@ export class MachineInspectionComponent extends OpeningPanel {
   });
   private readonly machineKind = computed(() => this.selected()?.building?.buildingId);
   public readonly isStorage = computed(() => isItemStorage(this.machineKind()));
+  /** Its batches vary, but every five give the same total, so only its rates are worth reading. */
+  public readonly isRecycler = computed(() => this.machineKind() === 'recycler');
   public readonly isLaboratory = computed(() => this.machineKind() === 'laboratory');
   /** Rules for one kind of machine, behind its ? help rather than always on screen. */
   public readonly kindHelp = computed(() => {
@@ -141,7 +138,6 @@ export class MachineInspectionComponent extends OpeningPanel {
       ? machineMaterials(kind, this.selectedRecipe()?.id ?? null, this.catalogue())
       : { input: [], output: [] };
   });
-  public readonly emptyWork = { inputs: [], outputs: [] };
   public readonly workProgress = computed(() => {
     const job = this.selected()?.machine?.job;
     if (!job) return 0;
@@ -167,30 +163,10 @@ export class MachineInspectionComponent extends OpeningPanel {
         }
       : null;
   });
-  /** Invisible alternatives reserve the actual wrapped height, including every recycler result. */
-  public readonly workExamples = computed(() => {
+  /** Whether the machine works in batches, which it does not until it has a recipe. */
+  public readonly hasCycle = computed(() => {
     const kind = this.machineKind();
-    if (kind === 'recycler')
-      return RECYCLER_OUTCOMES.map((outputs) => ({
-        inputs: [{ item: 'scrap', quantity: this.settings.recyclerInput }],
-        outputs,
-      }));
-    if (isExtractor(kind))
-      return [
-        {
-          inputs: [],
-          outputs: [
-            {
-              item:
-                this.world()?.deposits.find((d) => d.id === this.selected()?.machine?.deposit)
-                  ?.kind ?? 'scrap',
-              quantity: this.settings.extractionQuantity,
-            },
-          ],
-        },
-      ];
-    const recipe = this.selectedRecipe();
-    return recipe ? [{ inputs: recipe.inputs, outputs: recipe.outputs }] : [];
+    return this.isRecycler() || isExtractor(kind) || !!this.selectedRecipe();
   });
   public readonly eligibleRecipes = computed(() => {
     const kind = this.selected()?.building?.buildingId;

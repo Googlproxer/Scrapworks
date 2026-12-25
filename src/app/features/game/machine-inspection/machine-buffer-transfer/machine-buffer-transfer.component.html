@@ -48,9 +48,6 @@
               </button>
             }
           </div>
-          @if (showRates()) {
-            <app-machine-rates [side]="buffer" />
-          }
           <app-inventory-slots
             [slots]="machine()[buffer].slots"
             [label]="

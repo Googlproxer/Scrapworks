@@ -23,8 +23,7 @@ export function machineCycle(
   if (!machine) return null;
   if (isExtractor(kind)) {
     const deposit = world?.deposits.find(({ id }) => id === machine.deposit);
-    if (!deposit) return null;
-    const cycle = extractionCycle(kind, deposit.kind, FACTORY_SETTINGS);
+    const cycle = extractionCycle(kind, deposit?.kind ?? 'scrap', FACTORY_SETTINGS);
     // Damaged land slows a deposit, and the machine's next neighbour has to live with that.
     return { ...cycle, seconds: cycle.seconds / (machine.job?.flow ?? 1) };
   }
