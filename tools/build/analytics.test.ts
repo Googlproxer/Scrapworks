@@ -5,7 +5,6 @@ import { analyticsDefines, buildConfiguration } from './analytics.ts';
 const environment = {
   NG_APP_POSTHOG_PROJECT_TOKEN: 'phc_token',
   NG_APP_POSTHOG_HOST: 'https://eu.i.posthog.com',
-  GITHUB_SHA: '0123456789abcdef',
 };
 
 test('the build configuration is read from every form the CLI accepts', () => {
@@ -19,7 +18,6 @@ test('only a production build with both settings can send analytics', () => {
   assert.deepEqual(analyticsDefines('production', environment), {
     NG_APP_POSTHOG_PROJECT_TOKEN: '"phc_token"',
     NG_APP_POSTHOG_HOST: '"https://eu.i.posthog.com"',
-    NG_APP_BUILD_VERSION: '"0123456"',
   });
   assert.deepEqual(analyticsDefines('development', environment), {});
   assert.deepEqual(analyticsDefines('production', {}), {});

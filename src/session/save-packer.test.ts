@@ -75,6 +75,21 @@ test('play continues while a save is packed, and the save holds the moment of th
   assert.equal(workers[0].terminated, 1);
 });
 
+test('the save worker starts with play, while its script is sure to be available', async () => {
+  const { session, workers } = setup();
+  await session.ready;
+  // Validating or preparing a save never plays, and needs no worker.
+  assert.equal(workers.length, 0);
+  walk(session);
+  assert.equal(workers.length, 1);
+  walk(session);
+  const { packed } = await session.save();
+  workers[0].finish();
+  await packed;
+  assert.equal(workers.length, 1);
+  session.dispose();
+});
+
 test('a session that ends still finishes the save it had copied', async () => {
   const { session, workers } = setup();
   await session.ready;

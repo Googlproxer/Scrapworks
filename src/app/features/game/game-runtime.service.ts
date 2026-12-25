@@ -44,6 +44,7 @@ import {
 } from '@contracts/graphics';
 import { GAME_CLIENT_LOADER, type GameClientFactory } from './game-client-factory';
 import { AFTER_PAINT } from '../../shared/loading/after-paint';
+import { MISSING_FILE_RELOAD } from '../../shared/loading/missing-file-reload';
 import type { LoadingStatus } from '@contracts/loading';
 import { SIMULATION_PORT_FACTORY } from './simulation-port-factory';
 import type { DebugDrawSettings, DebugDrawStatus } from '@contracts/debug-draw';
@@ -69,6 +70,7 @@ export class GameRuntimeService {
   private readonly analytics = inject(AnalyticsService);
   private readonly loadClient = inject(GAME_CLIENT_LOADER);
   private readonly afterPaint = inject(AFTER_PAINT);
+  private readonly reloadForMissingFile = inject(MISSING_FILE_RELOAD);
   private cancelPaint?: () => void;
   private pendingScene?: SceneKey;
   private readonly createSimulationPort = inject(SIMULATION_PORT_FACTORY);
@@ -735,6 +737,8 @@ export class GameRuntimeService {
 
   private mountFailed(host: HTMLElement, generation: number, error: unknown): void {
     if (generation !== this.generation || this.disposed) return;
+    // An open game would be lost, so only the way to the main menu reloads.
+    if (!this.session && this.reloadForMissingFile(error)) return;
     this.reportFailure('renderer', error);
     this.unmount();
     console.error(error);

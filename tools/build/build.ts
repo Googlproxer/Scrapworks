@@ -5,6 +5,7 @@ import path from 'node:path';
 import { compressBuild, printCompression } from './compress.ts';
 import { hasCode, readJson } from '../shared.ts';
 import { analyticsDefines, buildConfiguration } from './analytics.ts';
+import { publishedVersion, versionDefines } from './published-version.ts';
 import { detachSourceMaps } from './source-maps.ts';
 import { prepareUiKit } from '../art/prepare-ui-kit.ts';
 
@@ -14,7 +15,7 @@ const cli = path.join(path.dirname(require.resolve('@angular/cli/package.json'))
 const args = process.argv.slice(2);
 const help = args.includes('--help') || args.includes('-h');
 if (!help) await prepareUiKit(root);
-const defineArgs = help ? [] : await analyticsArguments();
+const defineArgs = help ? [] : await defineArguments();
 const commands = [
   ...(help ? [] : [[path.join(root, 'tools/scenes/export.ts')]]),
   [cli, 'build', ...args, ...defineArgs],
@@ -48,28 +49,36 @@ if (!help && !process.exitCode) {
     if (!hasCode(error, 'ENOENT')) throw error;
   }
   await fs.copyFile(path.join(root, 'LICENSE'), path.resolve(root, output, 'browser/LICENSE.txt'));
-  // Development builds serve their maps beside the scripts instead.
-  if (buildConfiguration(args) === 'production')
+  // Development builds serve their maps beside the scripts instead, and never look for updates.
+  if (buildConfiguration(args) === 'production') {
     await detachSourceMaps(
       path.resolve(root, output, 'browser'),
       path.resolve(root, output, 'source-maps'),
     );
+    await fs.writeFile(
+      path.resolve(root, output, 'browser/version.json'),
+      JSON.stringify(await publishedVersion(root, process.env)),
+    );
+  }
   console.log(`Compressing build output in ${path.resolve(root, output, 'browser')}...`);
   printCompression(await compressBuild(path.resolve(root, output, 'browser')));
 }
 
 // `ng build --define` replaces the configured `define` map, so repeat that map with the additions.
-async function analyticsArguments(): Promise<string[]> {
+async function defineArguments(): Promise<string[]> {
   const configuration = buildConfiguration(args);
-  const analytics = analyticsDefines(configuration, process.env);
-  if (!Object.keys(analytics).length) return [];
+  const added = {
+    ...versionDefines(configuration, process.env),
+    ...analyticsDefines(configuration, process.env),
+  };
+  if (!Object.keys(added).length) return [];
 
   type Options = { define?: Record<string, string> };
   const workspace = await readJson<{
     projects: { scrapworks: { architect: { build: { options: Options } } } };
   }>(path.join(root, 'angular.json'));
   const define = workspace.projects.scrapworks.architect.build.options.define;
-  return Object.entries({ ...define, ...analytics }).flatMap(([name, value]) => [
+  return Object.entries({ ...define, ...added }).flatMap(([name, value]) => [
     '--define',
     `${name}=${value}`,
   ]);

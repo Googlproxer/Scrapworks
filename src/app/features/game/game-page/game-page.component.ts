@@ -1,5 +1,6 @@
 import {
   afterRenderEffect,
+  computed,
   AfterViewInit,
   Component,
   ElementRef,
@@ -29,6 +30,7 @@ import { DevPageLinksComponent } from '../dev-page-links/dev-page-links.componen
 import { FieldKitComponent } from '../field-kit/field-kit.component';
 import { GameRuntimeService } from '../game-runtime.service';
 import { FactoryProblemsService } from '../factory-problems/factory-problems.service';
+import { GameUpdateService } from '../game-update/game-update.service';
 import { PlayAnalyticsService } from '../play-analytics/play-analytics.service';
 import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
 
@@ -57,6 +59,7 @@ import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
     UiService,
     UiInputAdapterService,
     GameplaySaveService,
+    GameUpdateService,
     { provide: GAMEPLAY_SAVE_REPOSITORY, useFactory: () => new IndexedDbSaveRepository() },
   ],
 })
@@ -69,13 +72,19 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
   public readonly developer = !!environment.dev;
   public readonly saves = inject(GameplaySaveService);
   protected readonly analytics = inject(AnalyticsService);
+  private readonly update = inject(GameUpdateService);
+  /** What the loading screen says, or null while the page can be used. */
+  protected readonly loading = computed(
+    () => this.gameRuntimeService.loading() ?? this.update.progress(),
+  );
+  protected readonly busy = computed(() => this.loading() !== null);
   private wasBusy = false;
 
   public constructor() {
     // Nothing on the page shows it, so it has to be started here.
     inject(PlayAnalyticsService);
     afterRenderEffect(() => {
-      const busy = this.gameRuntimeService.isBusy();
+      const busy = this.busy();
       if (this.gameRuntimeService.errorMessage()) {
         this.element.nativeElement.querySelector<HTMLButtonElement>('[data-retry]')?.focus();
       } else if (busy) {
@@ -83,7 +92,10 @@ export class GamePageComponent implements AfterViewInit, OnDestroy {
           .querySelector<HTMLElement>('[data-loading-focus]')
           ?.focus({ preventScroll: true });
       } else if (this.wasBusy && this.gameRuntimeService.isReady()) {
-        if (this.gameRuntimeService.currentSceneKey() === 'Game')
+        // A save made while crafting opens with the crafting panel, which must not be left.
+        if (this.gameRuntimeService.fieldKitOpen())
+          this.element.nativeElement.querySelector<HTMLElement>('[data-kit-heading]')?.focus();
+        else if (this.gameRuntimeService.currentSceneKey() === 'Game')
           this.gameRuntimeService.focusViewport();
         else
           this.element.nativeElement

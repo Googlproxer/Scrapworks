@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { ControlsComponent } from '../../controls/controls/controls.component';
 import { GraphicsSettingsComponent } from '../../graphics/graphics-settings/graphics-settings.component';
 import { GameRuntimeService } from '../../game/game-runtime.service';
+import { GameUpdateService } from '../../game/game-update/game-update.service';
 import { PrivacySettingsComponent } from '../../privacy/privacy-settings/privacy-settings.component';
 import { AnalyticsService } from '../../../shared/analytics/analytics.service';
 import { UiService } from '../ui.service';
@@ -19,6 +20,7 @@ export class GameMenuComponent {
   private readonly ref = inject(DialogRef);
   private readonly ui = inject(UiService);
   private readonly runtime = inject(GameRuntimeService);
+  protected readonly updates = inject(GameUpdateService, { optional: true });
   protected readonly privacyAvailable = inject(AnalyticsService).available;
 
   public resume(): void {

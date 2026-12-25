@@ -13,13 +13,16 @@ import {
 } from '@angular/core';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom, fromEvent, Subscription, timer, finalize } from 'rxjs';
+import type { PublishedVersion } from '@contracts/published-version';
 import type { SaveMetadata, SaveRepository } from '@contracts/save';
+import { canContinueIn } from '../../../persistence/published-version';
 import {
   saveCompatibility,
   SaveIncompatibleError,
   type SaveCompatibility,
 } from '../../../persistence/save-compatibility';
 import {
+  discardQuestion,
   SaveCoordinator,
   type SaveOutcome,
   type SaveStatus,
@@ -32,6 +35,8 @@ import { UiDialogRegistry } from '../ui/ui-dialog-registry';
 import type { NotificationRef } from '../ui/notifications';
 import { UiService } from '../ui/ui.service';
 import { AnalyticsService } from '../../shared/analytics/analytics.service';
+import type { StartRequest } from '../../shared/updates/start-request';
+import { UpdateService } from '../../shared/updates/update.service';
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 
 export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
@@ -41,6 +46,7 @@ export const GAMEPLAY_SAVE_REPOSITORY = new InjectionToken<SaveRepository>(
 @Service({ autoProvided: false })
 export class GameplaySaveService {
   private readonly analytics = inject(AnalyticsService);
+  private readonly updates = inject(UpdateService);
   private readonly runtime = inject(GameRuntimeService);
   private readonly ui = inject(UiService, { optional: true });
   private readonly dialog = inject(Dialog);
@@ -177,6 +183,7 @@ export class GameplaySaveService {
         if (!this.saving() && !this.hasSession()) return;
         const warning = fromEvent<BeforeUnloadEvent>(ownerWindow, 'beforeunload').subscribe(
           (event) => {
+            if (this.updates.reloading()) return;
             const saving = this.coordinator.status.phase === 'saving';
             // Commands can be pending before the next published view reaches Angular.
             if (!saving && !this.coordinator.dirty) return;
@@ -292,20 +299,68 @@ export class GameplaySaveService {
 
   public save(): Promise<void> {
     this.coordinator.name = this.runName().name;
-    return this.operation(() => this.coordinator.save());
+    return this.operation(async () => {
+      await this.coordinator.save();
+    });
   }
 
-  public load(token?: string): Promise<void> {
-    return this.operation(() => this.coordinator.load(token));
+  /**
+   * Saves with the game held, then leaves it held for `leave` to replace the page. Play goes on if
+   * the save fails or `leave` returns false.
+   */
+  public saveThen(leave: (token: string) => boolean): Promise<void> {
+    this.coordinator.name = this.runName().name;
+    return this.operation(async () => {
+      const release = this.runtime.holdForSave();
+      let left = false;
+      try {
+        const token = await this.coordinator.save();
+        left = token !== null && leave(token);
+      } finally {
+        if (!left) release();
+      }
+    });
+  }
+
+  public load(token = this.status().slot?.token): Promise<void> {
+    return this.start({ start: 'load', token });
   }
 
   /** Loads the newest save from the main menu's Continue button. */
   public continue(): Promise<void> {
-    return this.operation(() => this.coordinator.load(undefined, 'continue'));
+    return this.start({ start: 'continue', token: this.status().slot?.token });
   }
 
   public newGame(): Promise<void> {
-    return this.operation(() => this.coordinator.newGame());
+    return this.start({ start: 'new' });
+  }
+
+  /** Opens a game in the version that is running, without looking for a newer one. */
+  public open(request: StartRequest): Promise<void> {
+    return this.operation(() =>
+      request.start === 'new'
+        ? this.coordinator.newGame()
+        : this.coordinator.load(request.token, request.start),
+    );
+  }
+
+  private start(request: StartRequest): Promise<void> {
+    return this.operation(async () => {
+      // Opening a game downloads files that a newer version has replaced, so open it there.
+      const published = await this.updates.findNewer();
+      if (published && this.canLeaveFor(published, request)) {
+        if (this.coordinator.dirty && !(await this.confirm(discardQuestion(request.start)))) return;
+        if (this.updates.reloadAndStart(request)) return;
+      }
+      await this.open(request);
+    });
+  }
+
+  /** An open game is not given up for a save that the newer version cannot load. */
+  private canLeaveFor(published: PublishedVersion, request: StartRequest): boolean {
+    if (!this.hasSession() || request.start === 'new') return true;
+    const save = this.status().revisions.find((revision) => revision.token === request.token);
+    return !!save && canContinueIn(published, save);
   }
 
   public delete(scope: 'run' | 'revision' = 'run'): Promise<void> {

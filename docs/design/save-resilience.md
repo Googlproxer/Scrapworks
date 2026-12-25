@@ -34,6 +34,17 @@ A save holds work that was timed and priced when it was made: machine and crafti
 
 Finished research stays finished. Research in progress keeps the payments already made, up to the last one. Jobs in machines take the current recipe and never have more than a full batch left. A handcraft or MiniFab job whose ingredients changed is stopped and its ingredients go back to the bag.
 
+### Moving an open game to a newer version
+
+Publishing the game removes the files of the version before it. A page that is already open keeps running, but cannot fetch a file it has not used yet, so the save worker starts with play and not at the first save.
+
+A production build writes `version.json` beside the game: its version, and the save schemas, rules, physics version and map it can load ([`published-version.ts`](../../tools/build/published-version.ts)). [`UpdateService`](../../src/app/shared/updates/update.service.ts) reads it when the page opens, every ten minutes while the page is visible, and when a hidden page is shown again. Builds without a version, such as development builds, never look. A failed read counts as no update.
+
+- **With a game open**, one notice says that a new version is ready, and the pause menu keeps a **Save and reload for the new version** button. Play is never stopped. The button holds the game, saves it, reloads the page and opens that save behind the loading screen. If the save fails, play goes on. If the newer version cannot load the run, the notice says so and there is no button.
+- **From the menu or the save panel**, New Game, Continue and Load check for a newer version first, wait at most three seconds for the answer, and reload into it before opening the chosen game. An open game is not given up for a save that the newer version cannot load.
+
+The chosen game crosses the reload in session storage. It is used once and expires after five minutes, so a page that fails to start does not keep trying.
+
 ### Save inspector
 
 The development-only page at `/dev/saves` ([source](../../src/app/features/save-inspector/)) reads saves without going through the repository or the simulation, both of which refuse a save with anything wrong in it. [`stored-saves.ts`](../../src/persistence/stored-saves.ts) opens the database without asking for a version, reads in one transaction and closes it, so the page can neither upgrade the database nor block a game in another tab. Each saved part is unpacked on its own, and damage is reported beside whatever could still be read.

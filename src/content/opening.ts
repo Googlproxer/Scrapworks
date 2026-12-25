@@ -568,11 +568,15 @@ export const REGIONAL_OPENING = regionalOpening(BALANCE_TUNING);
 /** The catalogue every New Game starts with. Older saves keep the catalogue they were made with. */
 export const NEW_GAME_OPENING = REGIONAL_OPENING;
 
+/** Every catalogue whose saves still play. */
+export const OPENING_CATALOGUES: readonly OpeningCatalogue[] = [
+  LEGACY_OPENING,
+  REVISED_OPENING,
+  REGIONAL_OPENING,
+];
+
 export function openingCatalogue(version: unknown): OpeningCatalogue | undefined {
-  if (version === LEGACY_OPENING.content.version) return LEGACY_OPENING;
-  if (version === REVISED_OPENING.content.version) return REVISED_OPENING;
-  if (version === REGIONAL_OPENING.content.version) return REGIONAL_OPENING;
-  return undefined;
+  return OPENING_CATALOGUES.find((catalogue) => catalogue.content.version === version);
 }
 
 export const personalWorkSeconds = (recipe: OpeningRecipe): number =>

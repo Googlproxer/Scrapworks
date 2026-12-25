@@ -15,6 +15,8 @@ export interface NotificationOptions {
   readonly timeout?: number;
   /** Replace the matching visible/queued notice rather than duplicating it. */
   readonly key?: string;
+  /** One button below the message. Using it also dismisses the notice. */
+  readonly action?: { readonly label: string; readonly run: () => void };
 }
 
 export interface UiNotification extends NotificationOptions {

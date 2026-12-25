@@ -4,10 +4,10 @@
   #rendererHost
   class="game-container"
   [class.field-kit-open]="gameRuntimeService.fieldKitOpen()"
-  [attr.aria-busy]="gameRuntimeService.isBusy()"
-  [inert]="gameRuntimeService.isBusy() || !!gameRuntimeService.errorMessage()"
+  [attr.aria-busy]="busy()"
+  [inert]="busy() || !!gameRuntimeService.errorMessage()"
 ></div>
-<app-notification-stack class="sw-ui" [attr.inert]="gameRuntimeService.isBusy() ? '' : null" />
+<app-notification-stack class="sw-ui" [attr.inert]="busy() ? '' : null" />
 
 @if (gameRuntimeService.errorMessage(); as errorMessage) {
   <app-loading-screen>
@@ -23,7 +23,7 @@
       <app-error-report [error]="gameRuntimeService.failure()" />
     }
   </app-loading-screen>
-} @else if (gameRuntimeService.loading(); as loading) {
+} @else if (loading(); as loading) {
   <app-loading-screen>
     <app-loading-indicator
       data-loading-focus
@@ -44,7 +44,7 @@
   class="game-ui sw-ui"
   [class.main-menu]="gameRuntimeService.currentSceneKey() !== 'Game'"
   [hidden]="gameRuntimeService.inspectorState().phase === 'open'"
-  [inert]="gameRuntimeService.isBusy() || !!gameRuntimeService.errorMessage()"
+  [inert]="busy() || !!gameRuntimeService.errorMessage()"
 >
   @if (gameRuntimeService.currentSceneKey() !== 'Game') {
     <div class="menu-backdrop" aria-hidden="true"></div>
