@@ -10,6 +10,7 @@
   >
     <h3 id="machine-bag-title">Player bag</h3>
     <app-inventory-slots
+      [attr.data-controller-start]="canCollect() ? null : ''"
       [slots]="bag()"
       label="Player bag slots"
       [transferSource]="true"
@@ -42,7 +43,8 @@
             @if (buffer === 'output') {
               <button
                 type="button"
-                [disabled]="!hasOutput() || runtime.inspectionOutOfReach()"
+                data-controller-start
+                [disabled]="!canCollect()"
                 (click)="collectOutput.emit()"
               >
                 Collect all output
@@ -66,11 +68,13 @@
       }
     </div>
     <p class="move-hint sw-muted">
-      {{
-        runtime.inspectionOutOfReach()
-          ? 'Stacks can be moved once you are within reach.'
-          : 'Drag or Shift-click a stack to move it, or press Enter on it.'
-      }}
+      @if (runtime.inspectionOutOfReach()) {
+        Stacks can be moved once you are within reach.
+      } @else if (moveInputs(); as inputs) {
+        Press <app-input-prompt [inputs]="inputs" /> on a stack to move it.
+      } @else {
+        Drag or Shift-click a stack to move it, or press Enter on it.
+      }
     </p>
     <!-- Water and fuel sit under the stacks, beside the bag, to stay in view on short windows. -->
     <ng-content select="app-utility-inspection" />

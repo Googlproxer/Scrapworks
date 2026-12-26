@@ -165,8 +165,12 @@ export class PlacementController extends PresentationBehavior {
       this.geometryKey = geometryKey;
     }
     const connecting = geometryKey === 'power-connection';
-    if (!connecting && actionPressed(input, 'rotatePlacement'))
-      this.rotation = ((this.rotation + 1) % 4) as QuarterTurn;
+    if (!connecting) {
+      const turn =
+        Number(actionPressed(input, 'rotatePlacement')) -
+        Number(actionPressed(input, 'rotatePlacementBack'));
+      this.rotation = ((this.rotation + turn + 4) % 4) as QuarterTurn;
+    }
     const cell = this.anchorUnderCursor(this.rotation);
     const cancelling =
       connecting &&
@@ -213,7 +217,9 @@ export class PlacementController extends PresentationBehavior {
     }
     this.showFootprint(connecting, isExtractor(geometryKey) ? view.deposits : []);
     this.showPreview(true, this.rotation, this.feedback?.valid ?? false);
-    if (cell && actionPressed(input, 'confirm')) {
+    if (this.feedback?.valid)
+      this.frame.modePrompt = { action: 'act', verb: connecting ? 'connect' : 'place' };
+    if (cell && (actionPressed(input, 'confirm') || actionPressed(input, 'act'))) {
       if (!connecting) placement.place(cell, this.rotation);
       else if (cancelling) this.clearAnchor();
       else if (this.feedback?.valid) {

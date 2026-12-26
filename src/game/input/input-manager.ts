@@ -20,7 +20,14 @@ import {
   type UiKeyInput,
   type UiPointerInput,
 } from '@contracts/input';
-import { BehaviorSubject, combineLatest, Subject, Subscription } from 'rxjs';
+import {
+  BehaviorSubject,
+  combineLatest,
+  distinctUntilChanged,
+  map,
+  Subject,
+  Subscription,
+} from 'rxjs';
 import { BrowserActivity } from '../lifecycle/browser-activity';
 import { fromBabylonObservable } from '../lifecycle/from-babylon-observable';
 import { InputCapture } from './capture';
@@ -32,6 +39,9 @@ const controllerTypes: Partial<Record<DeviceType, ControllerType>> = {
   [DeviceType.DualShock]: 'dualshock',
   [DeviceType.DualSense]: 'dualsense',
 };
+
+/** Screen pixels the mouse may drift while a controller is in use. */
+const POINTER_SLACK = 6;
 
 /** Owns device capture and contexts; its consumer dispatches exactly one frame per update. */
 export class InputManager {
@@ -53,7 +63,10 @@ export class InputManager {
   private profile: BindingProfile;
   private selectedId: string | undefined;
   private disposed = false;
-  private controllerTarget = false;
+  /** Whether the controller was used last; the mouse and keyboard take over as soon as they act. */
+  private readonly controllerInUse = new BehaviorSubject(false);
+  /** Where the mouse rested when the controller took over. */
+  private restingPointer?: { x: number; y: number };
   public readonly enabledObs = this.enabledSubject.asObservable();
 
   constructor(
@@ -109,11 +122,25 @@ export class InputManager {
   }
 
   public get usingController(): boolean {
-    return this.controllerTarget;
+    return this.controllerInUse.value;
   }
 
   public markPointerActivity(): void {
-    this.controllerTarget = false;
+    this.setControllerInUse(false);
+  }
+
+  /** A nudged desk moves the mouse by a pixel or two, which must not take the controller away. */
+  public markPointerMove(x: number, y: number): void {
+    if (!this.usingController) return;
+    this.restingPointer ??= { x, y };
+    if (Math.hypot(x - this.restingPointer.x, y - this.restingPointer.y) > POINTER_SLACK)
+      this.markPointerActivity();
+  }
+
+  private setControllerInUse(using: boolean): void {
+    if (this.disposed || this.controllerInUse.value === using) return;
+    this.restingPointer = undefined;
+    this.controllerInUse.next(using);
   }
 
   public setEnabled(on: boolean): void {
@@ -171,6 +198,19 @@ export class InputManager {
     listener: (controllers: readonly ControllerInfo[]) => void,
   ): () => void {
     const subscription = this.controllersSubject.subscribe(listener);
+    return () => subscription.unsubscribe();
+  }
+
+  /** The controller family in the player's hands, or null while they use keyboard and mouse. */
+  public subscribeActiveController(listener: (type: ControllerType | null) => void): () => void {
+    const subscription = combineLatest([this.controllerInUse, this.controllersSubject])
+      .pipe(
+        map(([using, controllers]) =>
+          using ? (controllers.find((controller) => controller.selected)?.type ?? null) : null,
+        ),
+        distinctUntilChanged(),
+      )
+      .subscribe(listener);
     return () => subscription.unsubscribe();
   }
 
@@ -242,6 +282,7 @@ export class InputManager {
     this.controllers.clear();
     this.controllersSubject.next([]);
     this.controllersSubject.complete();
+    this.controllerInUse.complete();
     this.enabledSubject.complete();
     this.requestedEnabledSubject.complete();
     this.viewportActiveSubject.complete();
@@ -306,7 +347,7 @@ export class InputManager {
           0.02
       );
     });
-    if (pressed || moved) this.controllerTarget = true;
+    if (pressed || moved) this.setControllerInUse(true);
   }
 
   private keyIsBound(code: string, context: Context): boolean {
@@ -375,7 +416,7 @@ export class InputManager {
     } else if (device.deviceType === DeviceType.Mouse) {
       const subscription = fromBabylonObservable(device.onInputChangedObservable).subscribe(
         (event) => {
-          this.markPointerActivity();
+          if (event.type !== 'pointermove') this.markPointerActivity();
           if (
             event.type === 'pointerup' ||
             this.inputEvaluator.currentContext === 'gameplay' ||
@@ -408,6 +449,7 @@ export class InputManager {
       if (this.selectedId === id) {
         this.selectController(null);
       }
+      if (!this.controllers.size) this.setControllerInUse(false);
       this.publishControllers();
     }
   }

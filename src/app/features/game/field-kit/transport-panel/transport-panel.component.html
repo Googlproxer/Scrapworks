@@ -81,6 +81,7 @@
       <button
         type="button"
         class="sw-steel"
+        data-controller-start
         [disabled]="!transport.units.length || runtime.inspectionOutOfReach()"
         (click)="send({ type: 'transport-collect', target: entity.id })"
       >

@@ -1,6 +1,7 @@
 import { computed, Service, signal } from '@angular/core';
 import type { SceneKey } from '@contracts/game-state';
-import { defaultProfile } from '@contracts/input';
+import type { ControllerAim } from '@contracts/game-client';
+import { defaultProfile, type ControllerType } from '@contracts/input';
 import type { CommandSubmission } from '@contracts/session-event';
 import type { Inspection } from '@contracts/simulation';
 import { isToolbarSlot } from '@contracts/toolbar';
@@ -11,10 +12,12 @@ import type { PreviewFixture } from './ui-preview.fixtures';
 
 type PreviewRuntimePort = Pick<
   GameRuntimeService,
+  | 'activeController'
   | 'activePlaceable'
   | 'canFocusCrafting'
   | 'closeMachineInspection'
   | 'command'
+  | 'controllerAim'
   | 'controlsHelpHeld'
   | 'currentSceneKey'
   | 'deconstructionFeedback'
@@ -83,6 +86,9 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
   public readonly isReady = signal(true).asReadonly();
   public readonly errorMessage = signal<string | null>(null).asReadonly();
   public readonly freeCamActive = signal(false).asReadonly();
+  /** Previews always show keyboard and mouse controls. */
+  public readonly activeController = signal<ControllerType | null>(null).asReadonly();
+  public readonly controllerAim = signal<ControllerAim | null>(null).asReadonly();
   public readonly controlsHelpHeld = signal(false);
   public readonly events$ = EMPTY;
   public readonly settings = { profile: signal(defaultProfile).asReadonly() };

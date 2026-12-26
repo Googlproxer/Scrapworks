@@ -1,4 +1,6 @@
 import { Component, computed, input, linkedSignal, output, untracked } from '@angular/core';
+import { injectControlPrompts } from '../../../controls/control-prompts';
+import { InputPromptComponent } from '../../../controls/input-prompt/input-prompt.component';
 import { RecipeBrowser } from '../recipe-browser/recipe-browser';
 import { chargeCapacity, personalWorkSeconds } from '@content/opening';
 import { RecipePreview } from '../../recipe-preview/recipe-preview';
@@ -7,12 +9,18 @@ import { MaterialPlanComponent } from '../material-plan/material-plan.component'
 import type { OpeningDestination } from '../opening-plan';
 
 import { minifabStatus } from '../../../ui/opening-labels';
-import { CRAFT_MULTIPLIER_HINT, craftMultiplier } from '../craft-multiplier';
+import { craftMultiplier, craftMultiplierInputs } from '../craft-multiplier';
 import { WindingHandleComponent } from '../../winding-handle/winding-handle.component';
 
 @Component({
   selector: 'app-minifab-panel',
-  imports: [MaterialPlanComponent, WindingHandleComponent, RecipePreview, RecipeBrowser],
+  imports: [
+    InputPromptComponent,
+    MaterialPlanComponent,
+    WindingHandleComponent,
+    RecipePreview,
+    RecipeBrowser,
+  ],
   templateUrl: './minifab-panel.component.html',
   styleUrls: ['../panel.scss', '../craft-workspace.scss', './minifab-panel.component.scss'],
   host: {
@@ -32,7 +40,8 @@ export class MiniFabPanelComponent extends OpeningPanel {
     computation: () =>
       untracked(() => this.opening()?.state.minifab.request?.recipe ?? 'metal-plate'),
   });
-  public readonly multiplierHint = CRAFT_MULTIPLIER_HINT;
+  private readonly prompts = injectControlPrompts();
+  public readonly multiplier = computed(() => craftMultiplierInputs(this.prompts));
 
   public readonly miniRecipe = computed(() =>
     this.recipes.find((recipe) => recipe.id === this.miniRecipeId())!,

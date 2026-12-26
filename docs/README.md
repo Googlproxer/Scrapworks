@@ -13,6 +13,7 @@ Updated 22 December 2026. Scrapworks is a browser-first 3D factory-restoration g
 - [Restoration catalogue](design/restoration-catalogue.md): paid water/greenhouse/storage/coal equipment, numerical dispatch, weather, conservation and health rules.
 - [Progression expansion](design/progression-expansion.md): regional resources, restoration-gated deposits and the planned tiered research tree for larger worlds.
 - [Exploration and regional goals](design/exploration-and-regional-goals.md): agreed design for the first restoration, greenhouse tiers, regions, the optional guide and map rules.
+- [Controls](design/controls.md): the controller scheme, the contextual button and cursor, prompts that follow the device, and adding an action.
 - [Player analytics](design/player-analytics.md): what the game sends to PostHog, the consent rule, the settings it needs and how to mark a team browser.
 - [Balance](design/balance/README.md): the balancing tool, then the historical Fibery catalogue, whiteboards and import receipts (Fibery is discontinued).
 - [Implementation roadmap](plans/README.md): ten completed milestones, work since then and what remains open.

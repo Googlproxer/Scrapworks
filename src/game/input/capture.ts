@@ -66,6 +66,11 @@ type KeyboardSample = Pick<IKeyboardEvent, 'type' | 'code' | 'repeat' | 'prevent
   readonly defaultPrevented?: boolean;
 };
 
+/** Babylon appends the axes to the buttons, so extra buttons (Xbox Series Share) move them along. */
+function reportedButtons(slot: number): number | undefined {
+  return navigator.getGamepads()[slot]?.buttons.length;
+}
+
 export class InputCapture {
   private readonly down = new Set<string>();
   private sticks: RawInput['sticks'] = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } };
@@ -142,7 +147,9 @@ export class InputCapture {
       if (held) this.down.add(id);
       else this.down.delete(id);
     }
-    const axisStart = type === DeviceType.Xbox ? XboxInput.LStickXAxis : DualSenseInput.LStickXAxis;
+    const axisStart =
+      reportedButtons(slot) ??
+      (type === DeviceType.Xbox ? XboxInput.LStickXAxis : DualSenseInput.LStickXAxis);
 
     const axis = (offset: number) => {
       const value = source?.getInput(axisStart + offset) ?? 0;

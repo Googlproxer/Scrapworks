@@ -23,6 +23,7 @@
         [attr.data-recipe]="recipe.id"
         [attr.aria-label]="recipe.name"
         [attr.aria-pressed]="recipe.id === selected()"
+        [attr.data-controller-start]="recipe.id === selected() ? '' : null"
         [attr.aria-description]="locked ? 'Research required' : (detail ?? null)"
         [title]="
           locked ? recipe.name + ' · Locked' : detail ? recipe.name + ' · ' + detail : recipe.name

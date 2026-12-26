@@ -15,6 +15,7 @@ import {
   type BindingProfile,
   type ButtonControl,
   type ControllerInfo,
+  type ControllerType,
 } from '@contracts/input';
 import type { WorldDefinition } from '@contracts/world';
 import { ControlSettingsService } from '../controls/control-settings.service';
@@ -43,6 +44,7 @@ describe('GameRuntimeService', () => {
     const setScene = vi.fn();
     const setInputEnabled = vi.fn<(on: boolean) => void>();
     let controllersListener: ((controllers: readonly ControllerInfo[]) => void) | undefined;
+    let activeControllerListener: ((type: ControllerType | null) => void) | undefined;
     let captureListener: ((control: ButtonControl) => void) | undefined;
     const unsubscribeControllers = vi.fn();
     const stopCapture = vi.fn();
@@ -54,6 +56,11 @@ describe('GameRuntimeService', () => {
         controllersListener = callback;
         callback(connected);
         return unsubscribeControllers;
+      }),
+      subscribeActiveController: vi.fn((callback: (type: ControllerType | null) => void) => {
+        activeControllerListener = callback;
+        callback(null);
+        return () => undefined;
       }),
       captureBinding: vi.fn((callback: (control: ButtonControl) => void) => {
         captureListener = callback;
@@ -81,6 +88,7 @@ describe('GameRuntimeService', () => {
       stopCapture,
       emitControllers: (controllers: readonly ControllerInfo[]) =>
         controllersListener?.(controllers),
+      emitActiveController: (type: ControllerType | null) => activeControllerListener?.(type),
       emitCapture: (control: ButtonControl) => captureListener?.(control),
       unsubscribe,
       destroy,
@@ -770,6 +778,50 @@ describe('GameRuntimeService', () => {
     options.actions.dispatch({ context: null, revision: 2, states: {} });
     options.actions.dispatch({ context: null, revision: 2, states: {} });
     expect(command.mock.calls).toEqual(stops ? [[{ type: 'salvage', target: null }]] : []);
+  });
+
+  it('salvages while the contextual button is held, and follows the device in use', async () => {
+    const { options, game } = await mountWorld();
+    const command = vi.spyOn(service, 'command');
+
+    const button = (pressed: boolean) =>
+      ({ kind: 'button', held: pressed, pressed, released: !pressed }) as const;
+
+    const dispatch = (states: ActionFrame['states']) =>
+      options.actions.dispatch({ context: 'gameplay', revision: 1, states });
+
+    options.salvage!.start('scrap-1');
+    expect(command.mock.calls).toEqual([[{ type: 'salvage', target: 'scrap-1' }]]);
+    dispatch({ act: button(false) });
+    expect(command).toHaveBeenLastCalledWith({ type: 'salvage', target: null });
+    command.mockClear();
+    // A release after placing or inspecting has no salvage to end.
+    dispatch({ act: button(false) });
+    expect(command).not.toHaveBeenCalled();
+
+    expect(service.activeController()).toBeNull();
+    game.emitActiveController('dualsense');
+    expect(service.activeController()).toBe('dualsense');
+  });
+
+  it('keeps the shared shoulder button for rotating while building', async () => {
+    const { options } = await mountWorld();
+    const salvageNearby = vi.spyOn(service, 'salvageNearby').mockImplementation(() => undefined);
+    const pressed = { kind: 'button', held: true, pressed: true, released: false } as const;
+
+    const shoulder = () =>
+      options.actions.dispatch({
+        context: 'gameplay',
+        revision: 1,
+        states: { toggleSalvage: pressed, rotatePlacementBack: pressed },
+      });
+
+    notifications(options).placementFeedback$.next({ valid: true, reason: null });
+    shoulder();
+    expect(salvageNearby).not.toHaveBeenCalled();
+    notifications(options).placementFeedback$.next(null);
+    shoulder();
+    expect(salvageNearby).toHaveBeenCalledOnce();
   });
 
   it('rejects old action, world, selection and controller callbacks after remount', async () => {

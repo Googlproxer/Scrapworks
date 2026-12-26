@@ -8,6 +8,7 @@ import {
   OnDestroy,
   viewChild,
 } from '@angular/core';
+import { ControllerFocusComponent } from '@app/features/ui/controller-focus/controller-focus.component';
 import { ControlsComponent } from '@app/features/controls/controls/controls.component';
 import { GraphicsSettingsComponent } from '@app/features/graphics/graphics-settings/graphics-settings.component';
 import { ErrorReportComponent } from '@app/features/privacy/error-report/error-report.component';
@@ -43,6 +44,7 @@ import { GameplayHudComponent } from '../gameplay-hud/gameplay-hud.component';
     DevPageLinksComponent,
     FieldKitComponent,
     GameplayHudComponent,
+    ControllerFocusComponent,
     NotificationStackComponent,
     PrivacyBannerComponent,
     ErrorReportComponent,

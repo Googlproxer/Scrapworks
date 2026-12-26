@@ -64,7 +64,8 @@ export class DeconstructionController extends PresentationBehavior {
       buildingId: target?.buildingId ?? null,
       reachable: !!target?.reachable,
     });
-    if (target?.reachable && actionPressed(input, 'confirm')) {
+    if (target?.reachable) this.frame.modePrompt = { action: 'act', verb: 'remove' };
+    if (target?.reachable && (actionPressed(input, 'confirm') || actionPressed(input, 'act'))) {
       port.remove(target.id);
       this.frame.validateOwnership();
     }

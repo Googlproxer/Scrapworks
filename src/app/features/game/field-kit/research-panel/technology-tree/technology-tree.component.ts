@@ -9,6 +9,7 @@ import {
   Injector,
   input,
   model,
+  output,
   signal,
   untracked,
   viewChild,
@@ -43,6 +44,8 @@ export class TechnologyTreeComponent {
   public readonly ledgers = input.required<OpeningView['ledgers']>();
   public readonly queue = input.required<readonly string[]>();
   public readonly selectedId = model.required<string | null>();
+  /** The player chose a technology, even the one already selected. */
+  public readonly chosen = output();
   /** Item sprite standing for each technology, keyed by technology ID. */
   public readonly icons = input<Readonly<Record<string, string>>>({});
   /** Width covered by an overlay on the viewport's inline end, such as the detail drawer. */
@@ -58,6 +61,16 @@ export class TechnologyTreeComponent {
     outstandingResearch(this.selectedId(), this.technologies(), this.ledgers()),
   );
   public readonly edgeKey = technologyEdgeKey;
+  /** Where a controller picks the tree up: the chosen technology, or the first one to work on. */
+  public readonly startId = computed(
+    () =>
+      this.selectedId() ??
+      (
+        this.technologies().find((technology) =>
+          ['Researching', 'Available'].includes(this.state(technology)),
+        ) ?? this.technologies()[0]
+      )?.id,
+  );
   public readonly drawnEdges = computed(() => {
     const highlighted = this.highlight().edges;
     return [...this.tree().edges].sort(
@@ -149,6 +162,7 @@ export class TechnologyTreeComponent {
 
   public select(id: string): void {
     this.selectedId.set(id);
+    this.chosen.emit();
   }
 
   public changeZoom(direction: -1 | 1): void {

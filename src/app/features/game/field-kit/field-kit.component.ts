@@ -25,8 +25,8 @@ import { MiniFabPanelComponent } from './minifab-panel/minifab-panel.component';
 import { ResearchPanelComponent } from './research-panel/research-panel.component';
 import { FactoryPanelComponent } from './factory-panel/factory-panel.component';
 import { GameplaySaveService } from '../../save/gameplay-save.service';
-import { BindingLabels } from '../../controls/binding-labels.service';
-import { defaultProfile } from '@contracts/input';
+import { injectControlPrompts } from '../../controls/control-prompts';
+import { InputPromptComponent } from '../../controls/input-prompt/input-prompt.component';
 import { ManualPanelComponent } from './manual-panel/manual-panel.component';
 import { catalogueFor, materialPlan, type OpeningDestination } from './opening-plan';
 import { activeResearchStatus } from './research-status';
@@ -43,6 +43,7 @@ export type FieldKitTab = (typeof FIELD_KIT_TABS)[number];
 
 @Component({
   imports: [
+    InputPromptComponent,
     InventoryPanelComponent,
     HandcraftPanelComponent,
     MiniFabPanelComponent,
@@ -65,7 +66,7 @@ export class FieldKitComponent {
   public readonly runtime = inject(GameRuntimeService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  private readonly labels = inject(BindingLabels);
+  protected readonly prompts = injectControlPrompts();
   public readonly assignments = inject(InventoryAssignments);
   private readonly researchPanel = viewChild(ResearchPanelComponent);
   private readonly manualPanel = viewChild(ManualPanelComponent);
@@ -78,11 +79,7 @@ export class FieldKitComponent {
   public readonly miniFabAvailable = computed(() => !!this.opening()?.state.minifab.owned);
 
   private readonly controls = computed(() => {
-    const bindings = (this.runtime.settings?.profile() ?? defaultProfile).contexts.gameplay;
-
-    const label = (action: keyof typeof bindings) =>
-      bindings[action].map((binding) => this.labels.binding(binding)).join(' / ') ||
-      this.labels.action(action);
+    const label = this.prompts.gameplay;
 
     return {
       move: label('move'),
@@ -154,6 +151,11 @@ export class FieldKitComponent {
     afterNextRender(
       () => {
         const root = this.element.nativeElement;
+        // Pressing the same controller button twice crafts the recipe; one that cannot start stays put.
+        const craft = this.prompts.controller()
+          ? root.querySelector<HTMLElement>('[data-craft-action]:enabled')
+          : null;
+        if (craft) return craft.focus();
         const recipes = root.querySelector<HTMLElement>('.recipe-list');
         if (recipes && !recipes.getClientRects().length)
           root.querySelector<HTMLElement>('[data-craft-heading]')?.focus();

@@ -8,6 +8,7 @@ import type {
   PadButton,
   Vector2Binding,
 } from '@contracts/input';
+import { INPUT_ICON_PATHS, type InputIconId } from './input-icon/input-icon-paths';
 import {
   createControlLabelTranslator,
   isControlLabelMessageId,
@@ -24,6 +25,16 @@ export const CONTROL_LABEL_TRANSLATOR = new InjectionToken<ControlLabelTranslato
   'controls.labelTranslator',
   { providedIn: 'root', factory: () => createControlLabelTranslator() },
 );
+
+/** One physical input: its short name, and its icon when there is one. */
+export interface InputName {
+  readonly name: string;
+  readonly icon: InputIconId | null;
+}
+
+function iconId(id: string): InputIconId | null {
+  return Object.hasOwn(INPUT_ICON_PATHS, id) ? (id as InputIconId) : null;
+}
 
 export type BindingDirection = 'up' | 'down' | 'left' | 'right';
 
@@ -107,6 +118,39 @@ export class BindingLabels {
       left: this.button(binding.left, controllerType),
       right: this.button(binding.right, controllerType),
     });
+  }
+
+  /** Short name for on-screen prompts: a stick press reads "R3" without its explanation. */
+  public prompt(binding: ButtonControl | Vector2Binding, controllerType: ControllerType): string {
+    if ('device' in binding && binding.device === 'gamepad')
+      return this.gamepad(binding.button, controllerType).replace(/ \(.*\)$/, '');
+    return this.binding(binding, controllerType);
+  }
+
+  /** The inputs behind a binding, each with its icon. Keys have a name only. */
+  public inputs(
+    binding: ButtonControl | Vector2Binding,
+    controllerType: ControllerType,
+  ): readonly InputName[] {
+    const name = this.prompt(binding, controllerType);
+    if (!('device' in binding)) {
+      if (binding.kind === 'stick2d') return [{ name, icon: iconId(`stick.${binding.stick}`) }];
+      const directions = [binding.up, binding.down, binding.left, binding.right];
+      return directions.every(({ device }) => device === 'gamepad')
+        ? directions.flatMap((button) => this.inputs(button, controllerType))
+        : [{ name, icon: null }];
+    }
+    if (binding.device !== 'gamepad') return [{ name, icon: null }];
+    const { button } = binding;
+    return [
+      {
+        name,
+        icon:
+          iconId(button) ??
+          iconId(`${controllerType}.${button}`) ??
+          (controllerType === 'xbox' ? null : iconId(`playstation.${button}`)),
+      },
+    ];
   }
 
   public directions(values: Readonly<Record<BindingDirection, string>>): string {

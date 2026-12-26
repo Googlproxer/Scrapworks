@@ -4,7 +4,17 @@
     @for (row of rows(); track row.label) {
       <div>
         <dt>{{ row.label }}</dt>
-        <dd>{{ row.keys }}</dd>
+        <dd>
+          @for (inputs of row.inputs; track $index) {
+            @if (!$first) {
+              {{ row.range ? '–' : '·' }}
+            }
+            <app-input-prompt [inputs]="inputs" />
+          }
+          @if (row.mouse) {
+            {{ row.inputs.length ? '/ ' + row.mouse : row.mouse }}
+          }
+        </dd>
       </div>
     }
   </dl>

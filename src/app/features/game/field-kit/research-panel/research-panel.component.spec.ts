@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import axe from 'axe-core';
 import { NEW_GAME_OPENING } from '@content/opening';
+import type { ControllerType } from '@contracts/input';
 import { Simulation } from '@simulation/simulation';
 import { editableView } from '../../../../../testing/editable-view';
 import { GameRuntimeService } from '../../game-runtime.service';
@@ -23,16 +24,20 @@ describe('Technology tree', () => {
     const world = signal(simulation.view);
     simulation.dispose();
     const command = vi.fn();
+    const activeController = signal<ControllerType | null>(null);
     TestBed.configureTestingModule({
       providers: [
-        { provide: GameRuntimeService, useValue: { world, command, restoreRevision: signal(0) } },
+        {
+          provide: GameRuntimeService,
+          useValue: { world, command, restoreRevision: signal(0), activeController },
+        },
       ],
     });
     const fixture = TestBed.createComponent(ResearchPanelComponent);
     const root = fixture.nativeElement as HTMLElement;
     root.style.width = '960px';
     root.style.height = '700px';
-    return { fixture, root, world, command };
+    return { fixture, root, world, command, activeController };
   }
 
   it('gives the graph most of the research workspace even with a full queue', async () => {
@@ -367,5 +372,68 @@ describe('Technology tree', () => {
       enabled: !view.opening!.state.fieldEnabled,
     });
     expect((await axe.run(root)).violations).toEqual([]);
+  });
+
+  it('takes a controller to the queue button, and back to where the details were opened', async () => {
+    const { fixture, root, world, command, activeController } = setup();
+    activeController.set('dualsense');
+    await fixture.whenStable();
+
+    const button = (selector: string) => root.querySelector<HTMLButtonElement>(selector)!;
+
+    const tool = button('[data-technology="improvised-tools"]');
+
+    const choose = async (element: HTMLElement) => {
+      element.focus();
+      element.click();
+      await fixture.whenStable();
+    };
+
+    await choose(tool);
+    expect(document.activeElement).toBe(button('[aria-label="Queue Improvised tools"]'));
+    await choose(document.activeElement as HTMLElement);
+    expect(command).toHaveBeenCalledExactlyOnceWith({
+      type: 'research-queue',
+      action: 'add',
+      technology: 'improvised-tools',
+    });
+    // The focus waits in the details, not in the queue, so Back leads to the tree.
+    expect(root.querySelector('#technology-details')!.contains(document.activeElement)).toBe(true);
+    await choose(button('[data-controller-back]'));
+    expect(fixture.componentInstance.selectedId()).toBeNull();
+    expect(document.activeElement).toBe(tool);
+
+    // A locked technology leads to what has to be researched first.
+    await choose(button('[data-technology="material-recovery"]'));
+    expect(document.activeElement).toBe(button('[aria-label="Select Improvised tools"]'));
+    await choose(document.activeElement as HTMLElement);
+    expect(document.activeElement).toBe(button('[aria-label="Queue Improvised tools"]'));
+
+    const queued = editableView(world());
+    queued.opening!.state.researchQueue = ['improvised-tools', 'material-recovery'];
+    world.set(queued);
+    await fixture.whenStable();
+    const tile = button('[data-queue-tile="improvised-tools"]');
+    await choose(tile);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Remove Improvised tools from queue',
+    );
+    // Removing it would remove what depends on it, so the safe answer is held first.
+    await choose(document.activeElement as HTMLElement);
+    expect(document.activeElement?.textContent?.trim()).toBe('Keep queue');
+    await choose(document.activeElement as HTMLElement);
+    expect(document.activeElement?.getAttribute('data-research-action')).toBe('');
+    await choose(button('[data-controller-back]'));
+    expect(document.activeElement).toBe(tile);
+  });
+
+  it('leaves the focus on the tree for a mouse or keyboard', async () => {
+    const { fixture, root } = setup();
+    await fixture.whenStable();
+    const tool = root.querySelector<HTMLButtonElement>('[data-technology="improvised-tools"]')!;
+    tool.focus();
+    tool.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(tool);
   });
 });

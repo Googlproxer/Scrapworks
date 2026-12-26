@@ -5,6 +5,7 @@ import type {
   BindingProfile,
   ButtonControl,
   ControllerInfo,
+  ControllerType,
   Context,
 } from '@contracts/input';
 
@@ -15,15 +16,19 @@ export class GameInputCoordinator {
   private captureRevision = 0;
   private stopCapture?: () => void;
   private unsubscribeControllers?: () => void;
+  private unsubscribeActive?: () => void;
   private revisionValue = 0;
   private enabledValue = true;
   private focusedValue = false;
   private readonly listeners = new Set<(frame: ActionFrame) => void>();
   private readonly controllerValues = signal<readonly ControllerInfo[]>([]);
   private readonly selectedValue = signal<string | null>(null);
+  private readonly activeValue = signal<ControllerType | null>(null);
   private readonly captureValue = signal(false);
   public readonly controllers = this.controllerValues.asReadonly();
   public readonly selectedController = this.selectedValue.asReadonly();
+  /** The controller family the player is using now, or null for keyboard and mouse. */
+  public readonly activeController = this.activeValue.asReadonly();
   public readonly capturing = this.captureValue.asReadonly();
 
   public constructor(private readonly session: { clearInput(): void; pause(): void }) {}
@@ -68,6 +73,9 @@ export class GameInputCoordinator {
         else if (!controller.selected) this.selectController(selected);
       }
     });
+    this.unsubscribeActive = port.subscribeActiveController((type) => {
+      if (generation === this.attachment) this.activeValue.set(type);
+    });
   }
 
   public detach(): void {
@@ -77,8 +85,11 @@ export class GameInputCoordinator {
     this.stopCapture = undefined;
     this.unsubscribeControllers?.();
     this.unsubscribeControllers = undefined;
+    this.unsubscribeActive?.();
+    this.unsubscribeActive = undefined;
     this.port = undefined;
     this.controllerValues.set([]);
+    this.activeValue.set(null);
     this.captureValue.set(false);
   }
 

@@ -9,6 +9,9 @@
     </button>
   </header>
   <div class="tabs sw-tabs" role="tablist" aria-label="Control devices">
+    @if (prompts.controller()) {
+      <kbd aria-hidden="true"><app-input-prompt [inputs]="prompts.uiInputs('previousTab')" /></kbd>
+    }
     <button
       type="button"
       role="tab"
@@ -35,13 +38,15 @@
     >
       Gamepad
     </button>
+    @if (prompts.controller()) {
+      <kbd aria-hidden="true"><app-input-prompt [inputs]="prompts.uiInputs('nextTab')" /></kbd>
+    }
   </div>
   @if (captureLabel()) {
     <div class="capture-status" role="status">
       <span
         >Press {{ tab() === 'gamepad' ? 'a gamepad button' : 'a key or mouse button' }} for
-        <strong>{{ captureLabel() }}</strong
-        >. Escape cancels.</span
+        <strong>{{ captureLabel() }}</strong>. Escape cancels.</span
       >
       <button type="button" data-capture-cancel (click)="cancelCapture()">Cancel capture</button>
     </div>
@@ -192,6 +197,9 @@
                                     activateBinding(context, row.name, entry.index, entry.binding)
                                   "
                                 >
+                                  @for (icon of bindingIcons(entry.binding); track $index) {
+                                    <app-input-icon [icon]="icon" />
+                                  }
                                   {{ describeBinding(entry.binding) }}
                                 </button>
                                 <button

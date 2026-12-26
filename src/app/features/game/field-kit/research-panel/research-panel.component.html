@@ -9,11 +9,14 @@
       [icons]="icons()"
       [coveredInline]="selected() ? drawerWidth : 0"
       [(selectedId)]="selectedId"
+      (chosen)="enterDetails()"
     >
-      <app-help-hint label="Research help" [text]="helpText" />
+      <app-help-hint label="Research help" [text]="helpText()" />
     </app-technology-tree>
     <!-- Opens over the tree's right side only when the player selects a technology. -->
     <aside
+      #details
+      data-controller-layer
       id="technology-details"
       class="technology-drawer"
       aria-label="Selected technology details"
@@ -31,7 +34,8 @@
               class="sw-icon-button sw-steel"
               aria-label="Close technology details"
               title="Close (or click the tree background)"
-              (click)="selectedId.set(null)"
+              data-controller-back
+              (click)="closeDetails()"
             >
               <img ngSrc="assets/ui/kit/v1/action-remove.svg" width="24" height="24" alt="" />
             </button>
@@ -174,8 +178,8 @@
         [attr.aria-pressed]="opening.state.fieldEnabled"
         [title]="
           opening.state.fieldEnabled
-            ? 'Field research is working the queue. Click to pause it.'
-            : 'Field research is paused. Click to resume it.'
+            ? 'Field research is working the queue. Choose it to pause.'
+            : 'Field research is paused. Choose it to resume.'
         "
         (click)="runtime.command({ type: 'research', enabled: !opening.state.fieldEnabled })"
       >
@@ -208,7 +212,7 @@
               (dragstart)="dragStart($event, technology.id)"
               (dragend)="dragEnd()"
               (keydown)="tileKey($event, technology.id, index)"
-              (click)="selectTechnology(technology.id, false)"
+              (click)="openTile(technology.id)"
             >
               <span class="ordinal" aria-hidden="true">{{ index + 1 }}</span>
               <app-item-sprite [item]="icons()[technology.id] ?? ''" [size]="32" />
@@ -234,7 +238,12 @@
       </ol>
     </div>
     @if (removal().length) {
-      <section class="removal sw-inset" aria-label="Confirm queue removal">
+      <section
+        #confirmation
+        data-controller-layer
+        class="removal sw-inset"
+        aria-label="Confirm queue removal"
+      >
         <p role="status">Remove these tasks together? Their payments and work are kept.</p>
         <ul class="tile-row">
           @for (id of removal(); track id) {
@@ -244,7 +253,9 @@
           }
         </ul>
         <button type="button" class="sw-primary" (click)="resolveRemoval(true)">Remove all</button>
-        <button type="button" (click)="resolveRemoval(false)">Keep queue</button>
+        <button type="button" data-controller-back (click)="resolveRemoval(false)">
+          Keep queue
+        </button>
       </section>
     }
   </section>

@@ -11,7 +11,11 @@ import {
 } from '@contracts/input';
 import { GameRuntimeService } from '../../game/game-runtime.service';
 import { BindingLabels } from '../binding-labels.service';
+import { injectControlPrompts } from '../control-prompts';
 import { ControlSettingsService } from '../control-settings.service';
+import { InputIconComponent } from '../input-icon/input-icon.component';
+import type { InputIconId } from '../input-icon/input-icon-paths';
+import { InputPromptComponent } from '../input-prompt/input-prompt.component';
 
 type Binding = ButtonControl | Vector2Binding;
 
@@ -27,6 +31,7 @@ interface BindingEditor {
 
 @Component({
   selector: 'app-controls',
+  imports: [InputIconComponent, InputPromptComponent],
   providers: [BindingLabels],
   host: { class: 'sw-shell sw-dialog', '(keydown.escape)': 'cancelCapture($event)' },
   templateUrl: './controls.component.html',
@@ -40,7 +45,9 @@ export class ControlsComponent {
   public readonly draft = signal<BindingProfile>(structuredClone(this.settings.profile()));
   public readonly saving = signal(false);
   public readonly loaded = signal(false);
-  public readonly tab = signal<DeviceTab>('keyboard');
+  protected readonly prompts = injectControlPrompts();
+  /** Opens on the bindings of the device in the player's hands. */
+  public readonly tab = signal<DeviceTab>(this.prompts.controller() ? 'gamepad' : 'keyboard');
   public readonly editor = signal<BindingEditor | null>(null);
   public readonly captureLabel = signal<string | null>(null);
   public readonly selectedController = this.runtime.selectedController;
@@ -139,6 +146,13 @@ export class ControlsComponent {
 
   public describe(control: ButtonControl): string {
     return this.labels.button(control, this.controllerType());
+  }
+
+  /** Icons shown before a gamepad binding's name; keys have none. */
+  protected bindingIcons(binding: Binding): InputIconId[] {
+    return this.labels
+      .inputs(binding, this.controllerType())
+      .flatMap(({ icon }) => (icon ? [icon] : []));
   }
 
   public describeBinding(binding: Binding): string {

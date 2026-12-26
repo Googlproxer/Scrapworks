@@ -23,9 +23,7 @@
           [attr.aria-disabled]="transferLocked() || null"
           [attr.aria-label]="name(slot.item) + ', ' + slot.quantity + ' in slot ' + ($index + 1)"
           [attr.aria-description]="
-            transferLocked()
-              ? 'Move within reach to move this stack'
-              : 'Press Enter, Shift-click or drag to move this stack'
+            transferLocked() ? 'Move within reach to move this stack' : moveHint()
           "
           (click)="clickTransfer($event, $index)"
           (dragstart)="transferStart.emit({ event: $event, index: $index })"
@@ -43,7 +41,7 @@
           [attr.aria-description]="purpose(slot.item)"
           [attr.aria-pressed]="assignments.isAssignable(slot.item) ? selected(slot.item) : null"
           [draggable]="assignments.isAssignable(slot.item)"
-          (click)="assignments.chooseItem(slot.item, $event.shiftKey); described.set(slot)"
+          (click)="choose(assignments, slot, $event.shiftKey)"
           (focus)="described.set(slot)"
           (mouseenter)="described.set(slot)"
           (dragstart)="assignments.start($event, { kind: 'bag', item: slot.item })"
@@ -66,7 +64,14 @@
 @if (interactive()) {
   <p class="item-info">
     @if (described(); as item) {
-      <strong>{{ name(item.item) }}</strong> · {{ item.quantity }} · {{ purpose(item.item) }}
+      <strong>{{ name(item.item) }}</strong> · {{ item.quantity }} ·&ngsp;
+      @for (part of purposeParts(item.item); track $index) {
+        @if (asInputs(part); as inputs) {
+          <app-input-prompt [inputs]="inputs" />
+        } @else {
+          {{ part }}
+        }
+      }
     }
   </p>
 }

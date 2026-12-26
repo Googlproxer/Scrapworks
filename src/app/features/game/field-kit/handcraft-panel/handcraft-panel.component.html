@@ -7,7 +7,10 @@
     [disabled]="!!opening.state.handcraft"
     (choose)="chooseRecipe($event)"
   />
-  <section class="recipe-detail">
+  <section
+    class="recipe-detail"
+    data-controller-return=".recipe-list [data-recipe][aria-pressed='true']"
+  >
     <div class="recipe-body sw-scroll-region">
       <h3 class="recipe-header" data-craft-heading tabindex="-1">{{ recipe().name }}</h3>
       <app-recipe-preview
@@ -47,7 +50,10 @@
       >
         Craft
       </button>
-      <span class="multiplier-hint" id="handcraft-multiplier">{{ multiplierHint }}</span>
+      <span class="multiplier-hint" id="handcraft-multiplier">
+        <app-input-prompt [inputs]="multiplier().five" /> ×5 ·
+        <app-input-prompt [inputs]="multiplier().ten" /> ×10 · both ×50
+      </span>
       <p id="handcraft-action-note">
         @if (opening.state.handcraft) {
           Leaving Crafting refunds the unfinished unit. Completed items stay in the bag.

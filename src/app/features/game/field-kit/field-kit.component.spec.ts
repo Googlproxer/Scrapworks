@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import axe from 'axe-core';
 import { page as browserPage } from 'vitest/browser';
-import type { ActionFrame, BindingProfile } from '@contracts/input';
+import type { ActionFrame, BindingProfile, ControllerType } from '@contracts/input';
 import { defaultProfile } from '@contracts/input';
 import type { WorldView } from '@contracts/world';
 import type { OpeningCommand } from '@contracts/opening';
@@ -33,6 +33,7 @@ describe('Field kit opening UI', () => {
     selectPlaceable: vi.fn(),
     selection: signal<string | null>(null),
     fieldKitOpen: signal(true),
+    activeController: signal<ControllerType | null>(null),
     workExitWarning: signal(false),
     restoreRevision: signal(0),
     command: vi.fn<(command: OpeningCommand) => void>(),
@@ -56,6 +57,7 @@ describe('Field kit opening UI', () => {
     world.set(simulation.view);
     simulation.dispose();
     runtime.fieldKitOpen.set(true);
+    runtime.activeController.set(null);
     runtime.workExitWarning.set(false);
     runtime.restoreRevision.set(0);
     profile.set(structuredClone(defaultProfile));
@@ -334,6 +336,121 @@ describe('Field kit opening UI', () => {
     bag.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
     expect(runtime.command).toHaveBeenLastCalledWith({ type: 'unequip', item: 'minifab' });
     expect(world()).toEqual(view);
+  });
+
+  it('carries a controller from the bag to the slot an item fits, and shows its buttons', async () => {
+    // The narrow layout puts the toolbar behind a disclosure.
+    const original = [innerWidth, innerHeight] as const;
+    await browserPage.viewport(1280, 800);
+    onTestFinished(() => browserPage.viewport(...original));
+    runtime.activeController.set('dualsense');
+    const view = editableView(world()!);
+    view.opening!.bag.slots[0] = { item: 'prybar', quantity: 1 };
+    view.opening!.bag.slots[1] = { item: 'recycler', quantity: 1 };
+    view.inventory['prybar'] = view.inventory['recycler'] = 1;
+    view.opening!.state.toolbar!.slots[0] = 'solar-panel';
+    world.set(view);
+    const fixture = TestBed.createComponent(FieldKitComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.with-shoulders')?.textContent).toMatch(/L1[^]*R1/);
+    root.querySelector<HTMLButtonElement>('[data-bag-item="prybar"]')!.click();
+    await fixture.whenStable();
+    const tool = root.querySelector<HTMLButtonElement>('[data-equip-slot="tool"]')!;
+    expect(document.activeElement).toBe(tool);
+    tool.click();
+    expect(runtime.command).toHaveBeenLastCalledWith({ type: 'equip', item: 'prybar' });
+    root.querySelector<HTMLButtonElement>('[data-bag-item="recycler"]')!.click();
+    await fixture.whenStable();
+    expect(document.activeElement?.getAttribute('data-slot')).toBe('1');
+    const info = root.querySelector('.item-info')!;
+    expect(info.textContent.replace(/\s+/g, ' ')).toContain('L2 + Cross to assign');
+    expect(
+      [...info.querySelectorAll('[data-input-icon]')].map((icon) =>
+        icon.getAttribute('data-input-icon'),
+      ),
+    ).toEqual(['playstation.leftTrigger', 'playstation.south']);
+  });
+
+  it('takes a controller from a recipe to its craft button, when it can be pressed', async () => {
+    const original = [innerWidth, innerHeight] as const;
+    await browserPage.viewport(1280, 800);
+    onTestFinished(() => browserPage.viewport(...original));
+    const view = editableView(world()!);
+    view.opening!.ledgers['improvised-tools'] = { consumed: {}, work: 6, unlocked: true };
+    view.opening!.bag.slots[0] = { item: 'scrap', quantity: 20 };
+    view.inventory['scrap'] = 20;
+    world.set(view);
+    const fixture = TestBed.createComponent(FieldKitComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const choose = async (recipe: string) => {
+      const tile = root.querySelector<HTMLButtonElement>(`[data-recipe="${recipe}"]`)!;
+      tile.focus();
+      tile.click();
+      await fixture.whenStable();
+      return tile;
+    };
+
+    const mouse = await choose('scrap-prybar');
+    expect(document.activeElement).toBe(mouse);
+    runtime.activeController.set('dualsense');
+    await choose('scrap-prybar');
+    const craft = root.querySelector<HTMLButtonElement>('[data-craft-action]')!;
+    expect(document.activeElement).toBe(craft);
+    const back = craft.closest('[data-controller-return]')!.getAttribute('data-controller-return')!;
+    expect(root.querySelector(back)).toBe(mouse);
+    const locked = await choose('mechanical-part');
+    expect(craft.disabled).toBe(true);
+    expect(document.activeElement).toBe(locked);
+  });
+
+  it('winds from anywhere on the crafting tab with a controller, but not under a dialog', async () => {
+    const original = [innerWidth, innerHeight] as const;
+    await browserPage.viewport(1280, 800);
+    onTestFinished(() => browserPage.viewport(...original));
+    const view = editableView(world()!);
+    view.opening!.state.minifab.owned = true;
+    world.set(view);
+    const fixture = TestBed.createComponent(FieldKitComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const turns = () => {
+      runtime.command.mockClear();
+      for (const [x, y] of [
+        [0, 1],
+        [1, 0],
+        [0, -1],
+      ])
+        emit({
+          context: 'ui',
+          revision: 1,
+          states: { wind: { kind: 'vector2', value: { x, y } } },
+        });
+      return runtime.command.mock.calls.length;
+    };
+
+    root.querySelector<HTMLElement>('[data-recipe="metal-plate"]')!.focus();
+    expect(turns()).toBe(0);
+    runtime.activeController.set('dualsense');
+    await fixture.whenStable();
+    expect(turns()).toBe(2);
+    expect(
+      root.querySelector('#winding-help [data-input-icon]')?.getAttribute('data-input-icon'),
+    ).toBe('stick.right');
+    const dialog = document.createElement('button');
+    document.body.append(dialog);
+    onTestFinished(() => dialog.remove());
+    dialog.focus();
+    expect(turns()).toBe(0);
+    fixture.componentInstance.selectTab('research');
+    await fixture.whenStable();
+    expect(turns()).toBe(0);
   });
 
   it('prefills the recipe and keeps the primary actions reachable across viewport changes', async () => {

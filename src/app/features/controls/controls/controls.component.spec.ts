@@ -249,11 +249,11 @@ describe('ControlsComponent editing', () => {
     expect(element.querySelector('[data-action="gameplay.move"]')!.textContent).not.toContain(
       'W / S',
     );
-    const entry = component.visibleBindings(component.draft().contexts.gameplay.interact)[0];
-    expect(entry.index).toBe(2);
-    component.remove('gameplay', 'interact', entry.index);
-    expect(component.draft().contexts.gameplay.interact).toEqual(
-      defaultProfile.contexts.gameplay.interact.filter((binding) => binding.device !== 'gamepad'),
+    const entry = component.visibleBindings(component.draft().contexts.gameplay.build)[0];
+    expect(entry.index).toBe(1);
+    component.remove('gameplay', 'build', entry.index);
+    expect(component.draft().contexts.gameplay.build).toEqual(
+      defaultProfile.contexts.gameplay.build.filter((binding) => binding.device !== 'gamepad'),
     );
   });
 
@@ -324,15 +324,11 @@ describe('ControlsComponent editing', () => {
     component.selectTab('gamepad');
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('[data-action="gameplay.confirm"]')!.textContent).toContain(
-      'Cross',
-    );
+    expect(element.querySelector('[data-action="gameplay.act"]')!.textContent).toContain('Cross');
     runtime.controllers.set([]);
     component.labelStyle.set('dualshock');
     fixture.detectChanges();
-    expect(element.querySelector('[data-action="gameplay.confirm"]')!.textContent).toContain(
-      'Cross',
-    );
+    expect(element.querySelector('[data-action="gameplay.act"]')!.textContent).toContain('Cross');
     expect(settings.save).not.toHaveBeenCalled();
   });
 });

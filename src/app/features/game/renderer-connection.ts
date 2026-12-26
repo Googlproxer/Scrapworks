@@ -3,6 +3,7 @@ import type { GameClient, GameClientOptions } from '@game/client-api';
 import type { GameClientFactory } from './game-client-factory';
 import type { GameState } from '@contracts/game-state';
 import type {
+  ControllerAim,
   DeconstructionFeedback,
   WorldSelection,
   PlacementFeedback,
@@ -18,6 +19,7 @@ interface RendererNotifications {
   selection(value: WorldSelection): void;
   placementFeedback(value: PlacementFeedback | null): void;
   deconstructionFeedback(value: DeconstructionFeedback | null): void;
+  controllerAim(value: ControllerAim | null): void;
   inspectorState(value: InspectorState): void;
   debugDrawStatus(value: DebugDrawStatus): void;
   freeCamActive(value: boolean): void;
@@ -86,6 +88,7 @@ export class RendererConnection {
     listen(client.freeCamActive$, handlers.freeCamActive);
     listen(client.placementFeedback$, handlers.placementFeedback);
     listen(client.deconstructionFeedback$, handlers.deconstructionFeedback);
+    listen(client.controllerAim$, handlers.controllerAim);
     return () => subscriptions.unsubscribe();
   }
 

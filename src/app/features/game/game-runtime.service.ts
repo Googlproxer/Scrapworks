@@ -5,7 +5,12 @@ import { GameInputCoordinator } from './game-input-coordinator';
 import { OpeningUiController } from './opening-ui-controller';
 import { DeconstructionUiController } from './deconstruction-ui-controller';
 import type { GameClientOptions } from '@game/client-api';
-import type { WorldSelection, PlacementFeedback, WorldGuidance } from '@contracts/game-client';
+import type {
+  ControllerAim,
+  WorldSelection,
+  PlacementFeedback,
+  WorldGuidance,
+} from '@contracts/game-client';
 import {
   afterNextRender,
   computed,
@@ -165,9 +170,10 @@ export class GameRuntimeService {
     const feedback = this.placementFeedback();
     if (!feedback) return null;
     if (feedback.valid) {
-      if (feedback.connection === 'cancel') return 'Click again to cancel this connection.';
-      if (feedback.connection === 'start') return 'Click a machine to start a power connection.';
-      if (feedback.connection === 'end') return 'Click to connect; first cell again cancels.';
+      if (feedback.connection === 'cancel') return 'Choose this machine again to cancel.';
+      if (feedback.connection === 'start') return 'Choose a machine to start a power connection.';
+      if (feedback.connection === 'end')
+        return 'Choose a machine to connect; the first one again cancels.';
       return 'Placement available';
     }
     return {
@@ -253,6 +259,11 @@ export class GameRuntimeService {
   private inspectionRevision = 0;
   public readonly controllers = this.inputCoordinator.controllers;
   public readonly selectedController = this.inputCoordinator.selectedController;
+  /** The controller family in the player's hands, or null while they use keyboard and mouse. */
+  public readonly activeController = this.inputCoordinator.activeController;
+  private readonly controllerAimValue = signal<ControllerAim | null>(null);
+  /** The controller's cursor over the world and what its buttons do there. */
+  public readonly controllerAim = this.controllerAimValue.asReadonly();
   public readonly capturingBinding = this.inputCoordinator.capturing;
   private readonly inspectorValue = signal<InspectorState>({ phase: 'closed', errorMessage: null });
   public readonly inspectorState = this.inspectorValue.asReadonly();
@@ -397,8 +408,17 @@ export class GameRuntimeService {
                 this.salvageHeld = false;
                 this.command({ type: 'salvage', target: null });
               }
+              // Releasing the contextual button ends only the salvage it started.
+              const act = frame.states['act'];
+              if (act?.kind === 'button' && act.released && this.salvageHeld) {
+                this.salvageHeld = false;
+                this.command({ type: 'salvage', target: null });
+              }
               const toggle = frame.states['toggleSalvage'];
-              if (toggle?.kind === 'button' && toggle.pressed) {
+              const turn = frame.states['rotatePlacementBack'];
+              // Building turns the shared shoulder button into the other rotation.
+              const turning = turn?.kind === 'button' && turn.pressed && !!this.placementFeedback();
+              if (toggle?.kind === 'button' && toggle.pressed && !turning) {
                 if (this.world()?.opening?.state.salvage)
                   this.command({ type: 'salvage', target: null });
                 else this.salvageNearby();
@@ -512,6 +532,13 @@ export class GameRuntimeService {
           recover: (target) => {
             if (generation === this.generation && this.gameplayAllowed())
               this.command({ type: 'vehicle-recover', target });
+          },
+        },
+        salvage: {
+          start: (target) => {
+            if (generation !== this.generation || !this.gameplayAllowed()) return;
+            this.salvageHeld = true;
+            this.command({ type: 'salvage', target });
           },
         },
         deconstruction: {
@@ -708,6 +735,7 @@ export class GameRuntimeService {
         },
         placementFeedback: (feedback) => this.placementValue.set(feedback),
         deconstructionFeedback: (feedback) => this.deconstruction.setFeedback(feedback),
+        controllerAim: (aim) => this.controllerAimValue.set(aim),
       });
 
       if (generation === this.generation && this.client === client) this.unsubscribe = unsubscribe;
@@ -770,6 +798,7 @@ export class GameRuntimeService {
     this.selectionValue.set(null);
     this.locatedValue.set(null);
     this.placementValue.set(null);
+    this.controllerAimValue.set(null);
     this.deconstruction.reset();
     const unsubscribe = this.unsubscribe;
     this.unsubscribe = undefined;

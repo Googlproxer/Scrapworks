@@ -11,6 +11,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Inspection, ItemStack } from '@contracts/simulation';
 import type { CommandSubmission } from '@contracts/session-event';
 import { OpeningPanel } from '../../field-kit/opening-panel';
+import { injectControlPrompts } from '../../../controls/control-prompts';
+import { InputPromptComponent } from '../../../controls/input-prompt/input-prompt.component';
 import { InventorySlotsComponent } from '../../inventory-slots/inventory-slots.component';
 import { inventorySpace } from '../../inventory-slots/inventory-slot-capacity';
 
@@ -42,7 +44,7 @@ const emptySlots: readonly null[] = [];
 
 @Component({
   selector: 'app-machine-buffer-transfer',
-  imports: [InventorySlotsComponent],
+  imports: [InputPromptComponent, InventorySlotsComponent],
   host: { class: 'local-buffers' },
   templateUrl: './machine-buffer-transfer.component.html',
   styleUrl: './machine-buffer-transfer.component.scss',
@@ -56,6 +58,12 @@ export class MachineBufferTransferComponent extends OpeningPanel {
   public readonly collectOutput = output<void>();
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly prompts = injectControlPrompts();
+  /** The button that moves a stack, or null with a mouse and keyboard. */
+  protected readonly moveInputs = computed(() =>
+    this.prompts.controller() ? this.prompts.uiInputs('submit') : null,
+  );
+
   private readonly context = computed(
     () => ({
       target: this.target(),
@@ -77,7 +85,9 @@ export class MachineBufferTransferComponent extends OpeningPanel {
   public readonly buffers = computed(() =>
     (['input', 'output'] as const).filter((buffer) => this.machine()[buffer].slots.length > 0),
   );
-  public readonly hasOutput = computed(() => this.machine().output.slots.some(Boolean));
+  protected readonly canCollect = computed(
+    () => this.machine().output.slots.some(Boolean) && !this.runtime.inspectionOutOfReach(),
+  );
   /** The stack being dragged and where it can go, which lights up the drop target. */
   public readonly move = computed(() => {
     const source = this.dragged();
