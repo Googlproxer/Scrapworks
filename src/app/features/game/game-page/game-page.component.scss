@@ -71,7 +71,7 @@
 }
 .top-right.in-game {
   // Developer tools sit under the player status strip.
-  inset-block-start: 76px;
+  inset-block-start: calc(var(--status-strip-end) + 8px);
 }
 .top-right > div {
   display: flex;

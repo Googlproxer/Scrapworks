@@ -41,6 +41,8 @@ The cursor is a point in the viewport, so it stays put on screen while the playe
 
 ### Focus
 
+The Field Kit fills the screen, so it has the focus to itself: `app-field-kit` carries `data-exclusive-focus` while it is open, the controller and arrow keys stay inside it, and the developer controls are hidden. Give any other full screen that is part of the page the same attribute. Smaller panels can share the focus with the controls around them.
+
 [`UiInputAdapterService`](../../src/app/features/ui/ui-input-adapter.service.ts) keeps one control held whenever a menu is open. If the control is disabled for a moment it stays held; if it goes away the closest one takes over; each tab remembers where it was left. Mark the control a screen should start on with `data-controller-start`. The [focus frame](../art/ui-kit.md#controller-pieces) is drawn above every dialog, because browsers hide their own outline after a mouse click and scroll regions cut it off.
 
 A surface that opens over its screen, such as the research details, is marked `data-controller-layer`. The controller stays inside it, and Circle / B (or Escape) presses the control in it marked `data-controller-back` before it closes the whole screen. When it opens, move the focus to its main action; when it closes, move it back to what opened it. Choosing a technology therefore lands on Queue, so Cross / A twice queues it and Circle / B returns to the tree.

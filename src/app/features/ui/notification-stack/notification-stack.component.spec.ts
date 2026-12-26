@@ -38,8 +38,11 @@ describe('Viewport notifications', () => {
       const stack = root.querySelector<HTMLElement>('.notification-stack')!;
       expect(getComputedStyle(stack).position).toBe('fixed');
       const box = stack.getBoundingClientRect();
-      // 5rem leaves the in-game status strip uncovered.
-      expect(box.top).toBeCloseTo(80, 0);
+      // Clear of the in-game status strip.
+      const strip = parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--status-strip-end'),
+      );
+      expect(box.top).toBeCloseTo(strip + 8, 0);
       expect(window.innerWidth - box.right).toBeCloseTo(16, 0);
       expect(root.querySelectorAll('article')).toHaveLength(5);
       expect(root.querySelector('[role="alert"]')?.textContent).toContain('Materials are needed');

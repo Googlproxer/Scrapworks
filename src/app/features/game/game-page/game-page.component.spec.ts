@@ -255,6 +255,19 @@ describe('GamePageComponent integration', () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it('hides the developer controls while the Field Kit fills the screen', async () => {
+    states.next({ phase: 'ready', sceneKey: 'Game', errorMessage: null });
+    await fixture.whenStable();
+    const controls = (fixture.nativeElement as HTMLElement).querySelector('.top-right')!;
+    expect(controls.checkVisibility()).toBe(true);
+    runtime.toggleFieldKit();
+    await fixture.whenStable();
+    expect(controls.checkVisibility()).toBe(false);
+    runtime.toggleFieldKit();
+    await fixture.whenStable();
+    expect(controls.checkVisibility()).toBe(true);
+  });
+
   it('opens Controls through the page button and restores focus on close', async () => {
     states.next({ phase: 'ready', sceneKey: 'MainMenu', errorMessage: null });
     await fixture.whenStable();

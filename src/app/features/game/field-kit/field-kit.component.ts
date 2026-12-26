@@ -58,6 +58,7 @@ export type FieldKitTab = (typeof FIELD_KIT_TABS)[number];
   ],
   providers: [InventoryAssignments],
   selector: 'app-field-kit',
+  host: { '[attr.data-exclusive-focus]': "runtime.fieldKitOpen() ? '' : null" },
   styleUrl: './field-kit.component.scss',
   templateUrl: './field-kit.component.html',
 })

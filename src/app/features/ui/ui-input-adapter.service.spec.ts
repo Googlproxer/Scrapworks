@@ -104,6 +104,42 @@ describe('UiInputAdapterService', () => {
     expect(runtime.setUiFocused).toHaveBeenCalledExactlyOnceWith(true);
   });
 
+  it('keeps navigation inside a full screen and off the controls around it', () => {
+    const screen = document.createElement('div');
+    screen.dataset['exclusiveFocus'] = '';
+    screen.innerHTML = '<button>Craft</button>';
+    page.append(screen);
+    const craft = screen.querySelector('button')!;
+    runtime.fieldKitOpen.set(true);
+    for (const controller of [null, 'xbox'] as const) {
+      runtime.activeController.set(controller);
+      craft.focus();
+      for (const [x, y] of [
+        [0, 1],
+        [0, 0],
+        [-1, 0],
+        [0, 0],
+      ])
+        navigate(x, y);
+      expect(document.activeElement).toBe(craft);
+    }
+  });
+
+  it('still hears the keyboard after a click on an empty part of a full screen', () => {
+    const escape = () =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
+
+    escape();
+    expect(runtime.handleUiKeyboard).not.toHaveBeenCalled();
+    const screen = document.createElement('div');
+    screen.dataset['exclusiveFocus'] = '';
+    page.append(screen);
+    escape();
+    expect(runtime.handleUiKeyboard).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'Escape', down: true }),
+    );
+  });
+
   it('blocks controller activation and menu opening while a scene is loading', () => {
     const button = page.querySelector('button')!;
     const click = vi.fn();
