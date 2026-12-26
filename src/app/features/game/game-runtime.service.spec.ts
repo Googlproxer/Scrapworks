@@ -74,7 +74,6 @@ describe('GameRuntimeService', () => {
       input,
       ...notices,
       state$: notices.state$.pipe(finalize(unsubscribe)),
-      toggleInspector: vi.fn(async () => undefined),
       destroy,
       setScene,
       setInputEnabled,
@@ -742,7 +741,7 @@ describe('GameRuntimeService', () => {
     expect(game.input.updateBindings).toHaveBeenLastCalledWith(next);
   });
 
-  it.each(['permission', 'focus', 'capture', 'scene', 'controller', 'inspector'] as const)(
+  it.each(['permission', 'focus', 'capture', 'scene', 'controller'] as const)(
     'stops dispatching an old action frame after a listener changes %s ownership',
     async (change) => {
       const { options } = await mountWorld();
@@ -753,8 +752,6 @@ describe('GameRuntimeService', () => {
         if (change === 'capture') service.captureBinding(() => undefined);
         if (change === 'scene') service.setScene('MainMenu');
         if (change === 'controller') service.selectController(null);
-        if (change === 'inspector')
-          notifications(options).inspectorState$.next({ phase: 'loading', errorMessage: null });
       });
       service.subscribeActions(next);
       options.actions.dispatch(actionFrame);
@@ -833,7 +830,6 @@ describe('GameRuntimeService', () => {
     notifications(next.options).selection$.next({ kind: 'entity', id: 'new' });
     previous.options.actions.dispatch(actionFrame);
     notifications(previous.options).selection$.next({ kind: 'entity', id: 'old' });
-    notifications(previous.options).inspectorState$.next({ phase: 'open', errorMessage: null });
     previous.game.emitControllers([
       { id: 'xbox:9', type: 'xbox', slot: 9, name: 'Old controller', selected: true },
     ]);
@@ -841,48 +837,7 @@ describe('GameRuntimeService', () => {
     expect(service.world()).toEqual(view);
     expect(service.selection()).toEqual({ kind: 'entity', id: 'new' });
     expect(service.controllers()).toEqual([]);
-    expect(service.inspectorActive()).toBe(false);
     expect(previous.game.unsubscribeControllers).toHaveBeenCalledOnce();
-  });
-
-  it('suspends gameplay and page actions for Inspector while preserving other ownership requests', async () => {
-    const { game, options, bridge } = await mountWorld();
-    const listener = vi.fn();
-    service.subscribeActions(listener);
-    render(bridge, 0.025, { x: 1, z: 0 }, false, true);
-    notifications(options).inspectorState$.next({ phase: 'loading', errorMessage: null });
-    expect(service.inspectorActive()).toBe(true);
-    expect(game.input.setContext).toHaveBeenLastCalledWith(null);
-    service.setInputEnabled(false);
-    service.setInputEnabled(true);
-    service.focusViewport();
-    expect(game.input.setContext).toHaveBeenLastCalledWith(null);
-    notifications(options).inspectorState$.next({ phase: 'open', errorMessage: null });
-    options.actions.dispatch(actionFrame);
-    expect(listener).not.toHaveBeenCalled();
-    expect(render(bridge, 60, { x: 1, z: 0 }, false, true).tick).toBe(0);
-    service.setInputEnabled(false);
-    notifications(options).inspectorState$.next({ phase: 'closed', errorMessage: null });
-    expect(game.input.setContext).toHaveBeenLastCalledWith('ui');
-    service.setInputEnabled(true);
-    expect(game.input.setContext).toHaveBeenLastCalledWith('gameplay');
-    expect(render(bridge, 0.025, { x: 1, z: 0 }, false, true).tick).toBe(0);
-    expect(render(bridge, 0.025, { x: 1, z: 0 }, false, true).tick).toBe(1);
-  });
-
-  it('keeps Inspector load failures separate from game errors and clears diagnostics on unmount', async () => {
-    const { options } = await mountWorld();
-    notifications(options).inspectorState$.next({
-      phase: 'error',
-      errorMessage: 'Chunk unavailable',
-    });
-    expect(service.isReady()).toBe(true);
-    expect(service.errorMessage()).toBeNull();
-    expect(service.inspectorState().errorMessage).toBe('Chunk unavailable');
-    service.unmount();
-    expect(service.inspectorState()).toEqual({ phase: 'closed', errorMessage: null });
-    notifications(options).inspectorState$.next({ phase: 'open', errorMessage: null });
-    expect(service.inspectorActive()).toBe(false);
   });
 
   it('prevents old renderer session callbacks from advancing or changing the current world', async () => {
@@ -934,11 +889,11 @@ describe('GameRuntimeService', () => {
     const oldHandler = vi.fn();
     const stopOld = previous.bridge.registerCompletedTickHandler(oldHandler);
     render(previous.bridge, 0.1, { x: 1, z: 0 }, false, true);
-    let cleanupAfterInspector: (() => void) | undefined;
+    let lateCleanup: (() => void) | undefined;
     previous.game.destroy.mockImplementation(() => {
       expect(removals[0]).toHaveBeenCalledOnce();
-      // Inspector disposal can delay the scene script's own unsubscribe.
-      cleanupAfterInspector = stopOld;
+      // A scene script can unsubscribe after its renderer has gone.
+      lateCleanup = stopOld;
     });
     const next = await mountWorld();
     const newHandler = vi.fn();
@@ -950,7 +905,7 @@ describe('GameRuntimeService', () => {
     expect(first.player.position).toEqual(definition.spawn);
     expect(oldHandler).toHaveBeenCalledTimes(2);
     expect(staleRegistration).not.toHaveBeenCalled();
-    cleanupAfterInspector?.();
+    lateCleanup?.();
     stopOld();
     render(next.bridge, 0.05, { x: 0, z: 0 }, false, true);
     expect(oldHandler).toHaveBeenCalledTimes(2);
@@ -997,18 +952,10 @@ describe('GameRuntimeService', () => {
     expect(handler).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    'permission',
-    'focus',
-    'capture',
-    'scene',
-    'controller',
-    'inspector',
-    'unmount',
-  ] as const)(
+  it.each(['permission', 'focus', 'capture', 'scene', 'controller', 'unmount'] as const)(
     'aborts tick dispatch and its remaining catch-up when a tick handler changes %s ownership',
     async (change) => {
-      const { options, bridge } = await mountWorld();
+      const { bridge } = await mountWorld();
       const next = vi.fn();
       bridge.registerCompletedTickHandler(() => {
         if (change === 'permission') service.setInputEnabled(false);
@@ -1016,8 +963,6 @@ describe('GameRuntimeService', () => {
         if (change === 'capture') service.captureBinding(() => undefined);
         if (change === 'scene') service.setScene('MainMenu');
         if (change === 'controller') service.selectController(null);
-        if (change === 'inspector')
-          notifications(options).inspectorState$.next({ phase: 'loading', errorMessage: null });
         if (change === 'unmount') service.unmount();
       }, -1);
       bridge.registerCompletedTickHandler(next);

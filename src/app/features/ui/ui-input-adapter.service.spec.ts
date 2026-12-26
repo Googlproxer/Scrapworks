@@ -17,7 +17,6 @@ describe('UiInputAdapterService', () => {
     isReady: ReturnType<typeof signal<boolean>>;
     subscribeActions: ReturnType<typeof vi.fn>;
     capturingBinding: ReturnType<typeof signal<boolean>>;
-    inspectorActive: ReturnType<typeof signal<boolean>>;
     activeController: ReturnType<typeof signal<ControllerType | null>>;
     handleUiKeyboard: ReturnType<typeof vi.fn>;
     handleUiPointer: ReturnType<typeof vi.fn>;
@@ -56,7 +55,6 @@ describe('UiInputAdapterService', () => {
         return unsubscribe;
       }),
       capturingBinding: signal(false),
-      inspectorActive: signal(false),
       activeController: signal<ControllerType | null>(null),
       handleUiKeyboard: vi.fn(() => false),
       handleUiPointer: vi.fn(() => true),
@@ -134,107 +132,6 @@ describe('UiInputAdapterService', () => {
   function navigate(x: number, y: number) {
     frame({ navigate: { kind: 'vector2', value: { x, y } } });
   }
-
-  it('leaves Inspector keyboard events and focus native without opening app menus or raw capture', () => {
-    runtime.inspectorActive.set(true);
-    runtime.capturingBinding.set(true);
-    runtime.handleUiKeyboard.mockReturnValue(true);
-    const button = page.querySelector('button')!;
-    const canvas = page.querySelector('canvas')!;
-    const editor = overlay.querySelector('textarea')!;
-    for (const target of [button, canvas, editor]) {
-      target.focus();
-      for (const code of ['Escape', 'ArrowLeft', 'ArrowDown', 'Enter', 'Tab', 'KeyA']) {
-        const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
-        target.dispatchEvent(event);
-        expect(event.defaultPrevented).toBe(false);
-        expect(document.activeElement).toBe(target);
-      }
-    }
-    expect(runtime.handleUiKeyboard).not.toHaveBeenCalled();
-    expect(runtime.setUiFocused).not.toHaveBeenCalled();
-    expect(ui.openUIDialog).not.toHaveBeenCalled();
-  });
-
-  it('forwards Inspector key releases outside app scope even when native widgets handled them', () => {
-    runtime.inspectorActive.set(true);
-    runtime.handleUiKeyboard.mockReturnValue(true);
-    const outside = overlay.querySelector('textarea')!;
-    const release = new KeyboardEvent('keyup', {
-      code: 'KeyW',
-      bubbles: true,
-      cancelable: true,
-    });
-    outside.dispatchEvent(release);
-    expect(release.defaultPrevented).toBe(false);
-    const handled = new KeyboardEvent('keyup', {
-      code: 'Enter',
-      bubbles: true,
-      cancelable: true,
-    });
-    handled.preventDefault();
-    outside.dispatchEvent(handled);
-    expect(runtime.handleUiKeyboard.mock.calls).toEqual([
-      [{ code: 'KeyW', down: false }],
-      [{ code: 'Enter', down: false }],
-    ]);
-  });
-
-  it('ignores UI/gameplay actions while Inspector is active and resumes app navigation afterward', () => {
-    ui.activeElement = overlay;
-    const [first, second] = overlay.querySelectorAll('button');
-    const activate = vi.fn();
-    first.addEventListener('click', activate);
-    first.focus();
-    runtime.inspectorActive.set(true);
-    press('menu', 'gameplay');
-    press('cancel');
-    press('submit');
-    navigate(0, -1);
-    adapter.openMenu();
-    expect(document.activeElement).toBe(first);
-    expect(activate).not.toHaveBeenCalled();
-    expect(ui.openUIDialog).not.toHaveBeenCalled();
-    expect(ui.closeTopDialog).not.toHaveBeenCalled();
-    expect(runtime.focusViewport).not.toHaveBeenCalled();
-    runtime.inspectorActive.set(false);
-    navigate(0, -1);
-    expect(document.activeElement).toBe(second);
-  });
-
-  it('keeps Inspector pointer clicks native while releasing a capture started before it opened', () => {
-    ui.activeElement = overlay;
-    runtime.capturingBinding.set(true);
-    const target = overlay.querySelector('button')!;
-    target.dispatchEvent(
-      new PointerEvent('pointerdown', { button: 0, pointerId: 7, bubbles: true }),
-    );
-    runtime.inspectorActive.set(true);
-    target.dispatchEvent(new PointerEvent('pointerup', { button: 0, pointerId: 7, bubbles: true }));
-    const activate = vi.fn();
-    target.addEventListener('click', activate);
-    const click = new MouseEvent('click', {
-      button: 0,
-      detail: 1,
-      bubbles: true,
-      cancelable: true,
-    });
-    target.dispatchEvent(click);
-    const down = new PointerEvent('pointerdown', {
-      button: 0,
-      pointerId: 8,
-      bubbles: true,
-      cancelable: true,
-    });
-    target.dispatchEvent(down);
-    expect(click.defaultPrevented).toBe(false);
-    expect(down.defaultPrevented).toBe(false);
-    expect(activate).toHaveBeenCalledOnce();
-    expect(runtime.handleUiPointer.mock.calls).toEqual([
-      [{ button: 0, down: true }],
-      [{ button: 0, down: false }],
-    ]);
-  });
 
   it('moves controller focus within the active dialog, skips disabled controls and repeats at a bounded rate', () => {
     ui.activeElement = overlay;

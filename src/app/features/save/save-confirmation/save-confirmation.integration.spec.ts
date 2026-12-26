@@ -76,7 +76,6 @@ describe('Controller save confirmation integration', () => {
       setScene: () => undefined,
       setInputEnabled: () => undefined,
       setDebugDrawSettings: () => undefined,
-      toggleInspector: async () => undefined,
       prepareWorld: async () => ({
         commit: () => notices.state$.next({ phase: 'ready', sceneKey: 'Game', errorMessage: null }),
         dispose: () => undefined,

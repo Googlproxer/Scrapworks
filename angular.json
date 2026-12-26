@@ -57,10 +57,6 @@
                   "with": "src/environments/environment.development.ts"
                 },
                 {
-                  "replace": "src/game/debug/inspector-loader.ts",
-                  "with": "src/game/debug/inspector-loader.development.ts"
-                },
-                {
                   "replace": "src/game/debug/draw/backend.ts",
                   "with": "src/game/debug/draw/backend.development.ts"
                 }
@@ -79,10 +75,6 @@
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.development.ts"
-                },
-                {
-                  "replace": "src/game/debug/inspector-loader.ts",
-                  "with": "src/game/debug/inspector-loader.development.ts"
                 },
                 {
                   "replace": "src/game/debug/draw/backend.ts",

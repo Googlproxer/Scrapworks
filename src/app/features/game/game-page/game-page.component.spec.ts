@@ -5,7 +5,7 @@ import { ControlsComponent } from '@app/features/controls/controls/controls.comp
 import type { GameClient, GameClientOptions } from '@game/client-api';
 import type { GameState } from '@contracts/game-state';
 import axe from 'axe-core';
-import { BehaviorSubject, firstValueFrom, fromEvent } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { GAME_CLIENT_LOADER } from '../game-client-factory';
 import {
   ANALYTICS_CLIENT_LOADER,
@@ -120,7 +120,6 @@ describe('GamePageComponent integration', () => {
       ...clientNotifications(),
       input: testInputPort(),
       state$: states,
-      toggleInspector: vi.fn(async () => undefined),
       setScene: vi.fn((sceneKey) =>
         states.next({ phase: 'loading', sceneKey, errorMessage: null }),
       ),
@@ -254,39 +253,6 @@ describe('GamePageComponent integration', () => {
     await fixture.whenStable();
     expect(dialogs.openDialogs).toHaveLength(0);
     expect(document.activeElement).toBe(button);
-  });
-
-  it('keeps Inspector close accessible while hiding the game HUD and restores its trigger focus', async () => {
-    states.next({ phase: 'ready', sceneKey: 'Game', errorMessage: null });
-    await fixture.whenStable();
-    client.toggleInspector = vi.fn(async () => {
-      if (runtime.inspectorActive()) {
-        client.inspectorState$.next({ phase: 'closed', errorMessage: null });
-        return;
-      }
-      client.inspectorState$.next({ phase: 'loading', errorMessage: null });
-      client.inspectorState$.next({ phase: 'open', errorMessage: null });
-    });
-    const trigger = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
-      (element) => element.textContent?.trim() === 'Inspector',
-    )!;
-    expect(trigger).toBeDefined();
-    trigger.focus();
-    trigger.click();
-    await fixture.whenStable();
-    expect(client.toggleInspector).toHaveBeenCalledOnce();
-    expect(trigger.closest('[hidden]')).not.toBeNull();
-    const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      '.inspector-close',
-    )!;
-    expect(close.closest('[hidden]')).toBeNull();
-    close.focus();
-    const restoredFocus = firstValueFrom(fromEvent(trigger, 'focus'));
-    close.click();
-    await fixture.whenStable();
-    expect(trigger.closest('[hidden]')).toBeNull();
-    await restoredFocus;
-    expect(document.activeElement).toBe(trigger);
   });
 
   it('opens Controls through the page button and restores focus on close', async () => {

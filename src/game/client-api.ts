@@ -8,7 +8,6 @@ import type {
   VehiclePort,
   SalvagePort,
   GameInputPort,
-  InspectorState,
   PlacementFeedback,
   PlacementPort,
   WorldSelection,
@@ -55,7 +54,6 @@ export interface GameClient {
   readonly placementFeedback$: Observable<PlacementFeedback | null>;
   readonly deconstructionFeedback$: Observable<DeconstructionFeedback | null>;
   readonly controllerAim$: Observable<ControllerAim | null>;
-  readonly inspectorState$: Observable<InspectorState>;
   readonly debugDrawStatus$: Observable<DebugDrawStatus>;
   readonly freeCamActive$: Observable<boolean>;
   destroy(): void;
@@ -63,7 +61,6 @@ export interface GameClient {
   setInputEnabled(on: boolean): void;
   setDebugDrawSettings(settings: DebugDrawSettings): void;
   setGraphicsSettings(settings: GraphicsSettings): GraphicsStatus;
-  toggleInspector(): Promise<void>;
   toggleFreeCam(): void;
   /** Whether any part of a placed building lies inside the gameplay camera's view. */
   isBuildingOnScreen(id: string): boolean;

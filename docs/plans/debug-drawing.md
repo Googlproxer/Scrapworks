@@ -12,7 +12,7 @@ The `collision` category also draws orange bounds on world objects: a 1.5 m box 
 
 The Rapier test's crates, cylinder and moving block also own `collision` attachments. Their local box/cylinder drawings follow the interpolated 3D position and quaternion from completed worker publications, ignoring model scale. Engine handles and physics execution stay in the worker; drawing providers consume only the plain shape description and presented transform. The player ring remains the ground-plane cross-section of its unchanged 0.35 m capsule radius.
 
-The controls do not request a simulation pause. Normal focus/input rules still apply while operating UI. The separate Inspector retains its existing pause behavior.
+The controls do not request a simulation pause. Normal focus/input rules still apply while operating UI.
 
 ## Attach from TypeScript
 
@@ -73,7 +73,7 @@ One manager per scene evaluates providers at the pre-active-mesh stage, after pr
 
 One private, lazily created utility layer shares the existing camera and frame loop. Main-thread Babylon notifications use `fromBabylonObservable`, lifecycle-owned RxJS subscriptions and one-shot disposal streams. Provider dispatch remains synchronous, with revision checks after callbacks. Teardown unsubscribes before disposing meshes, materials and the utility layer.
 
-Renderer Retry can retain a healthy simulation session; worker failure restarts from authored state. Both replace old drawing owners. Debug resources are independent of Inspector cleanup and are released immediately when the old scene stops being current.
+Renderer Retry can retain a healthy simulation session; worker failure restarts from authored state. Both replace old drawing owners. Debug resources are released immediately when the old scene stops being current.
 
 ## Production and verification
 

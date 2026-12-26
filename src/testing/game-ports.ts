@@ -5,7 +5,6 @@ import type { DebugDrawStatus } from '@contracts/debug-draw';
 import type {
   ControllerAim,
   GameInputPort,
-  InspectorState,
   DeconstructionFeedback,
   PlacementFeedback,
   WorldSelection,
@@ -44,7 +43,6 @@ export function clientNotifications() {
     placementFeedback$: new BehaviorSubject<PlacementFeedback | null>(null),
     deconstructionFeedback$: new BehaviorSubject<DeconstructionFeedback | null>(null),
     controllerAim$: new BehaviorSubject<ControllerAim | null>(null),
-    inspectorState$: new BehaviorSubject<InspectorState>({ phase: 'closed', errorMessage: null }),
     debugDrawStatus$: new BehaviorSubject<DebugDrawStatus>({ available: false, categories: [] }),
     freeCamActive$: new BehaviorSubject(false),
     toggleFreeCam: (): void => undefined,

@@ -8,7 +8,6 @@ import type {
   WorldSelection,
   DeconstructionFeedback,
   PlacementFeedback,
-  InspectorState,
 } from '@contracts/game-client';
 import type { DebugDrawStatus } from '@contracts/debug-draw';
 import { isValidSceneKey, type GameState, type SceneKey } from '@contracts/game-state';
@@ -31,9 +30,6 @@ import { BrowserActivity } from './lifecycle/browser-activity';
 import { fromBabylonObservable } from './lifecycle/from-babylon-observable';
 import { FrameClock } from './timing/frame-clock';
 import { FreeCam } from './debug/free-cam';
-import { loadInspector } from './debug/inspector-loader';
-import { SceneInspector, type InspectorLoader } from './debug/scene-inspector';
-import type { Context } from '@contracts/input';
 import { WorldScene } from './views/world-scene';
 import { FrameOwnershipChanged } from './views/world-frame';
 import type { DebugDrawSettings } from '@contracts/debug-draw';
@@ -58,10 +54,6 @@ export class BabylonGameClient implements GameClient {
   private readonly placementSource = new BehaviorSubject<PlacementFeedback | null>(null);
   private readonly deconstructionSource = new BehaviorSubject<DeconstructionFeedback | null>(null);
   private readonly controllerAimSource = new BehaviorSubject<ControllerAim | null>(null);
-  private readonly inspectorSource = new BehaviorSubject<InspectorState>({
-    phase: 'closed',
-    errorMessage: null,
-  });
   private readonly debugSource = new BehaviorSubject<DebugDrawStatus>({
     available: false,
     categories: [],
@@ -71,7 +63,6 @@ export class BabylonGameClient implements GameClient {
   public readonly placementFeedback$ = this.placementSource.asObservable();
   public readonly deconstructionFeedback$ = this.deconstructionSource.asObservable();
   public readonly controllerAim$ = this.controllerAimSource.asObservable();
-  public readonly inspectorState$ = this.inspectorSource.asObservable();
   public readonly debugDrawStatus$ = this.debugSource.asObservable();
   public readonly freeCamActive$ = this.freeCamSource.asObservable();
   private readonly stateSubject = new BehaviorSubject<GameState>({
@@ -108,24 +99,9 @@ export class BabylonGameClient implements GameClient {
   private suspendingWorld = false;
   private recoveryFrame?: number;
   private readonly subscriptions = new Subscription();
-  private readonly pendingSceneDisposals = new Set<Promise<void>>();
   private pointer?: { x: number; y: number };
   private readonly cursor = new VirtualCursor();
-  private requestedInputContext: Context | null = 'ui';
-  private readonly inspector = new SceneInspector(
-    () => this.inspectorLoader(),
-    (state) => {
-      this.inputManager?.setContext(this.inspectorActive ? null : this.requestedInputContext);
-      if (this.inspectorActive) this.suspendWorld();
-      this.inspectorSource.next(state);
-      if (this.inputManager) this.attachCamera();
-    },
-  );
   public readonly input: GameInputPort;
-
-  private get inspectorActive(): boolean {
-    return ['loading', 'open'].includes(this.inspector.state.phase);
-  }
 
   public get hasError(): boolean {
     return this.stateSubject.value.phase === 'error';
@@ -139,7 +115,6 @@ export class BabylonGameClient implements GameClient {
     host: HTMLElement,
     private readonly loadSceneFn = loadEditorScene,
     private readonly options: GameClientOptions,
-    private readonly inspectorLoader: InspectorLoader = loadInspector,
     private readonly loadCharacterFn: CharacterLoader = loadCharacter,
   ) {
     this.ownerDocument = host.ownerDocument;
@@ -163,8 +138,7 @@ export class BabylonGameClient implements GameClient {
       this.inputManager = new InputManager(this.engine, options.bindings, this.ownerDocument);
       this.input = {
         setContext: (context) => {
-          this.requestedInputContext = context;
-          this.inputManager.setContext(this.inspectorActive ? null : context);
+          this.inputManager.setContext(context);
           if (context !== 'gameplay') this.suspendWorld();
         },
         updateBindings: (profile) => this.inputManager.updateBindings(profile),
@@ -304,7 +278,6 @@ export class BabylonGameClient implements GameClient {
     this.placementSource.complete();
     this.deconstructionSource.complete();
     this.controllerAimSource.complete();
-    this.inspectorSource.complete();
     this.debugSource.complete();
     this.freeCamSource.complete();
     this.loadingSource.complete();
@@ -335,16 +308,10 @@ export class BabylonGameClient implements GameClient {
     this.engine?.stopRenderLoop(this.renderFrame);
     this.suspendWorld();
     this.disposeCurrentScene();
-    this.inspector.dispose();
     this.inputManager?.dispose();
     this.browserActivity?.release();
     this.canvas.remove();
-    // Inspector's React/service teardown must complete before its scene and engine disappear.
-    // Everything that drives frames or accepts input has already stopped synchronously.
-    if (this.pendingSceneDisposals.size) {
-      const engine = this.engine;
-      void Promise.allSettled([...this.pendingSceneDisposals]).then(() => engine?.dispose());
-    } else this.engine?.dispose();
+    this.engine?.dispose();
   }
 
   public setScene(key: SceneKey): void {
@@ -527,16 +494,6 @@ export class BabylonGameClient implements GameClient {
     }
   }
 
-  public async toggleInspector(): Promise<void> {
-    if (this.inspectorActive) {
-      await this.inspector.close();
-      return;
-    }
-    if (!this.canRender() || !this.currentScene) return;
-    const host = this.canvas.parentElement;
-    if (host) await this.inspector.toggle(this.currentScene, host);
-  }
-
   public graphicsCard(): string | null {
     return this.engine?.getGlInfo().renderer ?? null;
   }
@@ -548,7 +505,7 @@ export class BabylonGameClient implements GameClient {
   public toggleFreeCam(): void {
     const scene = this.currentScene;
     const orbit = this.world?.camera.camera;
-    if (!this.options.developerFixture || !scene || !orbit || this.inspectorActive) return;
+    if (!this.options.developerFixture || !scene || !orbit) return;
     if (this.freeCam) {
       this.stopFreeCam();
     } else {
@@ -806,7 +763,6 @@ export class BabylonGameClient implements GameClient {
     this.unsubscribeDebug = undefined;
     this.sceneDebug?.dispose();
     this.sceneDebug = undefined;
-    const inspectorCleanup = this.inspector.close();
     this.worldAbort?.abort();
     this.worldAbort = undefined;
     const assets = this.currentAssets,
@@ -817,19 +773,9 @@ export class BabylonGameClient implements GameClient {
     this.world = undefined;
     this.definition = undefined;
 
-    const release = () => {
-      world?.dispose();
-      assets?.dispose();
-      scene?.dispose();
-    };
-
-    if (inspectorCleanup) {
-      const pending = inspectorCleanup.finally(release);
-      this.pendingSceneDisposals.add(pending);
-      void pending
-        .finally(() => this.pendingSceneDisposals.delete(pending))
-        .catch((error: unknown) => console.error('Scene cleanup failed', error));
-    } else release();
+    world?.dispose();
+    assets?.dispose();
+    scene?.dispose();
     if (wasFlying) this.freeCamSource.next(false);
   }
 

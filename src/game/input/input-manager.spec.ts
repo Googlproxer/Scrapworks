@@ -231,7 +231,7 @@ describe('InputManager coordination', () => {
     },
   );
 
-  it('does not capture Inspector keydowns while the requested context is null', () => {
+  it('does not capture keydowns while the requested context is null', () => {
     input.setContext('ui');
     const captured = vi.fn();
     const stop = input.subscribeRawInput(captured);

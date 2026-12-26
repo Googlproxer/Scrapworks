@@ -63,13 +63,6 @@ export class UiInputAdapterService {
     const capturedClicks = new Set<number>();
 
     const keyboard = (event: KeyboardEvent) => {
-      if (this.runtime.inspectorActive()) {
-        // Inspector can render outside this page. Releases still clear old app input,
-        // including releases its native widgets have already handled.
-        if (event.type === 'keyup')
-          this.runtime.handleUiKeyboard({ code: event.code, down: false });
-        return;
-      }
       const target = event.target as HTMLElement | null;
       if (!target || (!page.contains(target) && !this.ui.activeElement?.contains(target))) return;
       if (target.tagName === 'CANVAS') {
@@ -111,7 +104,6 @@ export class UiInputAdapterService {
         return;
       }
       capturedClicks.delete(event.button);
-      if (this.runtime.inspectorActive()) return;
       if (!this.runtime.capturingBinding()) return;
       const target = event.target as HTMLElement | null;
       if (
@@ -130,10 +122,6 @@ export class UiInputAdapterService {
     };
 
     const click = (event: MouseEvent) => {
-      if (this.runtime.inspectorActive()) {
-        capturedClicks.delete(event.button);
-        return;
-      }
       if (event.type !== 'contextmenu' && event.detail === 0) return;
       if (!capturedClicks.delete(event.button)) return;
       event.preventDefault();
@@ -141,7 +129,6 @@ export class UiInputAdapterService {
     };
 
     const focus = (event: FocusEvent) => {
-      if (this.runtime.inspectorActive()) return;
       const target = event.target as HTMLElement | null;
       if (!target || (!page.contains(target) && !this.ui.activeElement?.contains(target))) return;
       if (target.tagName === 'CANVAS' && this.runtime.fieldKitOpen()) {
@@ -181,11 +168,7 @@ export class UiInputAdapterService {
   }
 
   public openMenu(): void {
-    if (
-      !this.runtime.isBusy() &&
-      !this.runtime.inspectorActive() &&
-      this.runtime.currentSceneKey() === 'Game'
-    )
+    if (!this.runtime.isBusy() && this.runtime.currentSceneKey() === 'Game')
       this.ui.openUIDialog('game-menu', GameMenuComponent, { ariaLabelledBy: 'game-menu-title' });
   }
 
@@ -202,11 +185,6 @@ export class UiInputAdapterService {
       this.controllerFocusValue.set(null);
     }
     if (this.runtime.isBusy()) return;
-    if (this.runtime.inspectorActive()) {
-      this.lastDirection = '';
-      this.nextRepeat = 0;
-      return;
-    }
     if (this.runtime.capturingBinding()) return;
 
     const pressed = (name: string) => {

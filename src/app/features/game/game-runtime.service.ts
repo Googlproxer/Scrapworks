@@ -22,7 +22,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import type { InspectorState, UiKeyInput } from '@contracts/game-client';
+import type { UiKeyInput } from '@contracts/game-client';
 import type { GameState, SceneKey } from '@contracts/game-state';
 import type { ActionFrame, ButtonControl } from '@contracts/input';
 
@@ -265,11 +265,6 @@ export class GameRuntimeService {
   /** The controller's cursor over the world and what its buttons do there. */
   public readonly controllerAim = this.controllerAimValue.asReadonly();
   public readonly capturingBinding = this.inputCoordinator.capturing;
-  private readonly inspectorValue = signal<InspectorState>({ phase: 'closed', errorMessage: null });
-  public readonly inspectorState = this.inspectorValue.asReadonly();
-  public readonly inspectorActive = computed(() =>
-    ['loading', 'open'].includes(this.inspectorState().phase),
-  );
   public readonly settings = inject(ControlSettingsService);
   public readonly graphicsPreferences = inject(GraphicsSettingsService);
   private readonly graphicsStatusValue = signal<GraphicsStatus>(
@@ -277,7 +272,6 @@ export class GameRuntimeService {
   );
   public readonly graphicsStatus = this.graphicsStatusValue.asReadonly();
   private readonly tickSubscriptions = new Set<() => void>();
-  private inspectorReturnFocus?: HTMLElement;
 
   private frameSeconds = 0;
   /** Frames drawn with a world open since the page loaded. */
@@ -383,7 +377,7 @@ export class GameRuntimeService {
         actions: {
           dispatch: (frame) => {
             if (this.saveHolds && (!this.saveConfirmationInputs || frame.context !== 'ui')) return;
-            if (generation !== this.generation || this.inspectorActive()) return;
+            if (generation !== this.generation) return;
             const help = frame.states['controlsHelp'];
             this.controlsHelpHeld.set(
               frame.context === 'gameplay' &&
@@ -660,26 +654,6 @@ export class GameRuntimeService {
           });
       };
 
-      const onInspectorState = (state: InspectorState) => {
-        if (generation !== this.generation) return;
-        const wasActive = this.inspectorActive();
-        this.inputCoordinator.invalidate();
-        this.inspectorValue.set(state);
-        if (this.inspectorActive()) this.session?.setPaused(true);
-        this.updateInputContext();
-        if (wasActive && !this.inspectorActive()) {
-          const focus = this.inspectorReturnFocus;
-          this.inspectorReturnFocus = undefined;
-          afterNextRender(
-            () => {
-              if (generation === this.generation && !this.inspectorActive() && focus?.isConnected)
-                focus.focus();
-            },
-            { injector: this.injector },
-          );
-        }
-      };
-
       this.sessionBridge = options.session;
       const client = this.renderer.create(factory, options);
       if (this.disposed || generation !== this.generation) {
@@ -728,7 +702,6 @@ export class GameRuntimeService {
           }
         },
         selection: onSelection,
-        inspectorState: onInspectorState,
         debugDrawStatus: onDebugDrawStatus,
         freeCamActive: (active) => {
           if (generation === this.generation) this.freeCamActiveValue.set(active);
@@ -803,10 +776,8 @@ export class GameRuntimeService {
     const unsubscribe = this.unsubscribe;
     this.unsubscribe = undefined;
     this.inputCoordinator.detach();
-    this.inspectorValue.set({ phase: 'closed', errorMessage: null });
     this.debugDrawStatusValue.set({ available: false, categories: [] });
     this.freeCamActiveValue.set(false);
-    this.inspectorReturnFocus = undefined;
     this.session?.clearInput();
     this.session?.setPaused(true);
     unsubscribe?.();
@@ -904,25 +875,6 @@ export class GameRuntimeService {
     }
   }
 
-  public async toggleInspector(): Promise<void> {
-    if (!this.inspectorActive() && this.world()?.opening?.state.handcraft) {
-      this.requestWorkExit(() => {
-        void this.toggleInspectorNow();
-      });
-      return;
-    }
-    await this.toggleInspectorNow();
-  }
-
-  private async toggleInspectorNow(): Promise<void> {
-    if (!environment.dev || (!this.isReady() && !this.inspectorActive())) return;
-    if (!this.inspectorActive()) {
-      const active = this.host?.ownerDocument.activeElement;
-      this.inspectorReturnFocus = active instanceof HTMLElement ? active : undefined;
-    }
-    await this.client?.toggleInspector?.();
-  }
-
   public setDebugDrawEnabled(enabled: boolean): void {
     if (!environment.dev) return;
     this.debugDrawSettingsValue.update((settings) => ({ ...settings, enabled }));
@@ -930,7 +882,7 @@ export class GameRuntimeService {
   }
 
   public toggleFreeCam(): void {
-    if (!environment.dev || this.currentSceneKey() !== 'Game' || this.inspectorActive()) return;
+    if (!environment.dev || this.currentSceneKey() !== 'Game') return;
     if (!this.freeCamActive() && !this.isReady()) return;
     this.requestWorkExit(() => this.client?.toggleFreeCam());
   }
@@ -967,7 +919,7 @@ export class GameRuntimeService {
 
   private updateInputContext(): void {
     this.inputCoordinator.setContext(
-      this.inspectorActive() || (this.saveHolds > 0 && !this.saveConfirmationInputs)
+      this.saveHolds > 0 && !this.saveConfirmationInputs
         ? null
         : this.saveConfirmationInputs
           ? 'ui'
@@ -1000,7 +952,6 @@ export class GameRuntimeService {
       !this.inputCoordinator.uiFocused &&
       !this.fieldKitOpen() &&
       !this.capturingBinding() &&
-      !this.inspectorActive() &&
       this.isReady() &&
       this.currentSceneKey() === 'Game'
     );
@@ -1010,7 +961,6 @@ export class GameRuntimeService {
     return (
       this.inputCoordinator.enabledRequested &&
       !this.capturingBinding() &&
-      !this.inspectorActive() &&
       this.isReady() &&
       this.currentSceneKey() === 'Game'
     );

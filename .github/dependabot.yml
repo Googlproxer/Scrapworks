@@ -42,15 +42,6 @@ updates:
     navigation:
       patterns:
       - '@recast-navigation/*'
-    react-and-fluent:
-      patterns:
-      - react
-      - react-dom
-      - '@types/react'
-      - '@types/react-dom'
-      - '@fluentui/*'
-      - '@fluentui-contrib/*'
-      - usehooks-ts
     browser-tests:
       patterns:
       - '@vitest/*'
