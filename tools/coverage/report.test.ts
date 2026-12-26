@@ -148,11 +148,11 @@ test('attributes Angular development replacements to their actual source without
   const root = fixture();
   const original = {
     ...coverage(root, [1, 1]),
-    path: path.join(root, 'src/game/debug/inspector-loader.ts'),
+    path: path.join(root, 'src/game/debug/draw/backend.ts'),
   };
   const replacement = {
     ...coverage(root, [0, 0]),
-    path: path.join(root, 'src/game/debug/inspector-loader.development.ts'),
+    path: path.join(root, 'src/game/debug/draw/backend.development.ts'),
   };
   const remapped = remapBrowserCoverage({ original, replacement }, root) as Record<
     string,

@@ -20,7 +20,7 @@ html {
 :root[data-controller] * {
   cursor: none !important;
 }
-// Opt in only owned UI. Babylon mounts its Inspector inside the renderer under app-root.
+// Opt in only owned UI; the renderer host under app-root stays unthemed.
 :where(.sw-ui, .cdk-overlay-container) {
   color-scheme: dark;
   color: var(--sw-cream);

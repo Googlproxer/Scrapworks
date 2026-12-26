@@ -9,7 +9,7 @@ The user selected both implementation choices on 10 November:
 - Warm Rapier and download reusable asset bytes while the main menu is displayed. Parse the character and game scene only after New Game or Continue is selected.
 - Show a small, non-blocking readiness status in reserved menu space.
 
-Start automatically after the main menu is interactive and its first frame has been drawn. New Game, Continue, Controls and Inspector retain their normal availability while background work is pending. An immediate selection adopts unfinished work rather than starting duplicate loads. No playable world, simulation ticks or autosaves start merely because the menu is open.
+Start automatically after the main menu is interactive and its first frame has been drawn. New Game, Continue and Controls retain their normal availability while background work is pending. An immediate selection adopts unfinished work rather than starting duplicate loads. No playable world, simulation ticks or autosaves start merely because the menu is open.
 
 The scope is startup and world-loading latency. Keep the existing physics engine, gameplay clock, controller/interpolation behavior, save format and authored assets. The worker readiness/adoption design below targets the current single-worker reference; reconciliation with any accepted split-worker design belongs to the experiment agent. Externalizing Rapier WASM and narrowing Babylon dependencies remain separate investigations.
 

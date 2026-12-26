@@ -50,12 +50,6 @@ export function verifyMetadata(metadata: BuildMetadata) {
       if (/src\/testing\/|\.(?:spec|test)\.ts$|node_modules\/(?:vitest|@vitest)\//.test(input))
         throw new Error(`Test support entered production: ${input}`);
       if (
-        /src\/game\/debug\/inspector-loader\.development\.ts|node_modules\/@babylonjs\/inspector\//.test(
-          input,
-        )
-      )
-        throw new Error(`Development Inspector entered production: ${input}`);
-      if (
         /src\/game\/debug\/draw\/(?:backend\.development|development-renderer|geometry)\.ts$/.test(
           input,
         )

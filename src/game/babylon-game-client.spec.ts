@@ -20,7 +20,6 @@ import { GameSession } from '../../tools/testing/inline-game-session';
 import { loadEditorScene } from './assets/load-editor-scene';
 import { loadCharacter, type CharacterLoader } from './assets/load-character';
 import { BabylonGameClient } from './babylon-game-client';
-import type { InspectorLoader } from './debug/scene-inspector';
 import { InputManager } from './input/input-manager';
 import { FrameClock } from './timing/frame-clock';
 import { AuthoredWorldFixture } from './testing/authored-world-fixture';
@@ -216,7 +215,6 @@ describe('BabylonGameClient in the browser', () => {
 
   function startClient(
     options: Partial<GameClientOptions> = {},
-    inspectorLoader?: InspectorLoader,
     characterLoader: CharacterLoader = fixture.loadCharacter,
   ): void {
     let defaultSession: GameSession | undefined;
@@ -232,13 +230,7 @@ describe('BabylonGameClient in the browser', () => {
       return session.readView();
     };
     base.session.suspend = () => defaultSession?.setPaused(true);
-    client = new BabylonGameClient(
-      host,
-      loadSceneFn,
-      { ...base, ...options },
-      inspectorLoader,
-      characterLoader,
-    );
+    client = new BabylonGameClient(host, loadSceneFn, { ...base, ...options }, characterLoader);
     clients.push(client);
     states = [];
     client.state$.subscribe((state) => states.push(state));
@@ -249,30 +241,6 @@ describe('BabylonGameClient in the browser', () => {
     expect(state).toEqual({ phase: 'ready', sceneKey: 'MainMenu', errorMessage: null });
     return EngineStore.LastCreatedEngine!;
   }
-
-  it('stops input and frames immediately but waits for Inspector before disposing its scene and engine', async () => {
-    let completeCleanup!: () => void;
-    const cleanup = new Promise<void>((resolve) => (completeCleanup = resolve));
-    const disposeInspector = vi.fn(() => cleanup);
-    startClient({}, async () => () => ({
-      dispose: disposeInspector,
-      onClose: () => () => undefined,
-    }));
-    const engine = await waitForMenu();
-    const scene = engine.scenes[0];
-    await client.toggleInspector();
-    client.destroy();
-    expect(disposeInspector).toHaveBeenCalledOnce();
-    expect(host.querySelector('canvas')).toBeNull();
-    expect(engine.activeRenderLoops).toHaveLength(0);
-    expect(scene.isDisposed).toBe(false);
-    expect(engine.isDisposed).toBe(false);
-    const disposed = firstValueFrom(fromBabylonObservable(engine.onDisposeObservable));
-    completeCleanup();
-    await disposed;
-    expect(engine.isDisposed).toBe(true);
-    expect(scene.isDisposed).toBe(true);
-  });
 
   function deferScene() {
     let resolve!: (assets: AssetContainer) => void;
@@ -815,7 +783,7 @@ describe('BabylonGameClient in the browser', () => {
 
   it('loads the authored Game scene and rig and disposes the menu without duplicating the render loop', async () => {
     loadSceneFn.mockImplementation(loadEditorScene);
-    startClient({}, undefined, loadCharacter);
+    startClient({}, loadCharacter);
     const engine = await waitForMenu();
     const menu = engine.scenes[0];
     client.setScene('Game');
@@ -889,7 +857,7 @@ describe('BabylonGameClient in the browser', () => {
     const characterLoader = vi
       .fn<CharacterLoader>()
       .mockRejectedValue(new Error('Missing character'));
-    startClient({}, undefined, characterLoader);
+    startClient({}, characterLoader);
     const engine = await waitForMenu();
     client.setScene('Game');
     expect(await waitForGameState(client.state$, { sceneKey: 'Game', phase: 'error' })).toEqual({
@@ -913,7 +881,7 @@ describe('BabylonGameClient in the browser', () => {
       started();
       return pending;
     });
-    startClient({}, undefined, characterLoader);
+    startClient({}, characterLoader);
     const engine = await waitForMenu();
     client.setScene('Game');
     await loading;

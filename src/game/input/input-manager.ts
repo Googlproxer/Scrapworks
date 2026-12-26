@@ -244,7 +244,7 @@ export class InputManager {
   public handleUiKeyboard(input: UiKeyInput): boolean {
     if (this.disposed) return false;
     if (this.requestedContextSubject.value !== 'ui') {
-      // A key held before Inspector/ownership changes can be released anywhere.
+      // A key held before ownership changes can be released anywhere.
       if (!input.down) this.acceptKeyboard(input, true);
       return false;
     }

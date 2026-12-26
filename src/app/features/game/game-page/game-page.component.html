@@ -34,16 +34,9 @@
   </app-loading-screen>
 }
 
-@if (developer && gameRuntimeService.inspectorState().phase === 'open') {
-  <button class="inspector-close" type="button" (click)="gameRuntimeService.toggleInspector()">
-    Close Inspector
-  </button>
-}
-
 <div
   class="game-ui sw-ui"
   [class.main-menu]="gameRuntimeService.currentSceneKey() !== 'Game'"
-  [hidden]="gameRuntimeService.inspectorState().phase === 'open'"
   [inert]="busy() || !!gameRuntimeService.errorMessage()"
 >
   @if (gameRuntimeService.currentSceneKey() !== 'Game') {
@@ -125,34 +118,23 @@
             </button>
           }
         }
-        @if (developer) {
-          @if (inGame) {
-            <button
-              class="button"
-              type="button"
-              [disabled]="!gameRuntimeService.isReady() && !gameRuntimeService.freeCamActive()"
-              [attr.aria-pressed]="gameRuntimeService.freeCamActive()"
-              (click)="gameRuntimeService.toggleFreeCam()"
-            >
-              Free Cam
-            </button>
-            <button
-              class="button"
-              type="button"
-              [disabled]="!gameRuntimeService.isReady() || saves.busy()"
-              (click)="openDevTools()"
-            >
-              Dev Tools
-            </button>
-          }
+        @if (developer && inGame) {
           <button
             class="button"
             type="button"
-            [disabled]="!gameRuntimeService.isReady() && !gameRuntimeService.inspectorActive()"
-            [attr.aria-pressed]="gameRuntimeService.inspectorActive()"
-            (click)="gameRuntimeService.toggleInspector()"
+            [disabled]="!gameRuntimeService.isReady() && !gameRuntimeService.freeCamActive()"
+            [attr.aria-pressed]="gameRuntimeService.freeCamActive()"
+            (click)="gameRuntimeService.toggleFreeCam()"
           >
-            {{ gameRuntimeService.inspectorActive() ? 'Close Inspector' : 'Inspector' }}
+            Free Cam
+          </button>
+          <button
+            class="button"
+            type="button"
+            [disabled]="!gameRuntimeService.isReady() || saves.busy()"
+            (click)="openDevTools()"
+          >
+            Dev Tools
           </button>
         }
       </div>
@@ -166,13 +148,6 @@
         <app-debug-draw-panel />
       }
     </div>
-  }
-
-  @if (developer && gameRuntimeService.inspectorState().phase === 'loading') {
-    <p class="inspector-status" role="status">Loading Inspector…</p>
-  }
-  @if (developer && gameRuntimeService.inspectorState().errorMessage; as error) {
-    <p class="inspector-status" role="alert">Inspector could not open: {{ error }}. Try again.</p>
   }
 
   @if (gameRuntimeService.state().phase === 'paused') {

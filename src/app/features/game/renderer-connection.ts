@@ -7,7 +7,6 @@ import type {
   DeconstructionFeedback,
   WorldSelection,
   PlacementFeedback,
-  InspectorState,
 } from '@contracts/game-client';
 import type { DebugDrawSettings, DebugDrawStatus } from '@contracts/debug-draw';
 import type { LoadingStatus } from '@contracts/loading';
@@ -20,7 +19,6 @@ interface RendererNotifications {
   placementFeedback(value: PlacementFeedback | null): void;
   deconstructionFeedback(value: DeconstructionFeedback | null): void;
   controllerAim(value: ControllerAim | null): void;
-  inspectorState(value: InspectorState): void;
   debugDrawStatus(value: DebugDrawStatus): void;
   freeCamActive(value: boolean): void;
 }
@@ -83,7 +81,6 @@ export class RendererConnection {
     listen(client.loading$, handlers.loading);
     listen(client.state$, handlers.state);
     listen(client.selection$, handlers.selection);
-    listen(client.inspectorState$, handlers.inspectorState);
     listen(client.debugDrawStatus$, handlers.debugDrawStatus);
     listen(client.freeCamActive$, handlers.freeCamActive);
     listen(client.placementFeedback$, handlers.placementFeedback);

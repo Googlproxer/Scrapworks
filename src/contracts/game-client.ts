@@ -56,12 +56,6 @@ export interface WorldSessionBridge {
   isSimulationActive(): boolean;
 }
 
-/** Renderer diagnostics stay separate from gameplay and application load errors. */
-export interface InspectorState {
-  readonly phase: 'closed' | 'loading' | 'open' | 'error';
-  readonly errorMessage: string | null;
-}
-
 export interface PlacementPort {
   /** Missing only in the isolated legacy development-fixture presentation tests. */
   current?(): {
