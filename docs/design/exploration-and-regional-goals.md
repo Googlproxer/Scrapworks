@@ -163,7 +163,7 @@ Highland is currently decided by a fixed elevation, about 14.6 m. That makes hab
 
 ## Terrain Lab tools
 
-The authoring tool already sculpts terrain, sets water levels, paints trees and places the spawn and deposits. These additions support the map rules, and are described in Terrain Lab's [authoring guide](https://github.com/Googlproxer/Terrain-Lab/blob/main/authoring/README.md):
+The authoring tool already sculpts terrain, sets water levels, paints trees and places the spawn and deposits. These additions support the map rules, and are described in Terrain Lab's [authoring guide](https://github.com/Googlproxer/Terrain-Lab/blob/main/docs/authoring-guide.md):
 
 1. **Map check:** a live list of the rules above, showing pass or fail and marking the problem on the map.
 2. **Distance view:** walking distance and buggy time from the spawn.
@@ -171,7 +171,7 @@ The authoring tool already sculpts terrain, sets water levels, paints trees and 
 4. **Ground view:** level building space, highland, and distance to water.
 5. **Garden preview:** a greenhouse circle to drag around, showing how it would look when restored.
 
-The rules live in Terrain Lab's `shared/game-rules.ts`. The game does not read that file. Instead, `npm run check:game` in Terrain Lab compares it with a Scrapworks checkout, so run it after changing resources, greenhouses, movement, tree placement or habitat here.
+The rules live in Terrain Lab's `lib/game-rules.ts`. The game does not read that file. Instead, `npm run check:game` in Terrain Lab compares it with a Scrapworks checkout, so run it after changing resources, greenhouses, movement, tree placement or habitat here.
 
 ## Release Basin
 
