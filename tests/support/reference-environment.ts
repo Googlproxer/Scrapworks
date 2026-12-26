@@ -62,7 +62,7 @@ export class ReferenceEnvironment {
   private epoch?: Generator<void, void>;
   private pollution: WorldPosition[] = [];
   private mixed = false;
-  private readonly bypassed = new Map<string, number>();
+  public readonly bypassed = new Map<string, number>();
   private readonly shoreSources = new WeakMap<BuildingView, string | null>();
   private treatmentLimit = 0;
   public renewableAvailable = 0;

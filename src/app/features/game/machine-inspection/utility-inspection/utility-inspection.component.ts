@@ -3,6 +3,7 @@ import type { CardinalDirection, FluidCommand } from '@contracts/environment';
 import { ENVIRONMENT_SETTINGS, UTILITIES, isUtilityKind } from '@content/environment';
 import { MachineRatesComponent } from '../machine-rates/machine-rates.component';
 import { OpeningPanel } from '../../field-kit/opening-panel';
+import { flowLines, isFlowing } from './water-flow';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { HelpHint } from '@app/shared/help-hint/help-hint';
@@ -25,11 +26,17 @@ export class UtilityInspectionComponent extends OpeningPanel {
   );
   public readonly world = this.runtime.world;
   public readonly environment = computed(() => this.world()?.factory?.environment);
-  public readonly selected = computed(() => {
+  private readonly detail = computed(() => {
     const detail = this.runtime.inspection();
     return detail?.id === this.runtime.selectedEntityId() && detail.entity.machine?.utility
-      ? detail.entity
+      ? detail
       : null;
+  });
+  public readonly selected = computed(() => this.detail()?.entity ?? null);
+  /** Water can pass through a full buffer, so its movement is shown apart from its level. */
+  public readonly flows = computed(() => {
+    const detail = this.detail();
+    return detail ? flowLines(detail.entity.building!.buildingId, detail.flow) : [];
   });
   /** Pipes only carry water through, so their fill level is not shown; tanks and machines keep it. */
   public readonly showsStoredWater = computed(() => {
@@ -77,18 +84,22 @@ export class UtilityInspectionComponent extends OpeningPanel {
       kind = entity?.building?.buildingId;
     if (!entity?.machine?.enabled) return 'Disabled; buffered water is retained.';
     const water = this.water();
-    if (water.capacity && water.volume >= water.capacity - 1e-8)
-      return 'Buffer full; upstream flow backs up and the pump stops until room is available.';
+    const flowing = isFlowing(this.detail()?.flow);
+    if (!flowing && water.capacity && water.volume >= water.capacity - 1e-8)
+      return 'Buffer full and nothing is flowing.';
     if (
       kind === 'water-pump' &&
       this.environment()?.sources.find((s) => s.id === entity.machine?.utility?.source)?.volume ===
         0
     )
-      return 'Lake empty; natural refill allows pumping to resume.';
-    if (kind === 'water-treatment')
-      return 'Clean water bypasses at no cost; other water needs treatment power.';
-    return 'Flowing through available buffers.';
+      return 'Lake empty. Pumping resumes as it refills.';
+    return flowing ? 'Water is flowing.' : 'No water is flowing.';
   });
+
+  /** Two decimals below 1 L/s, where a greenhouse's sip would otherwise look like a rounding. */
+  public litresPerSecond(rate: number): string {
+    return `${rate.toFixed(rate < 0.995 ? 2 : 1)} L/s`;
+  }
 
   public send(command: FluidCommand): void {
     this.runtime.requestWorkExit(() => {

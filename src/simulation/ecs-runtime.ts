@@ -599,7 +599,7 @@ export class Simulation {
     );
     return ids.flatMap((id) => {
       const e = this.ids.get(id);
-      return e ? [{ id, tick: this.resources.tick, entity: this.detach(e) }] : [];
+      return e ? [this.inspection(e)] : [];
     });
   }
 
@@ -628,11 +628,22 @@ export class Simulation {
     return structuredClone(this.record(e));
   }
 
+  private inspection(e: SimulationEntity): Inspection {
+    const flow = this.factory.waterFlow(e);
+    return {
+      id: e.id,
+      tick: this.resources.tick,
+      entity: this.detach(e),
+      ...(flow ? { flow } : {}),
+    };
+  }
+
   public publish(watched: ReadonlySet<string>, full = false): PresentationPacket {
     check(
       !this.disposed && !this.stepping && watched.size <= MAX_DETAIL_SUBSCRIPTIONS,
       'Invalid publication boundary',
     );
+    this.factory.unwatch(watched);
     const entities = full ? this.world.entities : this.dirty;
     const length = full ? this.ids.size : this.dirtyLength;
     const count = full ? this.ids.size : this.dirtyCount;
@@ -645,8 +656,7 @@ export class Simulation {
       if (this.slots[e.slot] !== e) continue;
       const numeric = full || !!(e.dirty & 2);
       e.dirty = 0;
-      if (watched.has(e.id))
-        details.push({ id: e.id, tick: this.resources.tick, entity: this.detach(e) });
+      if (watched.has(e.id)) details.push(this.inspection(e));
       if (!numeric) continue;
       rows[at] = e.slot;
       rows[at + 1] = e.generation;
@@ -686,8 +696,7 @@ export class Simulation {
     const reported = new Set(details.map((detail) => detail.id));
     for (const id of watched) {
       const e = this.ids.get(id);
-      if ((e?.transport ?? e?.machine) && !reported.has(id))
-        details.push({ id, tick: this.resources.tick, entity: this.detach(e) });
+      if ((e?.transport ?? e?.machine) && !reported.has(id)) details.push(this.inspection(e));
     }
     // A batch can create, remove and recycle a slot before publication. Only
     // its surviving generation needs a creation mapping in the final delta.

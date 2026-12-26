@@ -28,12 +28,13 @@ export class InspectionStatusComponent extends OpeningPanel {
   public readonly enabledChange = output<boolean>();
 
   public readonly adviceExamples = Object.values(MACHINE_ADVICE);
-  public readonly entity = computed(() => {
+  private readonly detail = computed(() => {
     const detail = this.runtime.inspection();
     return detail?.id === this.runtime.machineInspectionId() && detail.entity.machine
-      ? detail.entity
+      ? detail
       : null;
   });
+  public readonly entity = computed(() => this.detail()?.entity ?? null);
   private readonly kind = computed(() => this.entity()?.building?.buildingId);
   public readonly isStorage = computed(() => isItemStorage(this.kind()));
   /** A pylon only carries cables, so there is nothing to switch off. */
@@ -45,7 +46,13 @@ export class InspectionStatusComponent extends OpeningPanel {
     const entity = this.entity();
     if (!entity) return null;
     const recipe = this.recipes.find((entry) => entry.id === entity.machine?.recipe);
-    const line = machineStatusLine(entity, this.network(), recipe, (item) => this.name(item));
+    const line = machineStatusLine(
+      entity,
+      this.network(),
+      recipe,
+      (item) => this.name(item),
+      this.detail()?.flow,
+    );
     return {
       ...line,
       icon: line.tone === 'idle' ? null : ICONS[line.tone],

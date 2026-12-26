@@ -9,6 +9,7 @@ import {
   isPlaceable,
 } from '@content/factory';
 import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
+import type { WaterFlow } from '@contracts/environment';
 import type {
   FactoryCommand,
   FactoryJob,
@@ -45,7 +46,7 @@ import { TransportSystem } from './transport';
 import { emptyTransport, isTransportKind } from '@content/transport';
 import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/environment';
 import { CANNING_JOBS, canningJob, WATER_CANISTER } from '@content/canisters';
-import { newUtility, waterSpace, waterVolume } from './water';
+import { newUtility, waterCapacity, waterSpace, waterVolume } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
 import { AttentionTracker, ListTracker } from './list-tracker';
@@ -206,6 +207,18 @@ export class FactorySystem {
     if (entity.machine?.utility) this.environment.sync(entity.id);
     if (entity.machine) this.schedule?.sync(entity.id);
     else this.transport.sync(entity);
+  }
+
+  /** Litres a second through a building that holds water, or undefined for anything else. */
+  public waterFlow(entity: SimulationEntity): WaterFlow | undefined {
+    return entity.machine?.utility && waterCapacity(entity)
+      ? this.environment.flow(entity)
+      : undefined;
+  }
+
+  /** Stop measuring the water in buildings that nobody is looking at. */
+  public unwatch(watched: ReadonlySet<string>): void {
+    this.environment.unwatch(watched);
   }
 
   /** Copy some of what changed, so that less is left for the next save. */
@@ -696,9 +709,17 @@ export class FactorySystem {
           ? MACHINES[kind].watts
           : 0;
     if (machine.requested) schedule.network(node).demand += machine.requested;
-    else
-      machine.status =
-        kind === 'water-pump' && waterSpace(entity) < 1e-8 ? 'blocked' : 'missing-input';
+    else machine.status = this.unpowered(entity);
+  }
+
+  /** The state of a laboratory or water machine that has no use for power this tick. */
+  private unpowered(entity: SimulationEntity): MachineData['status'] {
+    const kind = entity.building!.buildingId;
+    // Clean water runs through a treatment plant for free, so it works without power.
+    if (kind === 'water-treatment' && this.environment.bypasses(entity)) return 'working';
+    return (kind === 'water-pump' || kind === 'water-treatment') && waterSpace(entity) < 1e-8
+      ? 'blocked'
+      : 'missing-input';
   }
 
   /** Spend this tick's power in a laboratory or water machine. */

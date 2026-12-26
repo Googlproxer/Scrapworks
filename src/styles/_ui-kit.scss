@@ -492,6 +492,43 @@ html {
   .sw-meter > progress {
     grid-column: -3 / -1;
   }
+  // Flow label: three arrows that light up in turn while something moves, and dim when it stops.
+  // The meter's value says the same in words, so nothing depends on the movement or the colour.
+  .sw-flow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .sw-flow-arrows {
+    display: flex;
+    gap: 1px;
+  }
+  .sw-flow-arrows > i {
+    inline-size: 12px;
+    block-size: 16px;
+    background: url('/assets/ui/kit/v1/select-arrow.svg') center / 16px 12px no-repeat;
+    opacity: 0.25;
+    transform: rotate(-90deg);
+  }
+  .sw-flow-moving > .sw-flow-arrows > i {
+    opacity: 1;
+    animation: sw-flow 0.9s linear infinite;
+  }
+  .sw-flow-moving > .sw-flow-arrows > i:nth-child(1) {
+    animation-delay: -0.6s;
+  }
+  .sw-flow-moving > .sw-flow-arrows > i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  @keyframes sw-flow {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.4;
+    }
+  }
   // Stat tile: one fixed 72 px inset well holding a 40 px sprite over a short tabular value.
   // The name lives in the tooltip and a visually hidden label, as for recipe tiles.
   .sw-stat-tile {
@@ -590,6 +627,9 @@ html {
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .sw-flow-arrows > i {
+      animation: none !important;
+    }
     *,
     *::before,
     *::after {

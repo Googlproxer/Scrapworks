@@ -6,6 +6,7 @@ import type {
   FluidConnection,
   Garden,
   WaterBatch,
+  WaterFlow,
 } from '@contracts/environment';
 import type { FactoryChanges, JunctionOverflow } from '@contracts/factory';
 import type { BuildingView, CommandResult, WorldDefinition, WorldPosition } from '@contracts/world';
@@ -33,6 +34,7 @@ import { restoreCells } from './restoration';
 import { LandscapeHealth } from './landscape-health';
 import { ListTracker } from './list-tracker';
 import { withGarden } from './gardens';
+import { FlowMeter } from './flow-meter';
 import { WaterNetwork } from './water-network';
 import { automaticFluidRoutes, fluidPairKey, fluidRouteKey } from './fluid-topology';
 
@@ -85,6 +87,8 @@ export class EnvironmentSystem {
   private readonly landscape?: LandscapeHealth;
   /** Owns the water in plain pipes until the layout changes. Without one, the records do. */
   private network?: WaterNetwork;
+  /** Only the buildings that someone is looking at are measured. */
+  private readonly meters = new Map<string, FlowMeter>();
   private epoch?: Generator<void, void>;
   /** Where this tick began with unsettled pollution, collected when something first asks. */
   private pollution?: readonly WorldPosition[];
@@ -158,6 +162,26 @@ export class EnvironmentSystem {
   /** Bring every building's record up to date. */
   public syncAll(): void {
     this.network?.release();
+  }
+
+  /** Water crossing a building's ports. Asking starts a meter, which runs until `unwatch`. */
+  public flow({ id }: SimulationEntity): WaterFlow {
+    let meter = this.meters.get(id);
+    if (!meter) {
+      this.meters.set(id, (meter = new FlowMeter(this.context.resources.stepSeconds)));
+      if (this.network) meter.record(this.network.moved(id));
+    }
+    return meter.rate;
+  }
+
+  /** Stop measuring every building that is not in `watched`. */
+  public unwatch(watched: ReadonlySet<string>): void {
+    for (const id of this.meters.keys()) if (!watched.has(id)) this.meters.delete(id);
+  }
+
+  /** Whether clean water went through a treatment plant this tick without needing any work. */
+  public bypasses({ id }: SimulationEntity): boolean {
+    return (this.bypassed.get(id) ?? 0) > epsilon;
   }
 
   private list(): readonly SimulationEntity[] {
@@ -313,6 +337,7 @@ export class EnvironmentSystem {
     }
     this.network ??= this.connect();
     this.network.flow(delta);
+    for (const [id, meter] of this.meters) meter.record(this.network.moved(id));
     for (const entity of (this.processors ??= this.list().filter(processesWater))) {
       if (!entity.machine!.enabled) continue;
       const data = entity.machine!.utility!,

@@ -19,7 +19,7 @@ import type {
 } from './physics';
 import type { FactoryResources, FactoryUpdate, MachineData } from './factory';
 import type { TransportData } from './transport';
-import type { EnvironmentResources } from './environment';
+import type { EnvironmentResources, WaterFlow } from './environment';
 import type { SavedWorld } from './save';
 import type { DriveInput, VehicleData, VehicleModel } from './vehicle';
 
@@ -119,6 +119,8 @@ export interface Inspection {
   readonly id: string;
   readonly tick: number;
   readonly entity: ReadonlyData<EntityData>;
+  /** Measured while a water building is watched, and never saved. Other entities omit it. */
+  readonly flow?: WaterFlow;
 }
 
 export interface PlayerEndpoint {

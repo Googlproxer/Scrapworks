@@ -12,28 +12,44 @@
           </h3>
           <app-help-hint label="Water help" [text]="waterHelp()" />
         </div>
-        @if (showsStoredWater()) {
-          <div class="sw-meter" data-water-volume>
-            <span class="sw-meter-label">Stored</span>
-            <span class="sw-meter-value"
-              >{{ seconds(water().volume) }} / {{ seconds(water().capacity) }} L</span
-            >
-            <progress
-              aria-label="Stored water"
-              [max]="water().capacity"
-              [value]="water().volume"
-            ></progress>
+        <div class="water-meters">
+          @for (flow of flows(); track flow.side) {
+            <div class="sw-meter" [attr.data-water-flow]="flow.side">
+              <span class="sw-meter-label sw-flow" [class.sw-flow-moving]="flow.moving">
+                {{ flow.label }}
+                <span class="sw-flow-arrows" aria-hidden="true"><i></i><i></i><i></i></span>
+              </span>
+              <span class="sw-meter-value">{{ litresPerSecond(flow.rate) }}</span>
+              <progress
+                [attr.aria-label]="flow.label + ', litres a second'"
+                [max]="flow.full"
+                [value]="flow.rate < flow.full ? flow.rate : flow.full"
+              ></progress>
+            </div>
+          }
+          @if (showsStoredWater()) {
+            <div class="sw-meter" data-water-volume>
+              <span class="sw-meter-label">Stored</span>
+              <span class="sw-meter-value"
+                >{{ seconds(water().volume) }} / {{ seconds(water().capacity) }} L</span
+              >
+              <progress
+                aria-label="Stored water"
+                [max]="water().capacity"
+                [value]="water().volume"
+              ></progress>
+            </div>
+          }
+          <div class="sw-meter" data-water-quality>
+            <span class="sw-meter-label">Quality</span>
+            <span class="sw-meter-value">{{
+              water().volume ? seconds(water().quality) + '%' : ''
+            }}</span>
+            <progress aria-label="Water quality" max="100" [value]="water().quality"></progress>
           </div>
-        }
-        <div class="sw-meter" data-water-quality>
-          <span class="sw-meter-label">Quality</span>
-          <span class="sw-meter-value">{{
-            water().volume ? seconds(water().quality) + '%' : ''
-          }}</span>
-          <progress aria-label="Water quality" max="100" [value]="water().quality"></progress>
         </div>
         <p class="note sw-muted">Sources: {{ water().sources }}</p>
-        <p class="stable-status" data-hydraulic-status>{{ hydraulicStatus() }}</p>
+        <p class="hydraulic-status" data-hydraulic-status>{{ hydraulicStatus() }}</p>
       </section>
     }
     @if (kind === 'battery') {

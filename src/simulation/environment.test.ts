@@ -1223,3 +1223,112 @@ test('native same-map saves retain attributed water, partial weather, batteries,
   invalid.entities.find((e) => e.id === coal.id)!.machine!.utility!.water[0].volume++;
   assert.throws(() => preparePlayerSave(invalid), /conservation|water|Water/);
 });
+
+test('a treatment plant works while clean water runs through it for free, and is blocked once full', () => {
+  const f = fixture();
+  const treatment = f.add('water-treatment', 2, 2);
+  f.tick();
+  assert.equal(treatment.machine!.status, 'missing-input');
+  f.fill(treatment, 4, 100);
+  f.tick();
+  assert.equal(treatment.machine!.status, 'working');
+  assert.equal(treatment.machine!.requested, 0);
+  f.tick(20);
+  f.fill(treatment, 20, 100);
+  f.tick(200);
+  assert(Math.abs(waterVolume(treatment.machine!.utility!.clean) - 24) < 1e-8);
+  assert.equal(treatment.machine!.status, 'blocked');
+});
+
+test('measures the water crossing full buffers, through pipe runs and only while watched', () => {
+  const f = fixture();
+  const pump = f.add('water-pump', 0, 1);
+  const near = f.add('pipe', 1, 1);
+  const middle = f.add('pipe', 2, 1);
+  const far = f.add('pipe', 3, 1);
+  const outfall = f.add('water-return', 4, 1);
+  const chain = [pump, near, middle, far, outfall];
+  for (const entity of chain) f.fill(entity, entity.building!.buildingId === 'pipe' ? 6 : 12);
+  const { environment } = f;
+  f.resources.environment!.connections = chain.slice(1).map((to, at) => ({
+    id: `link:${at}`,
+    from: chain[at].id,
+    to: to.id,
+    output: 'right',
+    input: 'left',
+    ...(at === 1 || at === 2 ? { bidirectional: true as const } : {}),
+  }));
+
+  const run = (ticks: number) => {
+    for (let n = 0; n < ticks; n++) {
+      environment.begin(0.05);
+      environment.work(pump, 0.05);
+      f.resources.tick++;
+    }
+  };
+
+  const flows = () =>
+    chain.map((entity) => {
+      const { in: into, out } = environment.flow(entity);
+      return [into, out].map((rate) => Math.round(rate * 10) / 10);
+    });
+
+  assert.deepEqual(flows(), Array(5).fill([0, 0]));
+  // The outfall drains 4 L/s, so every buffer before it stays full while that much passes.
+  run(200);
+  const steady = [
+    [0, 4],
+    [4, 4],
+    [4, 4],
+    [4, 4],
+    [4, 0],
+  ];
+  assert.deepEqual(flows(), steady);
+  assert(waterVolume(pump.machine!.utility!.water) > 11.9);
+
+  // A building that nobody looked at starts from the last tick instead of from nothing.
+  environment.unwatch(new Set());
+  run(5);
+  assert.deepEqual(flows(), steady);
+
+  outfall.machine!.enabled = false;
+  environment.release();
+  run(40);
+  assert.deepEqual(flows(), Array(5).fill([0, 0]));
+});
+
+test('publishes the flow of a watched water building and keeps it out of saves', () => {
+  const snapshot = researchedWaterSnapshot();
+  const [source] = snapshot.resources.environment!.sources;
+  for (const [id, column, litres] of [
+    ['full', 2, 200],
+    ['dry', 4, 0],
+  ] as const) {
+    const building = makeBuilding(snapshot.definition, id, 'water-tank', { column, row: 0 }, 0);
+    const machine = newMachine('water-tank', id, null);
+    if (litres) machine.utility!.water = [{ source: source.id, volume: litres, quality: 70 }];
+    source.volume -= litres;
+    source.extracted += litres;
+    snapshot.entities.push({
+      id,
+      kind: 'building',
+      building,
+      transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+      machine,
+    });
+  }
+  const sim = own(new Simulation(snapshot.definition, { snapshot: preparePlayerSave(snapshot) }));
+  const watched = new Set(['full', 'dry', 'player']);
+  assert.deepEqual(sim.inspect(['full'])[0].flow, { in: 0, out: 0 });
+  sim.publish(watched, true);
+  for (let n = 0; n < 40; n++) sim.step(still);
+
+  const { details } = sim.publish(watched);
+
+  const flow = (id: string) => details.find((detail) => detail.id === id)?.flow;
+
+  assert(flow('full')!.out > 1 && flow('full')!.in === 0);
+  assert(Math.abs(flow('dry')!.in - flow('full')!.out) < 1e-8);
+  assert.equal(flow('player'), undefined);
+  assert(!JSON.stringify(sim.capture()).includes('"flow"'));
+});

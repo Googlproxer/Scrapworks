@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import axe from 'axe-core';
+import type { WaterFlow } from '@contracts/environment';
+import type { MachineKind } from '@contracts/factory';
 import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
 import { Simulation } from '@simulation/simulation';
@@ -17,6 +19,7 @@ describe('Environmental inspection', () => {
     world,
     inspection,
     selectedEntityId: selected,
+    machineInspectionId: selected,
     inspectionOutOfReach: signal(false),
     requestWorkExit: vi.fn((f: () => void) => f()),
     command: vi.fn(() => ({ status: 'queued' as const })),
@@ -119,5 +122,63 @@ describe('Environmental inspection', () => {
     const choices = [...panel.querySelectorAll<HTMLButtonElement>('.overflow-choices button')];
     expect(choices.every((button) => button.disabled)).toBe(true);
     runtime.inspectionOutOfReach.set(false);
+  });
+
+  const inspectWater = (kind: MachineKind, litres: number, flow: WaterFlow) => {
+    const detail = inspection()!;
+    const machine = newMachine(kind, 'junction', null);
+    machine.utility!.water = [{ source: 'lake:15', volume: litres, quality: 100 }];
+    inspection.set({
+      ...detail,
+      flow,
+      entity: {
+        ...detail.entity,
+        building: { ...detail.entity.building!, buildingId: kind },
+        machine,
+      },
+    });
+  };
+
+  it('tells a full buffer with water running through it from one that has stopped', async () => {
+    inspectWater('water-treatment', 24, { in: 3.2, out: 3.2 });
+    const fixture = TestBed.createComponent(UtilityInspectionComponent);
+    await fixture.whenStable();
+    const panel = fixture.nativeElement as HTMLElement;
+
+    const line = (side: string) => panel.querySelector<HTMLElement>(`[data-water-flow="${side}"]`)!;
+
+    const status = () => panel.querySelector('[data-hydraulic-status]')!.textContent;
+
+    expect(panel.querySelector('[data-water-volume]')?.textContent).toContain('24.0 / 24.0 L');
+    expect(line('out').textContent).toContain('3.2 L/s');
+    expect(line('out').querySelector('progress')!.value).toBeCloseTo(3.2);
+    expect(line('out').querySelector('.sw-flow-moving')).not.toBeNull();
+    expect(status()).toBe('Water is flowing.');
+    expect((await axe.run(panel)).violations).toEqual([]);
+    const height = panel.getBoundingClientRect().height;
+
+    inspectWater('water-treatment', 24, { in: 0, out: 0 });
+    await fixture.whenStable();
+    expect(line('out').textContent).toContain('0.00 L/s');
+    expect(panel.querySelector('.sw-flow-moving')).toBeNull();
+    expect(status()).toContain('Buffer full and nothing is flowing');
+    expect(panel.getBoundingClientRect().height).toBe(height);
+  });
+
+  it.each([
+    { kind: 'water-pump', sides: ['out'] },
+    { kind: 'greenhouse', sides: ['in'] },
+    { kind: 'coal-generator', sides: ['in'] },
+    { kind: 'water-return', sides: ['in'] },
+    { kind: 'water-tank', sides: ['in', 'out'] },
+    { kind: 'pipe', sides: ['through'] },
+    { kind: 'pipe-junction', sides: ['through'] },
+  ] as const)('shows the sides of a $kind that water can cross', async ({ kind, sides }) => {
+    inspectWater(kind, 6, { in: 0.2, out: 0 });
+    const fixture = TestBed.createComponent(UtilityInspectionComponent);
+    await fixture.whenStable();
+    const lines = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-water-flow]');
+    expect([...lines].map((line) => line.getAttribute('data-water-flow'))).toEqual(sides);
+    if (kind !== 'water-pump') expect(lines[0].textContent).toContain('0.20 L/s');
   });
 });
