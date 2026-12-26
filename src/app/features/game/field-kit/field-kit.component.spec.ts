@@ -577,6 +577,20 @@ describe('Field kit opening UI', () => {
     expect(world()).toEqual(dismantled);
   });
 
+  it('names the selected recipe in the MiniFab heading', async () => {
+    const view = editableView(world()!);
+    view.opening!.state.minifab.owned = true;
+    world.set(view);
+    const fixture = TestBed.createComponent(FieldKitComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const heading = root.querySelector<HTMLElement>('app-minifab-panel [data-craft-heading]')!;
+    expect(heading.textContent?.trim()).toBe('Metal plate');
+    root.querySelector<HTMLButtonElement>('[data-recipe="mechanical-part"]')!.click();
+    await fixture.whenStable();
+    expect(heading.textContent?.trim()).toBe('Mechanical part');
+  });
+
   it('shows live MiniFab progress directly below the recipe duration on the Inventory tab', async () => {
     const original = [window.innerWidth, window.innerHeight] as const;
     try {
