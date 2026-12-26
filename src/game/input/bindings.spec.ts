@@ -94,21 +94,33 @@ describe('binding profiles', () => {
       Object.assign(profile.contexts['gameplay'], {
         salvage: [{ device: 'keyboard', code: 'KeyF' }, pad('rightStick')],
         confirm: [{ device: 'mouse', button: 'primary' }, pad('south')],
-        interact: [{ device: 'keyboard', code: 'KeyE' }, pad('west')],
+        interact: [
+          { device: 'keyboard', code: 'KeyE' },
+          { device: 'mouse', button: 'primary' },
+          pad('west'),
+        ],
+        cancel: [{ device: 'keyboard', code: 'Escape' }, pad('east')],
+        build: [{ device: 'keyboard', code: 'KeyB' }, pad('select')],
         ...gameplay,
       });
       return profile as unknown as Record<string, unknown>;
     }
 
-    it('takes over the old default buttons and adds the new actions to a saved profile', () => {
-      const { gameplay, ui } = validateBindingProfile(earlier()).contexts;
-      expect(gameplay.act).toEqual([pad('south')]);
-      expect(gameplay.toggleCamera).toEqual([pad('rightStick')]);
-      expect(gameplay.salvage).toEqual([{ device: 'keyboard', code: 'KeyF' }]);
-      expect(gameplay.confirm).toEqual([{ device: 'mouse', button: 'primary' }]);
-      expect(gameplay.interact).toEqual([{ device: 'keyboard', code: 'KeyE' }]);
-      expect(ui.previousTab).toEqual([pad('leftShoulder')]);
-      expect(ui.nextTab).toEqual([pad('rightShoulder')]);
+    it('moves the old default buttons to the current scheme in a saved profile', () => {
+      expect(validateBindingProfile(earlier())).toEqual(defaultProfile);
+    });
+
+    it('gives each gameplay button one job, apart from pairs that never meet', () => {
+      const uses = new Map<string, string[]>();
+      for (const [action, choices] of Object.entries(defaultProfile.contexts.gameplay))
+        for (const choice of choices)
+          if ('device' in choice && choice.device === 'gamepad')
+            uses.set(choice.button, [...(uses.get(choice.button) ?? []), action]);
+      expect([...uses.values()].filter((names) => names.length > 1)).toEqual([
+        ['act', 'jump'],
+        ['toggleSalvage', 'rotatePlacementBack'],
+        ['rotatePlacement', 'recoverVehicle'],
+      ]);
     });
 
     it("keeps the player's own buttons, and leaves current profiles alone", () => {

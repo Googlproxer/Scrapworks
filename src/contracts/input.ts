@@ -347,7 +347,7 @@ export const defaultProfile = {
       zoomOut: [key('Minus'), pad('leftTrigger')],
       rotatePlacement: [key('KeyR'), pad('rightShoulder')],
       rotatePlacementBack: [pad('leftShoulder')],
-      build: [key('KeyB'), pad('select')],
+      build: [key('KeyB'), pad('east')],
       deconstruct: [key('KeyX'), pad('dpadDown')],
       drive: [key('KeyE'), pad('west')],
       recoverVehicle: [key('KeyR'), pad('rightShoulder')],
@@ -362,7 +362,8 @@ export const defaultProfile = {
       previousSlot: [pad('dpadLeft')],
       nextSlot: [pad('dpadRight')],
       confirm: [mouse('primary')],
-      cancel: [key('Escape'), pad('east')],
+      // On a controller, the button that starts build mode also leaves it.
+      cancel: [key('Escape')],
       jump: [key('Space'), pad('south')],
       sprint: [key('ShiftLeft'), pad('leftStick')],
       interact: [key('KeyE'), mouse('primary')],
@@ -496,21 +497,34 @@ function validVector(value: unknown): value is Vector2Binding {
   );
 }
 
-/** Gamepad buttons that individual actions held before one contextual button replaced them. */
-const replacedPadButtons = { salvage: 'rightStick', confirm: 'south', interact: 'west' } as const;
+/**
+ * Default gamepad buttons from before one contextual button replaced several, and what each action
+ * uses now: another button, or null where the contextual or build button covers it.
+ */
+const replacedPadButtons: Readonly<
+  Record<string, { readonly from: PadButton; readonly to: PadButton | null }>
+> = {
+  salvage: { from: 'rightStick', to: null },
+  confirm: { from: 'south', to: null },
+  interact: { from: 'west', to: null },
+  cancel: { from: 'east', to: null },
+  build: { from: 'select', to: 'east' },
+};
 
-/** Drop the old default buttons the contextual button took over; the player's own choices stay. */
+/** Move the old default buttons to the current scheme; the player's own choices stay. */
 function adoptContextualButton(gameplay: Record<string, unknown>): void {
   if ('act' in gameplay) return;
-  for (const [action, button] of Object.entries(replacedPadButtons)) {
+  for (const [action, { from, to }] of Object.entries(replacedPadButtons)) {
     const choices = gameplay[action];
     if (!Array.isArray(choices)) continue;
     const pads = choices.filter(
       (choice): choice is Record<string, unknown> =>
         isRecord(choice) && choice['device'] === 'gamepad',
     );
-    if (pads.length === 1 && pads[0]['button'] === button)
-      gameplay[action] = choices.filter((choice) => choice !== pads[0]);
+    if (pads.length === 1 && pads[0]['button'] === from)
+      gameplay[action] = choices.flatMap((choice) =>
+        choice !== pads[0] ? [choice] : to ? [pad(to)] : [],
+      );
   }
 }
 

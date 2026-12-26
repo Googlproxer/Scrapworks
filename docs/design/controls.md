@@ -12,7 +12,7 @@ Simon asked for this scheme on 26 December 2026 after playing with a DualSense: 
 | Right stick                | Move the cursor                                                      | Scroll, or wind the MiniFab while it shows  |
 | R3                         | Give the right stick to the camera, and back                         |                                             |
 | Cross / A                  | Whatever fits: see below                                             | Choose                                      |
-| Circle / B                 | Leave build or deconstruct mode                                      | Back                                        |
+| Circle / B                 | Build mode on and off                                                | Back                                        |
 | Square / X                 | Get in or out of a buggy                                             |                                             |
 | Triangle / Y               | Open the field kit                                                   | Close the field kit                         |
 | L1 / LB                    | Toggle salvage; while building, turn back                            | Previous tab                                |
@@ -20,8 +20,9 @@ Simon asked for this scheme on 26 December 2026 after playing with a DualSense: 
 | L2 / LT                    | Zoom out                                                             | Hold for ×5, quick assign or carrying along |
 | R2 / RT                    | Zoom in                                                              | Hold for ×10                                |
 | D-pad                      | Left and right pick a slot, down deconstructs, up shows the controls | Move the focus                              |
-| Create / View              | Build mode                                                           |                                             |
 | Options / Menu             | Pause menu                                                           | Back                                        |
+
+Pressing Circle / B in deconstruct mode swaps to build mode, as the B key does. Create / View has no default, so it is free for a later action.
 
 ### The contextual button
 

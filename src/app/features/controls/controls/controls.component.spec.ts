@@ -249,11 +249,11 @@ describe('ControlsComponent editing', () => {
     expect(element.querySelector('[data-action="gameplay.move"]')!.textContent).not.toContain(
       'W / S',
     );
-    const entry = component.visibleBindings(component.draft().contexts.gameplay.cancel)[0];
+    const entry = component.visibleBindings(component.draft().contexts.gameplay.build)[0];
     expect(entry.index).toBe(1);
-    component.remove('gameplay', 'cancel', entry.index);
-    expect(component.draft().contexts.gameplay.cancel).toEqual(
-      defaultProfile.contexts.gameplay.cancel.filter((binding) => binding.device !== 'gamepad'),
+    component.remove('gameplay', 'build', entry.index);
+    expect(component.draft().contexts.gameplay.build).toEqual(
+      defaultProfile.contexts.gameplay.build.filter((binding) => binding.device !== 'gamepad'),
     );
   });
 

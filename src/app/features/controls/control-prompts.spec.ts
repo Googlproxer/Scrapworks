@@ -24,7 +24,7 @@ describe('injectControlPrompts', () => {
     expect(prompts.gameplay('build')).toBe('B');
     expect(prompts.gameplay('move')).toBe('W / S / A / D');
     activeController.set('dualsense');
-    expect(prompts.gameplay('build')).toBe('Create');
+    expect(prompts.gameplay('build')).toBe('Circle');
     expect(prompts.gameplay('toggleCamera')).toBe('R3');
     expect(prompts.gameplay('move')).toBe('Left stick');
     expect(prompts.ui('nextTab')).toBe('R1');
