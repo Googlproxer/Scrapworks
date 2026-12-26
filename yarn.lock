@@ -4738,9 +4738,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"babylonjs-editor-cli@npm:5.5.4-alpha.4":
-  version: 5.5.4-alpha.4
-  resolution: "babylonjs-editor-cli@npm:5.5.4-alpha.4"
+"babylonjs-editor-cli@npm:5.5.4-alpha.5":
+  version: 5.5.4-alpha.5
+  resolution: "babylonjs-editor-cli@npm:5.5.4-alpha.5"
   dependencies:
     "@aws-sdk/client-s3": "npm:3.975.0"
     chalk: "npm:5.6.2"
@@ -4749,7 +4749,7 @@ __metadata:
     dotenv: "npm:17.2.3"
     draco3dgltf: "npm:1.5.9"
     fs-extra: "npm:11.2.0"
-    glob: "npm:11.1.0"
+    glob: "npm:14.0.2"
     md5: "npm:2.3.0"
     ora: "npm:9.1.0"
     pngjs: "npm:7.0.0"
@@ -4757,14 +4757,14 @@ __metadata:
     typescript: "npm:7.0.2"
   bin:
     babylonjs-editor-cli: bin/babylonjs-editor-cli.js
-  checksum: 10c0/ca7aa7fb45bfe7441515b66284be42a7661af5059f045fc77d2e4c1c06a5096005619d6f138f21e1f0a94614d428dbdc395fbdb493d71d007040cc1fad0e0063
+  checksum: 10c0/d006b6a5c57d6c907b88ddb6ed3e8e4e9917985149ab1181e9c991b67614ac13be8c69fec4719aa337aa4fa03354d116cef608beb42a6aedc1da30d88714afd0
   languageName: node
   linkType: hard
 
-"babylonjs-editor-tools@npm:5.5.4-alpha.4":
-  version: 5.5.4-alpha.4
-  resolution: "babylonjs-editor-tools@npm:5.5.4-alpha.4"
-  checksum: 10c0/a45e4caa3672bbff442e662bf922f9a1d723678da10475f593f800937a7ea452f7b711157800a871af123ae5b368c7a9ad29d7b74135896899a197185c2cd41c
+"babylonjs-editor-tools@npm:5.5.4-alpha.5":
+  version: 5.5.4-alpha.5
+  resolution: "babylonjs-editor-tools@npm:5.5.4-alpha.5"
+  checksum: 10c0/1c7ea40b073654e3086b15514252cd0924c0f93ad39b9a4949976d5fc95b00f6d7c4a610f2747cdceb29a12195497ea23312684e258e9578bcbba103b83d9299
   languageName: node
   linkType: hard
 
@@ -7485,8 +7485,8 @@ __metadata:
     "@vitest/istanbul-lib-report": "npm:^2.2.0"
     angular-eslint: "npm:^22.8.0"
     axe-core: "npm:^4.14.1"
-    babylonjs-editor-cli: "npm:5.5.4-alpha.4"
-    babylonjs-editor-tools: "npm:5.5.4-alpha.4"
+    babylonjs-editor-cli: "npm:5.5.4-alpha.5"
+    babylonjs-editor-tools: "npm:5.5.4-alpha.5"
     babylonjs-gltf2interface: "npm:^9.40.0"
     bitecs: "npm:^0.4.0"
     dexie: "npm:^4.4.7"
