@@ -9,6 +9,7 @@ import {
   Injector,
   input,
   model,
+  output,
   signal,
   untracked,
   viewChild,
@@ -43,6 +44,8 @@ export class TechnologyTreeComponent {
   public readonly ledgers = input.required<OpeningView['ledgers']>();
   public readonly queue = input.required<readonly string[]>();
   public readonly selectedId = model.required<string | null>();
+  /** The player chose a technology, even the one already selected. */
+  public readonly chosen = output();
   /** Item sprite standing for each technology, keyed by technology ID. */
   public readonly icons = input<Readonly<Record<string, string>>>({});
   /** Width covered by an overlay on the viewport's inline end, such as the detail drawer. */
@@ -159,6 +162,7 @@ export class TechnologyTreeComponent {
 
   public select(id: string): void {
     this.selectedId.set(id);
+    this.chosen.emit();
   }
 
   public changeZoom(direction: -1 | 1): void {

@@ -42,6 +42,8 @@ The cursor is a point in the viewport, so it stays put on screen while the playe
 
 [`UiInputAdapterService`](../../src/app/features/ui/ui-input-adapter.service.ts) keeps one control held whenever a menu is open. If the control is disabled for a moment it stays held; if it goes away the closest one takes over; each tab remembers where it was left. Mark the control a screen should start on with `data-controller-start`. The [focus frame](../art/ui-kit.md#controller-pieces) is drawn above every dialog, because browsers hide their own outline after a mouse click and scroll regions cut it off.
 
+A surface that opens over its screen, such as the research details, is marked `data-controller-layer`. The controller stays inside it, and Circle / B (or Escape) presses the control in it marked `data-controller-back` before it closes the whole screen. When it opens, move the focus to its main action; when it closes, move it back to what opened it. Choosing a technology therefore lands on Queue, so Cross / A twice queues it and Circle / B returns to the tree.
+
 ## Prompts follow the device
 
 The game shows only the controls of the device in use and switches as soon as another one is used. A mouse has to move more than a few pixels, so a bumped desk does not take the controller away. `<html data-controller>` is present while a controller is in use.

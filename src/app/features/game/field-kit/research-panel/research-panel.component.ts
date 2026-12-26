@@ -47,6 +47,10 @@ export class ResearchPanelComponent extends OpeningPanel {
   private readonly injector = inject(Injector);
   private readonly prompts = injectControlPrompts();
   private readonly queueHeading = viewChild<ElementRef<HTMLElement>>('queueHeading');
+  private readonly details = viewChild<ElementRef<HTMLElement>>('details');
+  private readonly confirmation = viewChild<ElementRef<HTMLElement>>('confirmation');
+  /** The details were opened from the queue, so closing them returns there. */
+  private openedFromQueue = false;
   public readonly navigate = output<OpeningDestination>();
   public readonly removal = signal<readonly string[]>([]);
   /** Width of the detail drawer; the tree keeps selected nodes clear of it. */
@@ -116,17 +120,61 @@ export class ResearchPanelComponent extends OpeningPanel {
       if (!technology || !this.canQueue(technology.id) || this.queued(technology.id)) return;
     }
     this.runtime.command(command);
-    this.queueHeading()?.nativeElement.focus();
+    this.settleFocus();
   }
 
   public selectTechnology(id: string, focusNode = true): void {
     if (!this.technologies.some((technology) => technology.id === id)) return;
     this.selectedId.set(id);
     if (!focusNode) return;
-    const button = this.element.nativeElement.querySelector<HTMLButtonElement>(
-      `[data-technology="${id}"]`,
+    if (this.prompts.controller()) this.enterDetails();
+    else this.find(`[data-technology="${id}"]`)?.focus();
+  }
+
+  protected openTile(id: string): void {
+    this.selectTechnology(id, false);
+    this.enterDetails(true);
+  }
+
+  /**
+   * A controller goes straight to what can be done with the chosen technology, so pressing the same
+   * button twice queues it. A mouse or keyboard stays where it is.
+   */
+  protected enterDetails(fromQueue = false): void {
+    this.openedFromQueue = fromQueue;
+    if (this.prompts.controller()) this.focusDetails();
+  }
+
+  /** Close the details and return to the technology they were opened from. */
+  protected closeDetails(): void {
+    const id = this.selectedId();
+    this.selectedId.set(null);
+    const tile = this.openedFromQueue ? this.find(`[data-queue-tile="${id}"]`) : null;
+    (tile ?? this.find(`[data-technology="${id}"]`))?.focus();
+  }
+
+  private focusDetails(): void {
+    afterNextRender(
+      () => {
+        const details = this.details()?.nativeElement;
+        // A technology that cannot be queued yet leads to the ones to research first.
+        for (const target of ['[data-research-action]', '.tile', '[data-controller-back]']) {
+          const button = details?.querySelector<HTMLElement>(`button${target}:enabled`);
+          if (button) return button.focus();
+        }
+      },
+      { injector: this.injector },
     );
-    button?.focus();
+  }
+
+  /** After a queue change a controller stays in the open details; others go to the queue. */
+  private settleFocus(): void {
+    if (this.prompts.controller() && this.selected()) this.focusDetails();
+    else this.queueHeading()?.nativeElement.focus();
+  }
+
+  private find(selector: string): HTMLElement | null {
+    return this.element.nativeElement.querySelector<HTMLElement>(selector);
   }
 
   public queuePosition(id: string): number {
@@ -263,8 +311,17 @@ export class ResearchPanelComponent extends OpeningPanel {
       this.technologies,
       opening.ledgers,
     );
-    if (group.length > 1) this.removal.set(group);
-    else if (group.length)
+    if (group.length > 1) {
+      this.removal.set(group);
+      if (this.prompts.controller())
+        afterNextRender(
+          () =>
+            this.confirmation()
+              ?.nativeElement.querySelector<HTMLElement>('[data-controller-back]')
+              ?.focus(),
+          { injector: this.injector },
+        );
+    } else if (group.length)
       this.queueCommand({ type: 'research-queue', action: 'remove', technology: id });
   }
 
@@ -273,7 +330,7 @@ export class ResearchPanelComponent extends OpeningPanel {
     if (confirmed && group.length)
       this.queueCommand({ type: 'research-queue', action: 'remove', technology: group[0], group });
     this.removal.set([]);
-    this.queueHeading()?.nativeElement.focus();
+    this.settleFocus();
   }
 
   public queued(id: string): boolean {

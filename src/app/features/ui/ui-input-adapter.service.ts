@@ -10,6 +10,8 @@ type Direction = 'up' | 'down' | 'left' | 'right';
 
 const FOCUSABLE =
   'button,input,select,textarea,a[href],summary,[tabindex],[contenteditable="true"]';
+/** A surface over its screen, such as a detail drawer, that keeps a controller inside until closed. */
+const LAYER = '[data-controller-layer]';
 /** CSS pixels a fully tilted stick scrolls in a second. */
 const SCROLL_SPEED = 1400;
 
@@ -25,7 +27,12 @@ export class UiInputAdapterService {
   private nextRepeat = 0;
   private lastFrame = 0;
   /** The control a controller last held, kept while it is briefly disabled or redrawn. */
-  private held: { element: HTMLElement; panel: HTMLElement | null; bounds: DOMRect } | null = null;
+  private held: {
+    element: HTMLElement;
+    panel: HTMLElement | null;
+    layer: HTMLElement | null;
+    bounds: DOMRect;
+  } | null = null;
   /** The dialog whose first control was already picked, so later choices stay with the player. */
   private settled: Element | null = null;
   /** Where the player left each tab, so coming back continues from there. */
@@ -231,11 +238,13 @@ export class UiInputAdapterService {
         !this.ui.activeElement && this.runtime.fieldKitOpen()
           ? root?.querySelector<HTMLButtonElement>('[data-assignment-cancel]:enabled')
           : null;
+      const back = root && this.backButton(root, active);
       if (this.runtime.workExitWarning()) this.runtime.resolveWorkExit(false);
       else if (this.runtime.deconstructionWarning()) this.runtime.resolveDeconstruction(false);
       else if (active?.hasAttribute('data-help-open'))
         active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
       else if (cancelAssignment) cancelAssignment.click();
+      else if (back) back.click();
       else if (!this.ui.closeTopDialog() && this.runtime.currentSceneKey() === 'Game') {
         if (this.runtime.fieldKitOpen()) this.runtime.toggleFieldKit();
         else this.runtime.focusViewport();
@@ -320,7 +329,26 @@ export class UiInputAdapterService {
         return;
       }
     }
-    this.moveSpatially(root, active ?? null, direction);
+    this.moveSpatially(this.layerOf(root, active) ?? root, active ?? null, direction);
+  }
+
+  /** The open surface a controller is steering, or null when it is on the screen itself. */
+  private layerOf(root: HTMLElement, element: HTMLElement | null | undefined): HTMLElement | null {
+    const layer = this.usingController() ? element?.closest<HTMLElement>(LAYER) : null;
+    return layer && root.contains(layer) ? layer : null;
+  }
+
+  /** What closes the innermost open surface, before Back closes the whole screen. */
+  private backButton(
+    root: HTMLElement,
+    active: HTMLElement | null | undefined,
+  ): HTMLElement | undefined {
+    const layer = active?.closest<HTMLElement>(LAYER);
+    return [layer && root.contains(layer) ? layer : null, root]
+      .flatMap((area) => [
+        ...(area?.querySelectorAll<HTMLElement>(`${LAYER} [data-controller-back]`) ?? []),
+      ])
+      .find((button) => this.available(button));
   }
 
   /** Clicks with the keyboard modifiers a mouse player would hold for the same shortcut. */
@@ -406,7 +434,13 @@ export class UiInputAdapterService {
     if (element) {
       const panel = element.closest<HTMLElement>('[role="tabpanel"]');
       if (panel) this.leftAt.set(panel, element);
-      this.held = { element, panel, bounds: element.getBoundingClientRect() };
+      this.held = {
+        element,
+        panel,
+        // A control that was just removed no longer knows which surface it was on.
+        layer: element.closest<HTMLElement>(LAYER),
+        bounds: element.getBoundingClientRect(),
+      };
     } else this.held = null;
     this.controllerFocusValue.set(element);
   }
@@ -418,7 +452,10 @@ export class UiInputAdapterService {
 
   /** The best control to pick up when none is held. */
   private landing(root: HTMLElement, focused: HTMLElement | null): HTMLElement | null {
-    const elements = this.steerables(root);
+    const layer = this.held?.layer;
+    const elements = this.steerables(
+      layer && root.contains(layer) && this.shown(layer) ? layer : root,
+    );
     const panel = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')].find((candidate) =>
       this.shown(candidate),
     );
@@ -481,7 +518,7 @@ export class UiInputAdapterService {
 
     let region = active && root.contains(active) ? scroller(active) : null;
     if (!region)
-      for (const content of root.querySelectorAll<HTMLElement>(
+      for (const content of (this.layerOf(root, active) ?? root).querySelectorAll<HTMLElement>(
         '.sw-scroll-region,[role="tabpanel"]',
       )) {
         region = this.shown(content) ? scroller(content) : null;

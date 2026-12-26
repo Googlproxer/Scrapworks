@@ -897,6 +897,39 @@ describe('UiInputAdapterService', () => {
       expect(runtime.toggleFieldKit).toHaveBeenCalledOnce();
     });
 
+    it('stays on an open surface, and Back closes that before the kit', () => {
+      const panel = kit.querySelector<HTMLElement>('[role="tabpanel"]')!;
+      panel.insertAdjacentHTML(
+        'beforeend',
+        '<aside data-controller-layer><button data-controller-back>Close details</button><br><button>Queue</button></aside>',
+      );
+      const drawer = panel.querySelector('aside')!;
+      named('Close details').onclick = () => {
+        drawer.hidden = true;
+        named('Two').focus();
+      };
+      named('Queue').focus();
+      frame({});
+      navigate(0, 1);
+      navigate(0, 0);
+      expect(document.activeElement).toBe(named('Close details'));
+      navigate(0, 1);
+      navigate(0, 0);
+      expect(document.activeElement).toBe(named('Close details'));
+      named('Queue').focus();
+      frame({});
+      const remove = document.createElement('button');
+      remove.textContent = 'Remove';
+      named('Queue').replaceWith(remove);
+      frame({});
+      expect(document.activeElement).toBe(remove);
+      press('cancel');
+      expect(document.activeElement).toBe(named('Two'));
+      expect(runtime.toggleFieldKit).not.toHaveBeenCalled();
+      press('cancel');
+      expect(runtime.toggleFieldKit).toHaveBeenCalledOnce();
+    });
+
     it('starts a dialog from the control it marks, once', () => {
       ui.activeElement = overlay;
       const [first, second] = overlay.querySelectorAll('button');
