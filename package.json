@@ -100,7 +100,7 @@
     "@lastolivegames/becsy": "^0.16.1",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/node": "^26.6.12",
-    "@typescript-eslint/utils": "^8.76.0",
+    "@typescript-eslint/utils": "^8.77.0",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/istanbul-lib-coverage": "^2.2.0",
@@ -119,7 +119,7 @@
     "scrapworks-editor-mcp-plugin": "portal:tools/editor-mcp",
     "sharp": "^0.35.6",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
