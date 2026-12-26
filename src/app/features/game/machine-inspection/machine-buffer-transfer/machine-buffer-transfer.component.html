@@ -10,7 +10,7 @@
   >
     <h3 id="machine-bag-title">Player bag</h3>
     <app-inventory-slots
-      data-controller-start
+      [attr.data-controller-start]="canCollect() ? null : ''"
       [slots]="bag()"
       label="Player bag slots"
       [transferSource]="true"
@@ -43,7 +43,8 @@
             @if (buffer === 'output') {
               <button
                 type="button"
-                [disabled]="!hasOutput() || runtime.inspectionOutOfReach()"
+                data-controller-start
+                [disabled]="!canCollect()"
                 (click)="collectOutput.emit()"
               >
                 Collect all output

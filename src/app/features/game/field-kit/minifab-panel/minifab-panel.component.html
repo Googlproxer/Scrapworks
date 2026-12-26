@@ -8,7 +8,10 @@
     [disabled]="!!opening.state.minifab.request"
     (choose)="chooseMiniRecipe($event)"
   />
-  <section class="recipe-detail">
+  <section
+    class="recipe-detail"
+    data-controller-return=".recipe-list [data-recipe][aria-pressed='true']"
+  >
     <div class="recipe-body">
       <h3 class="recipe-header" id="minifab-title" data-craft-heading tabindex="-1">
         Mini Fabricator

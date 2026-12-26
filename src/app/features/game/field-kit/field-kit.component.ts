@@ -151,6 +151,11 @@ export class FieldKitComponent {
     afterNextRender(
       () => {
         const root = this.element.nativeElement;
+        // Pressing the same controller button twice crafts the recipe; one that cannot start stays put.
+        const craft = this.prompts.controller()
+          ? root.querySelector<HTMLElement>('[data-craft-action]:enabled')
+          : null;
+        if (craft) return craft.focus();
         const recipes = root.querySelector<HTMLElement>('.recipe-list');
         if (recipes && !recipes.getClientRects().length)
           root.querySelector<HTMLElement>('[data-craft-heading]')?.focus();

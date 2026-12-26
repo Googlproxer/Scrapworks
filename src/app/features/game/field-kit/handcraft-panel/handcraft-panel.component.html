@@ -7,7 +7,10 @@
     [disabled]="!!opening.state.handcraft"
     (choose)="chooseRecipe($event)"
   />
-  <section class="recipe-detail">
+  <section
+    class="recipe-detail"
+    data-controller-return=".recipe-list [data-recipe][aria-pressed='true']"
+  >
     <div class="recipe-body sw-scroll-region">
       <h3 class="recipe-header" data-craft-heading tabindex="-1">{{ recipe().name }}</h3>
       <app-recipe-preview

@@ -239,12 +239,14 @@ export class UiInputAdapterService {
           ? root?.querySelector<HTMLButtonElement>('[data-assignment-cancel]:enabled')
           : null;
       const back = root && this.backButton(root, active);
+      const returnTo = root && controller && this.returnTarget(root, active);
       if (this.runtime.workExitWarning()) this.runtime.resolveWorkExit(false);
       else if (this.runtime.deconstructionWarning()) this.runtime.resolveDeconstruction(false);
       else if (active?.hasAttribute('data-help-open'))
         active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
       else if (cancelAssignment) cancelAssignment.click();
       else if (back) back.click();
+      else if (returnTo) returnTo.focus();
       else if (!this.ui.closeTopDialog() && this.runtime.currentSceneKey() === 'Game') {
         if (this.runtime.fieldKitOpen()) this.runtime.toggleFieldKit();
         else this.runtime.focusViewport();
@@ -260,14 +262,15 @@ export class UiInputAdapterService {
         this.stepTab(root, step);
         return;
       }
-    // The winding directions own the arrow keys there; a controller winds with its other stick.
-    if (active?.closest('[data-winding]')) {
-      if (!controller) return;
-    } else {
+    // The winding directions own the arrow keys on a focused handle. A controller winds with its
+    // other stick from anywhere on the screen, so that stick cannot also scroll.
+    if (!controller && active?.closest('[data-winding]')) return;
+    if (!controller || !this.showsWinding(root)) {
       const scroll = frame.states['scroll'];
       if (scroll?.kind === 'vector2') this.scroll(root, active, scroll.value, seconds);
     }
     if (pressed('submit')) {
+      this.settled = root;
       if (
         active &&
         root.contains(active) &&
@@ -295,6 +298,7 @@ export class UiInputAdapterService {
       return;
     }
     if (direction === this.lastDirection && now < this.nextRepeat) return;
+    this.settled = root;
     this.nextRepeat = now + (direction === this.lastDirection ? 110 : 350);
     this.lastDirection = direction;
     if (active && root.contains(active)) {
@@ -336,6 +340,25 @@ export class UiInputAdapterService {
   private layerOf(root: HTMLElement, element: HTMLElement | null | undefined): HTMLElement | null {
     const layer = this.usingController() ? element?.closest<HTMLElement>(LAYER) : null;
     return layer && root.contains(layer) ? layer : null;
+  }
+
+  private showsWinding(root: HTMLElement): boolean {
+    return [...root.querySelectorAll<HTMLElement>('[data-winding]')].some((handle) =>
+      this.shown(handle),
+    );
+  }
+
+  /** The list a controller came from, named by the area beside it that shows the chosen entry. */
+  private returnTarget(
+    root: HTMLElement,
+    active: HTMLElement | null | undefined,
+  ): HTMLElement | undefined {
+    const selector = active
+      ?.closest('[data-controller-return]')
+      ?.getAttribute('data-controller-return');
+    return selector
+      ? [...root.querySelectorAll<HTMLElement>(selector)].find((element) => this.available(element))
+      : undefined;
   }
 
   /** What closes the innermost open surface, before Back closes the whole screen. */
@@ -416,10 +439,11 @@ export class UiInputAdapterService {
       !this.mainTabs(root).includes(focused) &&
       this.shown(focused);
     let element = steerable ? focused : null;
-    if (root !== this.settled && steerable) {
-      this.settled = root;
-      const start = this.ui.activeElement && this.start(root);
+    // Details can arrive after the dialog opens, so its start is taken until the player steers.
+    if (root !== this.settled && steerable && this.ui.activeElement) {
+      const start = this.start(root);
       if (start) {
+        this.settled = root;
         start.focus();
         element = start;
       }
@@ -447,6 +471,7 @@ export class UiInputAdapterService {
 
   /** The control a screen marks as the natural first one to steer from. */
   private start(root: HTMLElement): HTMLElement | undefined {
+    if (!root.querySelector('[data-controller-start]')) return undefined;
     return this.steerables(root).find((element) => !!element.closest('[data-controller-start]'));
   }
 

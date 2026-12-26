@@ -19,9 +19,14 @@
   ></span>
 </button>
 <p id="winding-help">
-  Turn to charge.<span class="sw-visually-hidden">
-    Drag around the pivot, rotate the selected right stick, or press your winding direction keys
-    while focused here. Five turns fill the battery; either direction works. Holding still adds no
-    charge. Winding is optional.</span
+  @if (prompts.controller()) {
+    Turn <app-input-prompt [inputs]="prompts.uiInputs('wind')" /> to charge.
+  } @else {
+    Turn to charge.
+  }
+  <span class="sw-visually-hidden">
+    Drag around the pivot, rotate the controller's stick, or press your winding direction keys while
+    focused here. Five turns fill the battery; either direction works. Holding still adds no charge.
+    Winding is optional.</span
   >
 </p>

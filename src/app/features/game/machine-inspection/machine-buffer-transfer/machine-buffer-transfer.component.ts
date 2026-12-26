@@ -85,7 +85,9 @@ export class MachineBufferTransferComponent extends OpeningPanel {
   public readonly buffers = computed(() =>
     (['input', 'output'] as const).filter((buffer) => this.machine()[buffer].slots.length > 0),
   );
-  public readonly hasOutput = computed(() => this.machine().output.slots.some(Boolean));
+  protected readonly canCollect = computed(
+    () => this.machine().output.slots.some(Boolean) && !this.runtime.inspectionOutOfReach(),
+  );
   /** The stack being dragged and where it can go, which lights up the drop target. */
   public readonly move = computed(() => {
     const source = this.dragged();

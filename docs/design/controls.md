@@ -9,7 +9,7 @@ Simon asked for this scheme on 26 December 2026 after playing with a DualSense: 
 | Control (DualSense / Xbox) | In the world                                                         | In a menu                                   |
 | -------------------------- | -------------------------------------------------------------------- | ------------------------------------------- |
 | Left stick                 | Move or steer; press to sprint                                       | Move the focus                              |
-| Right stick                | Move the cursor                                                      | Scroll, or turn a focused winding handle    |
+| Right stick                | Move the cursor                                                      | Scroll, or wind the MiniFab while it shows  |
 | R3                         | Give the right stick to the camera, and back                         |                                             |
 | Cross / A                  | Whatever fits: see below                                             | Choose                                      |
 | Circle / B                 | Leave build or deconstruct mode                                      | Back                                        |
@@ -43,6 +43,12 @@ The cursor is a point in the viewport, so it stays put on screen while the playe
 [`UiInputAdapterService`](../../src/app/features/ui/ui-input-adapter.service.ts) keeps one control held whenever a menu is open. If the control is disabled for a moment it stays held; if it goes away the closest one takes over; each tab remembers where it was left. Mark the control a screen should start on with `data-controller-start`. The [focus frame](../art/ui-kit.md#controller-pieces) is drawn above every dialog, because browsers hide their own outline after a mouse click and scroll regions cut it off.
 
 A surface that opens over its screen, such as the research details, is marked `data-controller-layer`. The controller stays inside it, and Circle / B (or Escape) presses the control in it marked `data-controller-back` before it closes the whole screen. When it opens, move the focus to its main action; when it closes, move it back to what opened it. Choosing a technology therefore lands on Queue, so Cross / A twice queues it and Circle / B returns to the tree.
+
+Crafting works the same way without a surface over the list: choosing a recipe moves to its Craft or Request button when that can be pressed, and Circle / B goes back to the recipe. The area beside a list names the entry to go back to with `data-controller-return`, a selector.
+
+Opening a machine starts on Collect all, or on the bag while there is nothing to collect. A start can arrive with the machine's details, after its dialog opens, and is taken until the player steers.
+
+The right stick winds the MiniFab from anywhere on the screen that shows its handle, so it does not scroll there.
 
 ## Prompts follow the device
 

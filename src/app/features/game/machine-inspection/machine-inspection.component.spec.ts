@@ -880,11 +880,16 @@ describe('Factory controls', () => {
         (button) => button.textContent?.trim() === 'Collect all output',
       )!;
     expect(collect.disabled).toBe(true);
+    // A controller starts on Collect all, or on the bag while there is nothing to collect.
+    const bag = root.querySelector('.bag-area app-inventory-slots')!;
+    expect(bag.hasAttribute('data-controller-start')).toBe(true);
     machine.output.slots[0] = { item: 'plate', quantity: 6 };
     machine.output.slots[1] = { item: 'wire', quantity: 8 };
     publish();
     await fixture.whenStable();
     expect(collect.disabled).toBe(false);
+    expect(collect.hasAttribute('data-controller-start')).toBe(true);
+    expect(bag.hasAttribute('data-controller-start')).toBe(false);
     collect.click();
     expect(runtime.requestWorkExit).toHaveBeenCalledTimes(1);
     expect(runtime.command).toHaveBeenCalledTimes(1);

@@ -9,10 +9,12 @@ import {
 } from '@angular/core';
 import { fromEvent, merge, Subscription } from 'rxjs';
 import { WindingTravel } from '@core/winding-travel';
+import { injectControlPrompts } from '../../controls/control-prompts';
+import { InputPromptComponent } from '../../controls/input-prompt/input-prompt.component';
 import { GameRuntimeService } from '../game-runtime.service';
 
 @Component({
-  imports: [],
+  imports: [InputPromptComponent],
   selector: 'app-winding-handle',
   styleUrl: './winding-handle.component.scss',
   templateUrl: './winding-handle.component.html',
@@ -20,6 +22,7 @@ import { GameRuntimeService } from '../game-runtime.service';
 export class WindingHandleComponent {
   private readonly runtime = inject(GameRuntimeService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly prompts = injectControlPrompts();
   private readonly travel = new WindingTravel();
   private readonly subscriptions = new Subscription();
   private pointer: number | null = null;
@@ -35,12 +38,10 @@ export class WindingHandleComponent {
     this.subscriptions.add(
       this.runtime.subscribeActions((frame) => {
         if (this.pointer !== null || this.keyboardHeld) return;
-        const active = document.activeElement;
         if (
           frame.context !== 'ui' ||
-          !active ||
-          !this.element.nativeElement.contains(active) ||
-          this.runtime.workExitWarning()
+          this.runtime.workExitWarning() ||
+          !(this.focused() || this.stickReaches())
         ) {
           this.travel.reset();
           return;
@@ -60,6 +61,20 @@ export class WindingHandleComponent {
       this.subscriptions.unsubscribe();
       this.release();
     });
+  }
+
+  private focused(): boolean {
+    const element = this.element.nativeElement;
+    return element.contains(element.ownerDocument.activeElement);
+  }
+
+  /** A controller winds from anywhere on the screen that shows the handle, but not under a dialog. */
+  private stickReaches(): boolean {
+    if (!this.prompts.controller()) return false;
+    const element = this.element.nativeElement;
+    const { activeElement, body } = element.ownerDocument;
+    const screen = element.closest('.sw-shell') ?? element;
+    return element.checkVisibility() && (activeElement === body || screen.contains(activeElement));
   }
 
   private sample(x: number, y: number): void {

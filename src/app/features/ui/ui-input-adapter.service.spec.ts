@@ -897,6 +897,46 @@ describe('UiInputAdapterService', () => {
       expect(runtime.toggleFieldKit).toHaveBeenCalledOnce();
     });
 
+    it('goes back from a chosen entry to its list before Back closes the kit', () => {
+      const panel = kit.querySelector<HTMLElement>('[role="tabpanel"]')!;
+      panel.insertAdjacentHTML(
+        'beforeend',
+        '<section data-controller-return="[aria-pressed=true]"><button>Craft</button></section>',
+      );
+      const two = named('Two') as HTMLButtonElement;
+      two.setAttribute('aria-pressed', 'true');
+      named('Craft').focus();
+      frame({});
+      press('cancel');
+      expect(document.activeElement).toBe(two);
+      expect(runtime.toggleFieldKit).not.toHaveBeenCalled();
+      // While work runs the list is disabled, so there is nothing to go back to.
+      two.disabled = true;
+      named('Craft').focus();
+      press('cancel');
+      expect(runtime.toggleFieldKit).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the right stick to a winding handle on screen', () => {
+      const panel = kit.querySelector<HTMLElement>('[role="tabpanel"]')!;
+      const handle = document.createElement('button');
+      handle.dataset['winding'] = '';
+      kit.append(handle);
+      const clock = vi.spyOn(performance, 'now');
+
+      const push = (time: number) => {
+        clock.mockReturnValue(time);
+        frame({ scroll: { kind: 'vector2', value: { x: 0, y: -1 } } });
+      };
+
+      push(100_000);
+      push(100_100);
+      expect(panel.scrollTop).toBe(0);
+      handle.hidden = true;
+      push(100_200);
+      expect(panel.scrollTop).toBeGreaterThan(0);
+    });
+
     it('stays on an open surface, and Back closes that before the kit', () => {
       const panel = kit.querySelector<HTMLElement>('[role="tabpanel"]')!;
       panel.insertAdjacentHTML(
@@ -928,6 +968,29 @@ describe('UiInputAdapterService', () => {
       expect(runtime.toggleFieldKit).not.toHaveBeenCalled();
       press('cancel');
       expect(runtime.toggleFieldKit).toHaveBeenCalledOnce();
+    });
+
+    it('takes a start that arrives after the dialog opened, until the player steers', () => {
+      ui.activeElement = overlay;
+      const [first, second] = overlay.querySelectorAll('button');
+      first.focus();
+      frame({});
+      expect(document.activeElement).toBe(first);
+      second.dataset['controllerStart'] = '';
+      frame({});
+      expect(document.activeElement).toBe(second);
+      const other = document.createElement('div');
+      other.innerHTML = '<button>A</button><br><button>B</button>';
+      page.append(other);
+      ui.activeElement = other;
+      const [a, b] = other.querySelectorAll('button');
+      a.focus();
+      frame({});
+      navigate(0, 1);
+      navigate(0, 0);
+      b.dataset['controllerStart'] = '';
+      frame({});
+      expect(document.activeElement).toBe(a);
     });
 
     it('starts a dialog from the control it marks, once', () => {
