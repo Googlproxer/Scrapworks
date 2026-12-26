@@ -26,6 +26,7 @@ import { ResearchPanelComponent } from './research-panel/research-panel.componen
 import { FactoryPanelComponent } from './factory-panel/factory-panel.component';
 import { GameplaySaveService } from '../../save/gameplay-save.service';
 import { injectControlPrompts } from '../../controls/control-prompts';
+import { InputPromptComponent } from '../../controls/input-prompt/input-prompt.component';
 import { ManualPanelComponent } from './manual-panel/manual-panel.component';
 import { catalogueFor, materialPlan, type OpeningDestination } from './opening-plan';
 import { activeResearchStatus } from './research-status';
@@ -42,6 +43,7 @@ export type FieldKitTab = (typeof FIELD_KIT_TABS)[number];
 
 @Component({
   imports: [
+    InputPromptComponent,
     InventoryPanelComponent,
     HandcraftPanelComponent,
     MiniFabPanelComponent,

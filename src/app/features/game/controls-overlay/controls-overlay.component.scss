@@ -22,6 +22,21 @@ dl > div {
   grid-template-columns: 10rem minmax(0, 1fr);
   gap: 12px;
 }
+// Icons are taller than words but narrow, so the list trades width for height and still fits.
+:host(.icons) {
+  inline-size: min(36rem, calc(100% - 24px));
+}
+:host(.icons) dl {
+  display: block;
+  columns: 2 13rem;
+  column-gap: 12px;
+}
+:host(.icons) dl > div {
+  grid-template-columns: 8.75rem minmax(0, 1fr);
+  gap: 8px;
+  padding-block: 4px;
+  break-inside: avoid;
+}
 dt {
   color: var(--sw-muted);
 }

@@ -6,10 +6,12 @@ import type { EquipmentId } from '@contracts/factory';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { injectControlPrompts, type GameplayAction } from '../../controls/control-prompts';
+import type { InputName } from '../../controls/binding-labels.service';
+import { InputPromptComponent } from '../../controls/input-prompt/input-prompt.component';
 import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
 
 @Component({
-  imports: [ItemSprite],
+  imports: [InputPromptComponent, ItemSprite],
   selector: 'app-placeable-toolbar',
   templateUrl: './placeable-toolbar.component.html',
   styleUrl: './placeable-toolbar.component.scss',
@@ -95,6 +97,10 @@ export class PlaceableToolbarComponent {
     return this.prompts.controller()
       ? `${this.label('previousSlot')} / ${this.label('nextSlot')}`
       : this.label(`slot${index + 1}` as GameplayAction);
+  }
+
+  protected inputs(action: GameplayAction): readonly InputName[] {
+    return this.prompts.gameplayInputs(action);
   }
 
   public label(action: GameplayAction): string {

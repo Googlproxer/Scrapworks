@@ -10,7 +10,7 @@
   </header>
   <div class="tabs sw-tabs" role="tablist" aria-label="Control devices">
     @if (prompts.controller()) {
-      <kbd aria-hidden="true">{{ prompts.ui('previousTab') }}</kbd>
+      <kbd aria-hidden="true"><app-input-prompt [inputs]="prompts.uiInputs('previousTab')" /></kbd>
     }
     <button
       type="button"
@@ -39,7 +39,7 @@
       Gamepad
     </button>
     @if (prompts.controller()) {
-      <kbd aria-hidden="true">{{ prompts.ui('nextTab') }}</kbd>
+      <kbd aria-hidden="true"><app-input-prompt [inputs]="prompts.uiInputs('nextTab')" /></kbd>
     }
   </div>
   @if (captureLabel()) {
@@ -197,6 +197,9 @@
                                     activateBinding(context, row.name, entry.index, entry.binding)
                                   "
                                 >
+                                  @for (icon of bindingIcons(entry.binding); track $index) {
+                                    <app-input-icon [icon]="icon" />
+                                  }
                                   {{ describeBinding(entry.binding) }}
                                 </button>
                                 <button

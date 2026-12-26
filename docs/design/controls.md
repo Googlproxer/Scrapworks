@@ -48,6 +48,8 @@ The game shows only the controls of the device in use and switches as soon as an
 
 Name controls in the UI through [`injectControlPrompts()`](../../src/app/features/controls/control-prompts.ts), never as literal keys, and prefer wording that suits every device ("Choose a machine" rather than "Click a machine").
 
+Show them with `<app-input-prompt [inputs]="prompts.gameplayInputs('build')" />`: it draws the button's icon for the controller in use, writes keys as words, and gives assistive technology the name either way. Use the plain strings, `gameplay()` and `ui()`, only where markup cannot go, such as tooltips, labels and sentences built in code. The icons and their licence are described in [input icons](../../art/ui/input-icons/v1/README.md).
+
 ## Adding an action
 
 - First ask whether `act` can cover it in context. Give it its own button only when it must work at any time.

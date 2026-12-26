@@ -219,6 +219,26 @@ describe('InputCapture', () => {
     });
   });
 
+  it('finds the sticks on a controller that reports more buttons than Babylon expects', () => {
+    const buttons = 18;
+    connectXbox(
+      new Map<XboxInput, number>([
+        [buttons, 0.5],
+        [buttons + 1, -0.75],
+        [buttons + 2, -0.3],
+        [buttons + 3, 0.4],
+      ]),
+    );
+    const pads = [null, null, null, { buttons: Array(buttons) }] as unknown as (Gamepad | null)[];
+    vi.spyOn(navigator, 'getGamepads').mockReturnValue(pads);
+    onTestFinished(() => void vi.restoreAllMocks());
+    capture.pollXbox(3);
+    expect(snapshot().sticks).toEqual({
+      left: { x: 0.5, y: 0.75 },
+      right: { x: -0.3, y: -0.4 },
+    });
+  });
+
   it('releases disconnected controller input while preserving keyboard-held actions', () => {
     const { getSource } = connectXbox(new Map([[XboxInput.A, 1]]));
     keyboard('keydown', 'Space');

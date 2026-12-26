@@ -364,7 +364,13 @@ describe('Field kit opening UI', () => {
     root.querySelector<HTMLButtonElement>('[data-bag-item="recycler"]')!.click();
     await fixture.whenStable();
     expect(document.activeElement?.getAttribute('data-slot')).toBe('1');
-    expect(root.querySelector('.item-info')?.textContent).toContain('L2 + Cross');
+    const info = root.querySelector('.item-info')!;
+    expect(info.textContent.replace(/\s+/g, ' ')).toContain('L2 + Cross to assign');
+    expect(
+      [...info.querySelectorAll('[data-input-icon]')].map((icon) =>
+        icon.getAttribute('data-input-icon'),
+      ),
+    ).toEqual(['playstation.leftTrigger', 'playstation.south']);
   });
 
   it('prefills the recipe and keeps the primary actions reachable across viewport changes', async () => {

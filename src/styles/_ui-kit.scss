@@ -141,6 +141,8 @@ html {
   }
   // Shoulder buttons that step through the tabs, shown while a controller is in use.
   .sw-tabs kbd {
+    // Shoulder buttons are drawn flat, so they need more room than other icons to read.
+    --sw-input-icon-size: 2.5em;
     align-self: center;
     color: var(--sw-highlight);
     font: inherit;

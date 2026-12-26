@@ -1,5 +1,6 @@
 import { Component, computed } from '@angular/core';
 import { injectControlPrompts, type GameplayAction } from '../../controls/control-prompts';
+import { InputPromptComponent } from '../../controls/input-prompt/input-prompt.component';
 
 interface ControlRow {
   readonly label: string;
@@ -56,19 +57,21 @@ const CONTROLLER_ROWS: readonly ControlRow[] = [
  * hint is toggled.
  */
 @Component({
+  imports: [InputPromptComponent],
   selector: 'app-controls-overlay',
   templateUrl: './controls-overlay.component.html',
   styleUrl: './controls-overlay.component.scss',
+  host: { '[class.icons]': 'controller()' },
 })
 export class ControlsOverlayComponent {
   private readonly prompts = injectControlPrompts();
 
+  protected readonly controller = this.prompts.controller;
+
   public readonly rows = computed(() =>
     (this.prompts.controller() ? CONTROLLER_ROWS : KEYBOARD_ROWS).map((row) => ({
-      label: row.label,
-      keys: [row.actions.map(this.prompts.gameplay).join(row.range ? '–' : ' · '), row.mouse ?? '']
-        .filter(Boolean)
-        .join(' / '),
+      ...row,
+      inputs: row.actions.map(this.prompts.gameplayInputs),
     })),
   );
 }

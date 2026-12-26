@@ -13,10 +13,14 @@ import { ITEM_NAMES } from '@content/opening';
 import type { ItemStack } from '@contracts/simulation';
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
 import { injectControlPrompts } from '../../controls/control-prompts';
+import type { InputName } from '../../controls/binding-labels.service';
+import { InputPromptComponent } from '../../controls/input-prompt/input-prompt.component';
 import { InventoryAssignments } from './inventory-assignments';
 
+type PurposePart = string | readonly InputName[];
+
 @Component({
-  imports: [ItemSprite],
+  imports: [InputPromptComponent, ItemSprite],
   selector: 'app-inventory-slots',
   templateUrl: './inventory-slots.component.html',
   styleUrl: './inventory-slots.component.scss',
@@ -37,13 +41,6 @@ export class InventorySlotsComponent {
   private readonly prompts = injectControlPrompts();
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
-  /** The input that quickly moves or assigns a stack on the device in use. */
-  protected readonly quickInput = computed(() =>
-    this.prompts.controller()
-      ? `${this.prompts.ui('quickModifier')} + ${this.prompts.ui('submit')}`
-      : 'Shift-click',
-  );
-
   protected readonly moveHint = computed(() =>
     this.prompts.controller()
       ? `Press ${this.prompts.ui('submit')} to move this stack`
@@ -89,19 +86,32 @@ export class InventorySlotsComponent {
     return source?.kind === 'bag' && source.item === item;
   }
 
+  /** What an item is for and how to use it, as words and the inputs between them. */
+  protected purposeParts(item: string): readonly PurposePart[] {
+    const { controller, uiInputs } = this.prompts;
+
+    const equip = (kind: string, slot: string): PurposePart[] =>
+      controller()
+        ? [`${kind}. Press `, uiInputs('submit'), ` to go to the ${slot} slot, and again to equip.`]
+        : [`${kind}. Drag it to the ${slot} slot to equip.`];
+
+    if (item === 'prybar') return equip('Equippable tool', 'tool');
+    if (item === 'minifab') return equip('Equippable MiniFab', 'MiniFab');
+    if (!this.editor?.isAssignable(item)) return ['Bag material'];
+    const quick = controller()
+      ? [uiInputs('quickModifier'), ' + ', uiInputs('submit')]
+      : ['Shift-click'];
+    return [...quick, ' to assign to the first empty toolbar slot'];
+  }
+
   public purpose(item: string): string {
-    const submit = this.prompts.controller() && this.prompts.ui('submit');
+    return this.purposeParts(item)
+      .map((part) => (typeof part === 'string' ? part : part.map(({ name }) => name).join(' / ')))
+      .join('');
+  }
 
-    const equip = (slot: string) =>
-      submit
-        ? `Press ${submit} to go to the ${slot} slot, and again to equip.`
-        : `Drag it to the ${slot} slot to equip.`;
-
-    if (item === 'prybar') return 'Equippable tool. ' + equip('tool');
-    if (item === 'minifab') return 'Equippable MiniFab. ' + equip('MiniFab');
-    return this.editor?.isAssignable(item)
-      ? `${this.quickInput()} to assign to the first empty toolbar slot`
-      : 'Bag material';
+  protected asInputs(part: PurposePart): readonly InputName[] | null {
+    return typeof part === 'string' ? null : part;
   }
 
   public name(item: string): string {

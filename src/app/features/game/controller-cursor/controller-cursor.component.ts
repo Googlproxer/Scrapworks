@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import type { ControllerPrompt } from '@contracts/game-client';
 import { injectControlPrompts } from '../../controls/control-prompts';
+import { InputPromptComponent } from '../../controls/input-prompt/input-prompt.component';
 import { GameRuntimeService } from '../game-runtime.service';
 
 const VERBS: Readonly<Record<ControllerPrompt['verb'], string>> = {
@@ -19,6 +20,7 @@ const VERBS: Readonly<Record<ControllerPrompt['verb'], string>> = {
 
 /** The controller's cursor over the world, with what its buttons do at that spot. */
 @Component({
+  imports: [InputPromptComponent],
   selector: 'app-controller-cursor',
   templateUrl: './controller-cursor.component.html',
   styleUrl: './controller-cursor.component.scss',
@@ -32,11 +34,14 @@ export class ControllerCursorComponent {
     if (!aim) return [];
     const prompts = aim.prompts.map(({ action, verb }) => ({
       // Nothing to press yet: the player has something else to do first.
-      key: verb === 'approach' || verb === 'sealed' ? '' : this.controls.gameplay(action),
+      inputs: verb === 'approach' || verb === 'sealed' ? [] : this.controls.gameplayInputs(action),
       text: VERBS[verb],
     }));
     if (aim.stick === 'camera')
-      prompts.push({ key: this.controls.gameplay('toggleCamera'), text: 'Back to cursor' });
+      prompts.push({
+        inputs: this.controls.gameplayInputs('toggleCamera'),
+        text: 'Back to cursor',
+      });
     return prompts;
   });
 }

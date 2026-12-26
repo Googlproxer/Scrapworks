@@ -78,7 +78,9 @@
             [class.with-shoulders]="prompts.controller()"
           >
             @if (prompts.controller()) {
-              <kbd aria-hidden="true">{{ prompts.ui('previousTab') }}</kbd>
+              <kbd aria-hidden="true"
+                ><app-input-prompt [inputs]="prompts.uiInputs('previousTab')"
+              /></kbd>
             }
             <button
               id="inventory-tab"
@@ -129,7 +131,9 @@
               Field manual
             </button>
             @if (prompts.controller()) {
-              <kbd aria-hidden="true">{{ prompts.ui('nextTab') }}</kbd>
+              <kbd aria-hidden="true"
+                ><app-input-prompt [inputs]="prompts.uiInputs('nextTab')"
+              /></kbd>
             }
           </div>
           <div class="actions">

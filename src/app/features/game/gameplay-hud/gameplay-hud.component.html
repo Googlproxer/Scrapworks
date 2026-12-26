@@ -14,10 +14,10 @@
       [attr.aria-expanded]="controlsVisible()"
       (click)="controlsPinned.set(!controlsPinned())"
     >
-      Controls · {{ helpKey() }}
+      Controls · <app-input-prompt [inputs]="helpInputs()" />
     </button>
     <button type="button" data-open-field-kit (click)="runtime.toggleFieldKit()">
-      Open field kit · {{ kitKey() }}
+      Open field kit · <app-input-prompt [inputs]="kitInputs()" />
     </button>
   </div>
   @if (runtime.freeCamActive()) {

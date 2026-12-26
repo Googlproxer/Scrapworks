@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { environment } from '@environments/environment';
 import { injectControlPrompts } from '../../controls/control-prompts';
+import { InputPromptComponent } from '../../controls/input-prompt/input-prompt.component';
 import { ControllerCursorComponent } from '../controller-cursor/controller-cursor.component';
 import { ControlsOverlayComponent } from '../controls-overlay/controls-overlay.component';
 import { DeconstructionWarningComponent } from '../deconstruction-warning/deconstruction-warning.component';
@@ -10,6 +11,7 @@ import { PlaceableToolbarComponent } from '../placeable-toolbar/placeable-toolba
 @Component({
   selector: 'app-gameplay-hud',
   imports: [
+    InputPromptComponent,
     PlaceableToolbarComponent,
     ControllerCursorComponent,
     ControlsOverlayComponent,
@@ -27,6 +29,6 @@ export class GameplayHudComponent {
   protected readonly controlsVisible = computed(
     () => this.controlsPinned() || this.runtime.controlsHelpHeld(),
   );
-  protected readonly helpKey = computed(() => this.prompts.gameplay('controlsHelp'));
-  protected readonly kitKey = computed(() => this.prompts.gameplay('inventory'));
+  protected readonly helpInputs = computed(() => this.prompts.gameplayInputs('controlsHelp'));
+  protected readonly kitInputs = computed(() => this.prompts.gameplayInputs('inventory'));
 }

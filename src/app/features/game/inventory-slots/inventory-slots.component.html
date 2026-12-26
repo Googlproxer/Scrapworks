@@ -64,7 +64,14 @@
 @if (interactive()) {
   <p class="item-info">
     @if (described(); as item) {
-      <strong>{{ name(item.item) }}</strong> · {{ item.quantity }} · {{ purpose(item.item) }}
+      <strong>{{ name(item.item) }}</strong> · {{ item.quantity }} ·&ngsp;
+      @for (part of purposeParts(item.item); track $index) {
+        @if (asInputs(part); as inputs) {
+          <app-input-prompt [inputs]="inputs" />
+        } @else {
+          {{ part }}
+        }
+      }
     }
   </p>
 }

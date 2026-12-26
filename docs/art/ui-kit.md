@@ -111,12 +111,13 @@ Rules:
 
 Added 26 December 2026. They appear only while a controller is in use, and use the kit's focus highlight and deep shadow so they read over the world and over every panel.
 
-| Piece          | Source                                                   | Construction                                                                                                                                                                               |
-| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Focus frame    | `app-controller-focus`                                   | Highlight ring between two shadow lines around the held control, in the browser's top layer so no dialog or scroll region covers or cuts it. It takes no space and moves with the control. |
-| World cursor   | `app-controller-cursor`                                  | 28 CSS px highlight ring with a centre dot. Dashed and faded while the right stick turns the camera.                                                                                       |
-| Cursor prompts | `app-controller-cursor`, `.sw-inset`                     | A small inset well beside the cursor: one line for each button that does something there. It flips to stay inside the view.                                                                |
-| Shoulder hints | `kbd` in the tab row (`.with-shoulders`, `.sw-tabs kbd`) | The names of the previous and next tab buttons at either end of the tabs.                                                                                                                  |
+| Piece          | Source                                                   | Construction                                                                                                                                                                                     |
+| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Focus frame    | `app-controller-focus`                                   | Highlight ring between two shadow lines around the held control, in the browser's top layer so no dialog or scroll region covers or cuts it. It takes no space and moves with the control.       |
+| World cursor   | `app-controller-cursor`                                  | 28 CSS px highlight ring with a centre dot. Dashed and faded while the right stick turns the camera.                                                                                             |
+| Cursor prompts | `app-controller-cursor`, `.sw-inset`                     | A small inset well beside the cursor: one line for each button that does something there. It flips to stay inside the view.                                                                      |
+| Shoulder hints | `kbd` in the tab row (`.with-shoulders`, `.sw-tabs kbd`) | The previous and next tab buttons at either end of the tabs.                                                                                                                                     |
+| Input icon     | `app-input-icon`, `app-input-prompt`                     | A controller button as a one-colour shape in the colour of the text beside it, 1.7 times its size, without making the line taller. Source: [input icons](../../art/ui/input-icons/v1/README.md). |
 
 ## Field Kit layout
 

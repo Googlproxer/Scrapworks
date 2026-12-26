@@ -47,7 +47,10 @@
       >
         Craft
       </button>
-      <span class="multiplier-hint" id="handcraft-multiplier">{{ multiplierHint() }}</span>
+      <span class="multiplier-hint" id="handcraft-multiplier">
+        <app-input-prompt [inputs]="multiplier().five" /> ×5 ·
+        <app-input-prompt [inputs]="multiplier().ten" /> ×10 · both ×50
+      </span>
       <p id="handcraft-action-note">
         @if (opening.state.handcraft) {
           Leaving Crafting refunds the unfinished unit. Completed items stay in the bag.

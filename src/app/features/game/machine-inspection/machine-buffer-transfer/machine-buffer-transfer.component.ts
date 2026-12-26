@@ -12,6 +12,7 @@ import type { Inspection, ItemStack } from '@contracts/simulation';
 import type { CommandSubmission } from '@contracts/session-event';
 import { OpeningPanel } from '../../field-kit/opening-panel';
 import { injectControlPrompts } from '../../../controls/control-prompts';
+import { InputPromptComponent } from '../../../controls/input-prompt/input-prompt.component';
 import { InventorySlotsComponent } from '../../inventory-slots/inventory-slots.component';
 import { inventorySpace } from '../../inventory-slots/inventory-slot-capacity';
 
@@ -43,7 +44,7 @@ const emptySlots: readonly null[] = [];
 
 @Component({
   selector: 'app-machine-buffer-transfer',
-  imports: [InventorySlotsComponent],
+  imports: [InputPromptComponent, InventorySlotsComponent],
   host: { class: 'local-buffers' },
   templateUrl: './machine-buffer-transfer.component.html',
   styleUrl: './machine-buffer-transfer.component.scss',
@@ -58,10 +59,9 @@ export class MachineBufferTransferComponent extends OpeningPanel {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly prompts = injectControlPrompts();
-  protected readonly moveHint = computed(() =>
-    this.prompts.controller()
-      ? `Press ${this.prompts.ui('submit')} on a stack to move it.`
-      : 'Drag or Shift-click a stack to move it, or press Enter on it.',
+  /** The button that moves a stack, or null with a mouse and keyboard. */
+  protected readonly moveInputs = computed(() =>
+    this.prompts.controller() ? this.prompts.uiInputs('submit') : null,
   );
 
   private readonly context = computed(

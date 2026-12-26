@@ -1,0 +1,10 @@
+@for (entry of inputs(); track $index) {
+  @if (!$first) {
+    <span [class.sw-visually-hidden]="entry.icon">&ngsp;/&ngsp;</span>
+  }
+  @if (entry.icon; as icon) {
+    <app-input-icon [icon]="icon" /><span class="sw-visually-hidden">{{ entry.name }}</span>
+  } @else {
+    {{ entry.name }}
+  }
+}

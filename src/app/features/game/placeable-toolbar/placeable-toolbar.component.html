@@ -98,11 +98,12 @@
         @if (runtime.deconstructionFeedback(); as removal) {
           <strong>Deconstruct mode</strong> ·
           @if (removal.buildingId) {
-            {{ label('confirm') }} removes {{ names[removal.buildingId] }}
+            <app-input-prompt [inputs]="inputs('confirm')" /> removes
+            {{ names[removal.buildingId] }}
           } @else {
             Point at a building to remove it
           }
-          · {{ label('deconstruct') }} exits
+          · <app-input-prompt [inputs]="inputs('deconstruct')" /> exits
           @if (removal.buildingId && !removal.reachable) {
             <span class="rejection" data-deconstruction-rejection
               >✕ Move within two metres to remove it.</span
@@ -112,15 +113,18 @@
           <strong>{{ names[item] }}</strong> ·
           @if (runtime.placementFeedback()) {
             @if (item === 'power-connection') {
-              {{ label('confirm') }} selects each endpoint · first endpoint again cancels
+              <app-input-prompt [inputs]="inputs('confirm')" /> selects each endpoint · first
+              endpoint again cancels
             } @else {
-              {{ label('rotatePlacement') }} rotates · {{ label('confirm') }} places
+              <app-input-prompt [inputs]="inputs('rotatePlacement')" /> rotates ·
+              <app-input-prompt [inputs]="inputs('confirm')" /> places
               @if (pylonNote(); as note) {
                 <span data-pylon-note>· {{ note }}</span>
               }
             }
           } @else {
-            {{ label('build') }} to build · {{ label('deconstruct') }} to deconstruct
+            <app-input-prompt [inputs]="inputs('build')" /> to build ·
+            <app-input-prompt [inputs]="inputs('deconstruct')" /> to deconstruct
           }
         } @else {
           Assign placeables from Inventory &amp; Crafting.
