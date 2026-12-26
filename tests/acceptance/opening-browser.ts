@@ -493,7 +493,7 @@ try {
       `finish ${recipe}`,
     );
     if (recipe === 'base-minifab')
-      await page.getByRole('heading', { name: 'Mini Fabricator', exact: true }).waitFor();
+      await page.getByRole('region', { name: 'Mini Fabricator', exact: true }).waitFor();
     else await page.locator('.handcraft-status progress').waitFor({ state: 'hidden' });
   };
 
