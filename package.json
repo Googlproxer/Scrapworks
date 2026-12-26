@@ -92,7 +92,7 @@
     "tslib": "^2.9.1"
   },
   "devDependencies": {
-    "@angular-eslint/builder": "^22.8.0",
+    "@angular-eslint/builder": "^22.9.0",
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
@@ -105,7 +105,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/istanbul-lib-coverage": "^2.2.0",
     "@vitest/istanbul-lib-report": "^2.2.0",
-    "angular-eslint": "^22.8.0",
+    "angular-eslint": "^22.9.0",
     "axe-core": "^4.14.1",
     "babylonjs-editor-cli": "5.5.4-alpha.4",
     "babylonjs-gltf2interface": "^9.40.0",
