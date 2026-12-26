@@ -3,6 +3,7 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import type { GameClient, GameClientOptions } from './client-api';
 import type {
+  ControllerAim,
   GameInputPort,
   WorldSelection,
   DeconstructionFeedback,
@@ -12,10 +13,20 @@ import type {
 import type { DebugDrawStatus } from '@contracts/debug-draw';
 import { isValidSceneKey, type GameState, type SceneKey } from '@contracts/game-state';
 import { assertWorldDefinition, type WorldDefinition } from '@contracts/world';
-import { BehaviorSubject, defer, of, fromEvent, fromEventPattern, Subscription } from 'rxjs';
+import {
+  BehaviorSubject,
+  defer,
+  filter,
+  fromEvent,
+  fromEventPattern,
+  merge,
+  of,
+  Subscription,
+} from 'rxjs';
 import { loadEditorScene } from './assets/load-editor-scene';
 import { loadCharacter, type CharacterLoader } from './assets/load-character';
 import { InputManager } from './input/input-manager';
+import { VirtualCursor } from './input/virtual-cursor';
 import { BrowserActivity } from './lifecycle/browser-activity';
 import { fromBabylonObservable } from './lifecycle/from-babylon-observable';
 import { FrameClock } from './timing/frame-clock';
@@ -46,6 +57,7 @@ export class BabylonGameClient implements GameClient {
   private readonly selectionSource = new BehaviorSubject<WorldSelection>(null);
   private readonly placementSource = new BehaviorSubject<PlacementFeedback | null>(null);
   private readonly deconstructionSource = new BehaviorSubject<DeconstructionFeedback | null>(null);
+  private readonly controllerAimSource = new BehaviorSubject<ControllerAim | null>(null);
   private readonly inspectorSource = new BehaviorSubject<InspectorState>({
     phase: 'closed',
     errorMessage: null,
@@ -58,6 +70,7 @@ export class BabylonGameClient implements GameClient {
   public readonly selection$ = this.selectionSource.asObservable();
   public readonly placementFeedback$ = this.placementSource.asObservable();
   public readonly deconstructionFeedback$ = this.deconstructionSource.asObservable();
+  public readonly controllerAim$ = this.controllerAimSource.asObservable();
   public readonly inspectorState$ = this.inspectorSource.asObservable();
   public readonly debugDrawStatus$ = this.debugSource.asObservable();
   public readonly freeCamActive$ = this.freeCamSource.asObservable();
@@ -97,6 +110,7 @@ export class BabylonGameClient implements GameClient {
   private readonly subscriptions = new Subscription();
   private readonly pendingSceneDisposals = new Set<Promise<void>>();
   private pointer?: { x: number; y: number };
+  private readonly cursor = new VirtualCursor();
   private requestedInputContext: Context | null = 'ui';
   private readonly inspector = new SceneInspector(
     () => this.inspectorLoader(),
@@ -156,6 +170,8 @@ export class BabylonGameClient implements GameClient {
         updateBindings: (profile) => this.inputManager.updateBindings(profile),
         selectController: (id) => this.inputManager.selectController(id),
         subscribeControllers: (listener) => this.inputManager.subscribeControllers(listener),
+        subscribeActiveController: (listener) =>
+          this.inputManager.subscribeActiveController(listener),
         captureBinding: (listener) => this.inputManager.subscribeRawInput(listener),
         handleUiKeyboard: (event) => this.inputManager.handleUiKeyboard(event),
         handleUiPointer: (event) => this.inputManager.handleUiPointer(event),
@@ -170,7 +186,6 @@ export class BabylonGameClient implements GameClient {
       );
       this.subscriptions.add(
         fromEvent<PointerEvent>(this.canvas, 'pointermove').subscribe((event) => {
-          this.inputManager.markPointerActivity();
           const rect = this.canvas.getBoundingClientRect();
           this.pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
         }),
@@ -182,6 +197,21 @@ export class BabylonGameClient implements GameClient {
           const rect = this.canvas.getBoundingClientRect();
           this.pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
         }),
+      );
+      // Menus sit outside the canvas, so the whole page says which device the player is using.
+      this.subscriptions.add(
+        merge(
+          fromEvent<PointerEvent>(this.ownerDocument, 'pointerdown', { capture: true }),
+          fromEvent<KeyboardEvent>(this.ownerDocument, 'keydown', { capture: true }),
+        )
+          // Controller navigation drives some widgets with synthetic keys.
+          .pipe(filter((event) => event.isTrusted))
+          .subscribe(() => this.inputManager.markPointerActivity()),
+      );
+      this.subscriptions.add(
+        fromEvent<PointerEvent>(this.ownerDocument, 'pointermove', { capture: true }).subscribe(
+          (event) => this.inputManager.markPointerMove(event.screenX, event.screenY),
+        ),
       );
       this.subscriptions.add(
         fromEvent<MouseEvent>(this.canvas, 'contextmenu').subscribe((event) => {
@@ -273,6 +303,7 @@ export class BabylonGameClient implements GameClient {
     this.selectionSource.complete();
     this.placementSource.complete();
     this.deconstructionSource.complete();
+    this.controllerAimSource.complete();
     this.inspectorSource.complete();
     this.debugSource.complete();
     this.freeCamSource.complete();
@@ -325,9 +356,11 @@ export class BabylonGameClient implements GameClient {
     if (!this.isCurrentTransition(transition)) return;
     this.disposeCurrentScene();
     this.pointer = undefined;
+    this.cursor.reset();
     this.selectionSource.next(null);
     this.placementSource.next(null);
     this.deconstructionSource.next(null);
+    this.controllerAimSource.next(null);
     this.inputManager.clear();
     this.stateSubject.next({ phase: 'loading', sceneKey: key, errorMessage: null });
     this.reconcileActivity();
@@ -424,6 +457,7 @@ export class BabylonGameClient implements GameClient {
           placement: this.options.placement,
           deconstruction: this.options.deconstruction,
           vehicles: this.options.vehicles,
+          salvage: this.options.salvage,
           guidance: this.options.guidance,
           located: this.options.located,
           developerFixture: this.options.developerFixture,
@@ -431,6 +465,7 @@ export class BabylonGameClient implements GameClient {
           selection: this.selectionSource,
           placementFeedback: this.placementSource,
           deconstructionFeedback: this.deconstructionSource,
+          controllerAim: this.controllerAimSource,
         },
         async () => preparedCharacter,
       );
@@ -464,6 +499,7 @@ export class BabylonGameClient implements GameClient {
           this.definition = definition;
           this.scenePrepared = true;
           this.pointer = undefined;
+          this.cursor.reset();
           this.clock.reset();
           this.inputManager.clear();
           const debug = debugDrawForScene(scene);
@@ -477,6 +513,7 @@ export class BabylonGameClient implements GameClient {
           this.selectionSource.next(null);
           this.placementSource.next(null);
           this.deconstructionSource.next(null);
+          this.controllerAimSource.next(null);
           this.stateSubject.next({ phase: 'ready', sceneKey: 'Game', errorMessage: null });
           if (!this.isCurrentTransition(committedTransition)) return;
           this.loadingSource.next(null);
@@ -621,6 +658,7 @@ export class BabylonGameClient implements GameClient {
             placement: this.options.placement,
             deconstruction: this.options.deconstruction,
             vehicles: this.options.vehicles,
+            salvage: this.options.salvage,
             guidance: this.options.guidance,
             located: this.options.located,
             developerFixture: this.options.developerFixture,
@@ -628,6 +666,7 @@ export class BabylonGameClient implements GameClient {
             selection: this.selectionSource,
             placementFeedback: this.placementSource,
             deconstructionFeedback: this.deconstructionSource,
+            controllerAim: this.controllerAimSource,
           },
           async () => preparedCharacter,
         );
@@ -839,7 +878,8 @@ export class BabylonGameClient implements GameClient {
       const world = this.world;
       if (world) {
         const rect = this.canvas.getBoundingClientRect();
-        const pointer = this.inputManager.usingController ? undefined : this.pointer;
+        const usingController = this.inputManager.usingController;
+        const pointer = usingController ? undefined : this.pointer;
         world.beginFrame(
           frame,
           seconds,
@@ -852,6 +892,7 @@ export class BabylonGameClient implements GameClient {
             this.inputManager.isCurrent(frame),
           // Losing window focus only releases input; a visible world keeps simulating.
           true,
+          usingController ? { cursor: this.cursor, width: rect.width, height: rect.height } : null,
         );
       }
       if (this.stateSubject.value.phase !== 'ready') this.engine.resize();

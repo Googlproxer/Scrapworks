@@ -54,7 +54,7 @@ export class InventoryAssignments {
         else if (result.reason === 'capacity')
           this.notice.set(
             pending.requireEmpty
-              ? 'That toolbar slot is now occupied. Shift-click to try again.'
+              ? 'That toolbar slot is now occupied. Assign the item again to use another.'
               : 'Make room in the bag for the equipped tool.',
           );
         else if (result.reason === 'busy')

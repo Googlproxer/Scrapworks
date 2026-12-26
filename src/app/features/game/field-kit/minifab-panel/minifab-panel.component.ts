@@ -1,4 +1,5 @@
 import { Component, computed, input, linkedSignal, output, untracked } from '@angular/core';
+import { injectControlPrompts } from '../../../controls/control-prompts';
 import { RecipeBrowser } from '../recipe-browser/recipe-browser';
 import { chargeCapacity, personalWorkSeconds } from '@content/opening';
 import { RecipePreview } from '../../recipe-preview/recipe-preview';
@@ -7,7 +8,7 @@ import { MaterialPlanComponent } from '../material-plan/material-plan.component'
 import type { OpeningDestination } from '../opening-plan';
 
 import { minifabStatus } from '../../../ui/opening-labels';
-import { CRAFT_MULTIPLIER_HINT, craftMultiplier } from '../craft-multiplier';
+import { craftMultiplier, craftMultiplierHint } from '../craft-multiplier';
 import { WindingHandleComponent } from '../../winding-handle/winding-handle.component';
 
 @Component({
@@ -32,7 +33,8 @@ export class MiniFabPanelComponent extends OpeningPanel {
     computation: () =>
       untracked(() => this.opening()?.state.minifab.request?.recipe ?? 'metal-plate'),
   });
-  public readonly multiplierHint = CRAFT_MULTIPLIER_HINT;
+  private readonly prompts = injectControlPrompts();
+  public readonly multiplierHint = computed(() => craftMultiplierHint(this.prompts));
 
   public readonly miniRecipe = computed(() =>
     this.recipes.find((recipe) => recipe.id === this.miniRecipeId())!,

@@ -247,10 +247,14 @@ export const actions = {
     move: 'vector2',
     salvage: 'button',
     toggleSalvage: 'button',
+    act: 'button',
+    aim: 'vector2',
+    toggleCamera: 'button',
     orbit: 'vector2',
     zoomIn: 'button',
     zoomOut: 'button',
     rotatePlacement: 'button',
+    rotatePlacementBack: 'button',
     build: 'button',
     deconstruct: 'button',
     drive: 'button',
@@ -277,8 +281,15 @@ export const actions = {
   ui: {
     navigate: 'vector2',
     wind: 'vector2',
+    scroll: 'vector2',
     submit: 'button',
+    quickModifier: 'button',
+    bulkModifier: 'button',
+    previousTab: 'button',
+    nextTab: 'button',
     cancel: 'button',
+    inventory: 'button',
+    menu: 'button',
   },
 } as const;
 
@@ -324,12 +335,18 @@ export const defaultProfile = {
         directions(key('KeyW'), key('KeyS'), key('KeyA'), key('KeyD')),
         { kind: 'stick2d', stick: 'left', deadzone: 0.18 },
       ],
+      // One button does whatever the cursor or the player's surroundings call for.
+      act: [pad('south')],
+      // Aim and orbit share a stick: it moves the cursor until toggleCamera hands it to the camera.
+      aim: [{ kind: 'stick2d', stick: 'right', deadzone: 0.18 }],
+      toggleCamera: [pad('rightStick')],
       orbit: [{ kind: 'stick2d', stick: 'right', deadzone: 0.18 }],
-      salvage: [key('KeyF'), pad('rightStick')],
+      salvage: [key('KeyF')],
       toggleSalvage: [key('KeyG'), pad('leftShoulder')],
       zoomIn: [key('Equal'), pad('rightTrigger')],
       zoomOut: [key('Minus'), pad('leftTrigger')],
       rotatePlacement: [key('KeyR'), pad('rightShoulder')],
+      rotatePlacementBack: [pad('leftShoulder')],
       build: [key('KeyB'), pad('select')],
       deconstruct: [key('KeyX'), pad('dpadDown')],
       drive: [key('KeyE'), pad('west')],
@@ -344,11 +361,11 @@ export const defaultProfile = {
       slot8: [key('Digit8')],
       previousSlot: [pad('dpadLeft')],
       nextSlot: [pad('dpadRight')],
-      confirm: [mouse('primary'), pad('south')],
+      confirm: [mouse('primary')],
       cancel: [key('Escape'), pad('east')],
       jump: [key('Space'), pad('south')],
       sprint: [key('ShiftLeft'), pad('leftStick')],
-      interact: [key('KeyE'), mouse('primary'), pad('west')],
+      interact: [key('KeyE'), mouse('primary')],
       inventory: [key('Tab'), pad('north')],
       controlsHelp: [key('KeyH'), pad('dpadUp')],
       menu: [key('Escape'), pad('start')],
@@ -364,8 +381,15 @@ export const defaultProfile = {
         directions(pad('dpadUp'), pad('dpadDown'), pad('dpadLeft'), pad('dpadRight')),
         { kind: 'stick2d', stick: 'left', deadzone: 0.25 },
       ],
+      scroll: [{ kind: 'stick2d', stick: 'right', deadzone: 0.25 }],
       submit: [key('Enter'), pad('south')],
+      quickModifier: [pad('leftTrigger')],
+      bulkModifier: [pad('rightTrigger')],
+      previousTab: [pad('leftShoulder')],
+      nextTab: [pad('rightShoulder')],
       cancel: [key('Escape'), pad('east')],
+      inventory: [pad('north')],
+      menu: [pad('start')],
     },
   },
 } as const satisfies BindingProfile;
@@ -472,12 +496,31 @@ function validVector(value: unknown): value is Vector2Binding {
   );
 }
 
+/** Gamepad buttons that individual actions held before one contextual button replaced them. */
+const replacedPadButtons = { salvage: 'rightStick', confirm: 'south', interact: 'west' } as const;
+
+/** Drop the old default buttons the contextual button took over; the player's own choices stay. */
+function adoptContextualButton(gameplay: Record<string, unknown>): void {
+  if ('act' in gameplay) return;
+  for (const [action, button] of Object.entries(replacedPadButtons)) {
+    const choices = gameplay[action];
+    if (!Array.isArray(choices)) continue;
+    const pads = choices.filter(
+      (choice): choice is Record<string, unknown> =>
+        isRecord(choice) && choice['device'] === 'gamepad',
+    );
+    if (pads.length === 1 && pads[0]['button'] === button)
+      gameplay[action] = choices.filter((choice) => choice !== pads[0]);
+  }
+}
+
 /** Validates all action bindings and returns a detached profile. Empty bindings stay unbound. */
 export function validateBindingProfile(value: unknown): BindingProfile {
   if (!isRecord(value) || value['schemaVersion'] !== 1 || !isRecord(value['contexts']))
     throw new Error('Unsupported control profile');
   const migrated = structuredClone(value);
   const contexts = migrated['contexts'] as Record<string, unknown>;
+  if (isRecord(contexts['gameplay'])) adoptContextualButton(contexts['gameplay']);
   // Add new opening actions without resetting existing player rebindings.
   for (const [context, names] of [
     [
@@ -499,9 +542,25 @@ export function validateBindingProfile(value: unknown): BindingProfile {
         'deconstruct',
         'drive',
         'recoverVehicle',
+        'act',
+        'aim',
+        'toggleCamera',
+        'rotatePlacementBack',
       ],
     ],
-    ['ui', ['wind']],
+    [
+      'ui',
+      [
+        'wind',
+        'scroll',
+        'quickModifier',
+        'bulkModifier',
+        'previousTab',
+        'nextTab',
+        'inventory',
+        'menu',
+      ],
+    ],
   ] as const) {
     const entries = contexts[context];
     if (isRecord(entries))

@@ -2,9 +2,11 @@ import type { Observable } from 'rxjs';
 import type { LoadingStatus } from '@contracts/loading';
 import type {
   ActionFrameSink,
+  ControllerAim,
   DeconstructionFeedback,
   DeconstructionPort,
   VehiclePort,
+  SalvagePort,
   GameInputPort,
   InspectorState,
   PlacementFeedback,
@@ -32,6 +34,7 @@ export interface GameClientOptions {
   readonly placement?: PlacementPort;
   readonly deconstruction?: DeconstructionPort;
   readonly vehicles?: VehiclePort;
+  readonly salvage?: SalvagePort;
   readonly guidance?: () => WorldGuidance | null;
   readonly located?: () => string | null;
   readonly bindings?: BindingProfile;
@@ -51,6 +54,7 @@ export interface GameClient {
   readonly selection$: Observable<WorldSelection>;
   readonly placementFeedback$: Observable<PlacementFeedback | null>;
   readonly deconstructionFeedback$: Observable<DeconstructionFeedback | null>;
+  readonly controllerAim$: Observable<ControllerAim | null>;
   readonly inspectorState$: Observable<InspectorState>;
   readonly debugDrawStatus$: Observable<DebugDrawStatus>;
   readonly freeCamActive$: Observable<boolean>;

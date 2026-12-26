@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Inspection, ItemStack } from '@contracts/simulation';
 import type { CommandSubmission } from '@contracts/session-event';
 import { OpeningPanel } from '../../field-kit/opening-panel';
+import { injectControlPrompts } from '../../../controls/control-prompts';
 import { InventorySlotsComponent } from '../../inventory-slots/inventory-slots.component';
 import { inventorySpace } from '../../inventory-slots/inventory-slot-capacity';
 
@@ -56,6 +57,13 @@ export class MachineBufferTransferComponent extends OpeningPanel {
   public readonly collectOutput = output<void>();
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly prompts = injectControlPrompts();
+  protected readonly moveHint = computed(() =>
+    this.prompts.controller()
+      ? `Press ${this.prompts.ui('submit')} on a stack to move it.`
+      : 'Drag or Shift-click a stack to move it, or press Enter on it.',
+  );
+
   private readonly context = computed(
     () => ({
       target: this.target(),

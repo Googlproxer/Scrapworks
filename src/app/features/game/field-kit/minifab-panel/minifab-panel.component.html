@@ -95,7 +95,7 @@
       >
         {{ cancelLabel() ?? 'Cancel request' }}
       </button>
-      <span class="multiplier-hint" id="minifab-multiplier">{{ multiplierHint }}</span>
+      <span class="multiplier-hint" id="minifab-multiplier">{{ multiplierHint() }}</span>
       <p id="minifab-action-note" role="status">
         @if (!recipeUnlocked(miniRecipe())) {
           Research {{ technologyName(miniRecipe().technology) }} to unlock this recipe.

@@ -107,13 +107,24 @@ Rules:
 - Each icon's slot keeps its size whatever state it shows, so the strip does not move when weather or alerts change.
 - Icon-only actions are 48×48 CSS px plate buttons (`.sw-icon-button`, with `.sw-steel` for quiet actions) with the 24 px icon centred inside the 12 px rim; the name lives in the accessible name and tooltip. Quiet actions use the steel face and become cream while toggled on (`aria-pressed`); a disabled action keeps its footprint on steel with a faded grayscale icon, and its tooltip says why.
 
+## Controller pieces
+
+Added 26 December 2026. They appear only while a controller is in use, and use the kit's focus highlight and deep shadow so they read over the world and over every panel.
+
+| Piece          | Source                                                   | Construction                                                                                                                                                                               |
+| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Focus frame    | `app-controller-focus`                                   | Highlight ring between two shadow lines around the held control, in the browser's top layer so no dialog or scroll region covers or cuts it. It takes no space and moves with the control. |
+| World cursor   | `app-controller-cursor`                                  | 28 CSS px highlight ring with a centre dot. Dashed and faded while the right stick turns the camera.                                                                                       |
+| Cursor prompts | `app-controller-cursor`, `.sw-inset`                     | A small inset well beside the cursor: one line for each button that does something there. It flips to stay inside the view.                                                                |
+| Shoulder hints | `kbd` in the tab row (`.with-shoulders`, `.sw-tabs kbd`) | The names of the previous and next tab buttons at either end of the tabs.                                                                                                                  |
+
 ## Field Kit layout
 
 Updated 18 December 2026 (UI layout overhaul, phase 3). The title plate, section tabs and Close share one header row; narrower kits move the tabs to a second row. Inventory & Crafting has two regions.
 
-- Left column: the bag; an Equipped row of icon-only 52 px sockets under it (Tool and MiniFab today; the row wraps so later tools add sockets without moving anything else). An empty socket is a steel plate showing a faded grayscale sprite of the item it takes; a filled socket is a cream plate with the item's sprite. Names live in the aria-label and tooltip, not visible text; then the placeable toolbar, with the assignment notice in a reserved line beside the Toolbar heading. Drag the prybar or an unequipped MiniFab from the bag onto its socket to equip it, and drag a socket back onto the bag to unequip. Keyboard users select the bag item and then the socket, or activate a filled socket to unequip.
+- Left column: the bag; an Equipped row of icon-only 52 px sockets under it (Tool and MiniFab today; the row wraps so later tools add sockets without moving anything else). An empty socket is a steel plate showing a faded grayscale sprite of the item it takes; a filled socket is a cream plate with the item's sprite. Names live in the aria-label and tooltip, not visible text; then the placeable toolbar, with the assignment notice in a reserved line beside the Toolbar heading. Drag the prybar or an unequipped MiniFab from the bag onto its socket to equip it, and drag a socket back onto the bag to unequip. Keyboard users select the bag item and then the socket, or activate a filled socket to unequip. On a controller, choosing the bag item moves the focus to the slot it fits, so the same button twice equips or assigns it.
 - Right region: handcrafting until a MiniFab is equipped, then the MiniFab replaces it; there is no Handcraft / MiniFab switch. A single-row category dropdown sits over a grid of equal 64 CSS px icon tiles whose names live in the tooltip and accessible name.
-- One craft or request button, no batch stepper: a click makes one, Shift 5, Ctrl (or ⌘) 10 and both 50, capped at one output stack. The hint sits beside the button, or under the MiniFab buttons where Cancel takes that space.
+- One craft or request button, no batch stepper: a click makes one, Shift 5, Ctrl (or ⌘) 10 and both 50, capped at one output stack; L2 and R2 stand in for Shift and Ctrl on a controller. The hint sits beside the button, or under the MiniFab buttons where Cancel takes that space.
 - Cancel sits beside the MiniFab request button and is always visible, disabled when there is nothing to cancel. When a full bag has left items in the buffers it reads "Return items" and keeps its width.
 - The MiniFab progress bar is always present, empty when idle. The detail column reads recipe, progress, request, winding strip, then the material plan and recovery tools.
 

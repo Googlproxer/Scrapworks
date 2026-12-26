@@ -497,7 +497,7 @@ export const FIELD_MANUAL: readonly FieldManualTopic[] = [
     title: 'Move, salvage and build',
     icon: 'prybar',
     points: [
-      'Review or rebind movement, orbit, salvage, interact and build in Controls. Hold the help key (H by default) to show the controls overlay.',
+      'Review or rebind movement, orbit, salvage, interact and build in Controls. Hold the button named beside Controls on the screen to show the controls overlay.',
       'Approach live scrap to salvage it.',
       'Interact with a nearby machine to inspect it.',
       'Assign crafted placeables from the inventory grid, select their toolbar slot, rotate and build.',

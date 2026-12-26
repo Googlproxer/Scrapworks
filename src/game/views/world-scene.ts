@@ -15,6 +15,8 @@ import { VehicleController } from './vehicle-controller';
 import { GroundWearViews } from './ground-wear-views';
 import { PlayerController } from './player-controller';
 import { PlayerView } from './player-view';
+import { ContextActionController } from './context-action-controller';
+import { CursorController } from './cursor-controller';
 import { SelectionController } from './selection-controller';
 import { SalvageProgressView } from './salvage-progress-view';
 import { LocateBeaconView } from './locate-beacon-view';
@@ -79,6 +81,7 @@ export class WorldScene {
         );
       this.entities = own(new EntityViews(this.owner, definition, this.frame));
       const { batches } = this.entities;
+      const cursor = own(new CursorController(this.owner, this.frame));
       this.camera = own(new CameraController(this.owner, player, this.frame, definition, batches));
       this.playerController = own(new PlayerController(player, this.frame, this.camera));
       this.player = own(new PlayerView(player, character, this.frame));
@@ -88,6 +91,9 @@ export class WorldScene {
       );
       const deconstruction = own(
         new DeconstructionController(this.owner, definition, this.selection, this.frame, batches),
+      );
+      const contextAction = own(
+        new ContextActionController(this.owner, this.selection, this.frame),
       );
       const vehicles = own(new VehicleController(this.owner, this.frame));
       const tracks = own(new GroundWearViews(this.owner, definition, this.frame));
@@ -101,9 +107,11 @@ export class WorldScene {
         new WorldRendering(this.owner, player, character, this.frame, options.graphicsSettings),
       );
       // Numeric phase order, deliberately independent of construction/array order.
-      // Native update: controls -> input -> session -> player/entities.
-      // Native late: camera follow -> vehicles -> selection -> placement -> deconstruction, all before drawing.
+      // Native update: cursor -> controls -> input -> session -> player/entities.
+      // Native late: camera follow -> vehicles -> selection -> placement -> deconstruction
+      // -> contextual button, all before drawing.
       attachPresentationBehaviors([
+        { script: cursor, order: 5 },
         { script: this.camera, order: 10 },
         { script: this.playerController, order: 20 },
         { script: driver, order: 30 },
@@ -115,6 +123,7 @@ export class WorldScene {
         { script: this.selection, order: 60 },
         { script: this.placement, order: 70 },
         { script: deconstruction, order: 72 },
+        { script: contextAction, order: 74 },
         { script: salvage, order: 75 },
         { script: beacon, order: 76 },
         { script: this.rendering, order: 80 },
@@ -167,12 +176,15 @@ export class WorldScene {
     pointer: { x: number; y: number },
     isCurrent: () => boolean,
     simulationActive = active,
+    controller: WorldFrame['controller'] = null,
   ): void {
     this.frame.input = input;
     this.frame.seconds = seconds;
     this.frame.active = active;
     this.frame.simulationActive = simulationActive;
     this.frame.pointer = pointer;
+    this.frame.controller = controller;
+    this.frame.modePrompt = null;
     this.frame.movement = { x: 0, z: 0 };
     this.frame.sprint = false;
     this.frame.isCurrent = () => !this.disposed && isCurrent();

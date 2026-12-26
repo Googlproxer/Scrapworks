@@ -5,8 +5,7 @@ import { TOOLBAR_SLOTS } from '@contracts/toolbar';
 import type { EquipmentId } from '@contracts/factory';
 
 import { ItemSprite } from '@app/shared/item-sprite/item-sprite';
-import { BindingLabels } from '../../controls/binding-labels.service';
-import { defaultProfile } from '@contracts/input';
+import { injectControlPrompts, type GameplayAction } from '../../controls/control-prompts';
 import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
 
 @Component({
@@ -19,7 +18,7 @@ import { InventoryAssignments } from '../inventory-slots/inventory-assignments';
 export class PlaceableToolbarComponent {
   public readonly runtime = inject(GameRuntimeService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly labels = inject(BindingLabels);
+  private readonly prompts = injectControlPrompts();
   public readonly editor = inject(InventoryAssignments, { optional: true });
   public readonly expanded = signal(false);
   public readonly names = ITEM_NAMES;
@@ -91,13 +90,15 @@ export class PlaceableToolbarComponent {
     return this.runtime.world()?.inventory[item] ?? 0;
   }
 
-  public label(action: string): string {
-    const bindings = (this.runtime.settings?.profile() ?? defaultProfile).contexts.gameplay;
-    const key = action as keyof typeof bindings;
-    return (
-      bindings[key].map((binding) => this.labels.binding(binding)).join(' / ') ||
-      this.labels.action(key)
-    );
+  /** Slots have number keys; a controller steps through them instead. */
+  public slotShortcut(index: number): string {
+    return this.prompts.controller()
+      ? `${this.label('previousSlot')} / ${this.label('nextSlot')}`
+      : this.label(`slot${index + 1}` as GameplayAction);
+  }
+
+  public label(action: GameplayAction): string {
+    return this.prompts.gameplay(action);
   }
 
   public activate(slot: number): void {

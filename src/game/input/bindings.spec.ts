@@ -78,4 +78,49 @@ describe('binding profiles', () => {
       ).toThrow();
     }
   });
+
+  describe('contextual controller button', () => {
+    const pad = (button: string) => ({ device: 'gamepad', button });
+
+    /** A profile saved before one button covered placing, inspecting and salvaging. */
+    function earlier(gameplay: Record<string, unknown> = {}): Record<string, unknown> {
+      const profile = structuredClone(defaultProfile) as unknown as {
+        contexts: Record<string, Record<string, unknown>>;
+      };
+      for (const name of ['act', 'aim', 'toggleCamera', 'rotatePlacementBack'])
+        delete profile.contexts['gameplay'][name];
+      for (const name of Object.keys(profile.contexts['ui']))
+        if (!['navigate', 'submit', 'cancel'].includes(name)) delete profile.contexts['ui'][name];
+      Object.assign(profile.contexts['gameplay'], {
+        salvage: [{ device: 'keyboard', code: 'KeyF' }, pad('rightStick')],
+        confirm: [{ device: 'mouse', button: 'primary' }, pad('south')],
+        interact: [{ device: 'keyboard', code: 'KeyE' }, pad('west')],
+        ...gameplay,
+      });
+      return profile as unknown as Record<string, unknown>;
+    }
+
+    it('takes over the old default buttons and adds the new actions to a saved profile', () => {
+      const { gameplay, ui } = validateBindingProfile(earlier()).contexts;
+      expect(gameplay.act).toEqual([pad('south')]);
+      expect(gameplay.toggleCamera).toEqual([pad('rightStick')]);
+      expect(gameplay.salvage).toEqual([{ device: 'keyboard', code: 'KeyF' }]);
+      expect(gameplay.confirm).toEqual([{ device: 'mouse', button: 'primary' }]);
+      expect(gameplay.interact).toEqual([{ device: 'keyboard', code: 'KeyE' }]);
+      expect(ui.previousTab).toEqual([pad('leftShoulder')]);
+      expect(ui.nextTab).toEqual([pad('rightShoulder')]);
+    });
+
+    it("keeps the player's own buttons, and leaves current profiles alone", () => {
+      const chosen = [{ device: 'keyboard', code: 'KeyF' }, pad('dpadUp')];
+      expect(
+        validateBindingProfile(earlier({ salvage: chosen })).contexts.gameplay.salvage,
+      ).toEqual(chosen);
+      const current = structuredClone(defaultProfile) as unknown as {
+        contexts: { gameplay: Record<string, unknown> };
+      };
+      current.contexts.gameplay['confirm'] = [pad('south')];
+      expect(validateBindingProfile(current).contexts.gameplay.confirm).toEqual([pad('south')]);
+    });
+  });
 });

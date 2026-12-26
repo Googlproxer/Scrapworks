@@ -558,21 +558,25 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     const stock = amount(await read(), 'power-connection');
     await page.keyboard.press('KeyB');
     const first = await pointAt(source.position.x, source.position.z, source.id);
-    await page.getByText('Click a machine to start a power connection.', { exact: true }).waitFor();
+    await page
+      .getByText('Choose a machine to start a power connection.', { exact: true })
+      .waitFor();
     await page.mouse.click(first.x, first.y);
-    await page.getByText('Click again to cancel this connection.', { exact: true }).waitFor();
+    await page.getByText('Choose this machine again to cancel.', { exact: true }).waitFor();
     if (count === 0) {
       await page.mouse.click(first.x, first.y); // Same-cell cancellation never spends stock.
       await page
-        .getByText('Click a machine to start a power connection.', { exact: true })
+        .getByText('Choose a machine to start a power connection.', { exact: true })
         .waitFor();
       assert.equal(amount(await read(), 'power-connection'), stock);
       assert.equal((await read()).factory?.connections.length ?? 0, count);
       await page.mouse.click(first.x, first.y);
-      await page.getByText('Click again to cancel this connection.', { exact: true }).waitFor();
+      await page.getByText('Choose this machine again to cancel.', { exact: true }).waitFor();
     }
     const second = await pointAt(target.position.x, target.position.z, target.id);
-    await page.getByText('Click to connect; first cell again cancels.', { exact: true }).waitFor();
+    await page
+      .getByText('Choose a machine to connect; the first one again cancels.', { exact: true })
+      .waitFor();
     assert.equal(amount(await read(), 'power-connection'), stock);
     if (count === 0)
       await page.screenshot({ path: path.join(output, 'connector-preview.png'), fullPage: true });

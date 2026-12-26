@@ -110,6 +110,7 @@
           [style.top.px]="node.y"
           [attr.data-technology]="id"
           [attr.aria-pressed]="selectedId() === id"
+          [attr.data-controller-start]="startId() === id ? '' : null"
           [title]="stateLabel + (position >= 0 ? ' · queued ' + (position + 1) : '')"
           aria-controls="technology-details"
           [attr.aria-describedby]="'prerequisites-' + id"

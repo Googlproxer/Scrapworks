@@ -71,7 +71,15 @@
       <div class="kit-content">
         <header>
           <h2 class="sw-title" id="field-kit-title" data-kit-heading tabindex="-1">Field kit</h2>
-          <div class="tabs sw-tabs" role="tablist" aria-label="Field kit sections">
+          <div
+            class="tabs sw-tabs"
+            role="tablist"
+            aria-label="Field kit sections"
+            [class.with-shoulders]="prompts.controller()"
+          >
+            @if (prompts.controller()) {
+              <kbd aria-hidden="true">{{ prompts.ui('previousTab') }}</kbd>
+            }
             <button
               id="inventory-tab"
               type="button"
@@ -120,6 +128,9 @@
             >
               Field manual
             </button>
+            @if (prompts.controller()) {
+              <kbd aria-hidden="true">{{ prompts.ui('nextTab') }}</kbd>
+            }
           </div>
           <div class="actions">
             @if (saves) {

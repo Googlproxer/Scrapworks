@@ -1,4 +1,5 @@
 @if (!runtime.fieldKitOpen() && !runtime.machineInspectionId()) {
+  <app-controller-cursor />
   <app-placeable-toolbar />
 }
 <div class="game-help" [hidden]="runtime.fieldKitOpen() || !!runtime.machineInspectionId()">

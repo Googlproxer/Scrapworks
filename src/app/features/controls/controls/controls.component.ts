@@ -11,6 +11,7 @@ import {
 } from '@contracts/input';
 import { GameRuntimeService } from '../../game/game-runtime.service';
 import { BindingLabels } from '../binding-labels.service';
+import { injectControlPrompts } from '../control-prompts';
 import { ControlSettingsService } from '../control-settings.service';
 
 type Binding = ButtonControl | Vector2Binding;
@@ -40,7 +41,9 @@ export class ControlsComponent {
   public readonly draft = signal<BindingProfile>(structuredClone(this.settings.profile()));
   public readonly saving = signal(false);
   public readonly loaded = signal(false);
-  public readonly tab = signal<DeviceTab>('keyboard');
+  protected readonly prompts = injectControlPrompts();
+  /** Opens on the bindings of the device in the player's hands. */
+  public readonly tab = signal<DeviceTab>(this.prompts.controller() ? 'gamepad' : 'keyboard');
   public readonly editor = signal<BindingEditor | null>(null);
   public readonly captureLabel = signal<string | null>(null);
   public readonly selectedController = this.runtime.selectedController;

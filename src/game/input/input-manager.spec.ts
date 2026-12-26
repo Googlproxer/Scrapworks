@@ -364,15 +364,33 @@ describe('InputManager coordination', () => {
     values.set(XboxInput.A, 1);
     input.takeFrame();
     expect(input.usingController).toBe(true);
-    canvas.dispatchEvent(
-      new PointerEvent('pointermove', {
-        pointerType: 'mouse',
-        pointerId: 1,
-        clientX: 12,
-        clientY: 20,
-        bubbles: true,
-      }),
-    );
+    // A bumped desk is not a player reaching for the mouse.
+    input.markPointerMove(100, 100);
+    input.markPointerMove(103, 101);
+    expect(input.usingController).toBe(true);
+    input.markPointerMove(110, 104);
     expect(input.usingController).toBe(false);
+  });
+
+  it('names the controller family in use and falls back when the player or the controller leaves', () => {
+    const values = new Map<number, number>();
+    const device = controller(DeviceType.DualSense, 0, values);
+    const seen: (string | null)[] = [];
+    const stop = input.subscribeActiveController((type) => seen.push(type));
+    values.set(DualSenseInput.Cross, 1);
+    input.takeFrame();
+    input.takeFrame();
+    input.markPointerActivity();
+    values.set(DualSenseInput.Cross, 0);
+    input.takeFrame();
+    values.set(DualSenseInput.Cross, 1);
+    input.takeFrame();
+    expect(seen).toEqual([null, 'dualsense', null, 'dualsense']);
+    manager.onDeviceDisconnectedObservable.notifyObservers(device);
+    expect(seen.at(-1)).toBeNull();
+    expect(input.usingController).toBe(false);
+    stop();
+    values.set(DualSenseInput.Cross, 0);
+    expect(seen).toHaveLength(5);
   });
 });

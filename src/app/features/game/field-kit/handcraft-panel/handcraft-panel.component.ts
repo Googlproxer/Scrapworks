@@ -1,4 +1,5 @@
 import { Component, computed, input, linkedSignal, output, untracked } from '@angular/core';
+import { injectControlPrompts } from '../../../controls/control-prompts';
 import { RecipeBrowser } from '../recipe-browser/recipe-browser';
 import { handcraftBagOutput } from '@simulation/domain/work';
 import { planTransaction } from '@simulation/domain/inventory';
@@ -7,7 +8,7 @@ import { OpeningPanel } from '../opening-panel';
 import { MaterialPlanComponent } from '../material-plan/material-plan.component';
 import type { OpeningDestination } from '../opening-plan';
 import { personalWorkSeconds } from '@content/opening';
-import { CRAFT_MULTIPLIER_HINT, craftMultiplier } from '../craft-multiplier';
+import { craftMultiplier, craftMultiplierHint } from '../craft-multiplier';
 
 @Component({
   selector: 'app-handcraft-panel',
@@ -26,7 +27,8 @@ export class HandcraftPanelComponent extends OpeningPanel {
     computation: () => untracked(() => this.opening()?.state.handcraft?.recipe ?? 'scrap-prybar'),
   });
 
-  public readonly multiplierHint = CRAFT_MULTIPLIER_HINT;
+  private readonly prompts = injectControlPrompts();
+  public readonly multiplierHint = computed(() => craftMultiplierHint(this.prompts));
   public readonly showDetails = input(false);
   public readonly browseSelection = output();
   public readonly handRecipes = computed(() => this.recipes.filter((recipe) => recipe.handcraft));

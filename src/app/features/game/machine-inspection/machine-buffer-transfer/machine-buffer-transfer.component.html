@@ -10,6 +10,7 @@
   >
     <h3 id="machine-bag-title">Player bag</h3>
     <app-inventory-slots
+      data-controller-start
       [slots]="bag()"
       label="Player bag slots"
       [transferSource]="true"
@@ -69,7 +70,7 @@
       {{
         runtime.inspectionOutOfReach()
           ? 'Stacks can be moved once you are within reach.'
-          : 'Drag or Shift-click a stack to move it, or press Enter on it.'
+          : moveHint()
       }}
     </p>
     <!-- Water and fuel sit under the stacks, beside the bag, to stay in view on short windows. -->

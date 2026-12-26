@@ -25,8 +25,7 @@ import { MiniFabPanelComponent } from './minifab-panel/minifab-panel.component';
 import { ResearchPanelComponent } from './research-panel/research-panel.component';
 import { FactoryPanelComponent } from './factory-panel/factory-panel.component';
 import { GameplaySaveService } from '../../save/gameplay-save.service';
-import { BindingLabels } from '../../controls/binding-labels.service';
-import { defaultProfile } from '@contracts/input';
+import { injectControlPrompts } from '../../controls/control-prompts';
 import { ManualPanelComponent } from './manual-panel/manual-panel.component';
 import { catalogueFor, materialPlan, type OpeningDestination } from './opening-plan';
 import { activeResearchStatus } from './research-status';
@@ -65,7 +64,7 @@ export class FieldKitComponent {
   public readonly runtime = inject(GameRuntimeService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  private readonly labels = inject(BindingLabels);
+  protected readonly prompts = injectControlPrompts();
   public readonly assignments = inject(InventoryAssignments);
   private readonly researchPanel = viewChild(ResearchPanelComponent);
   private readonly manualPanel = viewChild(ManualPanelComponent);
@@ -78,11 +77,7 @@ export class FieldKitComponent {
   public readonly miniFabAvailable = computed(() => !!this.opening()?.state.minifab.owned);
 
   private readonly controls = computed(() => {
-    const bindings = (this.runtime.settings?.profile() ?? defaultProfile).contexts.gameplay;
-
-    const label = (action: keyof typeof bindings) =>
-      bindings[action].map((binding) => this.labels.binding(binding)).join(' / ') ||
-      this.labels.action(action);
+    const label = this.prompts.gameplay;
 
     return {
       move: label('move'),

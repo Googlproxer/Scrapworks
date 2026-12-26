@@ -1,0 +1,27 @@
+@if (aim(); as aim) {
+  <div
+    class="cursor"
+    [class.camera]="aim.stick === 'camera'"
+    [class.driving]="aim.stick === 'driving'"
+    [class.flip]="aim.x > 0.75"
+    [class.raise]="aim.y > 0.55"
+    [style.inset-inline-start.%]="aim.stick === 'driving' ? 50 : aim.x * 100"
+    [style.inset-block-start.%]="aim.stick === 'driving' ? 50 : aim.y * 100"
+  >
+    @if (aim.stick !== 'driving') {
+      <span class="reticle" aria-hidden="true"></span>
+    }
+    @if (prompts().length) {
+      <ul class="prompts sw-inset">
+        @for (prompt of prompts(); track prompt.text) {
+          <li>
+            @if (prompt.key) {
+              <kbd>{{ prompt.key }}</kbd>
+            }
+            {{ prompt.text }}
+          </li>
+        }
+      </ul>
+    }
+  </div>
+}

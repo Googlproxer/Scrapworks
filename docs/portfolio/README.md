@@ -22,8 +22,8 @@ The package includes the browser output, its Brotli sidecars, this standalone No
 
 Use the compact objective guide to find the next action; hide/reopen it whenever useful. **Tab → Field manual** explains crafting, research payments, power, facing ports, weather, restoration and saves. The guide derives progress from gameplay, including loaded advanced runs, and adds no tutorial-save flags.
 
-- WASD / left stick moves; Shift / stick press sprints. Right drag / right stick orbits.
-- Approach scrap within two metres, then hold F or toggle G to salvage. E / click picks up ground items.
+- WASD / left stick moves; Shift / stick press sprints. Right drag orbits; the right stick moves a cursor, and pressing it switches the stick to the camera.
+- Approach scrap within two metres, then hold F or toggle G to salvage. E / click picks up ground items. On a controller, Cross / A does whatever the prompt beside the cursor says.
 - Tab opens the field kit. Research and equipment construction require separate payments; an unlock supplies no free equipment.
 - Assign crafted placeables under Equipable. Select 1–8, B builds, R rotates. Power wiring uses two endpoints; click the first endpoint again to cancel without spending.
 - MiniFab crafting works without power. Pointer/arrow-key/controller winding supplies an optional boost; depleted charge never stops baseline crafting.

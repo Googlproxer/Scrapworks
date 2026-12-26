@@ -58,6 +58,16 @@ export class TechnologyTreeComponent {
     outstandingResearch(this.selectedId(), this.technologies(), this.ledgers()),
   );
   public readonly edgeKey = technologyEdgeKey;
+  /** Where a controller picks the tree up: the chosen technology, or the first one to work on. */
+  public readonly startId = computed(
+    () =>
+      this.selectedId() ??
+      (
+        this.technologies().find((technology) =>
+          ['Researching', 'Available'].includes(this.state(technology)),
+        ) ?? this.technologies()[0]
+      )?.id,
+  );
   public readonly drawnEdges = computed(() => {
     const highlighted = this.highlight().edges;
     return [...this.tree().edges].sort(

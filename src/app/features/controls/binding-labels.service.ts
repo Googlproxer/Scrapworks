@@ -109,6 +109,13 @@ export class BindingLabels {
     });
   }
 
+  /** Short name for on-screen prompts: a stick press reads "R3" without its explanation. */
+  public prompt(binding: ButtonControl | Vector2Binding, controllerType: ControllerType): string {
+    if ('device' in binding && binding.device === 'gamepad')
+      return this.gamepad(binding.button, controllerType).replace(/ \(.*\)$/, '');
+    return this.binding(binding, controllerType);
+  }
+
   public directions(values: Readonly<Record<BindingDirection, string>>): string {
     return this.translate('binding.directions', values);
   }

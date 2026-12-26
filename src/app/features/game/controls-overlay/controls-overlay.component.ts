@@ -1,23 +1,28 @@
-import { Component, computed, inject } from '@angular/core';
-import { defaultProfile } from '@contracts/input';
-import { BindingLabels } from '../../controls/binding-labels.service';
-import { GameRuntimeService } from '../game-runtime.service';
+import { Component, computed } from '@angular/core';
+import { injectControlPrompts, type GameplayAction } from '../../controls/control-prompts';
 
-type GameplayAction = keyof typeof defaultProfile.contexts.gameplay;
+interface ControlRow {
+  readonly label: string;
+  readonly actions: readonly GameplayAction[];
+  /** Joins the first and last of a run of keys instead of listing two alternatives. */
+  readonly range?: boolean;
+  /** A mouse gesture that is not a rebindable control. */
+  readonly mouse?: string;
+}
 
-/** Gameplay controls in reading order; each row names the action and its current bindings. */
-const ROWS: readonly { readonly label: string; readonly actions: readonly GameplayAction[] }[] = [
+/** Keyboard and mouse controls in reading order. */
+const KEYBOARD_ROWS: readonly ControlRow[] = [
   { label: 'Move', actions: ['move'] },
   { label: 'Sprint', actions: ['sprint'] },
-  { label: 'Orbit camera', actions: ['orbit'] },
-  { label: 'Zoom', actions: ['zoomIn', 'zoomOut'] },
+  { label: 'Orbit camera', actions: [], mouse: 'Right-drag' },
+  { label: 'Zoom', actions: ['zoomIn', 'zoomOut'], mouse: 'Scroll' },
   { label: 'Salvage (hold)', actions: ['salvage'] },
   { label: 'Toggle salvage', actions: ['toggleSalvage'] },
   { label: 'Inspect or pick up', actions: ['interact'] },
   { label: 'Enter or leave buggy', actions: ['drive'] },
   { label: 'Set buggy upright', actions: ['recoverVehicle'] },
   { label: 'Field kit', actions: ['inventory'] },
-  { label: 'Select placeable', actions: ['slot1', 'slot8'] },
+  { label: 'Select placeable', actions: ['slot1', 'slot8'], range: true },
   { label: 'Build', actions: ['build'] },
   { label: 'Rotate', actions: ['rotatePlacement'] },
   { label: 'Place or remove', actions: ['confirm'] },
@@ -25,29 +30,45 @@ const ROWS: readonly { readonly label: string; readonly actions: readonly Gamepl
   { label: 'Menu', actions: ['menu'] },
 ];
 
-/** The full controls list, shown while the controls-help binding is held or the hint is toggled. */
+/** Controller controls; one contextual button covers what the mouse and several keys do. */
+const CONTROLLER_ROWS: readonly ControlRow[] = [
+  { label: 'Move', actions: ['move'] },
+  { label: 'Sprint', actions: ['sprint'] },
+  { label: 'Move cursor', actions: ['aim'] },
+  { label: 'Cursor or camera', actions: ['toggleCamera'] },
+  { label: 'Zoom', actions: ['zoomIn', 'zoomOut'] },
+  { label: 'Salvage (hold)', actions: ['salvage'] },
+  { label: 'Toggle salvage', actions: ['toggleSalvage'] },
+  { label: 'Inspect or pick up', actions: ['interact'] },
+  { label: 'Enter or leave buggy', actions: ['drive'] },
+  { label: 'Set buggy upright', actions: ['recoverVehicle'] },
+  { label: 'Field kit', actions: ['inventory'] },
+  { label: 'Select placeable', actions: ['previousSlot', 'nextSlot'] },
+  { label: 'Build', actions: ['build'] },
+  { label: 'Rotate', actions: ['rotatePlacementBack', 'rotatePlacement'] },
+  { label: 'Place or remove', actions: ['confirm'] },
+  { label: 'Deconstruct', actions: ['deconstruct'] },
+  { label: 'Menu', actions: ['menu'] },
+];
+
+/**
+ * The controls list for the device in use, shown while the controls-help binding is held or the
+ * hint is toggled.
+ */
 @Component({
   selector: 'app-controls-overlay',
   templateUrl: './controls-overlay.component.html',
   styleUrl: './controls-overlay.component.scss',
 })
 export class ControlsOverlayComponent {
-  private readonly runtime = inject(GameRuntimeService);
-  private readonly labels = inject(BindingLabels);
+  private readonly prompts = injectControlPrompts();
 
-  public readonly rows = computed(() => {
-    const bindings = (this.runtime.settings?.profile() ?? defaultProfile).contexts.gameplay;
-
-    const label = (action: GameplayAction) =>
-      bindings[action].map((binding) => this.labels.binding(binding)).join(' / ') ||
-      this.labels.action(action);
-
-    return ROWS.map((row) => ({
+  public readonly rows = computed(() =>
+    (this.prompts.controller() ? CONTROLLER_ROWS : KEYBOARD_ROWS).map((row) => ({
       label: row.label,
-      keys:
-        row.actions[0] === 'slot1'
-          ? `${label('slot1')}–${label('slot8')}`
-          : row.actions.map(label).join(' · '),
-    }));
-  });
+      keys: [row.actions.map(this.prompts.gameplay).join(row.range ? '–' : ' · '), row.mouse ?? '']
+        .filter(Boolean)
+        .join(' / '),
+    })),
+  );
 }

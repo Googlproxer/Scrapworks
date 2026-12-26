@@ -15,6 +15,11 @@
 html {
   font-size: 16px;
 }
+// The mouse pointer returns with the mouse; until then it only distracts from the focus frame.
+:root[data-controller],
+:root[data-controller] * {
+  cursor: none !important;
+}
 // Opt in only owned UI. Babylon mounts its Inspector inside the renderer under app-root.
 :where(.sw-ui, .cdk-overlay-container) {
   color-scheme: dark;
@@ -133,6 +138,13 @@ html {
     flex-wrap: wrap;
     gap: 6px;
     padding-block: 6px;
+  }
+  // Shoulder buttons that step through the tabs, shown while a controller is in use.
+  .sw-tabs kbd {
+    align-self: center;
+    color: var(--sw-highlight);
+    font: inherit;
+    font-weight: 900;
   }
   .sw-tabs button,
   button[role='tab'] {

@@ -85,7 +85,7 @@ export class CameraController extends PresentationBehavior {
 
   public controls(frame: ActionFrame, seconds: number): void {
     const orbit = frame.states['orbit'];
-    if (orbit?.kind === 'vector2') {
+    if (orbit?.kind === 'vector2' && !this.frame.aiming) {
       if (orbit.value.x || orbit.value.y) this.sinceOrbit = 0;
       this.camera.alpha -= orbit.value.x * seconds * 1.8;
       this.camera.beta -= orbit.value.y * seconds * 1.2;

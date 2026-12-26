@@ -3,6 +3,7 @@ import type { GameState } from '@contracts/game-state';
 import type { LoadingStatus } from '@contracts/loading';
 import type { DebugDrawStatus } from '@contracts/debug-draw';
 import type {
+  ControllerAim,
   GameInputPort,
   InspectorState,
   DeconstructionFeedback,
@@ -42,6 +43,7 @@ export function clientNotifications() {
     selection$: new BehaviorSubject<WorldSelection>(null),
     placementFeedback$: new BehaviorSubject<PlacementFeedback | null>(null),
     deconstructionFeedback$: new BehaviorSubject<DeconstructionFeedback | null>(null),
+    controllerAim$: new BehaviorSubject<ControllerAim | null>(null),
     inspectorState$: new BehaviorSubject<InspectorState>({ phase: 'closed', errorMessage: null }),
     debugDrawStatus$: new BehaviorSubject<DebugDrawStatus>({ available: false, categories: [] }),
     freeCamActive$: new BehaviorSubject(false),
@@ -66,6 +68,10 @@ export function testInputPort(): GameInputPort {
     selectController: () => true,
     subscribeControllers: (listener) => {
       listener([]);
+      return () => undefined;
+    },
+    subscribeActiveController: (listener) => {
+      listener(null);
       return () => undefined;
     },
     captureBinding: () => () => undefined,

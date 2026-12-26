@@ -11,6 +11,7 @@ import type { ActionFrame, ActionState } from '@contracts/input';
 import type { WorldDefinition, WorldView } from '@contracts/world';
 import { worldFixture } from '../../../tests/support/world-fixture';
 import { AuthoredWorldFixture } from '../testing/authored-world-fixture';
+import { VirtualCursor } from '../input/virtual-cursor';
 import { WorldScene } from './world-scene';
 import { debugDrawForScene } from '../debug/draw/debug-draw';
 import type { DevelopmentDebugDraw } from '../debug/draw/development-renderer';
@@ -310,6 +311,39 @@ describe('WorldScene with the exported character and authored scene', () => {
     expect(session.view.tick).toBe(5);
     expect(session.acknowledgements.length).toBeGreaterThan(0);
     expect(place).toHaveBeenCalledTimes(1);
+  });
+
+  it('places and turns both ways from a controller, and keeps the camera still while aiming', () => {
+    vi.spyOn(world.selection, 'pick').mockImplementation(() => {
+      world.selection.cell = { column: 12, row: 10 };
+    });
+    const place = vi.spyOn(placement, 'place');
+    const pressed = { kind: 'button', held: true, pressed: true, released: false } as const;
+    const right = { kind: 'vector2', value: { x: 1, y: 0 } } as const;
+    const controller = { cursor: new VirtualCursor(), width: 640, height: 480 };
+
+    const play = (states: Record<string, ActionState>) => {
+      world.beginFrame(frame(states), 0.01, true, { x: 0, y: 0 }, () => true, true, controller);
+      try {
+        scene.render();
+      } finally {
+        world.endFrame();
+      }
+    };
+
+    play({ build: pressed });
+    play({ rotatePlacementBack: pressed });
+    play({ act: pressed });
+    expect(place).toHaveBeenLastCalledWith({ column: 12, row: 10 }, 3);
+    play({ rotatePlacement: pressed });
+    play({ act: pressed });
+    expect(place).toHaveBeenLastCalledWith({ column: 12, row: 10 }, 0);
+
+    const { alpha } = camera;
+    play({ aim: right, orbit: right });
+    expect(camera.alpha).toBe(alpha);
+    play({ aim: right, orbit: right, toggleCamera: pressed });
+    expect(camera.alpha).not.toBe(alpha);
   });
 
   it('previews the same pipe corner requested by the placement command', () => {

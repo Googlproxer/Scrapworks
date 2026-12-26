@@ -1,0 +1,68 @@
+// Covers the viewport so the cursor's fractions match the canvas.
+:host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cursor {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+}
+// A cream ring between two navy ones reads over both bright ground and dark machines.
+.reticle {
+  position: absolute;
+  inset-inline-start: -14px;
+  inset-block-start: -14px;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 3px solid var(--sw-focus);
+  border-radius: 50%;
+  outline: 2px solid var(--sw-shadow);
+  box-shadow: inset 0 0 0 2px var(--sw-shadow);
+}
+.reticle::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--sw-focus);
+  outline: 1px solid var(--sw-shadow);
+}
+// The stick turns the camera, so the resting cursor steps back.
+.camera .reticle {
+  border-style: dashed;
+  opacity: 0.65;
+}
+.prompts {
+  position: absolute;
+  inset-inline-start: 24px;
+  inset-block-start: 12px;
+  display: grid;
+  gap: 2px;
+  inline-size: max-content;
+  margin: 0;
+  padding: 2px 8px;
+  list-style: none;
+  color: var(--sw-cream);
+  font-size: 14px;
+  font-weight: 700;
+}
+kbd {
+  color: var(--sw-highlight);
+  font: inherit;
+  font-weight: 900;
+}
+.flip .prompts {
+  inset-inline: auto 24px;
+}
+.raise .prompts {
+  inset-block: auto 12px;
+}
+.driving .prompts {
+  inset-inline-start: 72px;
+}

@@ -176,6 +176,11 @@ header .actions {
 .tabs button {
   min-inline-size: 0;
 }
+// A controller names the shoulder buttons that step through the tabs at either end.
+.tabs.with-shoulders {
+  grid-template-columns: auto repeat(4, minmax(0, 1fr)) auto;
+  align-items: center;
+}
 .tab-panel {
   min-block-size: 0;
   min-inline-size: 0;
@@ -264,6 +269,15 @@ header .actions {
   .tabs {
     grid-template-columns: 1fr 1fr;
     gap: 4px;
+  }
+  .tabs.with-shoulders {
+    grid-template-columns: auto 1fr 1fr auto;
+  }
+  .tabs.with-shoulders kbd {
+    grid-row: 1 / span 2;
+  }
+  .tabs.with-shoulders kbd:last-child {
+    grid-column: 4;
   }
   .tabs button {
     font-size: 0.85rem;

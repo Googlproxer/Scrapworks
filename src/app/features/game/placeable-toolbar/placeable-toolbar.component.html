@@ -42,7 +42,7 @@
           ': ' +
           (slot.item ? names[slot.item] + ', ' + count + ' carried' : 'Empty') +
           '. Shortcut: ' +
-          label('slot' + (slot.index + 1))
+          slotShortcut(slot.index)
         "
         [draggable]="!!editor && !!slot.item"
         (dragstart)="editor?.start($event, { kind: 'toolbar', slot: slot.index })"

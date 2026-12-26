@@ -10,7 +10,7 @@
       [coveredInline]="selected() ? drawerWidth : 0"
       [(selectedId)]="selectedId"
     >
-      <app-help-hint label="Research help" [text]="helpText" />
+      <app-help-hint label="Research help" [text]="helpText()" />
     </app-technology-tree>
     <!-- Opens over the tree's right side only when the player selects a technology. -->
     <aside
@@ -174,8 +174,8 @@
         [attr.aria-pressed]="opening.state.fieldEnabled"
         [title]="
           opening.state.fieldEnabled
-            ? 'Field research is working the queue. Click to pause it.'
-            : 'Field research is paused. Click to resume it.'
+            ? 'Field research is working the queue. Choose it to pause.'
+            : 'Field research is paused. Choose it to resume.'
         "
         (click)="runtime.command({ type: 'research', enabled: !opening.state.fieldEnabled })"
       >

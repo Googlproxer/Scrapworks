@@ -96,7 +96,7 @@ describe('BindingLabels', () => {
     const original = JSON.stringify(defaultProfile);
     expect(labels.binding(defaultProfile.contexts.gameplay.move[0])).toBe('W / S / A / D');
     expect(labels.binding(defaultProfile.contexts.gameplay.move[1])).toBe('Left stick');
-    expect(labels.binding(defaultProfile.contexts.gameplay.confirm[1], 'dualsense')).toBe('Cross');
+    expect(labels.binding(defaultProfile.contexts.gameplay.act[0], 'dualsense')).toBe('Cross');
     expect(labels.action('orbit')).toBe('Orbit camera');
     expect(labels.action('zoomOut')).toBe('Zoom out');
     expect(labels.context('ui')).toBe('Menus');

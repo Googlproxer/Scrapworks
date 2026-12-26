@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { injectControlPrompts } from '../../../controls/control-prompts';
 import { OpeningPanel } from '../opening-panel';
 import { RESEARCH_LAB_RULES, RESEARCH_ROADMAP } from '@content/first-factory';
 import type { OpeningCommand } from '@contracts/opening';
@@ -44,26 +45,34 @@ import {
 export class ResearchPanelComponent extends OpeningPanel {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly prompts = injectControlPrompts();
   private readonly queueHeading = viewChild<ElementRef<HTMLElement>>('queueHeading');
   public readonly navigate = output<OpeningDestination>();
   public readonly removal = signal<readonly string[]>([]);
   /** Width of the detail drawer; the tree keeps selected nodes clear of it. */
   public readonly drawerWidth = 344;
-  public readonly helpText = [
-    'Click a technology to see its costs and queue it. Field research works the first task in the queue whenever its prerequisites are researched.',
-    'Research permanently spends the listed materials. Moving or removing a queued task keeps invested materials and progress.',
-    `A supplied and powered lab works at up to ${RESEARCH_LAB_RULES.rate}× field speed on the same task.`,
-    'Drag queue tiles to reorder them, or use Alt+Left / Alt+Right and Delete on a focused tile.',
-    'Drag the tree to pan and scroll to zoom.',
-    ...(() => {
-      const planned = RESEARCH_ROADMAP.filter(
-        (entry) => !this.technologies.some((technology) => technology.id === entry.id),
-      );
-      return planned.length
-        ? ['Planned later: ' + planned.map((entry) => entry.name).join(', ') + '.']
-        : [];
-    })(),
-  ].join(' ');
+  public readonly helpText = computed(() => {
+    const onController = !!this.prompts.controller();
+    return [
+      'Choose a technology to see its costs and queue it. Field research works the first task in the queue whenever its prerequisites are researched.',
+      'Research permanently spends the listed materials. Moving or removing a queued task keeps invested materials and progress.',
+      `A supplied and powered lab works at up to ${RESEARCH_LAB_RULES.rate}× field speed on the same task.`,
+      onController
+        ? `Hold ${this.prompts.ui('quickModifier')} and press left or right on a queue tile to reorder it.`
+        : 'Drag queue tiles to reorder them, or use Alt+Left / Alt+Right and Delete on a focused tile.',
+      onController
+        ? `Pan the tree with ${this.prompts.ui('scroll')}.`
+        : 'Drag the tree to pan and scroll to zoom.',
+      ...(() => {
+        const planned = RESEARCH_ROADMAP.filter(
+          (entry) => !this.technologies.some((technology) => technology.id === entry.id),
+        );
+        return planned.length
+          ? ['Planned later: ' + planned.map((entry) => entry.name).join(', ') + '.']
+          : [];
+      })(),
+    ].join(' ');
+  });
   public readonly dragged = signal<string | null>(null);
   public readonly dropIndex = signal<number | null>(null);
   public readonly queue = computed(() =>

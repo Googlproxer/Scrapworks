@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { fromEvent } from 'rxjs';
-import type { ActionFrame, ActionState } from '@contracts/input';
+import type { ActionFrame, ActionState, ControllerType } from '@contracts/input';
 import { GameRuntimeService } from '../game/game-runtime.service';
 import { UiInputAdapterService } from './ui-input-adapter.service';
 import { UiService } from './ui.service';
@@ -18,6 +18,7 @@ describe('UiInputAdapterService', () => {
     subscribeActions: ReturnType<typeof vi.fn>;
     capturingBinding: ReturnType<typeof signal<boolean>>;
     inspectorActive: ReturnType<typeof signal<boolean>>;
+    activeController: ReturnType<typeof signal<ControllerType | null>>;
     handleUiKeyboard: ReturnType<typeof vi.fn>;
     handleUiPointer: ReturnType<typeof vi.fn>;
     setUiFocused: ReturnType<typeof vi.fn>;
@@ -56,6 +57,7 @@ describe('UiInputAdapterService', () => {
       }),
       capturingBinding: signal(false),
       inspectorActive: signal(false),
+      activeController: signal<ControllerType | null>(null),
       handleUiKeyboard: vi.fn(() => false),
       handleUiPointer: vi.fn(() => true),
       setUiFocused: vi.fn(),
@@ -761,5 +763,150 @@ describe('UiInputAdapterService', () => {
       }),
     );
     expect(runtime.handleUiKeyboard).toHaveBeenCalledOnce();
+  });
+
+  describe('with a controller in hand', () => {
+    const held: ActionState = { kind: 'button', held: true, pressed: false, released: false };
+    const down: ActionState = { kind: 'button', held: true, pressed: true, released: false };
+    let kit: HTMLElement;
+
+    const tabs = () => [...kit.querySelectorAll<HTMLElement>('[role="tab"]')];
+
+    const named = (name: string) =>
+      [...kit.querySelectorAll<HTMLElement>('button')].find((item) => item.textContent === name)!;
+
+    /** Two tabbed panels, the second with the control the panel wants to be steered from. */
+    beforeEach(() => {
+      page.innerHTML = `<canvas tabindex="0"></canvas><div class="kit">
+        <div role="tablist"><button role="tab" aria-selected="true">Bag</button><button role="tab" aria-selected="false" tabindex="-1">Research</button></div>
+        <div role="tabpanel" style="height:120px;overflow:auto"><button>One</button><br><button>Two</button><div style="height:600px"></div></div>
+        <div role="tabpanel" hidden><button>Zoom</button><button data-controller-start>Node</button></div>
+      </div>`;
+      kit = page.querySelector<HTMLElement>('.kit')!;
+      const list = tabs();
+      const panels = kit.querySelectorAll<HTMLElement>('[role="tabpanel"]');
+      list.forEach((tab, index) => {
+        tab.onclick = () => {
+          list.forEach((other, position) => {
+            other.setAttribute('aria-selected', String(position === index));
+            panels[position].hidden = position !== index;
+          });
+          tab.focus();
+        };
+      });
+      runtime.activeController.set('dualsense');
+      runtime.fieldKitOpen.set(true);
+      TestBed.tick();
+    });
+
+    it('marks the page and frames a control as soon as a menu is open', () => {
+      expect(document.documentElement.hasAttribute('data-controller')).toBe(true);
+      frame({});
+      expect(document.activeElement).toBe(named('One'));
+      expect(adapter.controllerFocus()).toBe(named('One'));
+      frame({}, 'gameplay');
+      expect(adapter.controllerFocus()).toBeNull();
+      runtime.activeController.set(null);
+      TestBed.tick();
+      expect(document.documentElement.hasAttribute('data-controller')).toBe(false);
+    });
+
+    it('steps tabs with the shoulder buttons, wrapping, and returns to where each was left', () => {
+      frame({});
+      navigate(0, -1);
+      navigate(0, 0);
+      expect(document.activeElement).toBe(named('Two'));
+      press('nextTab');
+      expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
+      frame({});
+      expect(adapter.controllerFocus()).toBe(named('Node'));
+      press('nextTab');
+      frame({});
+      expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
+      expect(adapter.controllerFocus()).toBe(named('Two'));
+      press('previousTab');
+      frame({});
+      expect(adapter.controllerFocus()).toBe(named('Node'));
+    });
+
+    it('never steers onto the shoulder-button tabs', () => {
+      frame({});
+      navigate(0, 1);
+      expect(document.activeElement).toBe(named('One'));
+    });
+
+    it('keeps its place while a control is disabled and takes the closest one when it goes', () => {
+      frame({});
+      const two = named('Two') as HTMLButtonElement;
+      two.focus();
+      frame({});
+      two.disabled = true;
+      two.blur();
+      frame({});
+      expect(adapter.controllerFocus()).toBe(two);
+      two.disabled = false;
+      frame({});
+      expect(document.activeElement).toBe(two);
+      two.remove();
+      frame({});
+      expect(document.activeElement).toBe(named('One'));
+    });
+
+    it('scrolls the panel with the right stick and brings the focus along', () => {
+      frame({});
+      const panel = kit.querySelector<HTMLElement>('[role="tabpanel"]')!;
+      const clock = vi.spyOn(performance, 'now');
+      clock.mockReturnValue(100_000);
+      frame({});
+      clock.mockReturnValue(100_100);
+      frame({ scroll: { kind: 'vector2', value: { x: 0, y: -0.2 } } });
+      expect(panel.scrollTop).toBeGreaterThan(20);
+      expect(document.activeElement).toBe(named('Two'));
+    });
+
+    it('turns the held triggers into the Shift and Ctrl clicks a mouse player has', () => {
+      frame({});
+      const clicks: [boolean, boolean][] = [];
+      named('One').addEventListener('click', (event) =>
+        clicks.push([event.shiftKey, event.ctrlKey]),
+      );
+      press('submit');
+      frame({ submit: down, quickModifier: held });
+      frame({ submit: down, quickModifier: held, bulkModifier: held });
+      expect(clicks).toEqual([
+        [false, false],
+        [true, false],
+        [true, true],
+      ]);
+    });
+
+    it('carries a reorderable item along while the quick modifier is held', () => {
+      frame({});
+      const tile = named('One');
+      tile.setAttribute('aria-keyshortcuts', 'Alt+ArrowLeft Alt+ArrowRight Delete');
+      const keys: string[] = [];
+      tile.addEventListener('keydown', (event) => keys.push(`${event.altKey} ${event.key}`));
+      frame({ navigate: { kind: 'vector2', value: { x: 1, y: 0 } }, quickModifier: held });
+      expect(keys).toEqual(['true ArrowRight']);
+      expect(document.activeElement).toBe(tile);
+    });
+
+    it('closes the kit with the button that opened it', () => {
+      frame({});
+      press('inventory');
+      expect(runtime.toggleFieldKit).toHaveBeenCalledOnce();
+    });
+
+    it('starts a dialog from the control it marks, once', () => {
+      ui.activeElement = overlay;
+      const [first, second] = overlay.querySelectorAll('button');
+      second.dataset['controllerStart'] = '';
+      first.focus();
+      frame({});
+      expect(document.activeElement).toBe(second);
+      first.focus();
+      frame({});
+      expect(document.activeElement).toBe(first);
+    });
   });
 });

@@ -1,6 +1,13 @@
 import type { DriveInput } from './vehicle';
 import type { GameTickHandler } from './game-tick';
-import type { ActionFrame, BindingProfile, ButtonControl, Context, ControllerInfo } from './input';
+import type {
+  ActionFrame,
+  BindingProfile,
+  ButtonControl,
+  Context,
+  ControllerInfo,
+  ControllerType,
+} from './input';
 import type {
   GridCell,
   PlacementResult,
@@ -22,6 +29,8 @@ export interface GameInputPort {
   updateBindings(profile: BindingProfile): void;
   selectController(id: string | null): boolean;
   subscribeControllers(listener: (controllers: readonly ControllerInfo[]) => void): () => void;
+  /** Reports the controller in the player's hands, or null while they use keyboard and mouse. */
+  subscribeActiveController(listener: (type: ControllerType | null) => void): () => void;
   captureBinding(listener: (control: ButtonControl) => void): () => void;
   handleUiKeyboard(input: UiKeyInput): boolean;
   handleUiPointer(input: { button: number; down: boolean }): boolean;
@@ -75,6 +84,37 @@ export interface VehiclePort {
   enter(target: string): void;
   exit(): void;
   recover(target: string): void;
+}
+
+/** The contextual button's salvage; releasing the button ends it. */
+export interface SalvagePort {
+  start(target: string): void;
+}
+
+/** What a controller button would do right now, for the prompt beside the cursor. */
+export interface ControllerPrompt {
+  readonly action: 'act' | 'drive';
+  readonly verb:
+    | 'place'
+    | 'connect'
+    | 'remove'
+    | 'inspect'
+    | 'pickup'
+    | 'salvage'
+    | 'approach'
+    | 'sealed'
+    | 'cargo'
+    | 'enter'
+    | 'leave';
+}
+
+/** The controller's cursor, as fractions of the viewport from its top left corner. */
+export interface ControllerAim {
+  readonly x: number;
+  readonly y: number;
+  /** What the right stick moves. A driver's stick always turns the camera, without a cursor. */
+  readonly stick: 'cursor' | 'camera' | 'driving';
+  readonly prompts: readonly ControllerPrompt[];
 }
 
 /** Deconstruct mode state for the HUD; null while the mode is off. */

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import axe from 'axe-core';
 import { page as browserPage } from 'vitest/browser';
-import type { ActionFrame, BindingProfile } from '@contracts/input';
+import type { ActionFrame, BindingProfile, ControllerType } from '@contracts/input';
 import { defaultProfile } from '@contracts/input';
 import type { WorldView } from '@contracts/world';
 import type { OpeningCommand } from '@contracts/opening';
@@ -33,6 +33,7 @@ describe('Field kit opening UI', () => {
     selectPlaceable: vi.fn(),
     selection: signal<string | null>(null),
     fieldKitOpen: signal(true),
+    activeController: signal<ControllerType | null>(null),
     workExitWarning: signal(false),
     restoreRevision: signal(0),
     command: vi.fn<(command: OpeningCommand) => void>(),
@@ -56,6 +57,7 @@ describe('Field kit opening UI', () => {
     world.set(simulation.view);
     simulation.dispose();
     runtime.fieldKitOpen.set(true);
+    runtime.activeController.set(null);
     runtime.workExitWarning.set(false);
     runtime.restoreRevision.set(0);
     profile.set(structuredClone(defaultProfile));
@@ -334,6 +336,35 @@ describe('Field kit opening UI', () => {
     bag.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
     expect(runtime.command).toHaveBeenLastCalledWith({ type: 'unequip', item: 'minifab' });
     expect(world()).toEqual(view);
+  });
+
+  it('carries a controller from the bag to the slot an item fits, and shows its buttons', async () => {
+    // The narrow layout puts the toolbar behind a disclosure.
+    const original = [innerWidth, innerHeight] as const;
+    await browserPage.viewport(1280, 800);
+    onTestFinished(() => browserPage.viewport(...original));
+    runtime.activeController.set('dualsense');
+    const view = editableView(world()!);
+    view.opening!.bag.slots[0] = { item: 'prybar', quantity: 1 };
+    view.opening!.bag.slots[1] = { item: 'recycler', quantity: 1 };
+    view.inventory['prybar'] = view.inventory['recycler'] = 1;
+    view.opening!.state.toolbar!.slots[0] = 'solar-panel';
+    world.set(view);
+    const fixture = TestBed.createComponent(FieldKitComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.with-shoulders')?.textContent).toMatch(/L1[^]*R1/);
+    root.querySelector<HTMLButtonElement>('[data-bag-item="prybar"]')!.click();
+    await fixture.whenStable();
+    const tool = root.querySelector<HTMLButtonElement>('[data-equip-slot="tool"]')!;
+    expect(document.activeElement).toBe(tool);
+    tool.click();
+    expect(runtime.command).toHaveBeenLastCalledWith({ type: 'equip', item: 'prybar' });
+    root.querySelector<HTMLButtonElement>('[data-bag-item="recycler"]')!.click();
+    await fixture.whenStable();
+    expect(document.activeElement?.getAttribute('data-slot')).toBe('1');
+    expect(root.querySelector('.item-info')?.textContent).toContain('L2 + Cross');
   });
 
   it('prefills the recipe and keeps the primary actions reachable across viewport changes', async () => {
