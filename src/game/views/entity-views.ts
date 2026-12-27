@@ -21,10 +21,13 @@ import { entityOnScreen } from './entity-on-screen';
 import type { WorldFrame } from './world-frame';
 import { PhysicsBodyViews } from './physics-body-views';
 import { VehicleViews } from './vehicle-views';
-import { powerWire } from './power-wire';
+import { LineBatch } from './line-batch';
+import { powerWire, WIRE_POINTS } from './power-wire';
 import { TransportViews } from './transport-views';
 import { buildingColliders, buildingPort } from '@content/machinery-spatial';
 import { FLUID_PORT_HEIGHT } from '@content/environment';
+
+const WIRE_COLOUR = new Color3(0.88, 0.75, 0.42);
 
 export class EntityViews extends PresentationBehavior {
   /** Everything but the batched buildings, which have no meshes of their own. */
@@ -38,13 +41,14 @@ export class EntityViews extends PresentationBehavior {
   private readonly physics: PhysicsBodyViews;
   private readonly vehicles: VehicleViews;
   private readonly transport: TransportViews;
-  private wireKey = '';
   private wireEdges?: readonly unknown[];
   private wireBuildings?: readonly unknown[];
   private waterEdges?: readonly unknown[];
   private waterOverflows?: unknown;
   private waterBuildings?: readonly unknown[];
-  private readonly wires = new Map<string, Mesh>();
+  private readonly wires: LineBatch;
+  /** The two buildings that each drawn cable hangs between. */
+  private readonly wireEnds = new Map<string, readonly [BuildingView, BuildingView]>();
   private readonly waterCouplers = new Map<string, Mesh>();
   private waterCouplerMaterial?: StandardMaterial;
 
@@ -56,6 +60,12 @@ export class EntityViews extends PresentationBehavior {
     super(node, node.getScene(), frame.scriptOptions, 'EntityViews');
     this.physics = new PhysicsBodyViews(this.scene);
     this.vehicles = new VehicleViews(this.scene);
+    this.wires = new LineBatch(
+      'power-wires',
+      this.scene,
+      WIRE_POINTS,
+      Array.from({ length: WIRE_POINTS - 1 }, (_, at) => [at, at + 1]).flat(),
+    );
     this.batches = new BuildingBatches(this.scene);
     this.transport = new TransportViews(this.scene, (id, turn) => this.batches.turnBelt(id, turn));
     attachDebugDraw(node, { category: 'collision', space: 'world' }, (draw) => {
@@ -179,8 +189,7 @@ export class EntityViews extends PresentationBehavior {
   }
 
   protected override onDestroy(): void {
-    for (const wire of this.wires.values()) wire.dispose();
-    this.wires.clear();
+    this.wires.dispose();
     for (const coupler of this.waterCouplers.values()) coupler.dispose();
     this.waterCouplers.clear();
     this.waterCouplerMaterial?.dispose();
@@ -280,33 +289,23 @@ export class EntityViews extends PresentationBehavior {
       return;
     this.wireBuildings = view.buildings;
     this.wireEdges = view.factory?.connections;
-    const edges = view.factory?.connections ?? [];
-    const positions = new Map(view.buildings.map((b) => [b.id, b]));
-    const key = JSON.stringify(
-      edges.map((e) => [
-        e.id,
-        positions.get(e.from)?.position,
-        positions.get(e.from)?.rotation,
-        positions.get(e.to)?.position,
-        positions.get(e.to)?.rotation,
-      ]),
-    );
-    if (key === this.wireKey) return;
-    this.wireKey = key;
-    for (const wire of this.wires.values()) wire.dispose();
-    this.wires.clear();
-    for (const edge of edges) {
-      const a = positions.get(edge.from),
-        b = positions.get(edge.to);
-      if (!a || !b) continue;
-      const wire = MeshBuilder.CreateLines(
-        `power:${edge.id}`,
-        { points: powerWire(a, b) },
-        this.scene,
-      );
-      wire.color = new Color3(0.88, 0.75, 0.42);
-      wire.isPickable = false;
-      this.wires.set(edge.id, wire);
+    const buildings = new Map(view.buildings.map((b) => [b.id, b]));
+    const ids = new Set<string>();
+    for (const edge of view.factory?.connections ?? []) {
+      const from = buildings.get(edge.from),
+        to = buildings.get(edge.to);
+      if (!from || !to) continue;
+      ids.add(edge.id);
+      const ends = this.wireEnds.get(edge.id);
+      if (ends?.[0] === from && ends[1] === to) continue;
+      this.wireEnds.set(edge.id, [from, to]);
+      this.wires.set(edge.id, powerWire(from, to), WIRE_COLOUR);
     }
+    for (const id of this.wireEnds.keys())
+      if (!ids.has(id)) {
+        this.wireEnds.delete(id);
+        this.wires.remove(id);
+      }
+    this.wires.flush();
   }
 }

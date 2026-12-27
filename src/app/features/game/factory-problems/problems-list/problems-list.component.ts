@@ -17,6 +17,7 @@ import { FactoryProblemsService } from '../factory-problems.service';
 export class ProblemsListComponent {
   private readonly problems = inject(FactoryProblemsService);
   public readonly rows = this.problems.rows;
+  public readonly unlisted = this.problems.unlisted;
   /** Emitted after Locate or Inspect, when the player's attention moves to the world. */
   public readonly acted = output();
 

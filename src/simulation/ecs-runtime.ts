@@ -313,6 +313,12 @@ export class Simulation {
       resources: this.resources,
       machines: this.buildingsQuery.entities,
       deposits: () => this.readDeposits(),
+      vehicles: () =>
+        Array.from(this.vehiclesQuery, ({ vehicle, transform }) => ({
+          model: vehicle.model,
+          position: transform.position,
+          rotation: transform.rotation!,
+        })),
       add: (data) => {
         this.insert(data);
       },

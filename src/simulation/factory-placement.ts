@@ -28,8 +28,10 @@ import { MAX_WADING_DEPTH, terrainTile, terrainWaterAt, waterAtTile } from '@cor
 import { fitStraightTransport, supportsIncline } from './inclined-transport';
 import { pipePlacement } from '@content/environment';
 import { conveyorPlacement } from '@content/transport';
+import { vehicleHeading, vehicleOverlapsBox } from '@content/vehicles';
 import { nearestPylon } from './power-connection';
 import type { ConveyorTurn } from '@contracts/transport';
+import type { VehicleView } from '@contracts/vehicle';
 
 type FactoryPlacement = PlacementResult & {
   readonly deposit?: string;
@@ -122,6 +124,9 @@ export function checkConstructionSite(
   return { valid: true, reason: null, ...geometry };
 }
 
+/** Where a vehicle stands, which nothing may be built on. */
+export type ParkedVehicle = Pick<VehicleView, 'model' | 'position' | 'rotation'>;
+
 export function validateIndexedPlacement(
   index: ConstructionIndex,
   player: WorldView['player'],
@@ -131,6 +136,7 @@ export function validateIndexedPlacement(
   hasDeposit: (id: string) => boolean,
   reach: number = OPENING_SETTINGS.reach,
   turnOf: (id: string) => ConveyorTurn = () => 'straight',
+  vehicles: Iterable<ParkedVehicle> = [],
 ): FactoryPlacement {
   if (
     !Number.isInteger(cell.column) ||
@@ -156,8 +162,15 @@ export function validateIndexedPlacement(
   if (!site.valid) return site;
   if (buildingDistance(index.definition, player.position, building) > reach + 1e-9)
     return { ...site, valid: false, reason: 'out-of-reach', invalidCells: site.cells };
+  const parked = Array.from(vehicles);
   for (const collider of buildingColliders(building)) {
     if (collider.shape !== 'box') continue;
+    if (
+      parked.some(({ model, position, rotation }) =>
+        vehicleOverlapsBox(model, position, vehicleHeading(rotation), collider),
+      )
+    )
+      return { ...site, valid: false, reason: 'occupied', invalidCells: site.cells };
     const dx = Math.max(0, Math.abs(player.position.x - collider.center.x) - collider.width / 2);
     const dz = Math.max(0, Math.abs(player.position.z - collider.center.z) - collider.depth / 2);
     if (dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS - 1e-10)
@@ -185,7 +198,7 @@ export function validateIndexedPlacement(
 
 export function validateFactoryPlacement(
   definition: WorldDefinition,
-  view: Pick<WorldView, 'player' | 'buildings' | 'deposits' | 'factory'>,
+  view: Pick<WorldView, 'player' | 'buildings' | 'deposits' | 'factory' | 'vehicles'>,
   equipment: PlaceableKind,
   cell: GridCell,
   rotation: QuarterTurn,
@@ -201,6 +214,7 @@ export function validateFactoryPlacement(
     undefined,
     (id) =>
       view.factory?.transport?.segments.find((segment) => segment.id === id)?.turn ?? 'straight',
+    view.vehicles,
   );
   if (equipment !== 'power-pylon' || !placement.building) return placement;
   return { ...placement, link: nearestPylon(view.buildings, placement.building)?.id };

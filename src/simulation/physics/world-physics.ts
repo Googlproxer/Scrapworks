@@ -473,7 +473,13 @@ export class WorldPhysics {
   private stepVehicles(input: DriveInput | null): void {
     for (const [id, rig] of this.vehicles) {
       const driven = id === this.driving;
-      if (!driven && rig.body.isSleeping()) continue;
+      if (!driven && rig.body.isSleeping()) {
+        const v = rig.body.linvel();
+        if (!v.x && !v.y && !v.z) continue;
+        // Rapier still moves a sleeping body that has touched an awake one, but holds it up on
+        // nothing. Without its wheels it would sink through the ground.
+        rig.body.wakeUp();
+      }
       rig.control(driven ? input : null, STEP);
       rig.update(STEP, this.wheelIgnores);
       this.recordContacts(rig);
@@ -683,9 +689,20 @@ export class WorldPhysics {
     const q = rig.body.rotation();
     const forward = { x: 2 * (q.x * q.z + q.w * q.y), z: 1 - 2 * (q.x * q.x + q.y * q.y) };
     const heading = Math.hypot(forward.x, forward.z) > 1e-6 ? Math.atan2(forward.x, forward.z) : 0;
+    // Measure from whatever is underneath, so pressing again in the air lifts it no higher.
     const ground = terrainHeight(this.definition, p.x, p.z);
+    const below = this.world.castRay(
+      new RAPIER.Ray(p, { x: 0, y: -1, z: 0 }),
+      Math.max(0, p.y - ground),
+      true,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined,
+      this.playerCollider,
+      rig.body,
+    );
+    const support = below ? p.y - below.timeOfImpact : ground;
     rig.body.setRotation({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) }, true);
-    rig.body.setTranslation({ x: p.x, y: Math.max(p.y, ground) + 1.2, z: p.z }, true);
+    rig.body.setTranslation({ x: p.x, y: support + 1.2, z: p.z }, true);
     rig.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     rig.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     rig.steer = 0;

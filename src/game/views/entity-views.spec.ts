@@ -9,6 +9,7 @@ import { GameSession } from '../../session/game-session';
 import { InlineSimulationPort } from '../../../tools/testing/inline-simulation-port';
 import { EntityViews } from './entity-views';
 import { materialMarkerPoint } from './machine-geometry';
+import { powerWire } from './power-wire';
 import { WorldFrame } from './world-frame';
 
 class ProjectionViews extends EntityViews {
@@ -142,9 +143,12 @@ describe('EntityViews completed publication changes', () => {
       100, 23, -26,
     ]);
     expect(materialMarkerPoint(b, 'output')!.z).toBeCloseTo(300 + 126);
-    const wire = scene.getMeshByName('power:wire')!;
+    const wire = scene.getMeshByName('power-wires')!;
     expect(wire).toBeTruthy();
     expect(wire.isPickable).toBe(false);
+    const points = [...wire.getVerticesData('position')!].slice(0, 39);
+    const expected = powerWire(a, b).flatMap((point) => point.asArray());
+    points.forEach((value, at) => expect(value).toBeCloseTo(expected[at], 2));
     expect(JSON.stringify(frame.view)).toBe(before);
     frame.view = {
       ...frame.view,
@@ -153,6 +157,49 @@ describe('EntityViews completed publication changes', () => {
     };
     views.pulse();
     expect(wire.isDisposed()).toBe(true);
+  });
+  it('draws every power cable in one mesh and follows added and removed ones', () => {
+    const buildings = Array.from({ length: 21 }, (_, at) => ({
+      ...building(`pylon-${at}`),
+      buildingId: 'power-pylon' as const,
+      position: { x: at * 5, y: 0, z: 3 },
+    }));
+
+    const cables = (count: number) => ({
+      daylight: 1,
+      wind: 0,
+      available: 0,
+      requested: 0,
+      used: 0,
+      curtailed: 0,
+      connections: Array.from({ length: count }, (_, at) => ({
+        id: `cable-${at}`,
+        from: buildings[at].id,
+        fromPort: 'power' as const,
+        to: buildings[at + 1].id,
+        toPort: 'power' as const,
+      })),
+    });
+
+    const drawn = () => {
+      const data = scene.getMeshByName('power-wires')!.getVerticesData('position')!;
+      let count = 0;
+      for (let at = 0; at < data.length; at += 39)
+        if (data.slice(at, at + 39).some((value) => value !== 0)) count++;
+      return count;
+    };
+
+    frame.view = view({
+      buildings,
+      changes: { full: true, upsertedIds: buildings.map(({ id }) => id), removedIds: [] },
+      factory: cables(20),
+    });
+    views.pulse();
+    expect(scene.meshes.filter((mesh) => mesh.name.startsWith('power'))).toHaveLength(1);
+    expect(drawn()).toBe(20);
+    frame.view = { ...frame.view, publication: 5, factory: cables(12) };
+    views.pulse();
+    expect(drawn()).toBe(12);
   });
   it('presents stable ground-item IDs, updates positions and disposes collected piles', () => {
     const item = { id: 'ground-1', item: 'scrap', quantity: 2, position: { x: 2, y: 0, z: 3 } };

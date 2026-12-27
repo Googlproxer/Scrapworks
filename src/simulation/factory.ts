@@ -43,7 +43,7 @@ import {
 import type { ResearchSource } from './domain/research';
 import { researchPrerequisitesMet } from '@core/research-prerequisites';
 import type { OpeningContext, SimulationEntity } from './opening-context';
-import { validateIndexedPlacement } from './factory-placement';
+import { validateIndexedPlacement, type ParkedVehicle } from './factory-placement';
 import { buildingDistance, ConstructionIndex } from './construction';
 import { acceptsMachineMaterial } from '@content/machine-materials';
 import { nearestPylon, validatePowerConnection } from './power-connection';
@@ -70,6 +70,7 @@ export interface FactoryContext extends OpeningContext {
   readonly machines: readonly SimulationEntity[];
   readonly resources: WorldResources;
   deposits(): DepositView[];
+  vehicles?(): Iterable<ParkedVehicle>;
 }
 
 const stacks = (bag: MachineData['input']): ItemStack[] =>
@@ -417,6 +418,7 @@ export class FactorySystem {
         (id) => liveDeposits.has(id),
         undefined,
         (id) => this.context.get(id)?.transport?.turn ?? 'straight',
+        this.context.vehicles?.(),
       );
       if (!placement.valid) return result(placement.reason);
       if (
@@ -926,7 +928,8 @@ export class FactorySystem {
         this.context.resources.extractionTotals[stack.item] =
           (this.context.resources.extractionTotals[stack.item] ?? 0) + stack.quantity;
         this.context.mark(deposit!);
-        this.collisionChanged = true;
+        // Only an empty deposit stops being solid.
+        if (!deposit!.deposit!.quantity) this.collisionChanged = true;
       }
     }
     if (job.recipe === 'fill-canister') this.environment.seal(entity);

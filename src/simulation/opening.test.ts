@@ -536,6 +536,22 @@ test('the MiniFab and prybar unequip into the bag and equip back from it', () =>
   assert.equal(sim.view.inventory['prybar'] ?? 0, 0);
 });
 
+test('a MiniFab in the bag stays there while another is being made by hand', () => {
+  const sim = setup((snapshot) => {
+    unlock(snapshot);
+    const { slots } = player(snapshot).inventory!;
+    slots[0] = { item: 'minifab', quantity: 1 };
+    const { inputs } = OPENING_RECIPES.find(({ id }) => id === 'base-minifab')!;
+    inputs.forEach((input, index) => (slots[index + 1] = { ...input }));
+  });
+  command(sim, { type: 'handcraft-ui', visible: true });
+  assert(command(sim, { type: 'craft', recipe: 'base-minifab', quantity: 1 }).accepted);
+  assert.equal(command(sim, { type: 'equip', item: 'minifab' }).reason, 'busy');
+  run(sim, 60);
+  assert.equal(state(sim).minifab.owned, true);
+  assert.equal(sim.view.inventory['minifab'], 1);
+});
+
 test('a wound MiniFab in the bag keeps its charge through a save', () => {
   const sim = setup((snapshot) => {
     unlock(snapshot);

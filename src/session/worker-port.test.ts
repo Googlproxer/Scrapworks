@@ -1,4 +1,5 @@
 import type { RuntimeRequest, RuntimeReply } from '../contracts/simulation.ts';
+import type { SimulationPort } from './port.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 const { WorkerSimulationPort } = await import('./worker-port.ts');
@@ -204,5 +205,51 @@ test('bootstrap failure, timeout and disposal reject readiness and terminate onc
     }
   } finally {
     vi.useRealTimers();
+  }
+});
+
+test('pausing and resuming over and over while the worker is busy sends only the latest state', async () => {
+  const worker = new FakeWorker(),
+    runtime = new SimulationRuntime(),
+    port: SimulationPort = new WorkerSimulationPort(worker as unknown as Worker),
+    failures: string[] = [];
+  port.createPacker = undefined; // Nothing is saved here.
+  const session = new GameSession(definition, {
+    portFactory: () => port,
+    onFailure: (error) => failures.push(error.message),
+  });
+
+  const answer = async () => {
+    worker.reply(runtime.handle(worker.requests.shift()!));
+    await new Promise((resolve) => setTimeout(resolve));
+  };
+
+  try {
+    await answer();
+    const cancelled = session.enqueue({ type: 'salvage', target: null });
+    for (let press = 0; press < 20; press++) session.pause(press % 2 === 0);
+    session.pause();
+    session.pause(false);
+    session.advance(0.05);
+    assert.deepEqual(failures, []);
+    assert.equal(worker.requests.length, 1);
+    await answer();
+    assert.deepEqual(
+      worker.requests.map(({ operation, active }) => [operation, active]),
+      [['activity', true]],
+    );
+    await answer();
+    session.advance(0.05);
+    assert.equal(worker.requests[0].operation, 'advance');
+    await answer();
+    assert.deepEqual(failures, []);
+    assert.equal(session.readView().tick, 2, 'the frame that waited is caught up');
+    assert.deepEqual(
+      session.acknowledgements.map(({ sequence, result }) => [sequence, result]),
+      [[cancelled, 'cancelled']],
+    );
+  } finally {
+    session.dispose();
+    runtime.dispose();
   }
 });
