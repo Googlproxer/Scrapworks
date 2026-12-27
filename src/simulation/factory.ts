@@ -928,7 +928,8 @@ export class FactorySystem {
         this.context.resources.extractionTotals[stack.item] =
           (this.context.resources.extractionTotals[stack.item] ?? 0) + stack.quantity;
         this.context.mark(deposit!);
-        this.collisionChanged = true;
+        // Only an empty deposit stops being solid.
+        if (!deposit!.deposit!.quantity) this.collisionChanged = true;
       }
     }
     if (job.recipe === 'fill-canister') this.environment.seal(entity);
