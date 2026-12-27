@@ -1,23 +1,11 @@
 import type { SaveFrame } from '@contracts/save-frame';
 import { BuildingChanges, type FollowedWorld, type SaveFollower } from './save-follower';
 import { machineRunsRecipe, RESEARCH_LAB_RULES } from '@content/first-factory';
-import {
-  FACTORY_SETTINGS as settings,
-  MACHINES,
-  RECYCLER_OUTCOMES,
-  extractionTime,
-  isPlaceable,
-} from '@content/factory';
-import {
-  LEGACY_OPENING,
-  nurseryRecipe,
-  OPENING_SETTINGS,
-  type OpeningRecipe,
-} from '@content/opening';
+import { MACHINES, isPlaceable } from '@content/factory';
+import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
 import type { WaterFlow } from '@contracts/environment';
 import type {
   FactoryCommand,
-  FactoryJob,
   FactorySummary,
   FactoryTotals,
   FactoryUpdate,
@@ -25,7 +13,6 @@ import type {
   MachineKind,
   MachineAlert,
   MachineAlertStatus,
-  OpeningMachineSummary,
   PowerConnection,
   PowerNetworkMembers,
 } from '@contracts/factory';
@@ -43,6 +30,8 @@ import {
 import type { ResearchSource } from './domain/research';
 import { researchPrerequisitesMet } from '@core/research-prerequisites';
 import type { OpeningContext, SimulationEntity } from './opening-context';
+import { FirstScrapLine } from './first-scrap-line';
+import { MachineJobs } from './machine-jobs';
 import { validateIndexedPlacement, type ParkedVehicle } from './factory-placement';
 import { buildingDistance, ConstructionIndex } from './construction';
 import { acceptsMachineMaterial } from '@content/machine-materials';
@@ -55,8 +44,8 @@ import {
   isUtilityKind,
   worksInJobs,
 } from '@content/environment';
-import { CANNING_JOBS, canningJob, WATER_CANISTER } from '@content/canisters';
-import { newUtility, waterCapacity, waterSpace, waterVolume } from './water';
+import { WATER_CANISTER } from '@content/canisters';
+import { newUtility, waterCapacity, waterSpace } from './water';
 import { EnvironmentSystem } from './environment';
 import { EnergySystem } from './energy';
 import { AttentionTracker, ListTracker } from './list-tracker';
@@ -64,7 +53,7 @@ import { MachineSchedule } from './machine-schedule';
 import type { PowerNetwork } from './power-network';
 import { weatherFactors } from './weather';
 import { FIXED_STEP_SECONDS } from './world-rules';
-import { depositFlow, depositSealed, RESOURCE_GATE_RADIUS, resourceGate } from '@content/resources';
+import { RESOURCE_GATE_RADIUS, resourceGate } from '@content/resources';
 
 export interface FactoryContext extends OpeningContext {
   readonly definition: WorldDefinition;
@@ -121,24 +110,6 @@ export function newMachine(kind: MachineKind, id: string, deposit: string | null
   };
 }
 
-function nextOutcome(machine: MachineData): ItemStack[] {
-  const random = machine.random;
-  if (random.cursor === random.sequence.length) {
-    random.sequence = RECYCLER_OUTCOMES.map((_, i) => i);
-    random.cursor = 0;
-    for (let i = random.sequence.length - 1; i > 0; i--) {
-      let state = random.state;
-      state ^= state << 13;
-      state ^= state >>> 17;
-      state ^= state << 5;
-      random.state = state >>> 0;
-      const j = random.state % (i + 1);
-      [random.sequence[i], random.sequence[j]] = [random.sequence[j], random.sequence[i]];
-    }
-  }
-  return RECYCLER_OUTCOMES[random.sequence[random.cursor++]].map((s) => ({ ...s }));
-}
-
 /** All stock, jobs and networks live on the existing ECS records. No clock or presentation APIs. */
 export class FactorySystem {
   public readonly construction: ConstructionIndex;
@@ -151,39 +122,24 @@ export class FactorySystem {
   private readonly changes = new BuildingChanges();
   /** The networks that last ran, which hold the power figures until the next step. */
   private networks: readonly PowerNetwork[] = [];
-  /** Conveyor feeds by target, for tracing a recycler back to its extractor. */
-  private upstream?: { connections: unknown; feeds: Map<string, string[]> };
   private readonly sentWires = new ListTracker<Readonly<PowerConnection>>();
   private readonly sentMembers = new ListTracker<PowerNetworkMembers>(
     (a, b) =>
       a.members.length === b.members.length && a.members.every((id, at) => id === b.members[at]),
   );
   private readonly sentAlerts = new AttentionTracker<MachineAlertStatus>();
-  private extractedScrap = false;
-  private collectedExtractorOutput = false;
-  private deliveredScrap = false;
-  private recycledDeliveredScrap = false;
-  private collectedRecyclerOutput = false;
-  private extractor?: SimulationEntity;
-  private recycler?: SimulationEntity;
-  private readonly deliveredBySource = new WeakMap<MachineData, Map<string, number>>();
-  private readonly recyclerJobSources = new WeakMap<FactoryJob, readonly string[]>();
+  private readonly firstLine: FirstScrapLine;
+  private readonly jobs: MachineJobs;
 
   public constructor(private readonly context: FactoryContext) {
     this.construction = new ConstructionIndex(
       context.definition,
       [...context.machines].flatMap((entity) => (entity.building ? [entity.building] : [])),
     );
+    this.firstLine = new FirstScrapLine(context, (entity) => this.sync(entity));
     this.transport = new TransportSystem(
       context,
-      (entity, source) => {
-        this.extractedScrap = this.deliveredScrap = true;
-        if (this.recycledDeliveredScrap) return;
-        const machine = entity.machine!;
-        const amounts = this.deliveredBySource.get(machine) ?? new Map<string, number>();
-        amounts.set(source, (amounts.get(source) ?? 0) + 1);
-        this.deliveredBySource.set(machine, amounts);
-      },
+      (entity, source) => this.firstLine.delivered(entity.machine!, source),
       ({ id }) => this.schedule?.wake(id),
     );
     this.environment = new EnvironmentSystem(context);
@@ -191,7 +147,8 @@ export class FactorySystem {
     this.energy = new EnergySystem(context, this.environment, ({ id }) =>
       this.transport.stockChanged(id),
     );
-    this.openingMachines(this.list());
+    this.jobs = new MachineJobs(context, this.environment, this.transport, this.firstLine);
+    this.firstLine.follow(this.list());
   }
 
   /** Machines or cables changed. The next step rebuilds the schedule from the records. */
@@ -274,59 +231,9 @@ export class FactorySystem {
     }
     if (!this.schedule) {
       this.schedule = new MachineSchedule(this.list(), this.state.connections);
-      this.openingMachines(this.schedule.entities);
+      this.firstLine.follow(this.schedule.entities);
     }
     return this.schedule;
-  }
-
-  /** The tutorial follows the first scrap extractor and the first recycler. */
-  private openingMachines(machines: readonly SimulationEntity[]): void {
-    this.extractor = machines.find(
-      (entity) =>
-        isExtractor(entity.building!.buildingId) &&
-        this.context.get(entity.machine!.deposit!)?.deposit?.kind === 'scrap',
-    );
-    this.recycler = machines.find((entity) => entity.building!.buildingId === 'recycler');
-  }
-
-  private forgetWithdrawnScrap(machine: MachineData, count: number): void {
-    const amounts = this.deliveredBySource.get(machine);
-    for (const [origin, amount] of amounts ?? []) {
-      // Slots merge identical items. Keep only the quantity guaranteed to remain.
-      if (amount <= count) amounts!.delete(origin);
-      else amounts!.set(origin, amount - count);
-    }
-  }
-
-  private conveyorFeeds(): ReadonlyMap<string, readonly string[]> {
-    // Transport replaces this list whenever a route changes.
-    const connections = this.state.transport?.connections ?? [];
-    if (this.upstream?.connections !== connections) {
-      const feeds = new Map<string, string[]>();
-      for (const edge of connections) {
-        const sources = feeds.get(edge.to);
-        if (sources) sources.push(edge.from);
-        else feeds.set(edge.to, [edge.from]);
-      }
-      this.upstream = { connections, feeds };
-    }
-    return this.upstream.feeds;
-  }
-
-  private connectedExtractor(recycler: string, origins: readonly string[]): boolean {
-    if (!origins.length) return false;
-    const upstream = this.conveyorFeeds();
-    const seen = new Set([recycler]);
-    const visit = [recycler];
-    for (const target of visit) {
-      for (const source of upstream.get(target) ?? []) {
-        if (origins.includes(source)) return true;
-        if (seen.has(source) || !this.context.get(source)?.transport) continue;
-        seen.add(source);
-        visit.push(source);
-      }
-    }
-    return false;
   }
 
   private get catalogue() {
@@ -553,9 +460,7 @@ export class FactorySystem {
         if (!bag) return result('capacity');
         this.bag.slots = bag;
         machine.output.slots = machine.output.slots.map(() => null);
-        if (isExtractor(kind) && contents.some(({ item }) => item === 'scrap'))
-          this.collectedExtractorOutput = true;
-        if (kind === 'recycler' && this.recycledDeliveredScrap) this.collectedRecyclerOutput = true;
+        this.firstLine.collected(kind, contents);
       } else if (command.type === 'factory-transfer') {
         if (!Object.hasOwn(this.catalogue.content.items, command.item))
           return result('invalid-request');
@@ -580,12 +485,9 @@ export class FactorySystem {
         source.slots = sourceSlots;
         destination.slots = destinationSlots;
         if (!loading) {
-          if (kind === 'recycler' && command.buffer === 'input' && command.item === 'scrap')
-            this.forgetWithdrawnScrap(machine, command.quantity);
-          if (isExtractor(kind) && command.buffer === 'output' && command.item === 'scrap')
-            this.collectedExtractorOutput = true;
-          if (kind === 'recycler' && command.buffer === 'output' && this.recycledDeliveredScrap)
-            this.collectedRecyclerOutput = true;
+          if (command.buffer === 'output') this.firstLine.collected(kind, [stack]);
+          else if (kind === 'recycler' && command.item === 'scrap')
+            this.firstLine.withdrawn(machine, command.quantity);
         }
       } else {
         const edges = this.state.connections.filter(
@@ -679,7 +581,7 @@ export class FactorySystem {
     }
     for (const node of schedule.advance(delta)) {
       const entity = schedule.entities[node];
-      if (!isExtractor(entity.building!.buildingId)) this.finishManufacture(entity);
+      if (!isExtractor(entity.building!.buildingId)) this.jobs.finish(entity);
       if (!this.commit(entity)) entity.machine!.status = 'blocked';
     }
     const labs: ResearchSource[] = [];
@@ -700,7 +602,7 @@ export class FactorySystem {
     if (!machine.enabled || !MACHINES[kind].watts) return;
     const finished = machine.job?.remaining === 0;
     if (finished && !this.commit(entity)) machine.status = 'blocked';
-    else if (machine.job || this.prepare(entity)) {
+    else if (machine.job || this.jobs.start(entity)) {
       schedule.run(node);
       return;
     }
@@ -799,160 +701,12 @@ export class FactorySystem {
     }
   }
 
-  private prepare(entity: SimulationEntity): boolean {
-    const machine = entity.machine!,
-      kind = entity.building!.buildingId;
-    if (isExtractor(kind)) {
-      const deposit = this.context.get(machine.deposit!)?.deposit;
-      if (!deposit?.quantity) {
-        machine.status = 'depleted';
-        return false;
-      }
-      if (depositSealed(deposit)) {
-        machine.status = 'needs-restoration';
-        return false;
-      }
-      const site = this.context.get(machine.deposit!)!.transform!.position;
-      const flow = depositFlow(
-        deposit.kind,
-        resourceGate(deposit.kind) === null
-          ? 100
-          : this.environment.landHealthAround(site, RESOURCE_GATE_RADIUS),
-      );
-      machine.job = {
-        recipe: 'extract-scrap',
-        remaining: extractionTime(kind, deposit.kind),
-        inputs: [],
-        outputCommitted: false,
-        outputs: [
-          { item: deposit.kind, quantity: Math.min(settings.extractionQuantity, deposit.quantity) },
-        ],
-        ...(flow < 1 ? { flow } : {}),
-      };
-      return true;
-    }
-    if (kind === 'canning-station') return this.prepareCanning(entity);
-    const recipe: Pick<OpeningRecipe, 'id' | 'seconds' | 'inputs' | 'water'> | undefined =
-      kind === 'recycler'
-        ? {
-            id: 'recycle-scrap',
-            seconds: settings.recyclerSeconds,
-            inputs: [{ item: 'scrap', quantity: settings.recyclerInput }],
-          }
-        : kind === 'nursery'
-          ? nurseryRecipe(this.catalogue)
-          : this.catalogue.recipes.find((r) => r.id === machine.recipe);
-    if (!recipe || !recipe.inputs.every((s) => quantity(machine.input, s.item) >= s.quantity)) {
-      machine.status = 'missing-input';
-      return false;
-    }
-    if (recipe.water && !this.environment.setAside(entity, recipe.water)) {
-      // A part-filled tank is only waiting. A dry one needs the player.
-      if (waterVolume(machine.utility!.water) < 1e-8) machine.status = 'missing-input';
-      return false;
-    }
-    const recyclerStock = kind === 'recycler' ? quantity(machine.input, 'scrap') : 0;
-    if (!transact(machine.input, recipe.inputs, [], this.catalogue.content)) return false;
-    this.transport.stockChanged(entity.id);
-    machine.job = {
-      recipe: recipe.id,
-      remaining: recipe.seconds,
-      inputs: recipe.inputs.map((s) => ({ ...s })),
-      outputCommitted: false,
-      outputs:
-        kind === 'recycler'
-          ? nextOutcome(machine)
-          : this.catalogue.recipes.find((r) => r.id === recipe.id)!.outputs.map((s) => ({ ...s })),
-    };
-    if (kind === 'recycler' && !this.recycledDeliveredScrap) {
-      const leftover = recyclerStock - settings.recyclerInput;
-      const provenSources = [...(this.deliveredBySource.get(machine) ?? [])]
-        .filter(([, amount]) => amount > leftover)
-        .map(([source]) => source);
-      if (provenSources.length) this.recyclerJobSources.set(machine.job, provenSources);
-      this.forgetWithdrawnScrap(machine, settings.recyclerInput);
-    }
-    return true;
-  }
-
-  /** Take the first canister that can be filled or emptied now. */
-  private prepareCanning(entity: SimulationEntity): boolean {
-    const machine = entity.machine!;
-    const { content } = this.catalogue;
-    const loaded = CANNING_JOBS.filter(({ inputs }) => quantity(machine.input, inputs[0].item));
-    if (!loaded.length) return false;
-    const unloadable = loaded.filter(({ outputs }) =>
-      planTransaction(machine.output, [], outputs, content),
-    );
-    if (!unloadable.length) {
-      machine.status = 'blocked';
-      return false;
-    }
-    const next = unloadable.find(({ id }) => this.environment.startCanning(entity, id));
-    if (!next) {
-      // A part-filled tank or a full one is only waiting. A dry one needs the player.
-      if (waterVolume(machine.utility!.water) < 1e-8) machine.status = 'missing-input';
-      return false;
-    }
-    transact(machine.input, next.inputs, [], content);
-    this.transport.stockChanged(entity.id);
-    machine.job = {
-      recipe: next.id,
-      remaining: next.seconds,
-      inputs: next.inputs.map((s) => ({ ...s })),
-      outputs: next.outputs.map((s) => ({ ...s })),
-      outputCommitted: false,
-    };
-    return true;
-  }
-
+  /** Move a finished job into the output, unless there is no room. */
   private commit(entity: SimulationEntity): boolean {
-    const machine = entity.machine!,
-      job = machine.job!;
-    const extraction = isExtractor(entity.building!.buildingId);
-    const deposit = extraction ? this.context.get(machine.deposit!) : undefined;
-    if (extraction) {
-      const count = Math.min(settings.extractionQuantity, deposit?.deposit?.quantity ?? 0);
-      if (!count) {
-        machine.job = null;
-        machine.status = 'depleted';
-        return true;
-      }
-      job.outputs = [{ item: deposit!.deposit!.kind, quantity: count }];
-    }
-    if (!transact(machine.output, [], job.outputs, this.catalogue.content)) return false;
-    this.transport.stockChanged(entity.id);
-    for (const stack of job.outputs) {
-      if (extraction) {
-        if (stack.item === 'scrap') this.extractedScrap = true;
-        deposit!.deposit!.quantity -= stack.quantity;
-        this.context.resources.extractionTotals[stack.item] =
-          (this.context.resources.extractionTotals[stack.item] ?? 0) + stack.quantity;
-        this.context.mark(deposit!);
-        // Only an empty deposit stops being solid.
-        if (!deposit!.deposit!.quantity) this.collisionChanged = true;
-      }
-    }
-    if (job.recipe === 'fill-canister') this.environment.seal(entity);
-    else if (job.recipe === 'empty-canister') this.environment.pour(entity);
-    else if (entity.building!.buildingId === 'nursery') this.environment.useSetAside(entity);
-    machine.job = null;
-    return true;
-  }
-
-  private finishManufacture(entity: SimulationEntity): void {
-    const job = entity.machine!.job!;
-    if (job.outputCommitted) return;
-    // The one-operation pending buffer owns finished output even when the main buffer is full.
-    job.outputCommitted = true;
-    // Filling a canister makes nothing new.
-    if (canningJob(job.recipe)) return;
-    if (this.connectedExtractor(entity.id, this.recyclerJobSources.get(job) ?? []))
-      this.recycledDeliveredScrap = true;
-    for (const stack of job.outputs)
-      if (stack.item !== 'scrap')
-        this.context.resources.productionTotals[stack.item] =
-          (this.context.resources.productionTotals[stack.item] ?? 0) + stack.quantity;
+    const { delivered, emptiedDeposit } = this.jobs.commit(entity);
+    // Only an empty deposit stops being solid.
+    if (emptiedDeposit) this.collisionChanged = true;
+    return delivered;
   }
 
   /** What changed since the last call, and the totals that are sent whole every time. */
@@ -962,7 +716,7 @@ export class FactorySystem {
     return {
       totals: {
         ...this.totals(),
-        opening: this.openingEvidence(),
+        opening: this.firstLine.evidence(),
         environment: this.environment.totals(full, true),
         networks: this.energy.networks(),
       },
@@ -993,7 +747,7 @@ export class FactorySystem {
     );
     return {
       ...this.totals(),
-      ...(includeOpening ? { opening: this.openingEvidence() } : {}),
+      ...(includeOpening ? { opening: this.firstLine.evidence() } : {}),
       environment: this.environment.summary(),
       transport: this.transport.summary(),
       networks: this.energy
@@ -1023,46 +777,6 @@ export class FactorySystem {
       used: drawn / FIXED_STEP_SECONDS,
       curtailed: Math.max(0, this.environment.renewableAvailable - this.environment.renewableUsed),
     };
-  }
-
-  private openingEvidence(): FactorySummary['opening'] {
-    return {
-      extractedScrap: this.extractedScrap,
-      collectedExtractorOutput: this.collectedExtractorOutput,
-      deliveredScrap: this.deliveredScrap,
-      recycledDeliveredScrap: this.recycledDeliveredScrap,
-      collectedRecyclerOutput: this.collectedRecyclerOutput,
-      resumedWorkingLine: this.resumedWorkingLine(),
-      extractor: this.openingMachine(this.extractor),
-      recycler: this.openingMachine(this.recycler),
-    };
-  }
-
-  private openingMachine(entity: SimulationEntity | undefined): OpeningMachineSummary | null {
-    if (!entity) return null;
-    this.sync(entity);
-    const machine = entity.machine!;
-    return {
-      id: entity.id,
-      status: machine.status,
-      requested: machine.requested,
-      allocated: machine.allocated,
-      hasOutput: machine.output.slots.some(Boolean) || !!machine.job?.outputCommitted,
-    };
-  }
-
-  private resumedWorkingLine(): boolean {
-    const extractor = this.extractor;
-    const recycler = this.recycler;
-    if (!this.context.resumed || this.recycledDeliveredScrap || !extractor || !recycler)
-      return false;
-    const machine = recycler.machine!;
-    const processed =
-      machine.output.slots.some(Boolean) ||
-      machine.job?.outputCommitted ||
-      machine.random.cursor > 1 ||
-      (machine.random.cursor > 0 && !machine.job);
-    return !!processed && this.connectedExtractor(recycler.id, [extractor.id]);
   }
 
   public advanceEnvironment(): boolean {
