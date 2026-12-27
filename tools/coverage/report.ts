@@ -177,6 +177,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     for (const group of groups) results[group] = generateReport(group);
     const summary = summaryTable(results);
     console.log(summary);
-    if (selection === 'all') writeSummary(summary, projectRoot, process.env.GITHUB_STEP_SUMMARY);
+    const actionsSummary = process.env.GITHUB_STEP_SUMMARY;
+    if (selection === 'all') writeSummary(summary, projectRoot, actionsSummary);
+    // CI collects each group in its own job, so each job reports its own.
+    else if (actionsSummary) fs.appendFileSync(actionsSummary, summary);
   }
 }

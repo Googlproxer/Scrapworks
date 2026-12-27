@@ -1,0 +1,72 @@
+name: Set up Scrapworks
+description: Install Node, Yarn, the locked dependencies, Chromium and the exported scenes.
+
+inputs:
+  save-dependencies:
+    description: Whether this job may add the installed dependencies to the cache.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      id: node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 26
+        package-manager-cache: false
+
+    - name: Enable the project's pinned Yarn version
+      shell: bash
+      run: |
+        corepack enable
+        yarn --version
+
+    # Native packages must not cross OS images or Node versions. Package manifests
+    # include the local portal dependency; no stale-key fallback is used here.
+    - name: Identify runner image
+      id: platform
+      shell: bash
+      run: echo "image=${ImageOS}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore installed dependencies
+      id: dependencies
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          node_modules
+          .yarn/install-state.gz
+        key: installed-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.platform.outputs.image }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('yarn.lock', '.yarnrc.yml', 'package.json', 'tools/editor-mcp/package.json', '.yarn/patches/**') }}
+
+    # setup-node queries Yarn for its cache directory, so enable Corepack first.
+    - name: Restore Yarn download cache
+      uses: actions/setup-node@v7
+      with:
+        cache: yarn
+        cache-dependency-path: yarn.lock
+
+    - name: Install locked dependencies
+      shell: bash
+      run: yarn install --immutable
+
+    # Save immediately after a verified install, before tools can change the tree.
+    # Only master seeds this large cache; PRs can reuse it without duplicating it.
+    - name: Save installed dependencies
+      if: inputs.save-dependencies == 'true' && steps.dependencies.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          node_modules
+          .yarn/install-state.gz
+        key: ${{ steps.dependencies.outputs.cache-primary-key }}
+
+    # The runner image has Chrome, so the libraries that Chromium needs are already there.
+    # Installing them again with --with-deps takes about 25 seconds.
+    - name: Install Chromium
+      shell: bash
+      run: yarn playwright install chromium --only-shell
+
+    # A clean checkout has neither public/scene nor src/scripts.ts.
+    - name: Export authored scenes
+      shell: bash
+      run: yarn scenes:export
