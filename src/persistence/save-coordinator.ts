@@ -86,6 +86,12 @@ interface Operation {
 
 export const AUTOSAVE_SECONDS = 120;
 
+/** The database reports a full disk by itself, or as the reason that it aborted a write. */
+function storageFull(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.name === 'QuotaExceededError' || ('inner' in error && storageFull(error.inner));
+}
+
 /** Serialized application operations. Explicit requests run before coalesced autosaves. */
 export class SaveCoordinator {
   private readonly source = new Subject<SaveStatus>();
@@ -198,7 +204,11 @@ export class SaveCoordinator {
           const phase = this.status.phase;
           this.update(
             'error',
-            error instanceof Error ? error.message : 'Local save operation failed.',
+            storageFull(error)
+              ? 'Browser storage is full, so this save was not kept. Delete saves you no longer need, or download a backup.'
+              : error instanceof Error
+                ? error.message
+                : 'Local save operation failed.',
           );
           if (!this.closed) this.outcomeSource.next({ kind: 'failed', phase, error });
         } finally {

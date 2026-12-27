@@ -628,6 +628,24 @@ test('failed candidate/read/write keeps current handcraft and last committed sav
   assert.equal(before.resources.tick + 1, active.resources.tick);
 });
 
+test('a full browser storage is explained in plain words, whichever way the browser reports it', async () => {
+  const full = new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+  const aborted = Object.assign(new Error('Transaction aborted'), {
+    name: 'AbortError',
+    inner: full,
+  });
+  for (const error of [full, aborted]) {
+    const h = harness();
+    vi.spyOn(h.repository, 'save').mockRejectedValueOnce(error);
+    await h.coordinator.save();
+    assert.equal(h.coordinator.status.phase, 'error');
+    assert.equal(
+      h.coordinator.status.message,
+      'Browser storage is full, so this save was not kept. Delete saves you no longer need, or download a backup.',
+    );
+  }
+});
+
 test('stale queued save cannot overwrite the slot after New Game, and New Game retains the old slot', async () => {
   const h = harness();
   await h.coordinator.save();

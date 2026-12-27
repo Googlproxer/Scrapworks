@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { InlineSimulationPort } from '../../tools/testing/inline-simulation-port';
 import { worldFixture } from '../../tests/support/world-fixture';
 import type { SaveWorkerReply, SaveWorkerRequest } from '../contracts/save-frame';
@@ -118,4 +118,25 @@ test('a save worker that stops fails its save, and the next save starts a new on
   workers[1].finish();
   assert.deepEqual(unpackWorld(await second.packed, world.definition), world);
   session.dispose();
+});
+
+test('a save worker that never answers fails its save instead of blocking every later one', async () => {
+  vi.useFakeTimers();
+  try {
+    const { session, workers } = setup();
+    await session.ready;
+    walk(session);
+    const { packed } = await session.save();
+    const failure = assert.rejects(packed, /took too long/);
+    await vi.advanceTimersByTimeAsync(180000);
+    await failure;
+    assert.equal(workers[0].terminated, 1);
+    const second = await session.save();
+    workers[1].finish();
+    await second.packed;
+    assert.equal(vi.getTimerCount(), 0);
+    session.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
 });

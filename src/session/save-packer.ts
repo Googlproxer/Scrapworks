@@ -22,12 +22,18 @@ export class WorkerSavePacker implements SavePacker {
   private readonly subscriptions = new Subscription();
   private readonly pending = new Map<
     number,
-    { resolve: (world: SavedWorld) => void; reject: (error: Error) => void }
+    {
+      resolve: (world: SavedWorld) => void;
+      reject: (error: Error) => void;
+      timer: ReturnType<typeof setTimeout>;
+    }
   >();
   private serial = 0;
   private retired = false;
   private stopped = false;
   public failed = false;
+  /** Packing a million-entity world is slow, but later saves wait for it, so it must end. */
+  public timeoutMs = 180000;
 
   public constructor(
     private readonly worker = new Worker(new URL('../workers/save.worker', import.meta.url), {
@@ -39,6 +45,7 @@ export class WorkerSavePacker implements SavePacker {
       fromEvent<MessageEvent<SaveWorkerReply>>(worker, 'message').subscribe(({ data }) => {
         const pending = this.pending.get(data.id);
         this.pending.delete(data.id);
+        clearTimeout(pending?.timer);
         if ('saved' in data) pending?.resolve(data.saved);
         else {
           pending?.reject(new Error(data.error));
@@ -73,7 +80,11 @@ export class WorkerSavePacker implements SavePacker {
     if (this.stopped) return Promise.reject(new Error('The save worker has stopped.'));
     const id = ++this.serial;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(
+        () => this.fail(new Error('The save worker took too long.')),
+        this.timeoutMs,
+      );
+      this.pending.set(id, { resolve, reject, timer });
       this.post({ kind: 'save', id, frame }, frameBuffers(frame));
     });
   }
@@ -90,7 +101,10 @@ export class WorkerSavePacker implements SavePacker {
   private fail(error: Error): void {
     this.failed = true;
     this.stop();
-    for (const { reject } of this.pending.values()) reject(error);
+    for (const { reject, timer } of this.pending.values()) {
+      clearTimeout(timer);
+      reject(error);
+    }
     this.pending.clear();
   }
 
