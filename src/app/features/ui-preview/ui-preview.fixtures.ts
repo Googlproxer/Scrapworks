@@ -1,7 +1,7 @@
 import { CANNING_JOBS } from '@content/canisters';
 import { extractionTime, FACTORY_SETTINGS, MACHINES } from '@content/factory';
 import { REGIONAL_OPENING, REVISED_OPENING } from '@content/opening';
-import type { EnvironmentSummary } from '@contracts/environment';
+import type { EnvironmentSummary, WaterFlow } from '@contracts/environment';
 import type { FactorySummary, MachineKind } from '@contracts/factory';
 import { isExtractor, isItemStorage, POWER_TERMINAL_ID } from '@contracts/factory';
 import type { DeconstructionFeedback, PlacementFeedback } from '@contracts/game-client';
@@ -34,6 +34,9 @@ const inspectionFixtures = [
   { id: 'deep-extractor', label: 'Deep extractor' },
   { id: 'canning-station', label: 'Canning station' },
   { id: 'pipe-junction', label: 'Pipe junction' },
+  { id: 'water-flowing', label: 'Water treatment, full and flowing' },
+  { id: 'water-stopped', label: 'Water treatment, full and stopped' },
+  { id: 'water-tank', label: 'Water tank' },
   { id: 'sorter', label: 'Sorter' },
   { id: 'sorter-distant', label: 'Sorter out of reach' },
 ] as const;
@@ -346,6 +349,16 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
     fabricator: 'medium-fabricator',
     laboratory: 'laboratory',
     generator: 'coal-generator',
+    'water-flowing': 'water-treatment',
+    'water-stopped': 'water-treatment',
+    'water-tank': 'water-tank',
+  };
+  const flows: Partial<Record<PreviewFixtureId, WaterFlow>> = {
+    'pipe-junction': { in: 3.2, out: 3.2 },
+    generator: { in: 1.6, out: 0 },
+    'water-flowing': { in: 3.2, out: 3.2 },
+    'water-stopped': { in: 0, out: 0 },
+    'water-tank': { in: 4, out: 0.2 },
   };
   const kind = kinds[fixture] ?? 'recycler';
   const selected = building(kind, kind === 'recycler' ? 4 : 6);
@@ -415,6 +428,13 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
     };
     machine.utility!.water = [{ source: 'Basin lake', volume: 64, quality: 100 }];
     machine.utility!.clean = [{ source: 'Basin lake', volume: 100, quality: 100 }];
+  } else if (kind === 'water-treatment') {
+    const flowing = fixture === 'water-flowing';
+    machine.status = flowing ? 'working' : 'blocked';
+    if (flowing) machine.requested = machine.allocated = MACHINES[kind].watts;
+    machine.utility!.clean = [{ source: 'Basin lake', volume: 24, quality: 100 }];
+  } else if (kind === 'water-tank') {
+    machine.utility!.water = [{ source: 'Basin lake', volume: 142, quality: 100 }];
   } else if (machine.utility) {
     machine.utility.overflow = 'west';
     machine.utility.water = [{ source: 'Basin lake', volume: 3, quality: 31 }];
@@ -433,6 +453,7 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
       id: selected.id,
       tick: view.tick,
       entity: { id: selected.id, kind: 'building', building: selected, machine },
+      flow: flows[fixture],
     },
   };
 }

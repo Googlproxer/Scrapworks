@@ -3,7 +3,7 @@ import {
   fluidPortCardinal,
   needsCleanWater,
 } from '@content/environment';
-import type { FluidConnection, WaterBatch } from '@contracts/environment';
+import type { FluidConnection, WaterBatch, WaterFlow } from '@contracts/environment';
 import type { MaterialPort } from '@contracts/transport';
 import type { SimulationEntity } from './opening-context';
 import {
@@ -40,7 +40,9 @@ interface Cell {
   arrivals: WaterBatch[];
   space: number;
   budget: number;
-  sent: boolean;
+  /** Litres that crossed this building's ports in the last tick. */
+  inflow: number;
+  outflow: number;
   offers: number;
   proposed: number;
   fraction: number;
@@ -155,6 +157,7 @@ class Groups {
  */
 export class WaterNetwork {
   private readonly runs = new Map<string, Vessel>();
+  private readonly cells = new Map<string, Cell>();
   private readonly basins: readonly Basin[];
 
   /** Utilities are in ID order. `wet` tells whether a lake still has water. */
@@ -193,10 +196,8 @@ export class WaterNetwork {
     }
     for (const vessel of vessels.values()) this.level(vessel);
 
-    const cells = new Map<string, Cell>();
-
     const cell = (id: string): Cell => {
-      let found = cells.get(id);
+      let found = this.cells.get(id);
       if (!found) {
         const vessel = vessels.get(runs.root(id))!;
         found = {
@@ -206,12 +207,13 @@ export class WaterNetwork {
           arrivals: [],
           space: 0,
           budget: 0,
-          sent: false,
+          inflow: 0,
+          outflow: 0,
           offers: 0,
           proposed: 0,
           fraction: 0,
         };
-        cells.set(id, found);
+        this.cells.set(id, found);
         vessel.cells.push(found);
       }
       return found;
@@ -338,6 +340,17 @@ export class WaterNetwork {
     run.outdated = false;
   }
 
+  /** Litres that entered and left one building in the last tick. Every pipe of a run carries it all. */
+  public moved(id: string): WaterFlow {
+    const cell = this.cells.get(id);
+    const flow = { in: 0, out: 0 };
+    for (const { inflow, outflow } of this.runs.get(id)?.cells ?? (cell ? [cell] : [])) {
+      flow.in += inflow;
+      flow.out += outflow;
+    }
+    return flow;
+  }
+
   /** Move one tick of water. No litre crosses two connections in the same tick. */
   public flow(delta: number): void {
     for (const basin of this.basins) if (!this.resting(basin)) this.flowBasin(basin, delta);
@@ -373,7 +386,7 @@ export class WaterNetwork {
       cell.available =
         cell.vessel.kind === 'pipe' ? batches.map((batch) => ({ ...batch })) : batches;
       if (cell.arrivals.length) cell.arrivals = [];
-      cell.sent = false;
+      cell.inflow = cell.outflow = 0;
       cell.budget = Math.min(volume, settings.pipeRate * delta);
       cell.space =
         cell.vessel.kind === 'pipe'
@@ -514,7 +527,8 @@ export class WaterNetwork {
       batch.volume *= 1 - fraction;
       sent += share;
     }
-    from.sent = true;
+    from.outflow += sent;
+    to.inflow += sent;
     return sent;
   }
 
@@ -562,7 +576,7 @@ export class WaterNetwork {
     for (const vessel of vessels) {
       const { cells, kind, entities } = vessel;
       if (kind === 'pipe') {
-        if (!cells.some((cell) => cell.sent || cell.arrivals.length)) continue;
+        if (!cells.some((cell) => cell.outflow || cell.arrivals.length)) continue;
         const others = entities.length - cells.length;
         const pool: WaterBatch[] = [];
         for (const { source, quality, volume } of vessel.share)
@@ -575,7 +589,7 @@ export class WaterNetwork {
         continue;
       }
       const [cell] = cells;
-      if (cell.sent) dropEmpty(cell.available);
+      if (cell.outflow) dropEmpty(cell.available);
       if (cell.arrivals.length) addWater(entities[0].machine!.utility!.water, cell.arrivals);
     }
   }

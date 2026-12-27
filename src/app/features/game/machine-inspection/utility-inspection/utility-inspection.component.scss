@@ -22,7 +22,14 @@ p {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.note {
+/* One column in the side panel, side by side in the wide frame. */
+.water-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 8px 24px;
+}
+.note,
+.hydraulic-status {
   min-block-size: 1lh;
 }
 .stable-status {

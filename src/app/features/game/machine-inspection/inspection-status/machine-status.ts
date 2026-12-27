@@ -4,6 +4,8 @@ import type { OpeningRecipe } from '@content/opening';
 import { isItemStorage, type PowerNetworkSummary } from '@contracts/factory';
 import type { Inspection } from '@contracts/simulation';
 import type { BuildingView } from '@contracts/world';
+import type { WaterFlow } from '@contracts/environment';
+import { isFlowing } from '../utility-inspection/water-flow';
 import { MACHINE_STATUS } from '../../field-kit/machine-advice';
 
 export type StatusTone = 'ok' | 'alert' | 'idle';
@@ -41,6 +43,14 @@ export function machinesOnNetwork(
   return members.filter((id) => !pylons.has(id)).length;
 }
 
+/** Buildings that only hold or carry water, so they do no work of their own to report. */
+const CARRIES_WATER: ReadonlySet<string | undefined> = new Set([
+  'pipe',
+  'pipe-junction',
+  'water-tank',
+  'water-return',
+]);
+
 /** What an idle canning station is waiting for. */
 function canningWait({ input }: NonNullable<Inspection['entity']['machine']>): string {
   const holds = (item: string) => input.slots.some((slot) => slot?.item === item);
@@ -51,13 +61,15 @@ function canningWait({ input }: NonNullable<Inspection['entity']['machine']>): s
 
 /**
  * Reads the simulation's status into a badge and reason, such as "Output blocked · output full".
- * `name` resolves item names; `recipe` is the machine's configured recipe, when it has one.
+ * `name` resolves item names; `recipe` is the machine's configured recipe, when it has one, and
+ * `flow` the water crossing its ports.
  */
 export function machineStatusLine(
   entity: Inspection['entity'],
   network: MachineNetwork | null,
   recipe: OpeningRecipe | undefined,
   name: (item: string) => string,
+  flow?: WaterFlow,
 ): MachineStatusLine {
   const machine = entity.machine;
   const kind = entity.building?.buildingId;
@@ -72,6 +84,8 @@ export function machineStatusLine(
       : { label: 'Not connected', reason: 'no power source on this line', tone: 'idle' };
   if (!machine.enabled || machine.status === 'disabled')
     return { label: MACHINE_STATUS.disabled, reason: 'switched off', tone: 'idle' };
+  if (CARRIES_WATER.has(kind) && isFlowing(flow))
+    return { label: 'Flowing', reason: '', tone: 'ok' };
   const label = MACHINE_STATUS[machine.status];
   switch (machine.status) {
     case 'no-power':

@@ -24,6 +24,12 @@ export interface WaterBatch {
   quality: number;
 }
 
+/** Litres a second that cross a building's water ports, averaged over the last second. */
+export interface WaterFlow {
+  readonly in: number;
+  readonly out: number;
+}
+
 export interface WaterSource {
   id: string;
   cells: number[];

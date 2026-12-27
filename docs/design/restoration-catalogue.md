@@ -64,6 +64,8 @@ A normal shoreline outfall targets its adjacent lake. Cross-lake returns require
 
 Facing adjacent water ports connect automatically. An ordinary pipe has two bidirectional ends. Aim one end during placement and the other snaps to a facing outlet, forming a corner when needed. Use a junction to branch a pipe run. Treatment keeps separate raw inputs and a clean output. A contiguous pipe run equalizes its stored volume across segments without pressure. Junctions divide service among ordinary routes with reachable space. A nominated world cardinal overflow route opens after ordinary routes run out of available capacity. Connections are limited to 8 L/s, with phase-start batches moving through at most one external edge per tick. Pump demand disappears when no capacity remains. Dismantling returns unconsumed batches in the connected system to their attributed sources.
 
+A water building's window shows the litres a second that cross its ports, averaged over the last second, apart from what it stores: full buffers often have water running straight through them. Each meter fills at the rate the building works at, or at 8 L/s for pipes, junctions, tanks and canning stations. Every pipe in a run shows what the whole run carries. Only watched buildings are measured, and the measurement is never saved. A treatment plant counts as running while clean water passes through it without power, and as blocked once it is full and nothing leaves.
+
 Older 1 m saves use their existing links to orient each ordinary pipe. Pipes with links on three or four sides become junctions. Stored water and its source attribution carry over. Newly facing ports connect on load and can open additional routes.
 
 ### Weather and energy

@@ -480,8 +480,13 @@ export class ReferenceFactory {
       }
       if (isUtilityKind(kind)) {
         if (!this.environment.demand(entity)) {
-          machine.status =
-            kind === 'water-pump' && waterSpace(entity) < 1e-8 ? 'blocked' : 'missing-input';
+          if (kind === 'water-treatment' && (this.environment.bypassed.get(entity.id) ?? 0) > 1e-8)
+            machine.status = 'working';
+          else
+            machine.status =
+              (kind === 'water-pump' || kind === 'water-treatment') && waterSpace(entity) < 1e-8
+                ? 'blocked'
+                : 'missing-input';
           continue;
         }
       } else if (kind === 'laboratory') {

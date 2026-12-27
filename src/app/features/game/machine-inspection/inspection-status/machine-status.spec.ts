@@ -73,6 +73,18 @@ describe('machineStatusLine', () => {
     ).toBe('water buffers full');
   });
 
+  it('reports water moving through a building that only carries it', () => {
+    const line = (kind: MachineKind, flow?: { in: number; out: number }) =>
+      machineStatusLine(entity(kind), null, undefined, name, flow).label;
+
+    expect(line('water-tank', { in: 0, out: 0.2 })).toBe('Flowing');
+    expect(line('pipe', { in: 3, out: 3 })).toBe('Flowing');
+    expect(line('pipe', { in: 0, out: 0 })).toBe('Idle');
+    expect(line('pipe')).toBe('Idle');
+    // Water filling a generator does not mean that it runs.
+    expect(line('coal-generator', { in: 2, out: 0 })).toBe('Idle');
+  });
+
   it('says what a canning station is waiting for', () => {
     const line = (status: MachineData['status'], item?: string) => {
       const input = { slots: [item ? { item, quantity: 1 } : null] };
