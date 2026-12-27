@@ -1,5 +1,5 @@
 import { Subject } from 'rxjs';
-import type { SavedWorld } from '@contracts/save';
+import type { PackedSave, SavedWorld } from '@contracts/save';
 import type { RuntimeEvent, SessionEvent } from '@contracts/session-event';
 import type { GameTickContext, GameTickHandler } from '@contracts/game-tick';
 import type {
@@ -417,7 +417,7 @@ export class GameSession {
     if (!steps) return;
     // Started with play, not with the first save: publishing a newer version of the game removes
     // the packer's script, and a game that is already open must still be able to save.
-    if (!this.packerLost) this.packer ??= this.port.createPacker?.();
+    if (!this.packerLost) this.packer ??= this.port.createPacker?.(this.definition);
     this.elapsed = Math.max(0, this.elapsed - steps * 0.05);
     this.outstanding = steps;
     const commands = this.commands;
@@ -563,13 +563,13 @@ export class GameSession {
    * Copy the settled world, then pack it while play goes on. This resolves once the copy is taken,
    * and `packed` finishes even if the session ends first. Queued commands stay with the session.
    */
-  public async save(): Promise<{ readonly packed: Promise<SavedWorld> }> {
+  public async save(): Promise<{ readonly packed: Promise<PackedSave> }> {
     this.replaceFailedPacker();
     const restart = this.packerLost;
     const reply = await this.atBoundary('save', restart);
     check(reply.frame, 'Missing save frame');
     if (restart) this.packerLost = false;
-    this.packer ??= this.port.createPacker?.();
+    this.packer ??= this.port.createPacker?.(this.definition);
     check(this.packer, 'This session cannot be saved.');
     return { packed: this.packer.save(reply.frame) };
   }
@@ -584,7 +584,7 @@ export class GameSession {
   private follow(follow: SaveFollow): void {
     this.replaceFailedPacker();
     if (this.packerLost) return;
-    this.packer ??= this.port.createPacker?.();
+    this.packer ??= this.port.createPacker?.(this.definition);
     this.packer?.follow(follow);
   }
 

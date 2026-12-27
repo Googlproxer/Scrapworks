@@ -272,7 +272,7 @@ function harness(repository = new MemorySaveRepository(), approve = true) {
     },
     capture: async () => ({
       boundary: { runId, generation, version, pending: false },
-      packed: Promise.resolve(packWorld(sim.capture())),
+      packed: Promise.resolve({ world: packWorld(sim.capture()) }),
     }),
     validate: async (save) => {
       const candidate = new Simulation(sim.definition, {
@@ -477,7 +477,7 @@ test('fresh player sessions exclude queued commands and load pause/resume does n
   assert.equal(capture.pending.length, 1);
   const playerLoad = new GameSession(capture.world.definition, {
     portFactory: () => new InlineSimulationPort(),
-    saved: await (await session.save()).packed,
+    saved: (await (await session.save()).packed).world,
   });
   owned.push(playerLoad);
   await playerLoad.ready;

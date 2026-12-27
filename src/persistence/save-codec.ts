@@ -40,6 +40,8 @@ const metadataKeys = [
 /** A small test map is its own key; a landscape uses a short hash. */
 const MAX_MAP_KEY = 16 * 1024 * 1024;
 
+const MAX_FAULT = 500;
+
 function record(value: unknown, keys: readonly string[]): Record<string, unknown> {
   check(
     !!value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype,
@@ -62,7 +64,10 @@ export function saveSlot(runId: string, kind: SaveKind): string {
 }
 
 export function saveMetadata(save: SaveMetadata): SaveMetadata {
-  return Object.fromEntries(metadataKeys.map((key) => [key, save[key]])) as unknown as SaveMetadata;
+  return {
+    ...(Object.fromEntries(metadataKeys.map((key) => [key, save[key]])) as unknown as SaveMetadata),
+    ...(save.fault === undefined ? {} : { fault: save.fault }),
+  };
 }
 
 /** Metadata validation never reads a payload, so damaged heads remain recoverable/deletable. */
@@ -115,6 +120,10 @@ export function decodeMetadata(value: unknown): SaveMetadata {
   check(
     typeof m.mapKey === 'string' && m.mapKey.length > 0 && m.mapKey.length <= MAX_MAP_KEY,
     'Invalid authored-map identity.',
+  );
+  check(
+    m.fault === undefined || (typeof m.fault === 'string' && m.fault.length <= MAX_FAULT),
+    'Invalid save check result.',
   );
   return structuredClone(saveMetadata(m));
 }
@@ -178,7 +187,7 @@ function decodeWorld(value: unknown, m: SaveMetadata): SavedWorld {
  * runs full gameplay and native validation before anything uses it.
  */
 export function decodeSave(input: unknown): SaveSnapshot {
-  const save = record(migrateEnvelope(input), [...metadataKeys, 'world']);
+  const save = record(migrateEnvelope(input), [...metadataKeys, 'fault', 'world']);
   const metadata = decodeMetadata(save);
   return { ...metadata, world: decodeWorld(save['world'], metadata) };
 }
@@ -189,7 +198,10 @@ export function createSave(
   token: string,
   savedAt: string,
   options: Partial<
-    Pick<SaveMetadata, 'kind' | 'name' | 'sequence' | 'previousToken' | 'recoveredFrom' | 'origin'>
+    Pick<
+      SaveMetadata,
+      'kind' | 'name' | 'sequence' | 'previousToken' | 'recoveredFrom' | 'origin' | 'fault'
+    >
   > = {},
 ): SaveSnapshot {
   const kind = options.kind ?? 'manual';
@@ -210,6 +222,7 @@ export function createSave(
     contentVersion: world.contentVersion,
     physicsVersion: world.physicsVersion,
     tick: world.tick,
+    ...(options.fault === undefined ? {} : { fault: options.fault.slice(0, MAX_FAULT) }),
     world,
   });
 }

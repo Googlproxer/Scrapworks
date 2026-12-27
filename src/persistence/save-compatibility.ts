@@ -6,10 +6,11 @@ import { PRE_GRID_CONTENT } from './object-saves';
 /**
  * - `ready`: loads and plays with the current rules.
  * - `earlier-rules`: loads, but keeps the research and recipes it was started with.
+ * - `faulty`: the check made with it could not load it, so it may not load.
  * - `checking`: metadata is fine; the shipped map has not been read yet.
  * - `new-game`: this version cannot play it. Export still works.
  */
-export type SaveCompatibilityState = 'ready' | 'earlier-rules' | 'checking' | 'new-game';
+export type SaveCompatibilityState = 'ready' | 'earlier-rules' | 'faulty' | 'checking' | 'new-game';
 
 export interface SaveCompatibility {
   readonly state: SaveCompatibilityState;
@@ -45,7 +46,7 @@ const blocked = (reason: string, detail: string): SaveCompatibility => ({
  * without reading payloads. The worker still validates the full save when it is loaded.
  */
 export function saveCompatibility(
-  save: Pick<SaveMetadata, 'schema' | 'contentVersion' | 'physicsVersion' | 'mapKey'>,
+  save: Pick<SaveMetadata, 'schema' | 'contentVersion' | 'physicsVersion' | 'mapKey' | 'fault'>,
   context: SaveCompatibilityContext = {},
 ): SaveCompatibility {
   if (save.schema !== SAVE_SCHEMA && save.schema !== OBJECT_SAVE_SCHEMA)
@@ -69,6 +70,14 @@ export function saveCompatibility(
       'failed to load',
       `This version could not load this save: ${context.loadFailure}`,
     );
+  if (save.fault !== undefined)
+    return {
+      state: 'faulty',
+      label: 'May not load',
+      reason: 'failed its check',
+      detail: `The game found a fault when it made this save: ${save.fault.replace(/\.$/, '')}. You can try it, or load an earlier save.`,
+      playable: true,
+    };
   if (context.mapKey === undefined)
     return {
       state: 'checking',
@@ -93,6 +102,17 @@ export function saveCompatibility(
     detail: 'This save loads with the current rules and map.',
     playable: true,
   };
+}
+
+/** The save was kept, but the check made with it could not load it. */
+export class SaveFaultError extends Error {
+  public override readonly name = 'SaveFaultError';
+
+  public constructor(reason: string) {
+    super(
+      `This save was kept, but it may not load (${reason.replace(/\.$/, '')}). Earlier saves that passed the check are kept too.`,
+    );
+  }
 }
 
 /** A save that passed its envelope checks but that this version's simulation cannot rebuild. */

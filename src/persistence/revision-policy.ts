@@ -1,4 +1,4 @@
-import { SAVE_RETENTION, type SaveMetadata } from '@contracts/save';
+import { FAULTY_SAVE_RETENTION, SAVE_RETENTION, type SaveMetadata } from '@contracts/save';
 
 export class SaveConflictError extends Error {
   public constructor() {
@@ -40,8 +40,13 @@ export function orderedRevisions(values: readonly SaveMetadata[]): SaveMetadata[
 }
 
 export function prunedTokens(values: readonly SaveMetadata[], next: SaveMetadata): string[] {
-  return orderedRevisions(values.filter((v) => v.runId === next.runId && v.kind === next.kind))
-    .slice(SAVE_RETENTION[next.kind])
+  const faulty = next.fault !== undefined;
+  return orderedRevisions(
+    values.filter(
+      (v) => v.runId === next.runId && v.kind === next.kind && (v.fault !== undefined) === faulty,
+    ),
+  )
+    .slice(faulty ? FAULTY_SAVE_RETENTION : SAVE_RETENTION[next.kind])
     .map((v) => v.token);
 }
 

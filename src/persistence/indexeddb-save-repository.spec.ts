@@ -54,6 +54,28 @@ describe('Gameplay IndexedDB transactions', () => {
     expect(await reopened.load()).toBeUndefined();
   });
 
+  it('keeps every save that passed its check when later ones fail it', async () => {
+    const { adapter } = repository();
+    let previous: SaveSnapshot | undefined;
+
+    const add = async (fault?: string) => {
+      previous = {
+        ...snapshot(),
+        sequence: (previous?.sequence ?? 0) + 1,
+        previousToken: previous?.token ?? null,
+        ...(fault ? { fault } : {}),
+      };
+      await adapter.save(previous, previous.previousToken);
+    };
+
+    for (let count = 0; count < 3; count++) await add();
+    for (let count = 0; count < 3; count++) await add('Broken');
+    const kept = await adapter.list();
+    expect(kept.map(({ sequence }) => sequence)).toEqual([6, 3, 2, 1]);
+    expect(kept.map(({ fault }) => fault)).toEqual(['Broken', undefined, undefined, undefined]);
+    expect(await adapter.load(previous!.token)).toEqual(previous);
+  });
+
   it.each(['list', 'legacy'] as const)(
     'waits for the native %s read transaction to complete before allowing lifecycle close',
     async (method) => {

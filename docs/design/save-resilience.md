@@ -18,7 +18,7 @@ Fresh games use the revised catalogue. The saved content version selects researc
 
 ### Compatibility feedback
 
-`save-compatibility.ts` judges every listed revision from its metadata alone, without reading payloads: envelope schema, pre-grid or unknown content version, physics version, and the stored map key against the shipped map once the menu preload has read it. The verdict is one of **Works with this version**, **Earlier rules** (loads with the research and recipes it was started with; a New Game gets the current progression), **Checking map** (game data not read yet; Load stays available) or **Needs a New Game** with a short reason. The main menu shows the verdict under Continue, and the save panel shows it under the selected revision and marks unplayable runs and revisions `can’t load` in the pickers. Continue and Load are disabled for revisions that need a New Game; Export stays available so the player can keep a copy.
+`save-compatibility.ts` judges every listed revision from its metadata alone, without reading payloads: envelope schema, pre-grid or unknown content version, physics version, and the stored map key against the shipped map once the menu preload has read it. The verdict is one of **Works with this version**, **Earlier rules** (loads with the research and recipes it was started with; a New Game gets the current progression), **Checking map** (game data not read yet; Load stays available), **May not load** ([its check failed](#checking-a-save-when-it-is-made); Load stays available) or **Needs a New Game** with a short reason. The main menu shows the verdict under Continue, and the save panel shows it under the selected revision and marks unplayable runs and revisions `can’t load` in the pickers. Continue and Load are disabled for revisions that need a New Game; Export stays available so the player can keep a copy.
 
 When the worker refuses a save the metadata allowed, the runtime raises `SaveIncompatibleError`. The coordinator reports it in player terms with the simulation's reason, remembers it for the session so the revision is labelled and not rebuilt again, and still allows exporting it. Backups that fail strict decoding because they come from another version are explained the same way.
 
@@ -33,6 +33,12 @@ Object member order has no gameplay meaning. Geometry, positions, body definitio
 A save holds work that was timed and priced when it was made: machine and crafting jobs, power draws and research payments. After a [balance change](balance/README.md#balancing-tool) some of that no longer matches the catalogue, and strict validation would refuse the save. [`loadPlayerSave`](../../src/simulation/rebalanced-save.ts) first validates the save as it is. Only when that fails does it fit those numbers to the current balance and validate everything again, so other damage is still refused with its original reason.
 
 Finished research stays finished. Research in progress keeps the payments already made, up to the last one. Jobs in machines take the current recipe and never have more than a full batch left. A handcraft or MiniFab job whose ingredients changed is stopped and its ingredients go back to the bag.
+
+### Checking a save when it is made
+
+A world is checked in full only when it is loaded, so a fault used to go unnoticed until every good save had been replaced. The save worker now reads each world back as loading would ([`savedWorldFault`](../../src/simulation/saved-world-check.ts)), up to rebuilding its physics, and sends the reason along if it would be refused.
+
+A save that fails is still kept, because the fault can be in the check and a later version may load it. Its metadata carries the reason as `fault`. The player gets a **Save problem** notice, progress stays marked as unsaved, and the save is labelled **May not load**. Only the newest such save of each kind is kept, and it never takes the place of one that passed.
 
 ### Moving an open game to a newer version
 
@@ -78,7 +84,7 @@ The durable world excludes command queues/acknowledgement ledgers, ECS/native ha
 
 ## Commit, recovery and operation rules
 
-- A run's latest commit token and sequence protect both save kinds. In one transaction, compare that head, add immutable metadata/payload, advance the run head and delete only revisions beyond **5 autosaves / 3 manual revisions**, including each kind's head. Abort rolls everything back. Metadata listing never reads payloads.
+- A run's latest commit token and sequence protect both save kinds. In one transaction, compare that head, add immutable metadata/payload, advance the run head and delete only revisions beyond **5 autosaves / 3 manual revisions**, including each kind's head. Saves that failed their check are counted apart, one of each kind. Abort rolls everything back. Metadata listing never reads payloads.
 - Catalog reads isolate malformed/unsupported metadata into visible unreadable-revision diagnostics while healthy history remains selectable and exportable. Ordinary retention leaves unreadable records intact. Cleanup requires confirmation and rechecks the stored row transactionally so a concurrent repair cannot be deleted. Removing an unreadable head repairs its pointer to the newest retained healthy revision in the same transaction.
 - Saved/unsaved state uses a session-local durable-state revision, independent of presentation publication numbers. Completed steps and actual handcraft cancellation/refunds change it; unchanged pause/resume and full resynchronization do not. Pending commands remain separately unsaved. This counter is not a new durable save field or migration.
 - Autosave receives completed simulation time (`tick` differences multiplied by `stepSeconds`), every **120 active seconds**. No published progress means no timer progress. Explicit replacement suppresses scheduling; resumption never catches up on hidden/paused time. Successful manual/autosaves reset the active interval; unchanged boundaries are skipped.

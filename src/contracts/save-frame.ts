@@ -65,9 +65,10 @@ export interface SaveFrame {
 }
 
 export type SaveWorkerRequest =
+  | { readonly kind: 'start'; readonly definition: import('./world').WorldDefinition }
   | { readonly kind: 'follow'; readonly follow: SaveFollow }
   | { readonly kind: 'save'; readonly id: number; readonly frame: SaveFrame };
 
 export type SaveWorkerReply =
-  | { readonly id: number; readonly saved: import('./save').SavedWorld }
+  | { readonly id: number; readonly saved: import('./save').PackedSave }
   | { readonly id: number; readonly error: string };

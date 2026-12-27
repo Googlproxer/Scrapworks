@@ -5,14 +5,14 @@ import type {
   SaveRepository,
   SaveSnapshot,
   SaveCatalogIssue,
-  SavedWorld,
+  PackedSave,
 } from '@contracts/save';
 import { OBJECT_SAVE_SCHEMA } from '@contracts/save';
 import { createBackup, originalBackup, readBackup, type SaveBackup } from './save-backup';
 import { createSave, decodeMetadata, decodeSave, saveMetadata } from './save-codec';
 import { SaveConflictError } from './revision-policy';
 import { PreviousWorldSaveError } from '@core/authored-map';
-import { saveCompatibility, SaveIncompatibleError } from './save-compatibility';
+import { saveCompatibility, SaveFaultError, SaveIncompatibleError } from './save-compatibility';
 
 export interface SaveBinding {
   readonly runId: string;
@@ -25,7 +25,7 @@ export interface SaveBinding {
 export interface SaveCapture {
   /** The state that was copied. */
   readonly boundary: SaveBinding;
-  readonly packed: Promise<SavedWorld>;
+  readonly packed: Promise<PackedSave>;
 }
 
 export interface SaveHost {
@@ -319,7 +319,7 @@ export class SaveCoordinator {
     }, true);
   }
 
-  /** Resolves with the committed revision's token, or null if the save failed. */
+  /** Resolves with the committed revision's token, or null if the save failed or may not load. */
   public async save(): Promise<string | null> {
     const binding = this.host.binding();
     let token: string | null = null;
@@ -336,7 +336,7 @@ export class SaveCoordinator {
     binding: SaveBinding,
     kind: SaveKind,
     fallbackName = false,
-  ): (world: SavedWorld) => SaveSnapshot {
+  ): (packed: PackedSave) => SaveSnapshot {
     const previous = this.expected.get(binding.runId);
     const name = this.name.trim();
     const token = this.id(),
@@ -352,7 +352,8 @@ export class SaveCoordinator {
       recoveredFrom: this.recoveredFrom,
       origin: previous?.origin ?? null,
     };
-    return (world) => createSave(world, binding.runId, token, savedAt, details);
+    return ({ world, fault }) =>
+      createSave(world, binding.runId, token, savedAt, { ...details, fault });
   }
 
   private async write(binding: SaveBinding, kind: SaveKind): Promise<string> {
@@ -376,8 +377,11 @@ export class SaveCoordinator {
     const current = this.host.binding(),
       sameSession = current?.generation === binding.generation && current.runId === binding.runId;
     if (sameSession) {
-      this.committed = boundary;
-      this.committedToken = snapshot.token;
+      // Progress stays unsaved while the only copy of it may not load.
+      if (snapshot.fault === undefined) {
+        this.committed = boundary;
+        this.committedToken = snapshot.token;
+      }
       this.activeSeconds = 0;
       this.disabledAutosaves.delete(binding.runId);
     }
@@ -385,6 +389,7 @@ export class SaveCoordinator {
     await this.readCatalog(
       kind === 'auto' && this.inspectingHistory ? this.status.slot?.token : snapshot.token,
     );
+    if (snapshot.fault !== undefined) throw new SaveFaultError(snapshot.fault);
     this.update(
       'idle',
       sameSession

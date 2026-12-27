@@ -1,6 +1,7 @@
 import { fromEvent, Subscription } from 'rxjs';
 import { frameBuffers } from '@core/frame-buffers';
-import type { SavedWorld } from '@contracts/save';
+import type { PackedSave } from '@contracts/save';
+import type { WorldDefinition } from '@contracts/world';
 import type {
   SaveFollow,
   SaveFrame,
@@ -13,7 +14,7 @@ export interface SavePacker {
   /** Set when the packer lost what it was sent. A new one needs a complete frame. */
   readonly failed: boolean;
   follow(follow: SaveFollow): void;
-  save(frame: SaveFrame): Promise<SavedWorld>;
+  save(frame: SaveFrame): Promise<PackedSave>;
   /** The session has ended. A save already being packed still finishes. */
   retire(): void;
 }
@@ -23,7 +24,7 @@ export class WorkerSavePacker implements SavePacker {
   private readonly pending = new Map<
     number,
     {
-      resolve: (world: SavedWorld) => void;
+      resolve: (saved: PackedSave) => void;
       reject: (error: Error) => void;
       timer: ReturnType<typeof setTimeout>;
     }
@@ -36,6 +37,7 @@ export class WorkerSavePacker implements SavePacker {
   public timeoutMs = 180000;
 
   public constructor(
+    definition: WorldDefinition,
     private readonly worker = new Worker(new URL('../workers/save.worker', import.meta.url), {
       type: 'module',
       name: 'scrapworks-save',
@@ -65,9 +67,10 @@ export class WorkerSavePacker implements SavePacker {
         this.fail(new Error('The save worker could not read a message.')),
       ),
     );
+    this.post({ kind: 'start', definition });
   }
 
-  private post(request: SaveWorkerRequest, transfer: ArrayBuffer[]): void {
+  private post(request: SaveWorkerRequest, transfer: ArrayBuffer[] = []): void {
     this.worker.postMessage(request, transfer);
   }
 
@@ -76,7 +79,7 @@ export class WorkerSavePacker implements SavePacker {
     this.post({ kind: 'follow', follow }, [follow.buffer as ArrayBuffer]);
   }
 
-  public save(frame: SaveFrame): Promise<SavedWorld> {
+  public save(frame: SaveFrame): Promise<PackedSave> {
     if (this.stopped) return Promise.reject(new Error('The save worker has stopped.'));
     const id = ++this.serial;
     return new Promise((resolve, reject) => {

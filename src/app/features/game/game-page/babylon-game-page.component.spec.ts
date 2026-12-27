@@ -162,7 +162,7 @@ describe('Babylon game page integration', () => {
     await saves.load();
     const release = runtime.holdForSave();
     try {
-      const before = await (await runtime.captureForSave()).packed,
+      const before = (await (await runtime.captureForSave()).packed).world,
         scene = EngineStore.LastCreatedEngine!.scenes[0];
       loadSceneFn.mockRejectedValueOnce(new Error('Injected presentation failure'));
       const pending = saves.load();
@@ -170,7 +170,7 @@ describe('Babylon game page integration', () => {
       TestBed.inject(Dialog).openDialogs.at(-1)?.close(true);
       await pending;
       expect(saves.status().message).toContain('Injected presentation failure');
-      expect(await (await runtime.captureForSave()).packed).toEqual(before);
+      expect((await (await runtime.captureForSave()).packed).world).toEqual(before);
       expect(scene.isDisposed).toBe(false);
       expect(EngineStore.LastCreatedEngine!.scenes).toHaveLength(1);
       expect(runtime.fieldKitOpen()).toBe(true);
@@ -192,13 +192,13 @@ describe('Babylon game page integration', () => {
     TestBed.inject(Dialog).openDialogs.at(-1)?.close(true);
     await pending;
     await fixture.whenStable();
-    const before = await (await runtime.captureForSave()).packed;
+    const before = (await (await runtime.captureForSave()).packed).world;
     await lastValueFrom(
       fromBabylonObservable(EngineStore.LastCreatedEngine!.onEndFrameObservable).pipe(take(3)),
     );
-    expect(savedPlayer(await (await runtime.captureForSave()).packed).opening!.handcraft).toEqual(
-      savedPlayer(before).opening!.handcraft,
-    );
+    expect(
+      savedPlayer((await (await runtime.captureForSave()).packed).world).opening!.handcraft,
+    ).toEqual(savedPlayer(before).opening!.handcraft);
     const menu = TestBed.inject(Dialog).openDialogs.find((ref) =>
       ref.overlayRef.overlayElement.textContent?.includes('Resume game'),
     )!;

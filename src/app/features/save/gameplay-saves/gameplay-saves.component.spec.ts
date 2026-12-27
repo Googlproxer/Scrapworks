@@ -36,7 +36,7 @@ describe('Gameplay run history and backup controls', () => {
       holdForSaveConfirmation: () => () => undefined,
       captureForSave: async () => ({
         boundary: runtime.saveBinding()!,
-        packed: Promise.resolve(packWorld(simulation.capture())),
+        packed: Promise.resolve({ world: packWorld(simulation.capture()) }),
       }),
       validateForSave: vi.fn(async (): Promise<void> => undefined),
       replaceForSave: vi.fn(async () => undefined),
