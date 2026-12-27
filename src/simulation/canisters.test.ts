@@ -112,6 +112,28 @@ function outpost(canisters: number, water: number): SimulationSnapshot {
   return snapshot;
 }
 
+/** Join a water tank to the station by the lake. */
+function addTank(snapshot: SimulationSnapshot): string {
+  const id = 'tank';
+  const building = makeBuilding(DEFINITION, id, 'water-tank', { column: 8, row: 12 }, 0);
+  snapshot.entities.push({
+    id,
+    kind: 'building',
+    transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
+    building,
+    machine: newMachine('water-tank', id, null),
+  });
+  snapshot.resources.environment!.connections.push({
+    id: 'tank-joint',
+    from: NEAR_LAKE,
+    output: 'front',
+    to: id,
+    input: 'back',
+    bidirectional: true,
+  });
+  return id;
+}
+
 const run = (sim: Simulation, time: number) => {
   for (let tick = 0; tick < time * 20; tick++) sim.step(still);
 };
@@ -210,24 +232,8 @@ test('a station waits for room before it empties a canister, without raising an 
 
 test('untreated water never enters a canister', () => {
   const snapshot = outpost(1, 0);
-  const id = 'tank';
-  const building = makeBuilding(DEFINITION, id, 'water-tank', { column: 8, row: 12 }, 0);
-  snapshot.entities.push({
-    id,
-    kind: 'building',
-    transform: { position: { ...building.position }, facing: 0, moving: false, sprinting: false },
-    building,
-    machine: newMachine('water-tank', id, null),
-  });
+  const id = addTank(snapshot);
   supply(snapshot, id, 200, 40);
-  snapshot.resources.environment!.connections.push({
-    id: 'tank-joint',
-    from: NEAR_LAKE,
-    output: 'front',
-    to: id,
-    input: 'back',
-    bidirectional: true,
-  });
   const dirty = start(structuredClone(snapshot));
   load(dirty, NEAR_LAKE, CANISTER);
   run(dirty, seconds + 5);
@@ -267,6 +273,24 @@ test('removing a station gives back its canisters, and full ones keep their wate
   assert.equal(bag(sim, CANISTER), 1);
   const [lake] = reload(sim).capture().resources.environment!.sources;
   assert.equal(lake.returned, 200);
+});
+
+test('removing a building beside a working station leaves the water for its canister', () => {
+  const snapshot = outpost(1, 200);
+  const tank = addTank(snapshot);
+  let sim = start(snapshot);
+  load(sim, NEAR_LAKE, CANISTER);
+  run(sim, seconds / 2);
+  assert(order(sim, { type: 'factory-dismantle', target: tank, confirmed: true }).accepted);
+  const { job, utility } = machine(sim, NEAR_LAKE);
+  assert(job);
+  assert(Math.abs(waterVolume(utility!.clean) - litres) < 1e-6);
+  // Only the water that was still loose in the pipes drains back to the lake.
+  assert.equal(waterVolume(utility!.water), 0);
+  sim = reload(sim);
+  run(sim, seconds);
+  assert.equal(quantity(machine(sim, NEAR_LAKE).output, WATER_CANISTER), 1);
+  reload(sim);
 });
 
 test('a save whose filled canisters do not match their water is refused', () => {

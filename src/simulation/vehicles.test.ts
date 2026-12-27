@@ -204,6 +204,41 @@ test('deconstruct mode picks a buggy up whole, with its cargo', () => {
   assert.equal(sim.view.inventory['plate'], 30);
 });
 
+test('a buggy cannot fill the bag while a handcraft still needs room in it', () => {
+  const deployed = own(new Simulation(landscape(), { snapshot: vehicleSave() }));
+  const id = deploy(deployed);
+  const snapshot = deployed.capture();
+  // One stack of scrap and no free slot: crafting empties its slot, and the plate needs it back.
+  const bag = snapshot.entities.find(({ kind }) => kind === 'player')!.inventory!;
+  const recipe = catalogue.recipes.find(
+    ({ handcraft, outputs }) => handcraft && outputs[0]?.item === 'plate',
+  )!;
+  bag.slots = bag.slots.map((_, slot) =>
+    slot ? { item: 'prybar', quantity: 1 } : { ...recipe.inputs[0] },
+  );
+  rebuildPhysics(snapshot);
+  const sim = own(new Simulation(landscape(), { snapshot }));
+  assert(command(sim, { type: 'handcraft-ui', visible: true }).accepted);
+  assert(command(sim, { type: 'craft', recipe: recipe.id, quantity: 1 }).accepted);
+  const unload: WorldCommand = {
+    type: 'factory-transfer',
+    target: id,
+    buffer: 'input',
+    direction: 'unload',
+    item: 'plate',
+    quantity: 1,
+  };
+  for (const order of [
+    { type: 'vehicle-pick-up', target: id },
+    { type: 'factory-dismantle', target: id },
+    unload,
+  ] as const)
+    assert.equal(command(sim, order).reason, 'busy');
+  run(sim, 400);
+  assert.equal(sim.view.inventory['plate'], 1);
+  assert.equal(sim.view.vehicles!.length, 1);
+});
+
 test('recovery sets an overturned buggy back on its wheels', () => {
   const save = vehicleSave();
   const sim0 = own(new Simulation(landscape(), { snapshot: save }));

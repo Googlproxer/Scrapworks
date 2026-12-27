@@ -286,6 +286,7 @@ export class OpeningSystem {
           break;
         }
         if (command.item !== 'minifab' || !mini.owned) return this.result('invalid-request');
+        if (state.handcraft) return this.result('busy');
         // The MiniFab returns to the bag with both buffers; its request and job end.
         if (
           !transact(

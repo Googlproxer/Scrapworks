@@ -536,6 +536,27 @@ test('the MiniFab and prybar unequip into the bag and equip back from it', () =>
   assert.equal(sim.view.inventory['prybar'] ?? 0, 0);
 });
 
+test('the MiniFab stays equipped while a handcraft still needs room in the bag', () => {
+  const recipe = OPENING_RECIPES.find(
+    ({ handcraft, outputs }) => handcraft && outputs[0]?.item === 'plate',
+  )!;
+  const sim = setup((snapshot) => {
+    unlock(snapshot);
+    player(snapshot).opening!.minifab.owned = true;
+    const bag = player(snapshot).inventory!;
+    // Crafting empties the only slot that is not full, and the plate needs it back.
+    bag.slots = bag.slots.map((_, slot) =>
+      slot ? { item: 'prybar', quantity: 1 } : { ...recipe.inputs[0] },
+    );
+  });
+  assert(command(sim, { type: 'handcraft-ui', visible: true }).accepted);
+  assert(command(sim, { type: 'craft', recipe: recipe.id, quantity: 1 }).accepted);
+  assert.equal(command(sim, { type: 'unequip', item: 'minifab' }).reason, 'busy');
+  run(sim, 20);
+  assert.equal(sim.view.inventory['plate'], 1);
+  assert.equal(state(sim).minifab.owned, true);
+});
+
 test('an unequipped MiniFab can be dismantled from the bag', () => {
   const sim = setup((snapshot) => {
     unlock(snapshot);
