@@ -7,6 +7,7 @@
  */
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { Scene } from '@babylonjs/core/scene';
 import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
@@ -14,11 +15,22 @@ import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
 /** CustomMaterial registers unique shader sources; release those with their owner. */
 class OwnedCellMaterial extends CustomMaterial {
   private released = false;
+  private readonly shaders = new Set<Effect>();
+
+  public constructor(name: string, scene: Scene) {
+    super(name, scene);
+    this.onEffectCreatedObservable.add(({ effect }) => this.shaders.add(effect));
+  }
+
   public override dispose(_forceDisposeEffect = true, forceDisposeTextures = false): void {
     if (this.released) return;
     this.released = true;
     const shaderName = this._createdShaderName;
     super.dispose(true, forceDisposeTextures);
+    // Babylon keeps a removed mesh's shader for another frame. One still being prepared would find
+    // its source gone and request it as a file. No other material shares these shaders.
+    for (const shader of this.shaders) shader.dispose(true);
+    this.shaders.clear();
     delete ShaderStore.ShadersStore[shaderName + 'VertexShader'];
     delete ShaderStore.ShadersStore[shaderName + 'PixelShader'];
   }
