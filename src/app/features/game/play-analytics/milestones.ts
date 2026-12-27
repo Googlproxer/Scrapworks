@@ -61,4 +61,7 @@ export const MILESTONE_RULES: Readonly<Record<Milestone, Rule>> = {
   nursery_placed: placed('nursery'),
   seedling_tray_made: made('seedling-tray'),
   ecology_kit_made: made('ecology-kit'),
+  glasshouse_researched: researched('glasshouse'),
+  glass_made: made('glass'),
+  glasshouse_running: restoring('glasshouse'),
 };

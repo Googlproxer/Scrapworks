@@ -60,7 +60,10 @@ export type Milestone =
   | 'ceramic_made'
   | 'nursery_placed'
   | 'seedling_tray_made'
-  | 'ecology_kit_made';
+  | 'ecology_kit_made'
+  | 'glasshouse_researched'
+  | 'glass_made'
+  | 'glasshouse_running';
 
 export type AnalyticsProperties = Readonly<Record<string, string | number | boolean | null>>;
 

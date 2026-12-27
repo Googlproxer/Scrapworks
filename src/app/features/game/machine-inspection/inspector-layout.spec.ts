@@ -23,6 +23,7 @@ describe('inspectorLayout', () => {
       'water-tank',
       'greenhouse',
       'heated-greenhouse',
+      'glasshouse',
       'conveyor',
       'sorter',
     ])

@@ -261,6 +261,42 @@ test('the heated greenhouse needs copper and Survey kits, and only regional game
   }
 });
 
+test('the glasshouse needs Ecology kits and glass from silica, and only regional games have it', () => {
+  const technology = catalogue.technologies.find(({ id }) => id === 'glasshouse')!;
+  assert.deepEqual(technology.requires, ['heated-greenhouse', 'horticulture']);
+  assert.deepEqual(technology.costs, [
+    { item: 'research-kit', quantity: 40 },
+    { item: 'survey-kit', quantity: 40 },
+    { item: 'ecology-kit', quantity: 40 },
+  ]);
+  assert.equal(technology.seconds, 2400);
+
+  const value = (items: readonly ItemStack[]) =>
+    items.reduce((total, item) => total + content.items[item.item].solidValue * item.quantity, 0);
+
+  const electric = recipe('smelt-glass'),
+    fired = recipe('fire-glass');
+  assert(electric.inputs.every(({ item }) => item === 'silica'));
+  assert.equal(value(electric.inputs), value(electric.outputs));
+  // Coal is only the smelter's fuel, so it adds nothing to the glass.
+  assert.equal(value(fired.outputs), value(fired.inputs.filter(({ item }) => item === 'silica')));
+  for (const [kind, entry] of [
+    ['smelter', electric],
+    ['coal-smelter', fired],
+  ] as const) {
+    assert(machineRunsRecipe(kind, entry, allResearch));
+    assert(!machineRunsRecipe(kind, entry, ['ore-smelting', 'electric-smelting', 'ceramics']));
+  }
+
+  const assembly = recipe('assemble-glasshouse');
+  assert(assembly.inputs.some(({ item }) => item === 'glass'));
+  // It can be built by hand like the other greenhouses, or by the Advanced Fabricator.
+  assert(assembly.handcraft && assembly.minifab);
+  assert(canFabricate(assembly, 'advanced', allResearch));
+  for (const older of [LEGACY_OPENING, REVISED_OPENING])
+    for (const item of ['glasshouse', 'glass']) assert(!Object.hasOwn(older.content.items, item));
+});
+
 test('regional coal burns a coal every 4 s and steel smelting pollutes like a generator at full output', () => {
   assert.equal(energyRules(catalogue), REGIONAL_ENERGY_RULES);
   assert.equal(REGIONAL_ENERGY_RULES.coalJoules / settings.coalWatts, 4);

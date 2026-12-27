@@ -343,6 +343,21 @@ export function drawMachine(
         cylinder(`heating-pipe-${y}`, 14, 300, 150, y, -14).rotation.z = Math.PI / 2;
       break;
     }
+    case 'glasshouse':
+      // A palm house: a wide glazed hall, a second storey set back on its roof and a tall crown.
+      box('hall', 280, 78, 180, 150, 61, 100);
+      taper('hall-roof', [292, 192], [212, 112], 40, 150, 120, 100);
+      box('upper-storey', 200, 44, 100, 150, 162, 100);
+      taper('crown', [212, 112], [84, 10], 56, 150, 212, 100);
+      box('ridge', 96, 12, 22, 150, 244, 100);
+      for (const x of [8, 79, 150, 221, 292])
+        for (const z of [8, 192]) box(`mullion-${x}-${z}`, 12, 82, 12, x, 63, z);
+      for (const z of [54, 100, 146])
+        for (const x of [8, 292]) box(`end-mullion-${x}-${z}`, 12, 82, 12, x, 63, z);
+      for (const x of [54, 118, 182, 246])
+        for (const z of [50, 150]) box(`upper-mullion-${x}-${z}`, 10, 46, 10, x, 162, z);
+      cylinder('vent', 40, 34, 150, 262, 100, 28);
+      break;
     case 'air-scrubber':
       // An intake fan drives air through a duct into a tall, slatted filter tower.
       cylinder('tower-foot', 132, 26, 66, 35, 66, 104);

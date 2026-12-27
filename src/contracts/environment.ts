@@ -11,6 +11,7 @@ export type UtilityKind =
   | 'nursery'
   | 'greenhouse'
   | 'heated-greenhouse'
+  | 'glasshouse'
   | 'battery'
   | 'coal-generator'
   | 'air-scrubber';

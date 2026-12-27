@@ -128,6 +128,7 @@ const values: Readonly<Record<string, number>> = {
   gearbox: 14,
   'circuit-board': 12,
   ceramic: 2,
+  glass: 2,
 };
 
 const pieceYield = (id: string): number => (id === 'conveyor' || id === 'pipe' ? 2 : 1);

@@ -1025,7 +1025,7 @@ test.each([
   },
 );
 
-test.each(['greenhouse', 'heated-greenhouse'] as const)(
+test.each(['greenhouse', 'heated-greenhouse', 'glasshouse'] as const)(
   'a junction sends residual dirty water to overflow after reserving clean water for a %s',
   (kind) => {
     const f = fixture(),

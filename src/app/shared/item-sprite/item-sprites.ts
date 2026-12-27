@@ -21,6 +21,7 @@ export const ITEM_SPRITES: ReadonlySet<string> = new Set([
   'extractor',
   'frame',
   'gearbox',
+  'glass',
   'greenhouse',
   'iron-ore',
   'item-storage',

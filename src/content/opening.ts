@@ -332,6 +332,13 @@ const HEATED_GREENHOUSE_BLUEPRINT: EquipmentBlueprint = {
     stack('circuit-board', 2),
   ],
 };
+/** The third greenhouse. Its panes come from silica, which only restored land gives up. */
+const GLASSHOUSE_BLUEPRINT: EquipmentBlueprint = {
+  id: 'glasshouse',
+  name: 'Glasshouse',
+  technology: 'glasshouse',
+  inputs: [stack('frame', 8), stack('glass', 24), stack('gearbox', 4), stack('circuit-board', 4)],
+};
 /** The second extractor. Its drill needs copper, so it follows the first trip to the outskirts. */
 const DEEP_EXTRACTOR_BLUEPRINT: EquipmentBlueprint = {
   id: 'deep-extractor',
@@ -384,6 +391,7 @@ const REGIONAL_BLUEPRINTS = [
   ADVANCED_FABRICATOR_BLUEPRINT,
   SMELTER_BLUEPRINT,
   HEATED_GREENHOUSE_BLUEPRINT,
+  GLASSHOUSE_BLUEPRINT,
   DEEP_EXTRACTOR_BLUEPRINT,
   DEPOT_STORAGE_BLUEPRINT,
   CANNING_STATION_BLUEPRINT,
@@ -468,6 +476,27 @@ const HORTICULTURE = surveyTechnology(
   ['greenhouse', 'ceramics'],
   30,
 );
+
+/** Tier 3: each cycle pays one Basic, one Survey and one Ecology kit, with 60 s of field work. */
+const ecologyTechnology = (
+  id: string,
+  name: string,
+  requires: readonly string[],
+  cycles: number,
+): OpeningTechnology => ({
+  id,
+  name,
+  requires,
+  costs: [stack('research-kit', cycles), stack('survey-kit', cycles), stack('ecology-kit', cycles)],
+  seconds: cycles * 60,
+});
+
+const GLASSHOUSE = ecologyTechnology(
+  'glasshouse',
+  'Glasshouses',
+  ['heated-greenhouse', 'horticulture'],
+  40,
+);
 const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTechnology[] => {
   const name = regionalNames[technology.id] ?? technology.name;
   const balanced = BASIC_KIT_COSTS[technology.id]
@@ -478,7 +507,8 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
   // Basic kits only, so that canisters are ready for the first outpost.
   if (technology.id === 'water-treatment')
     return [balanced, kitTechnology('canning', 'Canisters', ['water-treatment'])];
-  if (technology.id === 'greenhouse') return [balanced, HEATED_GREENHOUSE, HORTICULTURE];
+  if (technology.id === 'greenhouse')
+    return [balanced, HEATED_GREENHOUSE, HORTICULTURE, GLASSHOUSE];
   // The first vehicle comes early: the larger regional maps are slow to cross on foot.
   if (technology.id === 'basic-fabrication') return [balanced, SCRAP_BUGGY_TECHNOLOGY];
   if (technology.id === 'laboratory-research')
@@ -588,6 +618,20 @@ const regionalRecipes: readonly OpeningRecipe[] = [
     ...smelt('smelter', 'smelt-ceramic', 'Ceramic', [stack('silica', 2)], [stack('ceramic', 1)]),
     technology: CERAMICS.id,
   },
+  {
+    ...smelt(
+      'coal-smelter',
+      'fire-glass',
+      'Glass (coal-fired)',
+      [stack('silica', 4), stack('coal', 2)],
+      [stack('glass', 2)],
+    ),
+    technology: GLASSHOUSE.id,
+  },
+  {
+    ...smelt('smelter', 'smelt-glass', 'Glass', [stack('silica', 2)], [stack('glass', 1)]),
+    technology: GLASSHOUSE.id,
+  },
   part('frame', 'Frame', [stack('plate', 3)], stack('frame', 1), 4),
   part(
     'gearbox',
@@ -653,6 +697,7 @@ const STARTING_REGIONAL_OPENING: OpeningCatalogue = {
       'circuit-board': { stackLimit: 50, solidValue: 12 },
       'survey-kit': { stackLimit: 50, solidValue: 32 },
       ceramic: { stackLimit: 100, solidValue: 2 },
+      glass: { stackLimit: 100, solidValue: 2 },
       planter: { stackLimit: 50, solidValue: 10 },
       'seedling-tray': { stackLimit: 50, solidValue: 10 },
       'ecology-kit': { stackLimit: 50, solidValue: 36 },
@@ -770,6 +815,7 @@ export const ITEM_NAMES: Readonly<Record<string, string>> = {
   'circuit-board': 'Circuit board',
   'survey-kit': 'Survey research kit',
   ceramic: 'Ceramic',
+  glass: 'Glass',
   planter: 'Planter',
   'seedling-tray': 'Seedling tray',
   'ecology-kit': 'Ecology research kit',

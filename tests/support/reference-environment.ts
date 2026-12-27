@@ -40,6 +40,7 @@ import {
 import { advanceWeather, newWeather } from '@simulation/weather';
 import { restoreCells } from '@simulation/restoration';
 import { newEnvironment } from '@simulation/environment';
+import { withGarden } from '@simulation/gardens';
 import { LandscapeHealth } from '@simulation/landscape-health';
 import { automaticFluidRoutes, fluidPairKey, fluidRouteKey } from '@simulation/fluid-topology';
 
@@ -757,6 +758,14 @@ export class ReferenceEnvironment {
           ...entities.map((e) => this.influence(e)),
           ...emitters.map((e) => this.emission(e)),
         ].filter((entry) => entry.positive > 0 || entry.negative > 0);
+        // Gardens came after these rules, so they are planted by the same shared helper.
+        for (const { kind, position, positive } of work)
+          if (isGreenhouse(kind) && positive > 0)
+            this.state.gardens = withGarden(
+              this.state.gardens ?? [],
+              position,
+              GREENHOUSES[kind].reach,
+            );
         const returns = this.state.returnedWork!;
         const recovery = tick >= this.state.nextRecovery!;
         if (recovery) this.state.nextRecovery = tick + settings.recoveryTicks;

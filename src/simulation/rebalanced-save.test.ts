@@ -34,6 +34,7 @@ const UNFINISHED = [
   'heated-greenhouse',
   'ceramics',
   'horticulture',
+  'glasshouse',
   'pollution-mitigation',
 ];
 

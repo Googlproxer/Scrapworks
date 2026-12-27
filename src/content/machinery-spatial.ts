@@ -29,8 +29,9 @@ const layouts = {
   'wind-turbine': ['XX', 'XX'],
   'solar-panel': ['XXX', 'XXX'],
   greenhouse: ['XXXX', 'XXXX', 'XXXX'],
-  // The same shape as the first, so it can take over the same site, pipes and cables.
+  // The same shape as the first, so a better one can take over the same site, pipes and cables.
   'heated-greenhouse': ['XXXX', 'XXXX', 'XXXX'],
+  glasshouse: ['XXXX', 'XXXX', 'XXXX'],
   'air-scrubber': ['XXX', 'XX.'],
   'water-pump': ['XX', 'XX'],
   'water-treatment': ['XXXX', 'XXXX', '.XXX'],

@@ -59,6 +59,7 @@ export class PlaceableToolbarComponent {
     nursery: 'Nursery',
     greenhouse: 'Plants',
     'heated-greenhouse': 'Heated plants',
+    glasshouse: 'Glasshouse',
     battery: 'Battery',
     'coal-generator': 'Coal',
     'air-scrubber': 'Air',

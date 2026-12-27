@@ -106,6 +106,7 @@ export const ENVIRONMENT_SETTINGS = Object.freeze({
 export const GREENHOUSES = Object.freeze({
   greenhouse: { reach: 16, influence: 70, water: 0.2 },
   'heated-greenhouse': { reach: 24, influence: 160, water: 0.4 },
+  glasshouse: { reach: 36, influence: 360, water: 0.8 },
 }) satisfies Partial<
   Readonly<
     Record<
@@ -125,7 +126,7 @@ export const GREENHOUSES = Object.freeze({
 export type GreenhouseKind = keyof typeof GREENHOUSES;
 
 export const isGreenhouse = (kind: unknown): kind is GreenhouseKind =>
-  kind === 'greenhouse' || kind === 'heated-greenhouse';
+  typeof kind === 'string' && Object.hasOwn(GREENHOUSES, kind);
 
 /** Buildings that only take clean water, so untreated water stays in the pipe. */
 export const needsCleanWater = (kind: unknown): boolean =>
@@ -179,6 +180,7 @@ export const UTILITIES: Readonly<Record<UtilityKind, { watts: number; litres: nu
   nursery: { watts: 150, litres: 24 },
   greenhouse: { watts: 180, litres: 12 },
   'heated-greenhouse': { watts: 360, litres: 24 },
+  glasshouse: { watts: 720, litres: 48 },
   battery: { watts: 0, litres: 0 },
   'coal-generator': { watts: 0, litres: 24 },
   'air-scrubber': { watts: 120, litres: 0 },

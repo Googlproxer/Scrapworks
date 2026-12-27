@@ -1,12 +1,13 @@
 # Placeholder item pictures
 
-Hand-drawn stand-ins for items whose finished picture does not exist yet. Most new items simply show an empty tile until then. Canisters cannot, because a player has to tell a full one from an empty one at a glance. The parts of an Ecology kit travel together on belts and in the bag, so they have one each too.
+Hand-drawn stand-ins for items whose finished picture does not exist yet. Most new items simply show an empty tile until then. Canisters cannot, because a player has to tell a full one from an empty one at a glance. The parts of an Ecology kit travel together on belts and in the bag, so they have one each too, and so does glass, which leaves the same smelters as ceramic.
 
 | Picture | Shown for |
 | --- | --- |
 | [canister.svg](canister.svg) | Empty canister |
 | [water-canister.svg](water-canister.svg) | Water canister |
 | [ceramic.svg](ceramic.svg) | Ceramic |
+| [glass.svg](glass.svg) | Glass |
 | [planter.svg](planter.svg) | Planter |
 | [seedling-tray.svg](seedling-tray.svg) | Seedling tray |
 | [ecology-kit.svg](ecology-kit.svg) | Ecology research kit |

@@ -113,6 +113,7 @@ export function machineAdvice(
       return MACHINE_ADVICE.treatment;
     case 'greenhouse':
     case 'heated-greenhouse':
+    case 'glasshouse':
       return machine.status === 'working' ? MACHINE_ADVICE.restoring : MACHINE_ADVICE.greenhouse;
     case 'nursery':
       return machine.status === 'working' ? MACHINE_ADVICE.working : MACHINE_ADVICE.nursery;
