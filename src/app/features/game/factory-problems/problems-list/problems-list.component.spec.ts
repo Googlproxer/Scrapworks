@@ -120,6 +120,30 @@ describe('Problems list', () => {
     expect(root.querySelectorAll('button')).toHaveLength(0);
   });
 
+  it('lists the nearest problems of a stalled huge factory and counts the rest', async () => {
+    const onScreen = vi.spyOn(runtime, 'machineOnScreen');
+    world.set(
+      view([
+        ...Array.from({ length: 200 }, (_, at) => ({
+          id: `extractor-${at}`,
+          buildingId: 'extractor' as const,
+          status: 'no-power' as const,
+        })),
+        { id: 'near', buildingId: 'recycler', status: 'blocked' },
+      ]),
+    );
+    const fixture = TestBed.createComponent(ProblemsListComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('[data-problem]')).toHaveLength(50);
+    expect(root.querySelector('.problem-name')?.textContent?.trim()).toBe('Mixed-output recycler');
+    expect(root.querySelector('[data-more]')?.textContent?.trim()).toBe('151 more further away');
+    expect(TestBed.inject(FactoryProblemsService).count()).toBe(201);
+    expect(onScreen).toHaveBeenCalledTimes(50);
+    expect((await axe.run(root)).violations).toEqual([]);
+    onScreen.mockRestore();
+  });
+
   it('keeps a jammed belt listed until the alert of the machine it feeds has settled', () => {
     const jammed = (tick: number, alerts: FactorySummary['alerts']) =>
       ({

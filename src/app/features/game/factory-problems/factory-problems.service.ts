@@ -17,6 +17,9 @@ export interface ProblemRow extends FactoryProblem {
   readonly located: boolean;
 }
 
+/** A power cut can stop thousands of machines. The nearest few are enough to act on. */
+const MAX_ROWS = 50;
+
 /**
  * One shared view of what has stopped in the factory, read by the HUD alert count, its
  * problems list and the Field Kit's Factory tab. Provided beside the game runtime.
@@ -48,16 +51,20 @@ export class FactoryProblemsService {
     return this.problems()
       .map((problem) => {
         const metres = this.runtime.machineDistance(problem.id);
-        return {
-          ...problem,
-          reason: PROBLEM_REASONS[problem.status],
-          distance: metres === null ? null : Math.round(metres),
-          onScreen: this.runtime.machineOnScreen(problem.id),
-          located: problem.id === located,
-        };
+        return { ...problem, distance: metres === null ? null : Math.round(metres) };
       })
-      .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+      .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity))
+      .slice(0, MAX_ROWS)
+      .map((problem) => ({
+        ...problem,
+        reason: PROBLEM_REASONS[problem.status],
+        onScreen: this.runtime.machineOnScreen(problem.id),
+        located: problem.id === located,
+      }));
   });
+
+  /** Problems further away than the listed ones. */
+  public readonly unlisted = computed(() => this.count() - this.rows().length);
 
   public constructor() {
     effect(() => {

@@ -23,6 +23,11 @@
   grid-template-columns: 32px minmax(0, 1fr);
   color: var(--sw-muted);
 }
+.unlisted {
+  color: var(--sw-muted);
+  font-size: 14px;
+  text-align: center;
+}
 .all-clear img {
   justify-self: center;
 }

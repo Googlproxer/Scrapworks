@@ -153,6 +153,11 @@ export class GameRuntimeService {
   public readonly isLoading = computed(() => this.state().phase === 'loading');
   public readonly errorMessage = computed(() => this.state().errorMessage);
   public readonly world = computed(() => this.savePreview() ?? this.sessions.world());
+  private readonly buildings = computed(() => this.world()?.buildings);
+  /** Kept while the same buildings stand, so looking many up does not scan the factory each time. */
+  private readonly buildingsById = computed(
+    () => new Map(this.buildings()?.map((building) => [building.id, building])),
+  );
   public readonly toolbar = computed(() => this.world()?.opening?.state.toolbar);
   public readonly activePlaceable = computed(() => {
     const toolbar = this.toolbar();
@@ -1040,7 +1045,7 @@ export class GameRuntimeService {
             vehicleHeading(vehicle.rotation),
             world.player.position,
           );
-    const building = world.buildings.find((entry) => entry.id === id);
+    const building = this.buildingsById().get(id);
     if (!building || !this.definition) return null;
     return buildingDistance(this.definition, world.player.position, building);
   }
