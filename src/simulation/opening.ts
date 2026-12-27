@@ -8,7 +8,7 @@ import {
   validateOpeningCatalogue,
 } from '@content/opening';
 import type { OpeningCommand, OpeningData, OpeningView } from '@contracts/opening';
-import type { MiniFabStatus, OpeningEvent } from '@contracts/session-event';
+import type { OpeningEvent } from '@contracts/session-event';
 import type { InventoryData, ItemStack } from '@contracts/simulation';
 import type { CommandResult, WorldPosition } from '@contracts/world';
 import { available, planTransaction, transact, quantity } from './domain/inventory';
@@ -20,26 +20,17 @@ import { advanceResearch, type ResearchSource } from './domain/research';
 import { researchRemovalGroup, validResearchQueue } from '@core/research-prerequisites';
 import { sameData } from '@core/data-equality';
 import type { OpeningContext, SimulationEntity } from './opening-context';
+import { MiniFabWork, signature } from './minifab-work';
 import { planTestingCheckpoint } from './testing-checkpoint';
 import { WATER_CANISTER } from '@content/canisters';
 import { depositSealed, isResourceId } from '@content/resources';
 
 const copy = (items: readonly ItemStack[]): ItemStack[] => items.map((item) => ({ ...item }));
 
-const signature = (items: readonly ItemStack[]): string =>
-  [...new Set(items.map((item) => item.item))].sort().join('|');
-
 const distance = (a: WorldPosition, b: WorldPosition): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 const pileDistance = (a: WorldPosition, b: WorldPosition): number =>
   Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-
-const take = (items: readonly ItemStack[], requested: readonly ItemStack[]): ItemStack[] => {
-  const counts = new Map<string, number>();
-  for (const item of items) counts.set(item.item, (counts.get(item.item) ?? 0) + item.quantity);
-  for (const item of requested) counts.set(item.item, (counts.get(item.item) ?? 0) - item.quantity);
-  return [...counts].flatMap(([item, count]) => (count > 0 ? [{ item, quantity: count }] : []));
-};
 
 export function newOpening(): OpeningData {
   return {
@@ -72,7 +63,6 @@ export class OpeningSystem {
   public collisionChanged = false;
   private events: OpeningEvent[] = [];
   private usedPrybar = false;
-  private completedMiniFabRequest = false;
   private researchWork: NonNullable<OpeningView['observations']>['researchWork'] = null;
 
   public drainEvents(): OpeningEvent[] {
@@ -81,20 +71,18 @@ export class OpeningSystem {
     return events;
   }
 
-  private setMiniStatus(status: MiniFabStatus): void {
-    if (this.state.minifab.status === status) return;
-    this.state.minifab.status = status;
-    this.events.push({
-      kind: 'minifab-status',
-      status,
-      recipe: this.state.minifab.job?.recipe ?? this.state.minifab.request?.recipe ?? null,
-    });
-  }
-
   private readonly context: OpeningContext;
+  private readonly miniFab: MiniFabWork;
 
   public constructor(context: OpeningContext) {
     this.context = context;
+    this.miniFab = new MiniFabWork(context, {
+      emit: (event) => this.events.push(event),
+      jobId: () => this.id(),
+      recipeById: (id) => this.recipeById(id),
+      unlocked: (recipe) => this.unlocked(recipe),
+      record: (recipe) => this.record(recipe),
+    });
     this.state.toolbar ??= emptyToolbar();
     const { recipes, technologies } = this.catalogue;
     validateOpeningCatalogue(recipes, technologies, this.catalogue);
@@ -256,7 +244,7 @@ export class OpeningSystem {
           if (!transact(this.bag, [{ item: 'minifab', quantity: 1 }], [], this.catalogue.content))
             return this.result('missing-input');
           mini.owned = true;
-          this.setMiniStatus('idle');
+          this.miniFab.setStatus('idle');
           break;
         }
         if (state.handcraft) return this.result('busy');
@@ -386,8 +374,8 @@ export class OpeningSystem {
         if (!command.recipe) {
           mini.request = null;
           mini.job = null;
-          this.returnBuffers();
-          this.setMiniStatus(
+          this.miniFab.returnBuffers();
+          this.miniFab.setStatus(
             mini.input.length || mini.output.length ? 'cancelled-retained' : 'idle',
           );
           break;
@@ -403,7 +391,7 @@ export class OpeningSystem {
         )
           return this.result('capacity');
         mini.request = { recipe: recipe.id, left: command.quantity };
-        this.setMiniStatus('requested');
+        this.miniFab.setStatus('requested');
         break;
       }
       case 'wind': {
@@ -542,7 +530,7 @@ export class OpeningSystem {
     if (equipFirst) this.player.equipment!.tool = 'prybar';
     if (recipe.id === 'base-minifab') {
       this.state.minifab.owned = true;
-      this.setMiniStatus('idle');
+      this.miniFab.setStatus('idle');
     }
     this.record(recipe);
     this.state.handcraft = null;
@@ -616,152 +604,6 @@ export class OpeningSystem {
     }
   }
 
-  private returnBuffers(): void {
-    const mini = this.state.minifab;
-    if (
-      this.state.handcraft ||
-      !transact(this.bag, [], [...mini.input, ...mini.output], this.catalogue.content)
-    )
-      return;
-    mini.input = [];
-    mini.output = [];
-    mini.outputRecipe = null;
-  }
-
-  private nextRecipe(recipe: OpeningRecipe, visiting = new Set<string>()): OpeningRecipe | null {
-    if (visiting.has(recipe.id)) return null;
-    const mini = this.state.minifab;
-    const next = new Set(visiting).add(recipe.id);
-    for (const input of recipe.inputs) {
-      const buffered = [...mini.input, ...mini.output]
-        .filter((item) => item.item === input.item)
-        .reduce((sum, item) => sum + item.quantity, 0);
-      if (available(this.bag, input.item) + buffered >= input.quantity) continue;
-      const precursor = this.catalogue.recipes.find(
-        (entry) => entry.minifab && entry.outputs.some((output) => output.item === input.item),
-      );
-      return precursor && this.unlocked(precursor) ? this.nextRecipe(precursor, next) : null;
-    }
-    return recipe;
-  }
-
-  private supplyMini(): boolean {
-    const mini = this.state.minifab;
-    if (!mini.request) return false;
-    const recipe = this.nextRecipe(this.recipeById(mini.request.recipe)!);
-    if (!recipe) {
-      this.setMiniStatus('ingredients');
-      return false;
-    }
-    if (mini.input.length && signature(mini.input) !== signature(recipe.inputs)) {
-      this.setMiniStatus('retained-inputs');
-      return false;
-    }
-    const fromInput: ItemStack[] = [],
-      fromOutput: ItemStack[] = [],
-      fromBag: ItemStack[] = [];
-    for (const input of recipe.inputs) {
-      let left = input.quantity;
-      const held = Math.min(
-        left,
-        mini.input
-          .filter((entry) => entry.item === input.item)
-          .reduce((sum, entry) => sum + entry.quantity, 0),
-      );
-      left -= held;
-      if (held) fromInput.push({ item: input.item, quantity: held });
-      const direct = Math.min(
-        left,
-        mini.output
-          .filter((entry) => entry.item === input.item)
-          .reduce((sum, entry) => sum + entry.quantity, 0),
-      );
-      left -= direct;
-      if (direct) fromOutput.push({ item: input.item, quantity: direct });
-      if (left) fromBag.push({ item: input.item, quantity: left });
-    }
-    if (this.state.handcraft && fromBag.length) {
-      this.setMiniStatus('handcraft');
-      return false;
-    }
-    const remainingOutput = take(mini.output, fromOutput);
-    let nextSlots = planTransaction(this.bag, fromBag, [], this.catalogue.content);
-    if (!nextSlots) {
-      this.setMiniStatus('ingredients');
-      return false;
-    }
-    let delivered = false;
-    // The output holds one craft, so anything still in it must go to the bag first.
-    if (remainingOutput.length) {
-      const afterDelivery =
-        !this.state.handcraft &&
-        planTransaction({ slots: nextSlots }, [], remainingOutput, this.catalogue.content);
-      if (!afterDelivery) {
-        this.setMiniStatus('output-full');
-        return false;
-      }
-      nextSlots = afterDelivery;
-      delivered = true;
-    }
-    this.bag.slots = nextSlots;
-    mini.output = delivered ? [] : remainingOutput;
-    if (!mini.output.length) mini.outputRecipe = null;
-    const residue = take(mini.input, fromInput);
-    mini.input = [...residue, ...copy(recipe.inputs)];
-    mini.job = { id: this.id(), recipe: recipe.id, remaining: personalWorkSeconds(recipe) };
-    this.setMiniStatus('making');
-    return true;
-  }
-
-  private minifab(delta: number): void {
-    const mini = this.state.minifab;
-    if (!mini.owned) return;
-
-    // Completed output delivery is transfer only. Next intake may genuinely free a bag slot.
-    const deliver = () => {
-      if (
-        mini.output.length &&
-        !this.state.handcraft &&
-        transact(this.bag, [], mini.output, this.catalogue.content)
-      ) {
-        mini.output = [];
-        mini.outputRecipe = null;
-      }
-    };
-
-    deliver();
-    if (!mini.request && !mini.job) {
-      this.returnBuffers();
-      return;
-    }
-    let remaining = delta;
-    for (let bounded = 0; bounded < 16 && remaining > 1e-10; bounded++) {
-      if (!mini.job && !this.supplyMini()) break;
-      deliver();
-      const job = mini.job!,
-        recipe = this.recipeById(job.recipe)!;
-      const charged = mini.charge > 1e-10;
-      const speed = charged ? 2 : 1;
-      const interval = Math.min(remaining, job.remaining / speed, charged ? mini.charge : Infinity);
-      job.remaining = Math.max(0, job.remaining - interval * speed);
-      if (charged) mini.charge = Math.max(0, mini.charge - interval);
-      remaining -= interval;
-      if (job.remaining > 1e-9) continue;
-      mini.input = take(mini.input, recipe.inputs);
-      mini.output.push(...copy(recipe.outputs));
-      mini.outputRecipe = recipe.id;
-      this.record(recipe);
-      mini.job = null;
-      if (mini.request?.recipe === recipe.id && --mini.request.left === 0) {
-        this.completedMiniFabRequest = true;
-        mini.request = null;
-        this.setMiniStatus('completed');
-      }
-      deliver();
-      if (!mini.request) break;
-    }
-  }
-
   private research(delta: number, labs: readonly ResearchSource[]): void {
     const state = this.state;
     this.researchWork = null;
@@ -798,7 +640,7 @@ export class OpeningSystem {
     if (this.player.transform!.moving) this.state.moved = true;
     this.handcraft(delta);
     this.salvage(delta);
-    this.minifab(delta);
+    this.miniFab.step(delta);
     this.research(delta, factories());
     this.context.mark(this.player, true);
   }
@@ -811,7 +653,7 @@ export class OpeningSystem {
             observations: {
               resumed: !!this.context.resumed,
               usedPrybar: this.usedPrybar,
-              completedMiniFabRequest: this.completedMiniFabRequest,
+              completedMiniFabRequest: this.miniFab.completedRequest,
               researchWork: this.researchWork,
             },
           }

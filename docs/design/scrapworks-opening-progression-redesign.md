@@ -280,7 +280,7 @@ Review the latest working branch first. The inspected repository paths are imple
 | Early recipes, timings, tech, IDs, validation | `src/content/opening.ts` |
 | Factory continuation, blueprints, research kit, eligibility | `src/content/first-factory.ts` |
 | Derived equipment values, assemblies, machine configuration | `src/content/factory.ts` |
-| Personal crafting, research execution and world publication | `src/simulation/opening.ts`, `src/simulation/domain/research.ts`, `src/simulation/ecs-runtime.ts` |
+| Personal crafting, research execution and world publication | `src/simulation/opening.ts`, `src/simulation/minifab-work.ts`, `src/simulation/domain/research.ts`, `src/simulation/ecs-runtime.ts` |
 | World contracts, save versioning and validators | Existing `src/contracts/` and save/runtime codec paths; locate exact current owners |
 | Objective guide and field manual | `src/app/features/game/field-kit/opening-guide.ts` and its host |
 | Research, crafting, MiniFab and gameplay HUD | Existing Angular game/field-kit components and services; locate actual selectors and commands |
