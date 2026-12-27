@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
-import type { WorldView } from '@contracts/world';
+import { OPENING_SETTINGS } from '@content/opening';
+import type { DepositView, WorldView } from '@contracts/world';
 import type { OpeningCommand } from '@contracts/opening';
 import type { CommandSubmission } from '@contracts/session-event';
 
@@ -36,22 +37,17 @@ export class OpeningUiController {
   public salvageNearby(): void {
     const world = this.ports.world();
     if (!world) return;
-    const selected = world.deposits.find((deposit) => deposit.id === this.ports.selectedEntityId());
-    const target =
-      selected ??
-      [...world.deposits]
-        .filter((deposit) => deposit.quantity > 0)
-        .sort(
-          (a, b) =>
-            Math.hypot(
-              a.position.x - world.player.position.x,
-              a.position.z - world.player.position.z,
-            ) -
-            Math.hypot(
-              b.position.x - world.player.position.x,
-              b.position.z - world.player.position.z,
-            ),
-        )[0];
+    const { x, z } = world.player.position;
+
+    const distance = ({ position }: DepositView) => Math.hypot(position.x - x, position.z - z);
+
+    const live = world.deposits.filter((deposit) => deposit.quantity > 0);
+    // The selection outlasts the click, so it may be far behind the player by now.
+    const selected = live.find(
+      (deposit) =>
+        deposit.id === this.ports.selectedEntityId() && distance(deposit) <= OPENING_SETTINGS.reach,
+    );
+    const target = selected ?? live.sort((a, b) => distance(a) - distance(b))[0];
     if (target) this.ports.submit({ type: 'salvage', target: target.id });
   }
 

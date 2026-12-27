@@ -129,9 +129,18 @@ describe('machineStatusLine', () => {
     expect(
       machineStatusLine(entity('recycler', { status: 'working' }), null, undefined, name).tone,
     ).toBe('ok');
-    expect(
-      machineStatusLine(entity('basic-fabricator', { status: 'idle' }), null, undefined, name),
-    ).toEqual({ label: 'Idle', reason: 'no recipe chosen', tone: 'idle' });
+    for (const kind of [
+      'basic-fabricator',
+      'medium-fabricator',
+      'advanced-fabricator',
+      'coal-smelter',
+      'smelter',
+    ] as const)
+      expect(machineStatusLine(entity(kind, { status: 'idle' }), null, undefined, name)).toEqual({
+        label: 'Idle',
+        reason: 'no recipe chosen',
+        tone: 'idle',
+      });
     expect(
       machineStatusLine(entity('recycler', { enabled: false }), null, undefined, name),
     ).toEqual({ label: 'Disabled', reason: 'switched off', tone: 'idle' });

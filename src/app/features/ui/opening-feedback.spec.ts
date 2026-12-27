@@ -20,6 +20,23 @@ describe('Opening notifications', () => {
       const view = editableView(simulation.view);
       feedback.update(view);
       expect(center.visible()).toEqual([]);
+      // Deconstructing and changing assignments explain their own refusals.
+      for (const commandType of ['factory-dismantle', 'equip', 'toolbar-assign'] as const)
+        feedback.handle({
+          generation: 1,
+          id: 1,
+          tick: 1,
+          event: {
+            kind: 'command-result',
+            commandType,
+            acknowledgement: {
+              sequence: 1,
+              tick: 1,
+              result: { accepted: false, reason: 'busy' },
+            },
+          },
+        });
+      expect(center.visible()).toEqual([]);
       const rejected = {
         generation: 1,
         id: 1,
@@ -43,7 +60,9 @@ describe('Opening notifications', () => {
       expect(center.visible().some((n) => n.key === 'research-wait')).toBe(false);
       view.opening!.state.researchQueue = ['improvised-tools'];
       feedback.update(view); // No lifetime extraction is needed before payment.
-      expect(center.visible().some((n) => n.key === 'research-wait')).toBe(true);
+      const wait = center.visible().find((n) => n.key === 'research-wait');
+      expect(wait?.message).toContain('Gather or craft the remaining inputs.');
+      expect(wait?.message).not.toContain('bundle');
       view.opening!.state.fieldEnabled = false;
       feedback.update(view);
       expect(center.visible().some((n) => n.key === 'research-wait')).toBe(false);

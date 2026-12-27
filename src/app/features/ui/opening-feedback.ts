@@ -1,6 +1,6 @@
 import { LEGACY_OPENING, openingCatalogue } from '@content/opening';
 import type { SessionEvent } from '@contracts/session-event';
-import type { WorldView } from '@contracts/world';
+import type { WorldCommand, WorldView } from '@contracts/world';
 import type { NotificationCenter } from './notifications';
 import { minifabStatus } from './opening-labels';
 
@@ -16,6 +16,16 @@ const rejections: Readonly<Record<string, string>> = {
   'invalid-request': 'Choose an available recipe and a batch within its stack limit.',
 };
 
+/** Commands whose refusal is explained, or put to the player as a question, where it was made. */
+const explainedElsewhere: ReadonlySet<string | undefined> = new Set<WorldCommand['type']>([
+  'apply-testing-checkpoint',
+  'factory-dismantle',
+  'equip',
+  'unequip',
+  'toolbar-assign',
+  'toolbar-swap',
+]);
+
 /** Outcome delivery is independent of how many steps fit in one publication. */
 export class OpeningFeedback {
   private researchWait = '';
@@ -28,7 +38,7 @@ export class OpeningFeedback {
   public handle({ event }: SessionEvent): void {
     switch (event.kind) {
       case 'command-result': {
-        if (event.commandType === 'apply-testing-checkpoint') break;
+        if (explainedElsewhere.has(event.commandType)) break;
         const result = event.acknowledgement.result;
         if (result !== 'cancelled' && !result.accepted)
           this.notifications.open({
@@ -119,7 +129,7 @@ export class OpeningFeedback {
         this.notifications.open({
           key: 'research-wait',
           title: 'Research needs materials',
-          message: `${researchWait} is waiting for a complete material bundle. Gather or craft the remaining inputs.`,
+          message: `${researchWait} is waiting for materials. Gather or craft the remaining inputs.`,
           tone: 'warning',
           timeout: 10000,
         });

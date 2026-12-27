@@ -103,5 +103,6 @@ export class DeconstructionUiController {
       this.ports.message('Make room in your bag for the building and everything it holds.');
     else if (result.reason === 'out-of-reach')
       this.ports.message('Move within two metres to deconstruct this building.');
+    else this.ports.message('This building cannot be removed right now.');
   }
 }

@@ -233,12 +233,7 @@ export class SimulationRuntime {
     ) => {
       const acknowledgement = { sequence: command.sequence, tick, result };
       reply.acknowledgements.push(acknowledgement);
-      event(
-        tick,
-        command.command.type === 'apply-testing-checkpoint'
-          ? { kind: 'command-result', acknowledgement, commandType: command.command.type }
-          : { kind: 'command-result', acknowledgement },
-      );
+      event(tick, { kind: 'command-result', acknowledgement, commandType: command.command.type });
     };
 
     try {

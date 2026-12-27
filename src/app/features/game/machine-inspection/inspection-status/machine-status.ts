@@ -1,6 +1,7 @@
 import { CANISTER, CANNING_SETTINGS, WATER_CANISTER } from '@content/canisters';
 import { worksInJobs } from '@content/environment';
 import { FACTORY_SETTINGS } from '@content/factory';
+import { configurableMachine } from '@content/first-factory';
 import type { OpeningRecipe } from '@content/opening';
 import { isItemStorage, type PowerNetworkSummary } from '@contracts/factory';
 import type { Inspection } from '@contracts/simulation';
@@ -135,10 +136,7 @@ export function machineStatusLine(
       if (kind === 'nursery') return { label, reason: nurseryWait(machine, name), tone: 'idle' };
       return {
         label,
-        reason:
-          (kind === 'basic-fabricator' || kind === 'medium-fabricator') && !machine.recipe
-            ? 'no recipe chosen'
-            : '',
+        reason: configurableMachine(kind) && !machine.recipe ? 'no recipe chosen' : '',
         tone: 'idle',
       };
   }
