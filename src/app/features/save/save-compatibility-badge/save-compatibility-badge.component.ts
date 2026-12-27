@@ -4,6 +4,7 @@ import type { SaveCompatibility } from '../../../../persistence/save-compatibili
 
 const ICONS: Partial<Record<SaveCompatibility['state'], string>> = {
   ready: 'assets/ui/kit/v1/hud-clear-ok.svg',
+  faulty: 'assets/ui/kit/v1/hud-alert.svg',
   'new-game': 'assets/ui/kit/v1/hud-alert.svg',
 };
 

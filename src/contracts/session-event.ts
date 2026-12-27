@@ -1,4 +1,5 @@
 import type { CommandAcknowledgement } from './simulation';
+import type { WorldCommand } from './world';
 
 export type MiniFabStatus =
   | 'unowned'
@@ -32,7 +33,7 @@ export interface RuntimeEvent {
     | {
         kind: 'command-result';
         acknowledgement: CommandAcknowledgement;
-        commandType?: 'apply-testing-checkpoint';
+        commandType?: WorldCommand['type'];
       };
 }
 

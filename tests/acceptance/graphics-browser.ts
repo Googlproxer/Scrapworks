@@ -10,6 +10,9 @@ import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { AxeResults } from 'axe-core';
 import { staticPreview } from '../../tools/portfolio/serve.ts';
 import { readJson, type BuildMetadata } from '../../tools/shared.ts';
+import { assertLocalDiagnostic } from '../../tools/testing/local-only.ts';
+
+assertLocalDiagnostic('Graphics browser check');
 
 const root = path.resolve(import.meta.dirname, '../..');
 const output = path.join(root, 'docs/reports/rendering/2026-11-12/production-I');

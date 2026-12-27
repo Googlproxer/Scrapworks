@@ -5,6 +5,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { assertLocalDiagnostic } from '../../tools/testing/local-only.ts';
+
+assertLocalDiagnostic('Debug drawing browser check');
 
 const origin = process.argv[2] ?? 'http://127.0.0.1:4319';
 const output = path.resolve(process.argv[3] ?? 'tmp/debug-drawing');

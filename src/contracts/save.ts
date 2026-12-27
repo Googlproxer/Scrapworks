@@ -5,6 +5,9 @@ export const OBJECT_SAVE_SCHEMA = 2;
 
 export const SAVE_RETENTION = { manual: 3, auto: 5 } as const;
 
+/** Saves that failed their check are counted apart, so they never replace one that passed. */
+export const FAULTY_SAVE_RETENTION = 1;
+
 export type SaveKind = keyof typeof SAVE_RETENTION;
 
 export interface SaveOrigin {
@@ -29,6 +32,8 @@ export interface SaveMetadata {
   readonly savedAt: string;
   readonly token: string;
   readonly tick: number;
+  /** Why the check made with this save could not load it. Absent when the check passed. */
+  readonly fault?: string;
 }
 
 /** Everything standing in one square of the map, packed on its own. */
@@ -56,6 +61,12 @@ export interface SavedWorld {
   readonly resources: Uint8Array;
   readonly physics: Uint8Array;
   readonly regions: readonly SavedRegion[];
+}
+
+/** A packed world, and why it would not load if the check made with it failed. */
+export interface PackedSave {
+  readonly world: SavedWorld;
+  readonly fault?: string;
 }
 
 /** Durable player save. Session input/transport envelopes are deliberately excluded. */

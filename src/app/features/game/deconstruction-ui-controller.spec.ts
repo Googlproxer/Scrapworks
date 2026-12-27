@@ -75,6 +75,11 @@ describe('Deconstruction UI controller', () => {
     expect(ports.message).toHaveBeenLastCalledWith(
       'Move within two metres to deconstruct this building.',
     );
+    controller.remove('building-1');
+    acknowledge(3, { accepted: false, reason: 'busy' });
+    controller.resolve(true);
+    acknowledge(4, { accepted: false, reason: 'busy' });
+    expect(ports.message).toHaveBeenLastCalledWith('This building cannot be removed right now.');
     expect(controller.warning()).toBeNull();
     controller.dispose();
   });

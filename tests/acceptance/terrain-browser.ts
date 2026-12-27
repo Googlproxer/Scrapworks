@@ -12,6 +12,9 @@ import { objectSaveFixture, type ObjectSave } from '../support/object-save-fixtu
 import { seedSave } from './manual-save.ts';
 import { staticPreview } from '../../tools/portfolio/serve.ts';
 import { readJson, type BuildMetadata } from '../../tools/shared.ts';
+import { assertLocalDiagnostic } from '../../tools/testing/local-only.ts';
+
+assertLocalDiagnostic('Terrain browser captures');
 
 const root = path.resolve(import.meta.dirname, '../..');
 const directory = path.join(root, 'dist/scrapworks/browser');

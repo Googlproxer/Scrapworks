@@ -619,7 +619,7 @@ describe('GameRuntimeService', () => {
     const { game, bridge } = await mountWorld();
     await bridge.initialize(definition);
     const before = render(bridge, 0, { x: 0, z: 0 }, false, true);
-    const world = await (await service.captureForSave()).packed;
+    const world = (await (await service.captureForSave()).packed).world;
     const changed = { ...structuredClone(definition), terrain: [...definition.terrain] };
     changed.terrain[0] = 'grass';
     const save: SaveSnapshot = createSave(
@@ -937,7 +937,9 @@ describe('GameRuntimeService', () => {
     });
     previous.bridge.registerCompletedTickHandler(handler);
     expect(() => render(previous.bridge, 0.25, { x: 1, z: 0 }, false, true)).toThrow(failure);
-    expect(service.errorMessage()).toContain('Retry restarts this world');
+    expect(service.errorMessage()).toBe(
+      'Player tick failed. Retry returns to the main menu, where you can continue from your last save.',
+    );
     previous.game.emit({ phase: 'error', sceneKey: 'Game', errorMessage: failure.message });
     const replacement = createClient();
     factory.mockReturnValueOnce(replacement.client);

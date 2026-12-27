@@ -823,67 +823,7 @@ export const ITEM_NAMES: Readonly<Record<string, string>> = {
   'water-canister': 'Water canister',
 };
 
-export const OPENING_SOURCE_IDS = {
-  recipes: {
-    ...Object.fromEntries(
-      EQUIPMENT_BLUEPRINTS.map((b) => [`assemble-${b.id}`, `recipe.${b.id.replaceAll('-', '_')}`]),
-    ),
-    'scrap-prybar': 'recipe.prybar',
-    'metal-plate': 'recipe.plate',
-    'recovered-wire': 'recipe.wire',
-    'mechanical-part': 'recipe.mechanical',
-    'electrical-part': 'recipe.electrical',
-    'base-minifab': 'recipe.minifab',
-    'basic-research-kit': 'recipe.basic_research_kit',
-  },
-  technologies: {
-    'improvised-tools': 'tech.improvised_tools',
-    'material-recovery': 'tech.material_recovery',
-    'mechanical-assembly': 'tech.mechanical_assembly',
-    'electrical-assembly': 'tech.electrical_assembly',
-    'mini-fabrication': 'tech.mini_fabrication',
-    'electrical-engineering': 'future.electrical_engineering',
-    'solar-power': 'future.solar',
-    'wind-power': 'future.wind',
-    'mixed-recycling': 'future.recycling',
-    'basic-fabrication': 'future.basic_fabrication',
-    'medium-fabrication': 'future.medium_fabrication',
-    extraction: 'future.extraction',
-    'laboratory-research': 'future.laboratory',
-    'basic-logistics': 'tech.basic_logistics',
-    'sorting-logistics': 'future.logistics',
-    storage: 'tech.energy_storage',
-    'water-treatment': 'tech.water_treatment',
-    greenhouse: 'tech.greenhouse',
-    'coal-power': 'future.coal',
-    'pollution-mitigation': 'tech.pollution_mitigation',
-  },
-  items: {
-    ...Object.fromEntries(
-      EQUIPMENT_BLUEPRINTS.map((b) => [b.id, `item.${b.id.replaceAll('-', '_')}`]),
-    ),
-    scrap: 'item.scrap',
-    coal: 'item.coal',
-    plate: 'item.plate',
-    wire: 'item.wire',
-    'mechanical-part': 'item.mechanical',
-    'electrical-part': 'item.electrical',
-    prybar: 'item.prybar',
-    minifab: 'item.minifab',
-    'research-kit': 'item.basic_research_kit',
-  },
-} as const;
-
-/** No implicit free recipes or technologies for unpriced future authoring records. */
-export const DEFERRED_CONTENT = [
-  'recipe.crank_gearing',
-  'recipe.charge_storage',
-  'future.minifab_coal',
-] as const;
-
 export const chargeCapacity = (level: number): number => 60 * 1.5 ** level;
-
-export const upgradeCostMultiplier = (level: number): number => 2 ** (level - 1);
 
 export const turnsToFull = (gearing: number): number => Math.max(1, 5 - gearing);
 

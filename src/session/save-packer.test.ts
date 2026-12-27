@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { InlineSimulationPort } from '../../tools/testing/inline-simulation-port';
 import { worldFixture } from '../../tests/support/world-fixture';
+import type { WorldDefinition } from '../contracts/world';
 import type { SaveWorkerReply, SaveWorkerRequest } from '../contracts/save-frame';
 import { unpackWorld } from '../core/saved-world';
 import { SaveAssembler } from '../simulation/save-assembler';
+import { savedWorldFault } from '../simulation/saved-world-check';
 import { GameSession } from './game-session';
 import { WorkerSavePacker } from './save-packer';
 
@@ -13,12 +15,18 @@ class FakeSaveWorker extends EventTarget {
   public terminated = 0;
   private readonly assembler = new SaveAssembler();
   private readonly waiting: (() => void)[] = [];
+  private definition?: WorldDefinition;
 
   public postMessage(request: SaveWorkerRequest, transfer: ArrayBuffer[]): void {
     const data = structuredClone(request, { transfer });
-    if (data.kind === 'follow') this.assembler.follow(data.follow);
+    if (data.kind === 'start') this.definition = data.definition;
+    else if (data.kind === 'follow') this.assembler.follow(data.follow);
     else
-      this.waiting.push(() => this.reply({ id: data.id, saved: this.assembler.save(data.frame) }));
+      this.waiting.push(() => {
+        const world = this.assembler.save(data.frame);
+        const fault = savedWorldFault(world, this.definition!);
+        this.reply({ id: data.id, saved: { world, fault } });
+      });
   }
 
   private reply(data: SaveWorkerReply): void {
@@ -44,10 +52,10 @@ function setup() {
   const workers: FakeSaveWorker[] = [];
 
   class Port extends InlineSimulationPort {
-    public override createPacker() {
+    public override createPacker(definition: WorldDefinition) {
       const worker = new FakeSaveWorker();
       workers.push(worker);
-      return new WorkerSavePacker(worker as unknown as Worker);
+      return new WorkerSavePacker(definition, worker as unknown as Worker);
     }
   }
 
@@ -70,7 +78,7 @@ test('play continues while a save is packed, and the save holds the moment of th
   for (let step = 0; step < 5; step++) walk(session);
   assert(session.view.tick > world.resources.tick);
   workers[0].finish();
-  assert.deepEqual(unpackWorld(await packed, world.definition), world);
+  assert.deepEqual(unpackWorld((await packed).world, world.definition), world);
   session.dispose();
   assert.equal(workers[0].terminated, 1);
 });
@@ -98,7 +106,7 @@ test('a session that ends still finishes the save it had copied', async () => {
   session.dispose();
   assert.equal(workers[0].terminated, 0);
   workers[0].finish();
-  assert.deepEqual(unpackWorld(await packed, world.definition), world);
+  assert.deepEqual(unpackWorld((await packed).world, world.definition), world);
   assert.equal(workers[0].terminated, 1);
 });
 
@@ -116,6 +124,27 @@ test('a save worker that stops fails its save, and the next save starts a new on
   const { world } = await session.capture();
   const second = await session.save();
   workers[1].finish();
-  assert.deepEqual(unpackWorld(await second.packed, world.definition), world);
+  assert.deepEqual(unpackWorld((await second.packed).world, world.definition), world);
   session.dispose();
+});
+
+test('a save worker that never answers fails its save instead of blocking every later one', async () => {
+  vi.useFakeTimers();
+  try {
+    const { session, workers } = setup();
+    await session.ready;
+    walk(session);
+    const { packed } = await session.save();
+    const failure = assert.rejects(packed, /took too long/);
+    await vi.advanceTimersByTimeAsync(180000);
+    await failure;
+    assert.equal(workers[0].terminated, 1);
+    const second = await session.save();
+    workers[1].finish();
+    await second.packed;
+    assert.equal(vi.getTimerCount(), 0);
+    session.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
 });

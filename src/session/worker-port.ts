@@ -1,3 +1,4 @@
+import type { WorldDefinition } from '@contracts/world';
 import type { RuntimeReply, RuntimeRequest } from '@contracts/simulation';
 import type { SimulationPort } from './port';
 import { WorkerSavePacker, type SavePacker } from './save-packer';
@@ -130,8 +131,8 @@ export class WorkerSimulationPort implements SimulationPort {
     });
   }
 
-  public createPacker(): SavePacker {
-    return new WorkerSavePacker();
+  public createPacker(definition: WorldDefinition): SavePacker {
+    return new WorkerSavePacker(definition);
   }
 
   public subscribeFailure(listener: (error: Error) => void): () => void {

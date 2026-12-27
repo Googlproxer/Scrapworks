@@ -67,7 +67,7 @@ describe('GameUpdateService', () => {
       holdForSaveConfirmation: () => () => undefined,
       captureForSave: vi.fn(async () => ({
         boundary: runtime.saveBinding()!,
-        packed: Promise.resolve(packWorld(simulation.capture())),
+        packed: Promise.resolve({ world: packWorld(simulation.capture()) }),
       })),
       replaceForSave: vi.fn(async () => undefined),
     };

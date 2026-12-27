@@ -12,7 +12,6 @@ const {
   validateOpeningCatalogue,
   chargeCapacity,
   turnsToFull,
-  upgradeCostMultiplier,
 } = await import('../content/opening.ts');
 const { assertSnapshot } = await import('./capture.ts');
 const { quantity } = await import('./domain/inventory.ts');
@@ -117,7 +116,6 @@ test('opening catalogue is conserving, acyclic, explicit and excludes future fre
   assert.equal(OPENING_CONTENT.recipes['recipe.charge_storage'], undefined);
   assert.equal(chargeCapacity(2), 135);
   assert.equal(turnsToFull(100), 1);
-  assert.equal(upgradeCostMultiplier(3), 4);
   assert.throws(
     () =>
       validateOpeningCatalogue(
@@ -550,6 +548,11 @@ test('a MiniFab in the bag stays there while another is being made by hand', () 
   run(sim, 60);
   assert.equal(state(sim).minifab.owned, true);
   assert.equal(sim.view.inventory['minifab'], 1);
+});
+
+test('equipping a prybar that is not in the bag says it is missing, not that the bag is full', () => {
+  const sim = setup();
+  assert.equal(command(sim, { type: 'equip', item: 'prybar' }).reason, 'missing-input');
 });
 
 test('a wound MiniFab in the bag keeps its charge through a save', () => {

@@ -272,7 +272,7 @@ function harness(repository = new MemorySaveRepository(), approve = true) {
     },
     capture: async () => ({
       boundary: { runId, generation, version, pending: false },
-      packed: Promise.resolve(packWorld(sim.capture())),
+      packed: Promise.resolve({ world: packWorld(sim.capture()) }),
     }),
     validate: async (save) => {
       const candidate = new Simulation(sim.definition, {
@@ -477,7 +477,7 @@ test('fresh player sessions exclude queued commands and load pause/resume does n
   assert.equal(capture.pending.length, 1);
   const playerLoad = new GameSession(capture.world.definition, {
     portFactory: () => new InlineSimulationPort(),
-    saved: await (await session.save()).packed,
+    saved: (await (await session.save()).packed).world,
   });
   owned.push(playerLoad);
   await playerLoad.ready;
@@ -626,6 +626,24 @@ test('failed candidate/read/write keeps current handcraft and last committed sav
   assert(h.current().view.opening!.state.handcraft);
   assert.equal(h.holds(), 0);
   assert.equal(before.resources.tick + 1, active.resources.tick);
+});
+
+test('a full browser storage is explained in plain words, whichever way the browser reports it', async () => {
+  const full = new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+  const aborted = Object.assign(new Error('Transaction aborted'), {
+    name: 'AbortError',
+    inner: full,
+  });
+  for (const error of [full, aborted]) {
+    const h = harness();
+    vi.spyOn(h.repository, 'save').mockRejectedValueOnce(error);
+    await h.coordinator.save();
+    assert.equal(h.coordinator.status.phase, 'error');
+    assert.equal(
+      h.coordinator.status.message,
+      'Browser storage is full, so this save was not kept. Delete saves you no longer need, or download a backup.',
+    );
+  }
 });
 
 test('stale queued save cannot overwrite the slot after New Game, and New Game retains the old slot', async () => {

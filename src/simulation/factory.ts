@@ -63,6 +63,7 @@ import { AttentionTracker, ListTracker } from './list-tracker';
 import { MachineSchedule } from './machine-schedule';
 import type { PowerNetwork } from './power-network';
 import { weatherFactors } from './weather';
+import { FIXED_STEP_SECONDS } from './world-rules';
 import { depositFlow, depositSealed, RESOURCE_GATE_RADIUS, resourceGate } from '@content/resources';
 
 export interface FactoryContext extends OpeningContext {
@@ -1019,7 +1020,7 @@ export class FactorySystem {
       ...weatherFactors(this.environment.state.weather, this.context.resources.tick),
       available,
       requested,
-      used: drawn / 0.05,
+      used: drawn / FIXED_STEP_SECONDS,
       curtailed: Math.max(0, this.environment.renewableAvailable - this.environment.renewableUsed),
     };
   }

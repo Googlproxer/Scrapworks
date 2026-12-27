@@ -6,6 +6,9 @@ import path from 'node:path';
 import type { Vector3, Matrix } from '@babylonjs/core';
 import assert from 'node:assert/strict';
 import { installWorkerEvents, nextWorkerReply, workerVersion } from './browser-events.ts';
+import { assertLocalDiagnostic } from '../../tools/testing/local-only.ts';
+
+assertLocalDiagnostic('Migration browser check');
 
 const origin = process.argv[2] ?? 'http://localhost:4317';
 const output = process.argv[3] ?? 'tmp/migration-browser';

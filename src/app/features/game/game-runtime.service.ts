@@ -64,6 +64,10 @@ import { filter, firstValueFrom, Subject } from 'rxjs';
 import { AnalyticsService } from '../../shared/analytics/analytics.service';
 import type { FailureStage } from '../../shared/analytics/analytics-events';
 
+/** A failed world cannot go on. Retry starts the renderer again, which opens the main menu. */
+const simulationFailure = (error: Error | undefined): string =>
+  `${(error?.message ?? 'The simulation failed').replace(/\.$/, '')}. Retry returns to the main menu, where you can continue from your last save.`;
+
 @Service({ autoProvided: false })
 export class GameRuntimeService {
   private readonly stateValue = signal<GameState>({
@@ -325,7 +329,7 @@ export class GameRuntimeService {
       this.stateValue.set({
         phase: 'error',
         sceneKey: 'Game',
-        errorMessage: error.message + ' Retry restarts this world from its authored beginning.',
+        errorMessage: simulationFailure(error),
       });
       this.loadingValue.set(null);
       this.pendingScene = undefined;
@@ -692,7 +696,7 @@ export class GameRuntimeService {
                 ? {
                     phase: 'error',
                     sceneKey: 'Game',
-                    errorMessage: `${this.session.error?.message} Retry restarts this world from its authored beginning.`,
+                    errorMessage: simulationFailure(this.session.error),
                   }
                 : state,
             );

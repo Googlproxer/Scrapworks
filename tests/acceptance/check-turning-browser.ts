@@ -6,6 +6,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { projectRoot } from '../../tools/scenes/inventory.ts';
+import { assertLocalDiagnostic } from '../../tools/testing/local-only.ts';
+
+assertLocalDiagnostic('Character turning browser check');
 
 const origin = process.argv[2] ?? 'http://localhost:4200';
 const output = path.resolve(

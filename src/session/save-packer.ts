@@ -1,6 +1,7 @@
 import { fromEvent, Subscription } from 'rxjs';
 import { frameBuffers } from '@core/frame-buffers';
-import type { SavedWorld } from '@contracts/save';
+import type { PackedSave } from '@contracts/save';
+import type { WorldDefinition } from '@contracts/world';
 import type {
   SaveFollow,
   SaveFrame,
@@ -13,7 +14,7 @@ export interface SavePacker {
   /** Set when the packer lost what it was sent. A new one needs a complete frame. */
   readonly failed: boolean;
   follow(follow: SaveFollow): void;
-  save(frame: SaveFrame): Promise<SavedWorld>;
+  save(frame: SaveFrame): Promise<PackedSave>;
   /** The session has ended. A save already being packed still finishes. */
   retire(): void;
 }
@@ -22,14 +23,21 @@ export class WorkerSavePacker implements SavePacker {
   private readonly subscriptions = new Subscription();
   private readonly pending = new Map<
     number,
-    { resolve: (world: SavedWorld) => void; reject: (error: Error) => void }
+    {
+      resolve: (saved: PackedSave) => void;
+      reject: (error: Error) => void;
+      timer: ReturnType<typeof setTimeout>;
+    }
   >();
   private serial = 0;
   private retired = false;
   private stopped = false;
   public failed = false;
+  /** Packing a million-entity world is slow, but later saves wait for it, so it must end. */
+  public timeoutMs = 180000;
 
   public constructor(
+    definition: WorldDefinition,
     private readonly worker = new Worker(new URL('../workers/save.worker', import.meta.url), {
       type: 'module',
       name: 'scrapworks-save',
@@ -39,6 +47,7 @@ export class WorkerSavePacker implements SavePacker {
       fromEvent<MessageEvent<SaveWorkerReply>>(worker, 'message').subscribe(({ data }) => {
         const pending = this.pending.get(data.id);
         this.pending.delete(data.id);
+        clearTimeout(pending?.timer);
         if ('saved' in data) pending?.resolve(data.saved);
         else {
           pending?.reject(new Error(data.error));
@@ -58,9 +67,10 @@ export class WorkerSavePacker implements SavePacker {
         this.fail(new Error('The save worker could not read a message.')),
       ),
     );
+    this.post({ kind: 'start', definition });
   }
 
-  private post(request: SaveWorkerRequest, transfer: ArrayBuffer[]): void {
+  private post(request: SaveWorkerRequest, transfer: ArrayBuffer[] = []): void {
     this.worker.postMessage(request, transfer);
   }
 
@@ -69,11 +79,15 @@ export class WorkerSavePacker implements SavePacker {
     this.post({ kind: 'follow', follow }, [follow.buffer as ArrayBuffer]);
   }
 
-  public save(frame: SaveFrame): Promise<SavedWorld> {
+  public save(frame: SaveFrame): Promise<PackedSave> {
     if (this.stopped) return Promise.reject(new Error('The save worker has stopped.'));
     const id = ++this.serial;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(
+        () => this.fail(new Error('The save worker took too long.')),
+        this.timeoutMs,
+      );
+      this.pending.set(id, { resolve, reject, timer });
       this.post({ kind: 'save', id, frame }, frameBuffers(frame));
     });
   }
@@ -90,7 +104,10 @@ export class WorkerSavePacker implements SavePacker {
   private fail(error: Error): void {
     this.failed = true;
     this.stop();
-    for (const { reject } of this.pending.values()) reject(error);
+    for (const { reject, timer } of this.pending.values()) {
+      clearTimeout(timer);
+      reject(error);
+    }
     this.pending.clear();
   }
 
