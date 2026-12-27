@@ -262,18 +262,21 @@ export class OpeningSystem {
         if (state.handcraft) return this.result('busy');
         if (command.item !== null && command.item !== 'prybar')
           return this.result('invalid-request');
+        const { item } = command;
         const current = this.player.equipment!.tool;
-        if (current === command.item) return this.result();
+        if (current === item) return this.result();
+        if (item && !this.bag.slots.some((slot) => slot?.item === item))
+          return this.result('missing-input');
         if (
           !transact(
             this.bag,
-            command.item ? [{ item: command.item, quantity: 1 }] : [],
+            item ? [{ item, quantity: 1 }] : [],
             current ? [{ item: current, quantity: 1 }] : [],
             this.catalogue.content,
           )
         )
           return this.result('capacity');
-        this.player.equipment!.tool = command.item;
+        this.player.equipment!.tool = item;
         state.salvage = null;
         break;
       }
@@ -396,8 +399,7 @@ export class OpeningSystem {
         if (mini.request || mini.job) return this.result('busy');
         if (
           (mini.input.length && signature(mini.input) !== signature(recipe.inputs)) ||
-          (mini.output.length &&
-            (mini.outputRecipe !== recipe.id || !this.outputFits(recipe, mini.output)))
+          mini.output.length
         )
           return this.result('capacity');
         mini.request = { recipe: recipe.id, left: command.quantity };
@@ -626,20 +628,6 @@ export class OpeningSystem {
     mini.outputRecipe = null;
   }
 
-  private outputFits(recipe: OpeningRecipe, existing: readonly ItemStack[]): boolean {
-    return (
-      existing.every((item) => recipe.outputs.some((output) => output.item === item.item)) &&
-      recipe.outputs.every(
-        (output) =>
-          output.quantity +
-            existing
-              .filter((item) => item.item === output.item)
-              .reduce((sum, item) => sum + item.quantity, 0) <=
-          output.quantity,
-      )
-    );
-  }
-
   private nextRecipe(recipe: OpeningRecipe, visiting = new Set<string>()): OpeningRecipe | null {
     if (visiting.has(recipe.id)) return null;
     const mini = this.state.minifab;
@@ -703,10 +691,8 @@ export class OpeningSystem {
       return false;
     }
     let delivered = false;
-    if (
-      remainingOutput.length &&
-      (mini.outputRecipe !== recipe.id || !this.outputFits(recipe, remainingOutput))
-    ) {
+    // The output holds one craft, so anything still in it must go to the bag first.
+    if (remainingOutput.length) {
       const afterDelivery =
         !this.state.handcraft &&
         planTransaction({ slots: nextSlots }, [], remainingOutput, this.catalogue.content);

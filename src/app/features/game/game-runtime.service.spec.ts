@@ -937,7 +937,9 @@ describe('GameRuntimeService', () => {
     });
     previous.bridge.registerCompletedTickHandler(handler);
     expect(() => render(previous.bridge, 0.25, { x: 1, z: 0 }, false, true)).toThrow(failure);
-    expect(service.errorMessage()).toContain('Retry restarts this world');
+    expect(service.errorMessage()).toBe(
+      'Player tick failed. Retry returns to the main menu, where you can continue from your last save.',
+    );
     previous.game.emit({ phase: 'error', sceneKey: 'Game', errorMessage: failure.message });
     const replacement = createClient();
     factory.mockReturnValueOnce(replacement.client);

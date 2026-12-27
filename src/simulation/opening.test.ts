@@ -550,6 +550,11 @@ test('a MiniFab in the bag stays there while another is being made by hand', () 
   assert.equal(sim.view.inventory['minifab'], 1);
 });
 
+test('equipping a prybar that is not in the bag says it is missing, not that the bag is full', () => {
+  const sim = setup();
+  assert.equal(command(sim, { type: 'equip', item: 'prybar' }).reason, 'missing-input');
+});
+
 test('a wound MiniFab in the bag keeps its charge through a save', () => {
   const sim = setup((snapshot) => {
     unlock(snapshot);
