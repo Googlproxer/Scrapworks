@@ -9,6 +9,7 @@ import { constructionGrid, worldToCell } from '../core/world-grid';
 import { rebuildPhysics } from '../../tools/testing/rebuild-physics';
 import { quantity, transact } from './domain/inventory';
 import { Simulation } from './ecs-runtime';
+import { validateFactoryPlacement } from './factory-placement';
 import { preparePlayerSave } from './player-save';
 import { SimulationRuntime } from '../session/runtime';
 
@@ -261,6 +262,50 @@ test('recovery sets an overturned buggy back on its wheels', () => {
   run(sim, 60);
   const upright = sim.view.vehicles![0];
   assert(Math.abs(upright.rotation.x) < 0.05 && Math.abs(upright.rotation.z) < 0.05);
+});
+
+test('recovering over and over never lifts the buggy into the air', () => {
+  const sim = own(new Simulation(landscape(), { snapshot: vehicleSave() }));
+  const id = deploy(sim);
+  run(sim, 40);
+  const resting = sim.view.vehicles![0].position.y;
+  for (let press = 0; press < 10; press++)
+    assert(command(sim, { type: 'vehicle-recover', target: id }).accepted);
+  assert(sim.view.vehicles![0].position.y < resting + 1.3);
+  run(sim, 60);
+  assert(Math.abs(sim.view.vehicles![0].position.y - resting) < 0.05);
+});
+
+test('a building cannot be placed on a parked buggy', () => {
+  const save = vehicleSave();
+  const player = save.entities.find((entity) => entity.kind === 'player')!;
+  assert(
+    transact(player.inventory!, [], [{ item: 'power-pylon', quantity: 1 }], catalogue.content),
+  );
+  const sim = own(new Simulation(landscape(), { snapshot: save }));
+  deploy(sim);
+  run(sim, 40);
+  const grid = constructionGrid(sim.definition.grid);
+
+  const place = (position: { x: number; z: number }) =>
+    ({
+      equipment: 'power-pylon',
+      cell: worldToCell(grid, { ...sim.view.player.position, ...position })!,
+      rotation: 0,
+    }) as const;
+
+  const onBuggy = place(sim.view.vehicles![0].position);
+  const preview = validateFactoryPlacement(
+    sim.definition,
+    sim.view,
+    onBuggy.equipment,
+    onBuggy.cell,
+    onBuggy.rotation,
+  );
+  assert.equal(preview.reason, 'occupied');
+  assert.equal(command(sim, { type: 'factory-place', ...onBuggy }).reason, 'occupied');
+  const beside = place({ x: sim.view.player.position.x + 2, z: sim.view.player.position.z });
+  assert(command(sim, { type: 'factory-place', ...beside }).accepted);
 });
 
 test('a save made while driving resumes with the player still seated and driving', () => {

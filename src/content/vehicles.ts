@@ -92,6 +92,35 @@ export function vehicleHeading(rotation: {
   return Math.hypot(x, z) > 1e-6 ? Math.atan2(x, z) : 0;
 }
 
+/** Whether a vehicle's chassis outline overlaps an axis-aligned box on the ground plan. */
+export function vehicleOverlapsBox(
+  model: VehicleModel,
+  position: { readonly x: number; readonly z: number },
+  heading: number,
+  box: {
+    readonly center: { readonly x: number; readonly z: number };
+    readonly width: number;
+    readonly depth: number;
+  },
+): boolean {
+  const { width, length } = VEHICLE_SETTINGS[model];
+  const sin = Math.sin(heading),
+    cos = Math.cos(heading);
+  const dx = box.center.x - position.x,
+    dz = box.center.z - position.z;
+  // Two rectangles are apart when a gap shows along an edge direction of either one.
+  const spanX = Math.abs(sin) * length + Math.abs(cos) * width,
+    spanZ = Math.abs(cos) * length + Math.abs(sin) * width,
+    along = Math.abs(sin) * box.width + Math.abs(cos) * box.depth,
+    across = Math.abs(cos) * box.width + Math.abs(sin) * box.depth;
+  return (
+    Math.abs(dx) < (box.width + spanX) / 2 &&
+    Math.abs(dz) < (box.depth + spanZ) / 2 &&
+    Math.abs(dx * sin + dz * cos) < (length + along) / 2 &&
+    Math.abs(dx * cos - dz * sin) < (width + across) / 2
+  );
+}
+
 /** Ground distance from a point to the nearest edge of a vehicle's chassis outline. */
 export function vehicleDistance(
   model: VehicleModel,
