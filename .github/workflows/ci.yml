@@ -18,8 +18,10 @@ env:
   NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  validate:
-    name: Lint, test and build
+  # Two jobs run side by side, because most of the wait was one step after another. More jobs would
+  # spend more on setting up than they save.
+  test:
+    name: Game and browser tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,60 +30,50 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        id: node
-        uses: actions/setup-node@v7
+      - name: Set up the project
+        uses: ./.github/actions/setup
+
+      - name: Typecheck and test game simulation and sessions
+        run: yarn test:game --coverage
+
+      - name: Run focused Chromium application and accessibility coverage
+        run: yarn test:ci
+
+      - name: Summarize game coverage
+        run: yarn coverage:report game
+
+      - name: Upload game coverage
+        uses: actions/upload-artifact@v7
         with:
-          node-version: 26
-          package-manager-cache: false
+          name: game-coverage
+          path: coverage/game/
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Enable the project's pinned Yarn version
-        run: |
-          corepack enable
-          yarn --version
-
-      # Native packages must not cross OS images or Node versions. Package manifests
-      # include the local portal dependency; no stale-key fallback is used here.
-      - name: Identify runner image
-        id: platform
-        run: echo "image=${ImageOS}" >> "$GITHUB_OUTPUT"
-
-      - name: Restore installed dependencies
-        id: dependencies
-        uses: actions/cache/restore@v6
+      - name: Upload failed focused browser tests
+        if: failure()
+        uses: actions/upload-artifact@v7
         with:
-          path: |
-            node_modules
-            .yarn/install-state.gz
-          key: installed-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.platform.outputs.image }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('yarn.lock', '.yarnrc.yml', 'package.json', 'tools/editor-mcp/package.json', '.yarn/patches/**') }}
+          name: browser-test-failures
+          path: .vitest/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
 
-      # setup-node queries Yarn for its cache directory, so enable Corepack first.
-      - name: Restore Yarn download cache
-        uses: actions/setup-node@v7
+  build:
+    name: Lint, tools and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
         with:
-          cache: yarn
-          cache-dependency-path: yarn.lock
+          persist-credentials: false
 
-      - name: Install locked dependencies
-        run: yarn install --immutable
-
-      # Save immediately after a verified install, before tools can change the tree.
-      # Only master seeds this large cache; PRs can reuse it without duplicating it.
-      - name: Save installed dependencies
-        if: steps.dependencies.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master'
-        uses: actions/cache/save@v6
+      - name: Set up the project
+        uses: ./.github/actions/setup
         with:
-          path: |
-            node_modules
-            .yarn/install-state.gz
-          key: ${{ steps.dependencies.outputs.cache-primary-key }}
-
-      - name: Install Chromium and Linux browser dependencies
-        run: yarn playwright install --with-deps chromium --only-shell
-
-      # A clean checkout has neither public/scene nor src/scripts.ts.
-      - name: Export authored scenes
-        run: yarn scenes:export
+          save-dependencies: true
 
       - name: Lint application and templates
         run: yarn lint
@@ -91,12 +83,6 @@ jobs:
 
       - name: Check documentation links and diagrams
         run: yarn docs:check
-
-      - name: Typecheck and test game simulation and sessions
-        run: yarn test:game --coverage
-
-      - name: Run focused Chromium application and accessibility coverage
-        run: yarn test:ci
 
       - name: Build production application
         env:
@@ -119,33 +105,12 @@ jobs:
       - name: Verify exported and built assets
         run: yarn assets:check --build
 
-      - name: Summarize game and tooling coverage
-        run: yarn coverage:report
-
-      - name: Upload game coverage
-        uses: actions/upload-artifact@v7
-        with:
-          name: game-coverage
-          path: coverage/game/
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Upload tooling coverage
         uses: actions/upload-artifact@v7
         with:
           name: tooling-coverage
           path: coverage/tooling/
           if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload failed focused browser tests
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: browser-test-failures
-          path: .vitest/
-          include-hidden-files: true
-          if-no-files-found: ignore
           retention-days: 7
 
       - name: Upload production build
@@ -166,12 +131,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Publishes the production build that `validate` already made, so every master
+  # Publishes the production build that `build` already made, so every master
   # change becomes a playable test build without a second install or build.
   playtest:
     name: Publish playtest build
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: validate
+    needs: [test, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
