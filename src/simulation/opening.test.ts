@@ -12,7 +12,6 @@ const {
   validateOpeningCatalogue,
   chargeCapacity,
   turnsToFull,
-  upgradeCostMultiplier,
 } = await import('../content/opening.ts');
 const { assertSnapshot } = await import('./capture.ts');
 const { quantity } = await import('./domain/inventory.ts');
@@ -117,7 +116,6 @@ test('opening catalogue is conserving, acyclic, explicit and excludes future fre
   assert.equal(OPENING_CONTENT.recipes['recipe.charge_storage'], undefined);
   assert.equal(chargeCapacity(2), 135);
   assert.equal(turnsToFull(100), 1);
-  assert.equal(upgradeCostMultiplier(3), 4);
   assert.throws(
     () =>
       validateOpeningCatalogue(

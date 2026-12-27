@@ -237,12 +237,12 @@ try {
     );
     await page.goto(origin + route);
     await page.waitForLoadState('networkidle');
-    const play = page.getByRole('button', { name: /^Play Game/ });
+    const play = page.getByRole('button', { name: /^New Game/ });
     await play.waitFor({ state: 'visible' });
     await play.click({ trial: true });
     await page.getByRole('status').waitFor({ state: 'hidden' });
     const buttons = await page.getByRole('button').allTextContents();
-    if (buttons.filter((button) => /^Play Game/.test(button.trim())).length !== 1)
+    if (buttons.filter((button) => /^New Game/.test(button.trim())).length !== 1)
       throw new Error('Unexpected menu controls');
     const finalPath = new URL(page.url()).pathname;
     if (finalPath !== '/')

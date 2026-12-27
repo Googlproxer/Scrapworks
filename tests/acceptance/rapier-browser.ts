@@ -7,6 +7,9 @@ import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import type { WorldDefinition } from '../../src/contracts/world.ts';
 import { installWorkerEvents, nextWorkerReply, workerVersion } from './browser-events.ts';
+import { assertLocalDiagnostic } from '../../tools/testing/local-only.ts';
+
+assertLocalDiagnostic('Physics browser check');
 
 const origin = process.argv[2] ?? 'http://127.0.0.1:4319';
 const output = path.resolve(process.argv[3] ?? 'tmp/rapier-browser');
