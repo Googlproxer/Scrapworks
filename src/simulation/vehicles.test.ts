@@ -276,6 +276,30 @@ test('recovering over and over never lifts the buggy into the air', () => {
   assert(Math.abs(sim.view.vehicles![0].position.y - resting) < 0.05);
 });
 
+test('a parked buggy stays on the ground while another one that touched it drives', () => {
+  const sim = own(new Simulation(landscape(), { snapshot: vehicleSave() }));
+  const parked = deploy(sim);
+  for (let n = 0; n < 40; n++) sim.step({ x: 1, z: 0, sprint: false });
+  const driven = deploy(sim);
+  let lowest = Infinity;
+
+  const go = (ticks: number, throttle: number | null, steer = 0) => {
+    for (let n = 0; n < ticks; n++) {
+      sim.step(throttle === null ? still : { ...still, drive: { throttle, steer } });
+      const { position } = sim.view.vehicles!.find(({ id }) => id === parked)!;
+      lowest = Math.min(lowest, position.y);
+    }
+  };
+
+  go(40, null);
+  assert(command(sim, { type: 'vehicle-enter', target: driven }).accepted);
+  go(40, 1, -1);
+  go(40, -1, -1);
+  go(60, 0.2, -1);
+  go(60, -0.2, 1);
+  assert(lowest > 6.6, `sank to ${lowest}`);
+});
+
 test('a building cannot be placed on a parked buggy', () => {
   const save = vehicleSave();
   const player = save.entities.find((entity) => entity.kind === 'player')!;

@@ -473,7 +473,13 @@ export class WorldPhysics {
   private stepVehicles(input: DriveInput | null): void {
     for (const [id, rig] of this.vehicles) {
       const driven = id === this.driving;
-      if (!driven && rig.body.isSleeping()) continue;
+      if (!driven && rig.body.isSleeping()) {
+        const v = rig.body.linvel();
+        if (!v.x && !v.y && !v.z) continue;
+        // Rapier still moves a sleeping body that has touched an awake one, but holds it up on
+        // nothing. Without its wheels it would sink through the ground.
+        rig.body.wakeUp();
+      }
       rig.control(driven ? input : null, STEP);
       rig.update(STEP, this.wheelIgnores);
       this.recordContacts(rig);
