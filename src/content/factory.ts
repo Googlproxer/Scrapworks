@@ -17,6 +17,7 @@ import type { UtilityKind } from '../contracts/environment';
 const UTILITY_SLOTS: Partial<Record<string, { inputSlots: number; outputSlots: number }>> = {
   'coal-generator': { inputSlots: 2, outputSlots: 0 },
   'canning-station': { inputSlots: 8, outputSlots: 8 },
+  nursery: { inputSlots: 4, outputSlots: 4 },
 };
 
 const utilityMachines = Object.fromEntries(
@@ -126,6 +127,7 @@ const values: Readonly<Record<string, number>> = {
   frame: 6,
   gearbox: 14,
   'circuit-board': 12,
+  ceramic: 2,
 };
 
 const pieceYield = (id: string): number => (id === 'conveyor' || id === 'pipe' ? 2 : 1);

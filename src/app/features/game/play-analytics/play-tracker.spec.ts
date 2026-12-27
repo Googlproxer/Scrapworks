@@ -111,6 +111,24 @@ describe('PlayTracker', () => {
     expect(filled({ ...workshop, inventory: { ...inventory, 'water-canister': 1 } })).toBe(true);
   });
 
+  it('marks the steps towards the first Ecology kit', () => {
+    const { nursery_placed: placed, ...rules } = MILESTONE_RULES;
+    const { buildings, productionTotals } = workshop;
+    const [building] = buildings;
+
+    expect(placed(workshop)).toBe(false);
+    expect(placed({ ...workshop, buildings: [{ ...building, buildingId: 'nursery' }] })).toBe(true);
+    for (const [step, item] of [
+      ['ceramic_made', 'ceramic'],
+      ['seedling_tray_made', 'seedling-tray'],
+      ['ecology_kit_made', 'ecology-kit'],
+    ] as const) {
+      expect(rules[step](workshop), step).toBe(false);
+      const totals = { ...productionTotals, [item]: 1 };
+      expect(rules[step]({ ...workshop, productionTotals: totals }), step).toBe(true);
+    }
+  });
+
   it('describes the game every five active minutes', () => {
     const saved: PlayProgress = {
       reached: Object.keys(MILESTONE_RULES) as Milestone[],

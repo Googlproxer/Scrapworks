@@ -9,6 +9,7 @@ import {
   isGreenhouse,
   isUtilityKind,
   isPipe,
+  worksInJobs,
 } from '@content/environment';
 import { CANNING_SETTINGS, WATER_CANISTER } from '@content/canisters';
 import { openingCatalogue } from '@content/opening';
@@ -434,8 +435,11 @@ export function assertEnvironmentSnapshot(save: SimulationSnapshot): void {
         close(waterVolume(data.clean), entity.machine.job ? CANNING_SETTINGS.litres : 0),
         'Invalid canister water',
       );
+    // How much depends on the balance the save was made with, so only its presence is checked.
+    if (kind === 'nursery')
+      check(waterVolume(data.clean) > 0 === !!entity.machine.job, 'Invalid nursery water');
     check(
-      (kind === 'water-treatment' || kind === 'canning-station' || !data.clean.length) &&
+      (kind === 'water-treatment' || worksInJobs(kind) || !data.clean.length) &&
         data.clean.every((b) => b.quality === 100),
       'Invalid treated output',
     );

@@ -115,7 +115,7 @@ function fitMachine(machine: MachineData, kind: MachineKind, { recipes }: Openin
       })),
     );
   else {
-    const recipe = canningJob(job.recipe) ?? recipes.find(({ id }) => id === machine.recipe)!;
+    const recipe = canningJob(job.recipe) ?? recipes.find(({ id }) => id === job.recipe)!;
     fit(recipe.seconds, recipe.inputs, recipe.outputs);
   }
 }

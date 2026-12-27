@@ -72,6 +72,7 @@ All of these are placeholders in the game: simple shapes in one colour that fill
 | Water tank           | 2 × 2 m             | [Overview](../../art/concepts/scrapworks-water-infrastructure-concepts-v1/water-tank-upgrade-overview.png) approved, [sheets](../../art/concepts/water-tank-model-sheets-v1/) draft                                                  | Pipe connections turn down on the sheets. They must face straight out near the ground                           | [Card](https://trello.com/c/q0rzwwKn) |
 | Water return         | 2 × 2 m             | [Overview](../../art/concepts/scrapworks-water-infrastructure-concepts-v1/water-return-upgrade-overview.png) approved, [sheets](../../art/concepts/water-return-model-sheets-v1/) draft                                              | None known                                                                                                      | [Card](https://trello.com/c/6T9B4JSp) |
 | Canning station      | 2 × 2 m             | **None** | A canister must be visible in its cradle, so it does not read as a second water tank. The placeholder is a small tank beside an open cradle | [Card](https://trello.com/c/sXA8Walu) |
+| Nursery              | 3 × 3 m             | **None** | An open potting bench, so it never reads as a third greenhouse: rows of seedlings under misting pipes. The placeholder is that bench in one clay colour | [Card](https://trello.com/c/eKI5eFAb) |
 | Item storage         | 2 × 2 m             | **None**                                                                                                                                                                                                                             | Must scale up into the depot storage                                                                    | [Card](https://trello.com/c/Yh8kczvC) |
 | Depot storage        | 3 × 3 m             | **None**  | Item storage scaled up, but clearly different from it at normal zoom. The placeholder is three long bays side by side | [Card](https://trello.com/c/sXA8Walu) |
 
@@ -89,7 +90,7 @@ The November set also has a single sheet for most machines, listed in its [galle
 
 ## Items
 
-Every item needs a picture for the interface and a small model for belts and the ground. All pictures are finished, in the [sprite set](../../art/ui/sprites/v1/README.md), except six that are missing and two placeholders. No item has a model.
+Every item needs a picture for the interface and a small model for belts and the ground. All pictures are finished, in the [sprite set](../../art/ui/sprites/v1/README.md), except seven that are missing and six placeholders. No item has a model.
 
 | Item                                                          | Picture                            | On belts                            | On the ground               | Card                                                                                                  |
 | ------------------------------------------------------------- | ---------------------------------- | ----------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -107,7 +108,9 @@ Every item needs a picture for the interface and a small model for belts and the
 | Depot storage                                                 | **Missing**                        | Placeholder: same green box         | Placeholder: mustard box    | [Picture](https://trello.com/c/Ft6MKmcs)                                                              |
 | Deep extractor                                                | **Missing**                        | Placeholder: same green box         | Placeholder: mustard box    | [Picture](https://trello.com/c/Ft6MKmcs)                                                              |
 | Canning station                                               | **Missing**                        | Placeholder: same green box         | Placeholder: mustard box    | [Picture](https://trello.com/c/Ft6MKmcs)                                                              |
+| Nursery                                                       | **Missing**                        | Placeholder: same green box         | Placeholder: mustard box    | [Picture](https://trello.com/c/eKI5eFAb)                                                              |
 | Canister, empty and full | Placeholder: [drawn by hand](../../art/ui/sprites/placeholders/README.md) so the two can be told apart | Placeholder: same green box | Placeholder: mustard box | [Card](https://trello.com/c/sXA8Walu) |
+| Ceramic, planter, seedling tray, Ecology research kit | Placeholder: [drawn by hand](../../art/ui/sprites/placeholders/README.md) | Placeholder: same green box | Placeholder: mustard box | [Card](https://trello.com/c/eKI5eFAb) |
 | Untreated water, clean water                                  | Final                              | Not carried                         | Not carried                 | none needed                                                                                           |
 
 A packed building could share one crate model with its picture on the side, instead of having a small model each.

@@ -1,5 +1,5 @@
 import { isExtractor, isItemStorage, type MachineKind } from '@contracts/factory';
-import { LEGACY_OPENING, type OpeningCatalogue } from './opening';
+import { LEGACY_OPENING, nurseryRecipe, type OpeningCatalogue } from './opening';
 import { RECYCLER_OUTCOMES } from './factory';
 import { machineRunsRecipe } from './first-factory';
 import { RESOURCE_IDS } from './resources';
@@ -31,8 +31,12 @@ export function machineMaterials(
       input: unique(catalogue.technologies.flatMap((t) => t.costs.map((s) => s.item))),
       output: [],
     };
-  const recipe = catalogue.recipes.find((r) => r.id === recipeId);
-  return recipe && machineRunsRecipe(kind, recipe, catalogue.content.technologies)
+  const recipe =
+    kind === 'nursery'
+      ? nurseryRecipe(catalogue)
+      : catalogue.recipes.find((r) => r.id === recipeId);
+  return recipe &&
+    (kind === 'nursery' || machineRunsRecipe(kind, recipe, catalogue.content.technologies))
     ? {
         input: unique(recipe.inputs.map((s) => s.item)),
         output: unique(recipe.outputs.map((s) => s.item)),

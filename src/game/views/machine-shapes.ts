@@ -300,6 +300,25 @@ export function drawMachine(
       taper('coal-bunker', [66, 74], [84, 92], 46, 198, 45, 196);
       taper('coal-heap', [72, 80], [22, 28], 24, 198, 78, 196);
       break;
+    case 'nursery':
+      // An open potting bench: rows of seedlings under misting pipes, with their tank in a corner.
+      box('bench', 192, 44, 192, 100, 44, 100);
+      for (const x of [38, 100, 162]) {
+        box(`tray-${x}`, 48, 14, 176, x, 73, 100);
+        for (const z of [34, 78, 122, 166]) cylinder(`seedling-${x}-${z}`, 30, 34, x, 97, z, 4);
+        pipe(`mist-${x}`, 10, [
+          [x, 158, -20],
+          [x, 158, 224],
+        ]);
+      }
+      for (const x of [-28, 228]) {
+        for (const z of [-20, 224]) box(`post-${x}-${z}`, 14, 140, 14, x, 92, z);
+        box(`rail-${x}`, 14, 14, 258, x, 164, 102);
+      }
+      for (const z of [-20, 224]) box(`beam-${z}`, 270, 14, 14, 100, 164, z);
+      cylinder('tank', 46, 110, 184, 77, -22);
+      cylinder('tank-cap', 46, 10, 184, 137, -22, 20);
+      break;
     case 'greenhouse':
       // A steep pitched roof with raised rafters; the heated one is a long arch.
       box('walls', 288, 66, 188, 150, 55, 100);

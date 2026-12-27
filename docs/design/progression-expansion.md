@@ -149,6 +149,28 @@ The reach, height, recipe and price are provisional.
 
 All numbers are provisional.
 
+## The Nursery and the Ecology kit
+
+The Ecology kit is the second kit that needs another region. It is the first use for silica, which stays sealed until half the land around it is restored, so restoration opens the way to it.
+
+**Ceramics** (Ore smelting and Advanced fabrication, 20 Basic and 20 Survey kits) lets both smelters fire silica. **Horticulture** (Greenhouse restoration and Ceramics, 30 Basic and 30 Survey kits) unlocks the rest, including the **Nursery**. This is the research upgrade Simon asked for before restoration also feeds research: greenhouses only restore land, and growing something for the factory comes later.
+
+| Item | Recipe | Made in | Solid value |
+| --- | --- | --- | --- |
+| Ceramic | 4 silica + 2 coal → 2, or 2 silica → 1, 2 s | Coal-fired or Electric Smelter | 2 |
+| Planter | 2 ceramic + 1 frame, 6 s | Medium Fabricator, by hand or MiniFab | 10 |
+| Seedling tray | 1 planter + 10 L of clean water, 24 s | Nursery only | 10 |
+| Ecology research kit | 1 seedling tray + 1 circuit board + 1 gearbox, 12 s | Advanced Fabricator only | 36 |
+
+- The Nursery is a 3 × 3 m building made from 4 frames, 2 mechanical parts, 6 ceramic and 2 circuit boards. It draws 150 W.
+- It has one job, so it needs no recipe. Planters arrive at the back, left or right, by belt or by hand, and trays leave at the front. Clean water uses the same three sides.
+- Two Nurseries keep one Advanced Fabricator busy with kits. Between them they use 0.8 L/s, and one canister grows ten trays.
+- The water for a tray is set aside when it starts and counts as used when the tray is finished. Taking the Nursery away early returns the planter to the bag and the water to its lake.
+- Coal is only fuel for ceramics, as it is for copper. Firing them in the coal-fired Smelter is faster and pollutes.
+- **No research asks for Ecology kits yet.** Laboratories accept only kits that some technology costs, so they turn these away until one does. The first technology to spend them is still to be chosen.
+
+It works in existing saves that use the regional catalogue. All numbers are provisional.
+
 ## Depot storage
 
 **Depot storage** (Sorting logistics, Ore smelting and Advanced fabrication, 10 Basic and 10 Survey kits) unlocks a store for outposts and for the main base.
@@ -192,7 +214,7 @@ The full proposal grows the tree from 20 to about 56 technologies across four ti
 
 1. **Resources and gated deposits** (done).
 2. **Coal and smelting** (done): the `regional-progression-1` content version, regional coal rules, the coal-fired and Electric Smelters, and restricted flow from damaged deposits.
-3. **Tiered kits and tree.** Done so far: the Advanced Fabricator, its parts and the Survey kit, and the higher tier 1 kit prices. Still to come: the Nursery (grown seedling trays), ceramics, and the Ecology and Expedition kits, each needing materials from another region, and planned technologies shown in the Research tab with layout positions for the new tree.
+3. **Tiered kits and tree.** Done so far: the Advanced Fabricator, its parts and the Survey kit, the higher tier 1 kit prices, and [ceramics, the Nursery and the Ecology kit](#the-nursery-and-the-ecology-kit). Still to come: technologies that spend Ecology kits, the Expedition kit, and planned technologies shown in the Research tab with layout positions for the new tree.
 4. **Reach tools on existing systems**, such as longer reach, larger packs and lab upgrades. Done so far: [power pylons](#power-pylons), [depot storage](#depot-storage), [deep extraction](#deep-extraction), [canisters](#canisters) and the [heated greenhouse](#heated-greenhouse), which replaces the proposed 20 m greenhouse range upgrade.
 5. **Feature threads** for the larger systems: vehicles, rail freight with water tank wagons, drones, raised roads and a restoration hub. Unbuilt features stay on the roadmap until their own work begins.
 
@@ -205,7 +227,7 @@ Simon answered the proposal's open questions on 20 December 2026:
 - **Names.** Iron ore, copper ore, lithium salt and coal stay. Wetland silt is now **Silica** (`silica`). Rare crystals are now **Tourmaline** (`tourmaline`), chosen the same day. The resource list will grow as the game matures.
 - **Opened deposits stay open,** with their flow restricted on damaged land, as described above.
 - **Canisters** are the low-volume link before rail. Canning stays fluid-agnostic: a canister holds whichever fluid it was filled with, so fluids other than water can be added later. On 25 December 2026 Simon decided that a canister is an item: the player carries it in the bag and can move it into a vehicle's cargo. Loading vehicles automatically is out of scope for now. [Canisters](#canisters) records what was built.
-- **Dual-purpose restoration infrastructure** is wanted, but not from the start. Restoration machines first only restore; a researched upgrade later lets them also feed research, for example a Nursery that grows seedling trays for Ecology kits.
+- **Dual-purpose restoration infrastructure** is wanted, but not from the start. Restoration machines first only restore; a researched upgrade later lets them also feed research, for example a Nursery that grows seedling trays for Ecology kits. [Horticulture](#the-nursery-and-the-ecology-kit) is that upgrade.
 - **Saves.** Changing the regional tree in place and invalidating playtest saves is acceptable. Clearer feedback on whether a save works with the current version is separate work in its own thread.
 - **Biochar** replaces coal in steel; copper needs no coal.
 
@@ -213,7 +235,8 @@ Simon answered the proposal's open questions on 20 December 2026:
 
 - Regions are provisional. [Exploration and regional goals](exploration-and-regional-goals.md) proposes how the game works them out from any map.
 - The 8 m radius, the 50% and 30% thresholds and the 10% trickle need playtesting on Release Basin.
-- How biochar is made: which restored-land material feeds it, and in which machine. Ceramics are assumed to need no coal.
+- How biochar is made: which restored-land material feeds it, and in which machine.
+- Which technologies spend Ecology kits.
 
 ## Future design exploration
 

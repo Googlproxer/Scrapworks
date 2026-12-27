@@ -57,4 +57,8 @@ export const MILESTONE_RULES: Readonly<Record<Milestone, Rule>> = {
   canister_made: made(CANISTER),
   // Filling one takes a canning station, and it has to pass through the bag to go anywhere.
   canister_filled: ({ inventory }) => (inventory[WATER_CANISTER] ?? 0) > 0,
+  ceramic_made: made('ceramic'),
+  nursery_placed: placed('nursery'),
+  seedling_tray_made: made('seedling-tray'),
+  ecology_kit_made: made('ecology-kit'),
 };

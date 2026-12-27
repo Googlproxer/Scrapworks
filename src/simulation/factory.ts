@@ -8,7 +8,12 @@ import {
   extractionTime,
   isPlaceable,
 } from '@content/factory';
-import { LEGACY_OPENING, OPENING_SETTINGS } from '@content/opening';
+import {
+  LEGACY_OPENING,
+  nurseryRecipe,
+  OPENING_SETTINGS,
+  type OpeningRecipe,
+} from '@content/opening';
 import type { WaterFlow } from '@contracts/environment';
 import type {
   FactoryCommand,
@@ -44,7 +49,12 @@ import { acceptsMachineMaterial } from '@content/machine-materials';
 import { nearestPylon, validatePowerConnection } from './power-connection';
 import { TransportSystem } from './transport';
 import { emptyTransport, isTransportKind } from '@content/transport';
-import { ENVIRONMENT_SETTINGS, energyRules, isUtilityKind } from '@content/environment';
+import {
+  ENVIRONMENT_SETTINGS,
+  energyRules,
+  isUtilityKind,
+  worksInJobs,
+} from '@content/environment';
 import { CANNING_JOBS, canningJob, WATER_CANISTER } from '@content/canisters';
 import { newUtility, waterCapacity, waterSpace, waterVolume } from './water';
 import { EnvironmentSystem } from './environment';
@@ -607,6 +617,9 @@ export class FactorySystem {
         this.transport.detach(target.id);
         // A canister handed back full keeps its water. Any other water drains to the lakes.
         if (unfinished.some(({ item }) => item === WATER_CANISTER)) this.environment.seal(target);
+        // A tray that finished growing has used its water; an unfinished one gives it back.
+        else if (kind === 'nursery' && machine.job?.remaining === 0)
+          this.environment.useSetAside(target);
         this.environment.detach(target);
         this.changes.remove(target);
         this.context.remove(target.id);
@@ -689,8 +702,8 @@ export class FactorySystem {
       return;
     }
     // Deposits change without the extractor's own stock changing, so it keeps looking.
-    // Water reaches a canning station the same way.
-    if (isExtractor(kind) || (kind === 'canning-station' && machine.input.slots.some(Boolean)))
+    // Water reaches a canning station or a nursery the same way.
+    if (isExtractor(kind) || (worksInJobs(kind) && machine.input.slots.some(Boolean)))
       schedule.wakeNode(node);
   }
 
@@ -816,16 +829,23 @@ export class FactorySystem {
       return true;
     }
     if (kind === 'canning-station') return this.prepareCanning(entity);
-    const recipe =
+    const recipe: Pick<OpeningRecipe, 'id' | 'seconds' | 'inputs' | 'water'> | undefined =
       kind === 'recycler'
         ? {
             id: 'recycle-scrap',
             seconds: settings.recyclerSeconds,
             inputs: [{ item: 'scrap', quantity: settings.recyclerInput }],
           }
-        : this.catalogue.recipes.find((r) => r.id === machine.recipe);
+        : kind === 'nursery'
+          ? nurseryRecipe(this.catalogue)
+          : this.catalogue.recipes.find((r) => r.id === machine.recipe);
     if (!recipe || !recipe.inputs.every((s) => quantity(machine.input, s.item) >= s.quantity)) {
       machine.status = 'missing-input';
+      return false;
+    }
+    if (recipe.water && !this.environment.setAside(entity, recipe.water)) {
+      // A part-filled tank is only waiting. A dry one needs the player.
+      if (waterVolume(machine.utility!.water) < 1e-8) machine.status = 'missing-input';
       return false;
     }
     const recyclerStock = kind === 'recycler' ? quantity(machine.input, 'scrap') : 0;
@@ -911,6 +931,7 @@ export class FactorySystem {
     }
     if (job.recipe === 'fill-canister') this.environment.seal(entity);
     else if (job.recipe === 'empty-canister') this.environment.pour(entity);
+    else if (entity.building!.buildingId === 'nursery') this.environment.useSetAside(entity);
     machine.job = null;
     return true;
   }

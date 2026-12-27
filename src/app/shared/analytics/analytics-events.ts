@@ -56,7 +56,11 @@ export type Milestone =
   | 'depot_storage_placed'
   | 'deep_extractor_placed'
   | 'canister_made'
-  | 'canister_filled';
+  | 'canister_filled'
+  | 'ceramic_made'
+  | 'nursery_placed'
+  | 'seedling_tray_made'
+  | 'ecology_kit_made';
 
 export type AnalyticsProperties = Readonly<Record<string, string | number | boolean | null>>;
 

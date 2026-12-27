@@ -12,6 +12,7 @@ describe('inspectorLayout', () => {
       'item-storage',
       'depot-storage',
       'canning-station',
+      'nursery',
     ])
       expect(inspectorLayout(kind), kind).toBe('frame');
     for (const kind of [

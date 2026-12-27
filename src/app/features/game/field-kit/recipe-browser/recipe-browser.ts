@@ -45,6 +45,7 @@ function categoryFor(recipe: OpeningRecipe): Category {
       CANISTER,
       'greenhouse',
       'heated-greenhouse',
+      'nursery',
       'air-scrubber',
     ].includes(item)
   )

@@ -39,6 +39,7 @@ const layouts = {
   'depot-storage': ['XXX', 'XXX', 'XXX'],
   'water-return': ['XX', 'XX'],
   'canning-station': ['XX', 'XX'],
+  nursery: ['XXX', 'XXX', 'XXX'],
   conveyor: ['X'],
   sorter: ['X'],
   pipe: ['X'],

@@ -1,5 +1,5 @@
 import { MACHINES } from '@content/factory';
-import { isUtilityKind } from '@content/environment';
+import { isUtilityKind, worksInJobs } from '@content/environment';
 import type { MachineData, MachineKind, PowerConnection } from '@contracts/factory';
 import type { SavedMachines } from '@contracts/save-frame';
 import { MachineCopies, type RunningMachines } from './machine-copy';
@@ -54,8 +54,7 @@ export class MachineSchedule implements RunningMachines {
       const kind = building!.buildingId as MachineKind;
       return (
         kind === 'laboratory' ||
-        // A canning station works in jobs, like a fabricator.
-        (isUtilityKind(kind) && kind !== 'canning-station' && MACHINES[kind].watts > 0)
+        (isUtilityKind(kind) && !worksInJobs(kind) && MACHINES[kind].watts > 0)
       );
     });
     this.polled = [...entities.keys()].filter((node) => polled[node]);

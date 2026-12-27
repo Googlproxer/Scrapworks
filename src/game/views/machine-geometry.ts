@@ -49,6 +49,7 @@ const COLOURS: Readonly<Partial<Record<BuildingView['buildingId'], string>>> = {
   'depot-storage': '#b07a3c',
   'water-return': '#77a9b4',
   'canning-station': '#5f8f9f',
+  nursery: '#96604f',
   greenhouse: '#72965b',
   'heated-greenhouse': '#8cc7a1',
   battery: '#a59554',
