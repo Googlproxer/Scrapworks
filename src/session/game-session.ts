@@ -108,6 +108,11 @@ export class GameSession {
   private holds = 0;
   private restoring = false;
   private captureCommands: SequencedCommand[] = [];
+  /** Commands that the next activity request reports as cancelled. */
+  private cancelled: SequencedCommand[] = [];
+  /** The activity request in flight. Changes meanwhile wait, and only the latest is sent. */
+  private signalling?: Promise<void>;
+  private signalDue = false;
   private failure?: Error;
   private initialized = false;
   private resynchronizing?: Promise<void>;
@@ -178,6 +183,7 @@ export class GameSession {
     return (
       this.commands.length > 0 ||
       this.captureCommands.length > 0 ||
+      this.cancelled.length > 0 ||
       this.outstanding > 0 ||
       this.runtimePending > 0
     );
@@ -330,6 +336,7 @@ export class GameSession {
     this.outstanding = 0;
     this.commands = [];
     this.captureCommands = [];
+    this.cancelled = [];
     this.notifications = [];
     this.eventBuffer = [];
     this.port.dispose();
@@ -405,7 +412,7 @@ export class GameSession {
     this.droppedSeconds += Math.max(0, this.elapsed + seconds - limit);
     this.elapsed = Math.min(limit, this.elapsed + seconds);
     this.maxPendingSteps = Math.max(this.maxPendingSteps, this.elapsed / 0.05 + this.outstanding);
-    if (this.advancing || this.capturing || this.resynchronizing) return;
+    if (this.advancing || this.capturing || this.resynchronizing || this.signalDue) return;
     const steps = Math.min(5, Math.floor((this.elapsed + 1e-10) / 0.05));
     if (!steps) return;
     // Started with play, not with the first save: publishing a newer version of the game removes
@@ -465,22 +472,42 @@ export class GameSession {
     this.elapsed = 0;
     this.notifications = [];
     this.movement = { x: 0, z: 0, sprint: false };
-    const commands = [...this.captureCommands, ...this.commands];
+    this.cancelled.push(...this.captureCommands, ...this.commands);
     this.captureCommands = [];
     this.commands = [];
     if (this.failed || this.disposed) return;
+    if (this.signalling) {
+      this.signalDue = true;
+      return;
+    }
     try {
-      const result = this.request({
-        operation: 'activity',
-        active: !this.paused,
-        commands,
-        preserveWork: this.restoring,
-      });
-      if (result instanceof Promise) void result.catch((error: unknown) => this.fail(error));
+      this.signalActivity();
     } catch (error) {
       this.fail(error);
       throw error;
     }
+  }
+
+  private signalActivity(): void {
+    const commands = this.cancelled;
+    this.cancelled = [];
+    this.signalDue = false;
+    const result = this.request({
+      operation: 'activity',
+      active: !this.paused,
+      commands,
+      preserveWork: this.restoring,
+    });
+    if (!(result instanceof Promise)) return;
+    this.signalling = result
+      .then(() => {
+        this.signalling = undefined;
+        if (this.signalDue && !this.failed && !this.disposed) this.signalActivity();
+      })
+      .catch((error: unknown) => {
+        this.signalling = undefined;
+        this.fail(error);
+      });
   }
 
   public setPaused(paused: boolean): void {
@@ -506,7 +533,10 @@ export class GameSession {
 
   public enqueue(command: WorldCommand): number | null {
     if (this.paused || this.holds || this.failed || this.disposed) return null;
-    check(this.commands.length < MAX_PENDING_COMMANDS, 'Host command backpressure');
+    check(
+      this.commands.length + this.cancelled.length < MAX_PENDING_COMMANDS,
+      'Host command backpressure',
+    );
     const sequence = ++this.nextCommand;
     this.commands.push({ sequence, command: structuredClone(command) });
     return sequence;
@@ -514,11 +544,12 @@ export class GameSession {
 
   public async settled(): Promise<void> {
     await this.ready;
-    while (this.pending.size || this.advancing || this.resynchronizing)
+    while (this.pending.size || this.advancing || this.resynchronizing || this.signalling)
       await Promise.all([
         ...this.pending,
         ...(this.advancing ? [this.advancing] : []),
         ...(this.resynchronizing ? [this.resynchronizing] : []),
+        ...(this.signalling ? [this.signalling] : []),
       ]);
   }
 
@@ -649,6 +680,7 @@ export class GameSession {
     this.notifications = [];
     this.commands = [];
     this.captureCommands = [];
+    this.cancelled = [];
     this.elapsed = this.outstanding = 0;
   }
 }
