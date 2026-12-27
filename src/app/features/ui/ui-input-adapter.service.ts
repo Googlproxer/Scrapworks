@@ -12,6 +12,8 @@ const FOCUSABLE =
   'button,input,select,textarea,a[href],summary,[tabindex],[contenteditable="true"]';
 /** A surface over its screen, such as a detail drawer, that keeps a controller inside until closed. */
 const LAYER = '[data-controller-layer]';
+/** A screen inside the page, such as the Field Kit, that shares focus with nothing around it. */
+const EXCLUSIVE = '[data-exclusive-focus]';
 /** CSS pixels a fully tilted stick scrolls in a second. */
 const SCROLL_SPEED = 1400;
 
@@ -64,7 +66,13 @@ export class UiInputAdapterService {
 
     const keyboard = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (!target || (!page.contains(target) && !this.ui.activeElement?.contains(target))) return;
+      // Clicking an empty part of a full screen leaves the keys with the document's body.
+      const unfocused = target === document.body && !this.ui.activeElement && !!this.exclusive();
+      if (
+        !target ||
+        (!unfocused && !page.contains(target) && !this.ui.activeElement?.contains(target))
+      )
+        return;
       if (target.tagName === 'CANVAS') {
         if (event.code === 'Escape' && event.type === 'keydown' && !event.repeat) {
           event.preventDefault();
@@ -172,6 +180,10 @@ export class UiInputAdapterService {
       this.ui.openUIDialog('game-menu', GameMenuComponent, { ariaLabelledBy: 'game-menu-title' });
   }
 
+  private exclusive(): HTMLElement | null {
+    return this.page?.querySelector<HTMLElement>(EXCLUSIVE) ?? null;
+  }
+
   private usingController(): boolean {
     return this.runtime.activeController() !== null;
   }
@@ -197,7 +209,7 @@ export class UiInputAdapterService {
       return;
     }
     if (frame.context !== 'ui') return;
-    const root = this.ui.activeElement ?? this.page;
+    const root = this.ui.activeElement ?? this.exclusive() ?? this.page;
     const controller = this.usingController();
     if (root && controller) this.holdFocus(root);
     const active = (this.held?.element ?? root?.ownerDocument.activeElement) as

@@ -103,7 +103,11 @@
   @let inGame = gameRuntimeService.currentSceneKey() === 'Game';
   <!-- In play, the status strip owns the top-right corner; settings live in the pause menu. -->
   @if (!inGame || developer) {
-    <div class="top-right" [class.in-game]="inGame">
+    <div
+      class="top-right"
+      [class.in-game]="inGame"
+      [hidden]="inGame && gameRuntimeService.fieldKitOpen()"
+    >
       <div>
         @if (!inGame) {
           <button class="button" type="button" data-controls (click)="openControls()">

@@ -2,4 +2,12 @@
 :root {
   --field-kit-max-width: 94dvw;
   --field-kit-max-height: 90dvh;
+  // Bottom edge of the in-game status strip, for whatever sits below it. It follows the HUD
+  // panel frame, which is thinner on small windows (.sw-hud-panel in the UI kit).
+  --status-strip-end: 130px;
+}
+@media (max-height: 820px), (max-width: 1100px) {
+  :root {
+    --status-strip-end: 113px;
+  }
 }
