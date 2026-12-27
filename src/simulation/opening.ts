@@ -251,6 +251,8 @@ export class OpeningSystem {
       case 'equip': {
         if (command.item === 'minifab') {
           if (mini.owned) return this.result();
+          // The one being made is equipped when it is finished.
+          if (state.handcraft?.recipe === 'base-minifab') return this.result('busy');
           if (!transact(this.bag, [{ item: 'minifab', quantity: 1 }], [], this.catalogue.content))
             return this.result('missing-input');
           mini.owned = true;
