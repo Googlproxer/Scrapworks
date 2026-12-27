@@ -19,6 +19,7 @@ import {
   isGreenhouse,
   UTILITIES,
   isUtilityKind,
+  worksInJobs,
 } from '@content/environment';
 import {
   authoredCellAt,
@@ -598,13 +599,15 @@ export class EnvironmentSystem {
       }
     const connected = new Set([entity.id]);
     for (const id of connected) for (const next of neighbours.get(id) ?? []) connected.add(next);
-    // Dismantling drains the affected connected system, including disabled branches.
+    // Dismantling drains the affected connected system, including disabled branches. Water that a
+    // neighbour has set aside is already part of its job, so it stays there until the job ends.
     for (const id of connected) {
       const affected = this.context.get(id),
         data = affected?.machine?.utility;
       if (!data) continue;
       this.returnWater(data.water);
-      this.returnWater(data.clean);
+      if (id === entity.id || !worksInJobs(affected!.building!.buildingId))
+        this.returnWater(data.clean);
       this.context.mark(affected!, true);
     }
     this.state.connections = this.state.connections.filter(

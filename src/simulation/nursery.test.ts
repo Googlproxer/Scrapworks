@@ -235,6 +235,24 @@ test('removing a nursery returns its planter and water, or the finished tray', (
   reload(late);
 });
 
+test('removing a building beside a working nursery leaves the water for its tray', () => {
+  const snapshot = garden(1, litres * 2);
+  add(snapshot, 'tank', 'water-tank', 11, 9);
+  const sim = start(snapshot);
+  assert.equal(sim.capture().resources.environment!.connections.length, 1);
+  assert(load(sim, PLANTER, 1).accepted);
+  run(sim, seconds / 2);
+  assert(order(sim, { type: 'factory-dismantle', target: 'tank', confirmed: true }).accepted);
+  assert(nursery(sim).job);
+  assert(Math.abs(waterVolume(nursery(sim).utility!.clean) - litres) < 1e-6);
+  // The tank stood against the player, who is still settling, so this checks only that it loads.
+  loadPlayerSave(savedCopy(sim.capture()));
+  run(sim, seconds);
+  assert.equal(quantity(nursery(sim).output, TRAY), 1);
+  assert(Math.abs(lake(sim).consumed - litres) < 1e-6);
+  loadPlayerSave(savedCopy(sim.capture()));
+});
+
 test('a save with the wrong work or water in a nursery is refused', () => {
   const sim = start(garden(1, litres * 2));
   assert(load(sim, PLANTER, 1).accepted);

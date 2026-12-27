@@ -58,6 +58,10 @@ export class VehicleSystem {
     return undefined;
   }
 
+  private get handcrafting(): boolean {
+    return !!this.context.player.opening!.handcraft;
+  }
+
   public steer(id: string): number {
     return this.motion.get(id)?.steer ?? 0;
   }
@@ -227,7 +231,8 @@ export class VehicleSystem {
   private pickUp(id: string): CommandResult {
     const vehicle = this.context.get(id);
     if (!vehicle?.vehicle) return result('invalid-request');
-    if (vehicle.vehicle.driven) return result('busy');
+    // A handcraft was promised the room it needs in the bag, so nothing else may take it.
+    if (vehicle.vehicle.driven || this.handcrafting) return result('busy');
     if (!this.reach(vehicle)) return result('out-of-reach');
     const { player, catalogue } = this.context;
     const cargo = vehicle.vehicle.cargo.slots.flatMap((slot) => (slot ? [{ ...slot }] : []));
@@ -255,6 +260,7 @@ export class VehicleSystem {
     const { player, catalogue } = this.context;
     if (command.buffer !== 'input' || !Object.hasOwn(catalogue.content.items, command.item))
       return result('invalid-request');
+    if (this.handcrafting) return result('busy');
     if (!this.reach(vehicle)) return result('out-of-reach');
     const loading = command.direction === 'load';
     const cargo = vehicle.vehicle!.cargo;
