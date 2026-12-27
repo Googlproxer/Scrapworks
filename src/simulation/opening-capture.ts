@@ -202,13 +202,13 @@ export function assertOpening(
       recipes.some((recipe) => recipe.minifab && recipe.id === mini['outputRecipe']),
     'Invalid MiniFab output identity',
   );
+  // A MiniFab returned to the bag keeps its charge, but holds no work or materials.
   check(
     mini['owned'] ||
       (mini['request'] === null &&
         mini['job'] === null &&
         !(mini['input'] as unknown[]).length &&
-        !(mini['output'] as unknown[]).length &&
-        mini['charge'] === 0),
+        !(mini['output'] as unknown[]).length),
     'Unowned MiniFab work',
   );
   const input = mini['input'] as { item: string; quantity: number }[];
