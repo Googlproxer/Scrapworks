@@ -57,6 +57,8 @@ export const MACHINE_ADVICE = {
   canning:
     'Add empty canisters to fill them from its tank, or full ones to pour them into its tank. Connect clean piped water to fill, or a greenhouse or tank to supply. It needs power.',
   canningOutput: 'Collect the finished canisters to make room for the next ones.',
+  nursery:
+    'Add planters from your bag or a belt, and connect clean piped water. Each planter becomes a seedling tray. It needs power.',
   waterReturn:
     'Connect clean piped water to this lake-facing return to improve lake health. No power connection is needed.',
   scrubber:
@@ -91,7 +93,9 @@ export function machineAdvice(
   if (kind === 'canning-station')
     return machine.status === 'blocked' ? MACHINE_ADVICE.canningOutput : MACHINE_ADVICE.canning;
   if (machine.status === 'blocked')
-    return machine.utility ? MACHINE_ADVICE.waterBlocked : MACHINE_ADVICE.blocked;
+    return machine.utility && kind !== 'nursery'
+      ? MACHINE_ADVICE.waterBlocked
+      : MACHINE_ADVICE.blocked;
 
   switch (kind) {
     case 'solar-panel':
@@ -109,7 +113,10 @@ export function machineAdvice(
       return MACHINE_ADVICE.treatment;
     case 'greenhouse':
     case 'heated-greenhouse':
+    case 'glasshouse':
       return machine.status === 'working' ? MACHINE_ADVICE.restoring : MACHINE_ADVICE.greenhouse;
+    case 'nursery':
+      return machine.status === 'working' ? MACHINE_ADVICE.working : MACHINE_ADVICE.nursery;
     case 'pipe':
     case 'pipe-junction':
     case 'water-tank':

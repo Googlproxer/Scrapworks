@@ -9,7 +9,7 @@ import {
   recyclingCycle,
   type WorkCycle,
 } from '@content/machine-rates';
-import type { OpeningCatalogue } from '@content/opening';
+import { nurseryRecipe, type OpeningCatalogue } from '@content/opening';
 import { isExtractor } from '@contracts/factory';
 import type { Inspection } from '@contracts/simulation';
 import type { WorldView } from '@contracts/world';
@@ -40,6 +40,8 @@ export function machineCycle(
       return generatorCycle(energyRules(catalogue).coalJoules);
     case 'canning-station':
       return canningJob(machine.job?.recipe) ?? CANNING_JOBS[0];
+    case 'nursery':
+      return nurseryRecipe(catalogue) ?? null;
     default:
       return catalogue.recipes.find(({ id }) => id === machine.recipe) ?? null;
   }

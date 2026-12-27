@@ -5,6 +5,7 @@ import { closeTo, randomSource, type Random } from '../../tests/support/parity';
 import { FollowedFactory } from '../../tests/support/followed-factory';
 import { PublishedFactory } from '../../tests/support/published-factory';
 import { ReferenceFactory } from '../../tests/support/reference-factory';
+import { isGreenhouse } from '../content/environment';
 import { buildingCells } from '../content/machinery-spatial';
 import { REGIONAL_OPENING } from '../content/opening';
 import type { FluidCommand } from '../contracts/environment';
@@ -38,6 +39,7 @@ const KINDS: readonly MachineKind[] = [
   'water-treatment',
   'greenhouse',
   'heated-greenhouse',
+  'glasshouse',
   'coal-generator',
   'water-return',
 ];
@@ -143,9 +145,14 @@ function build(random: Random, sides: readonly FactoryFixture[]): void {
   // Give most powered machines a source, sometimes shared and too small.
   const [{ entities }] = sides;
   const powered = entities.filter(({ building }) =>
-    ['water-pump', 'water-treatment', 'greenhouse', 'heated-greenhouse', 'coal-generator'].includes(
-      building!.buildingId,
-    ),
+    [
+      'water-pump',
+      'water-treatment',
+      'greenhouse',
+      'heated-greenhouse',
+      'glasshouse',
+      'coal-generator',
+    ].includes(building!.buildingId),
   );
   let source: string | undefined;
   for (const { id } of powered) {
@@ -292,7 +299,11 @@ function compareWater(seed: number): Record<string, number> {
       count('copied');
     }
     for (const { building, machine } of expected.entities)
-      if (machine?.requested) count(`${building!.buildingId}:${machine.status}`);
+      if (machine?.requested) {
+        // Every tier of greenhouse uses water in the same way, so any of them will do.
+        const kind = isGreenhouse(building!.buildingId) ? 'greenhouse' : building!.buildingId;
+        count(`${kind}:${machine.status}`);
+      }
   }
   for (const source of expected.resources.environment!.sources) {
     if (source.consumed > TRACE) count('consumed');

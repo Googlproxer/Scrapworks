@@ -69,7 +69,8 @@ export function materialPorts(
     kind === 'basic-fabricator' ||
     kind === 'medium-fabricator' ||
     kind === 'coal-smelter' ||
-    kind === 'smelter'
+    kind === 'smelter' ||
+    kind === 'nursery'
   )
     return { input: ['back', 'left', 'right'], output: ['front'] };
   return { input: [], output: [] };

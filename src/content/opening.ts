@@ -25,7 +25,9 @@ export interface OpeningRecipe {
   handcraft: boolean;
   minifab: boolean;
   /** A dedicated process machine. Fabricators never run these recipes. */
-  machine?: 'coal-smelter' | 'smelter';
+  machine?: 'coal-smelter' | 'smelter' | 'nursery';
+  /** Litres of clean water that each batch uses up, piped to the machine. */
+  water?: number;
 }
 
 export interface OpeningTechnology {
@@ -330,6 +332,13 @@ const HEATED_GREENHOUSE_BLUEPRINT: EquipmentBlueprint = {
     stack('circuit-board', 2),
   ],
 };
+/** The third greenhouse. Its panes come from silica, which only restored land gives up. */
+const GLASSHOUSE_BLUEPRINT: EquipmentBlueprint = {
+  id: 'glasshouse',
+  name: 'Glasshouse',
+  technology: 'glasshouse',
+  inputs: [stack('frame', 8), stack('glass', 24), stack('gearbox', 4), stack('circuit-board', 4)],
+};
 /** The second extractor. Its drill needs copper, so it follows the first trip to the outskirts. */
 const DEEP_EXTRACTOR_BLUEPRINT: EquipmentBlueprint = {
   id: 'deep-extractor',
@@ -364,15 +373,29 @@ const CANISTER_RECIPE: OpeningRecipe = {
   handcraft: true,
   minifab: true,
 };
+/** Its ceramic comes from silica, so the first one follows a restored wetland. */
+const NURSERY_BLUEPRINT: EquipmentBlueprint = {
+  id: 'nursery',
+  name: 'Nursery',
+  technology: 'horticulture',
+  inputs: [
+    stack('frame', 4),
+    stack('mechanical-part', 2),
+    stack('ceramic', 6),
+    stack('circuit-board', 2),
+  ],
+};
 const REGIONAL_BLUEPRINTS = [
   POWER_PYLON_BLUEPRINT,
   COAL_SMELTER_BLUEPRINT,
   ADVANCED_FABRICATOR_BLUEPRINT,
   SMELTER_BLUEPRINT,
   HEATED_GREENHOUSE_BLUEPRINT,
+  GLASSHOUSE_BLUEPRINT,
   DEEP_EXTRACTOR_BLUEPRINT,
   DEPOT_STORAGE_BLUEPRINT,
   CANNING_STATION_BLUEPRINT,
+  NURSERY_BLUEPRINT,
   SCRAP_BUGGY_BLUEPRINT,
 ];
 
@@ -440,6 +463,40 @@ const DEPOT_STORAGE = surveyTechnology(
   ['sorting-logistics', 'ore-smelting', 'advanced-fabrication'],
   10,
 );
+const CERAMICS = surveyTechnology(
+  'ceramics',
+  'Ceramics',
+  ['ore-smelting', 'advanced-fabrication'],
+  20,
+);
+/** The upgrade that lets restoration feed the factory: seedlings, and the kits made from them. */
+const HORTICULTURE = surveyTechnology(
+  'horticulture',
+  'Horticulture',
+  ['greenhouse', 'ceramics'],
+  30,
+);
+
+/** Tier 3: each cycle pays one Basic, one Survey and one Ecology kit, with 60 s of field work. */
+const ecologyTechnology = (
+  id: string,
+  name: string,
+  requires: readonly string[],
+  cycles: number,
+): OpeningTechnology => ({
+  id,
+  name,
+  requires,
+  costs: [stack('research-kit', cycles), stack('survey-kit', cycles), stack('ecology-kit', cycles)],
+  seconds: cycles * 60,
+});
+
+const GLASSHOUSE = ecologyTechnology(
+  'glasshouse',
+  'Glasshouses',
+  ['heated-greenhouse', 'horticulture'],
+  40,
+);
 const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTechnology[] => {
   const name = regionalNames[technology.id] ?? technology.name;
   const balanced = BASIC_KIT_COSTS[technology.id]
@@ -450,7 +507,8 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
   // Basic kits only, so that canisters are ready for the first outpost.
   if (technology.id === 'water-treatment')
     return [balanced, kitTechnology('canning', 'Canisters', ['water-treatment'])];
-  if (technology.id === 'greenhouse') return [balanced, HEATED_GREENHOUSE];
+  if (technology.id === 'greenhouse')
+    return [balanced, HEATED_GREENHOUSE, HORTICULTURE, GLASSHOUSE];
   // The first vehicle comes early: the larger regional maps are slow to cross on foot.
   if (technology.id === 'basic-fabrication') return [balanced, SCRAP_BUGGY_TECHNOLOGY];
   if (technology.id === 'laboratory-research')
@@ -463,6 +521,7 @@ const regionalTechnologies = revisedTechnologies.flatMap((technology): OpeningTe
       ELECTRIC_SMELTING,
       DEEP_EXTRACTION,
       DEPOT_STORAGE,
+      CERAMICS,
       // Early enough to reach the first distant lake, which Water treatment needs power for.
       kitTechnology('power-pylons', 'Power pylons', [
         'electrical-engineering',
@@ -544,6 +603,35 @@ const regionalRecipes: readonly OpeningRecipe[] = [
     [stack('copper-ore', 2)],
     [stack('copper-coil', 1)],
   ),
+  // Fired like copper: silica needs no carbon, so coal here is only the smelter's fuel.
+  {
+    ...smelt(
+      'coal-smelter',
+      'fire-ceramic',
+      'Ceramic (coal-fired)',
+      [stack('silica', 4), stack('coal', 2)],
+      [stack('ceramic', 2)],
+    ),
+    technology: CERAMICS.id,
+  },
+  {
+    ...smelt('smelter', 'smelt-ceramic', 'Ceramic', [stack('silica', 2)], [stack('ceramic', 1)]),
+    technology: CERAMICS.id,
+  },
+  {
+    ...smelt(
+      'coal-smelter',
+      'fire-glass',
+      'Glass (coal-fired)',
+      [stack('silica', 4), stack('coal', 2)],
+      [stack('glass', 2)],
+    ),
+    technology: GLASSHOUSE.id,
+  },
+  {
+    ...smelt('smelter', 'smelt-glass', 'Glass', [stack('silica', 2)], [stack('glass', 1)]),
+    technology: GLASSHOUSE.id,
+  },
   part('frame', 'Frame', [stack('plate', 3)], stack('frame', 1), 4),
   part(
     'gearbox',
@@ -568,6 +656,33 @@ const regionalRecipes: readonly OpeningRecipe[] = [
     12,
     false,
   ),
+  {
+    ...part('planter', 'Planter', [stack('ceramic', 2), stack('frame', 1)], stack('planter', 1), 6),
+    technology: HORTICULTURE.id,
+  },
+  {
+    id: 'seedling-tray',
+    name: 'Seedling tray',
+    technology: HORTICULTURE.id,
+    inputs: [stack('planter', 1)],
+    outputs: [stack('seedling-tray', 1)],
+    seconds: 24,
+    handcraft: false,
+    minifab: false,
+    machine: 'nursery',
+    water: 10,
+  },
+  {
+    ...part(
+      'ecology-research-kit',
+      'Ecology research kit',
+      [stack('seedling-tray', 1), stack('circuit-board', 1), stack('gearbox', 1)],
+      stack('ecology-kit', 1),
+      12,
+      false,
+    ),
+    technology: HORTICULTURE.id,
+  },
 ];
 
 const STARTING_REGIONAL_OPENING: OpeningCatalogue = {
@@ -581,6 +696,11 @@ const STARTING_REGIONAL_OPENING: OpeningCatalogue = {
       gearbox: { stackLimit: 50, solidValue: 14 },
       'circuit-board': { stackLimit: 50, solidValue: 12 },
       'survey-kit': { stackLimit: 50, solidValue: 32 },
+      ceramic: { stackLimit: 100, solidValue: 2 },
+      glass: { stackLimit: 100, solidValue: 2 },
+      planter: { stackLimit: 50, solidValue: 10 },
+      'seedling-tray': { stackLimit: 50, solidValue: 10 },
+      'ecology-kit': { stackLimit: 50, solidValue: 36 },
       // One to a slot, so a load is limited by room rather than by how many were made.
       canister: { stackLimit: 1, solidValue: 40 },
       'water-canister': { stackLimit: 1, solidValue: 40 },
@@ -638,6 +758,10 @@ export function openingCatalogue(version: unknown): OpeningCatalogue | undefined
   return OPENING_CATALOGUES.find((catalogue) => catalogue.content.version === version);
 }
 
+/** The one thing a Nursery grows, so it starts without being given a recipe. */
+export const nurseryRecipe = ({ recipes }: OpeningCatalogue): OpeningRecipe | undefined =>
+  recipes.find(({ machine }) => machine === 'nursery');
+
 export const personalWorkSeconds = (recipe: OpeningRecipe): number =>
   recipe.personalSeconds ?? recipe.seconds;
 
@@ -690,6 +814,11 @@ export const ITEM_NAMES: Readonly<Record<string, string>> = {
   gearbox: 'Gearbox',
   'circuit-board': 'Circuit board',
   'survey-kit': 'Survey research kit',
+  ceramic: 'Ceramic',
+  glass: 'Glass',
+  planter: 'Planter',
+  'seedling-tray': 'Seedling tray',
+  'ecology-kit': 'Ecology research kit',
   canister: 'Empty canister',
   'water-canister': 'Water canister',
 };

@@ -32,6 +32,9 @@ const UNFINISHED = [
   'deep-extraction',
   'electric-smelting',
   'heated-greenhouse',
+  'ceramics',
+  'horticulture',
+  'glasshouse',
   'pollution-mitigation',
 ];
 

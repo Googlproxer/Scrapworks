@@ -401,6 +401,7 @@ test('bounded local work has the same sparse outcome on larger maps and leaves w
 test.each([
   ['greenhouse', 16],
   ['heated-greenhouse', 24],
+  ['glasshouse', 36],
 ] as const)('a supplied %s restores %i m of open land in under five minutes', (kind, reach) => {
   const world: WorldDefinition = {
     version: 2,

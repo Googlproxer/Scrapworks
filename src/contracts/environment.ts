@@ -8,8 +8,10 @@ export type UtilityKind =
   | 'water-tank'
   | 'water-return'
   | 'canning-station'
+  | 'nursery'
   | 'greenhouse'
   | 'heated-greenhouse'
+  | 'glasshouse'
   | 'battery'
   | 'coal-generator'
   | 'air-scrubber';
@@ -44,7 +46,7 @@ export interface WaterSource {
 
 export interface UtilityData {
   water: WaterBatch[];
-  /** Treated water waiting to leave, or the water of the canister a canning station is working on. */
+  /** Treated water waiting to leave, or the water set aside for the job a building is working on. */
   clean: WaterBatch[];
   source: string | null;
   overflow: CardinalDirection | null;

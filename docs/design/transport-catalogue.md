@@ -30,6 +30,7 @@ Turquoise arrows point in and mark material inputs. Amber arrows point out and m
 | Recycler                  | Back, back-2, left, right                                                        | Front                                                  |
 | Basic / Medium Fabricator | Back, left, right                                                                | Front                                                  |
 | Extractor                 | None                                                                             | Front                                                  |
+| Nursery                   | Back, left, right                                                                | Front                                                  |
 | Deep extractor            | None                                                                             | Front and back                                         |
 | Item / depot storage      | Back, left, right                                                                | Front                                                  |
 | Laboratory                | All four sides, into its local buffer                                            | None                                                   |

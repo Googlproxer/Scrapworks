@@ -2,7 +2,8 @@ import { Component, computed, signal, linkedSignal, viewChild, ElementRef } from
 import { canningJob, CANNING_SETTINGS } from '@content/canisters';
 import { machineRunsRecipe } from '@content/first-factory';
 import { extractionTime, FACTORY_SETTINGS, isMachineKind } from '@content/factory';
-import { OPENING_SETTINGS } from '@content/opening';
+import { worksInJobs } from '@content/environment';
+import { nurseryRecipe, OPENING_SETTINGS } from '@content/opening';
 import { machineMaterials } from '@content/machine-materials';
 import { MachineRatesComponent } from './machine-rates/machine-rates.component';
 import { ratesText } from './machine-rates/rates-text';
@@ -83,7 +84,6 @@ export class MachineInspectionComponent extends OpeningPanel {
   public readonly isStorage = computed(() => isItemStorage(this.machineKind()));
   /** Its batches vary, but every five give the same total, so only its rates are worth reading. */
   public readonly isRecycler = computed(() => this.machineKind() === 'recycler');
-  private readonly isCanning = computed(() => this.machineKind() === 'canning-station');
   public readonly isLaboratory = computed(() => this.machineKind() === 'laboratory');
   /** Rules for one kind of machine, behind its ? help rather than always on screen. */
   public readonly kindHelp = computed(() => {
@@ -98,13 +98,15 @@ export class MachineInspectionComponent extends OpeningPanel {
         return 'Works twice as fast as an extractor. It has two outputs, front and back: ore and coal come up faster than one belt can carry, so connect both.';
       case 'canning-station':
         return `Fills empty canisters from its tank and pours full ones into it, ${CANNING_SETTINGS.litres} L at a time. It works on whichever canisters you add. It only takes clean water.`;
+      case 'nursery':
+        return `Grows one seedling tray in each planter, using ${nurseryRecipe(this.catalogue())?.water} L of clean water. It needs power and only takes clean water.`;
       default:
         return '';
     }
   });
   public readonly cycleState = computed(() => {
     const job = this.selected()?.machine?.job;
-    if (!job) return this.isCanning() ? 'Waiting' : 'Waiting for materials';
+    if (!job) return worksInJobs(this.machineKind()) ? 'Waiting' : 'Waiting for materials';
     if (job.recipe === 'fill-canister') return 'Filling a canister';
     if (job.recipe === 'empty-canister') return 'Emptying a canister';
     return job.remaining > 0 ? 'Working' : 'Finished, waiting to unload';
@@ -172,7 +174,7 @@ export class MachineInspectionComponent extends OpeningPanel {
   /** Whether the machine works in batches, which it does not until it has a recipe. */
   public readonly hasCycle = computed(() => {
     const kind = this.machineKind();
-    return this.isRecycler() || this.isCanning() || isExtractor(kind) || !!this.selectedRecipe();
+    return this.isRecycler() || worksInJobs(kind) || isExtractor(kind) || !!this.selectedRecipe();
   });
   public readonly eligibleRecipes = computed(() => {
     const kind = this.selected()?.building?.buildingId;

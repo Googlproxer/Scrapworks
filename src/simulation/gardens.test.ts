@@ -137,7 +137,7 @@ test('a supplied greenhouse on dead land starts one garden that outlives it', ()
   expect(gardens(reloaded)).toEqual(expected);
 });
 
-test('a heated greenhouse works faster, for twice the power and water, over a larger garden', () => {
+test('each better greenhouse works faster, for twice the power and water, over a larger garden', () => {
   const measure = (kind: GreenhouseKind) => {
     const sim = load(suppliedSave(kind));
     run(sim, 5);
@@ -163,6 +163,12 @@ test('a heated greenhouse works faster, for twice the power and water, over a la
     watts: 360,
     restorationRate: 160,
     reach: [24],
+  });
+  expect(measure('glasshouse')).toEqual({
+    litres: 4,
+    watts: 720,
+    restorationRate: 360,
+    reach: [36],
   });
 });
 

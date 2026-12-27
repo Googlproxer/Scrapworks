@@ -100,6 +100,20 @@ describe('machineStatusLine', () => {
     expect(line('blocked')).toEqual(['output full', 'alert']);
   });
 
+  it('says whether a nursery is waiting for planters or water', () => {
+    const line = (status: MachineData['status'], item?: string) => {
+      const input = { slots: [item ? { item, quantity: 1 } : null] };
+      const nursery = entity('nursery', { status, input });
+      const { reason, tone } = machineStatusLine(nursery, null, undefined, name);
+      return [reason, tone];
+    };
+
+    expect(line('missing-input')).toEqual([`needs ${name('planter')}`, 'alert']);
+    expect(line('missing-input', 'planter')).toEqual(['needs clean water', 'alert']);
+    expect(line('idle', 'planter')).toEqual(['needs clean water', 'idle']);
+    expect(line('blocked', 'planter')).toEqual(['output full', 'alert']);
+  });
+
   it('says whether a pylon is connected to a power source', () => {
     const wired = machineNetwork([network('a', ['machine-1'])], 'machine-1');
     const pylon = entity('power-pylon');

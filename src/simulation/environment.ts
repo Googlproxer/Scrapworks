@@ -28,7 +28,15 @@ import {
 } from './construction';
 import { OPENING_SETTINGS } from '@content/opening';
 import { CANNING_SETTINGS, type CanningJobId } from '@content/canisters';
-import { addWater, lakeSources, takeWater, waterQuality, waterSpace, waterVolume } from './water';
+import {
+  addWater,
+  consumeWater,
+  lakeSources,
+  takeWater,
+  waterQuality,
+  waterSpace,
+  waterVolume,
+} from './water';
 import { advanceWeather, newWeather } from './weather';
 import { restoreCells } from './restoration';
 import { LandscapeHealth } from './landscape-health';
@@ -517,6 +525,21 @@ export class EnvironmentSystem {
   public pour({ machine }: SimulationEntity): void {
     addWater(machine!.utility!.water, machine!.utility!.clean);
     machine!.utility!.clean = [];
+  }
+
+  /** Set aside clean water from a building's tank for its next job, or return false without enough. */
+  public setAside({ machine }: SimulationEntity, litres: number): boolean {
+    const data = machine!.utility!;
+    if (waterVolume(data.water) < litres - epsilon) return false;
+    data.clean = takeWater(data.water, litres);
+    return true;
+  }
+
+  /** The water set aside at a building went into what it made. */
+  public useSetAside({ machine }: SimulationEntity): void {
+    const data = machine!.utility!;
+    consumeWater(this.state.sources, data.clean, waterVolume(data.clean));
+    data.clean = [];
   }
 
   private quality(source: EnvironmentResources['sources'][number]): number {

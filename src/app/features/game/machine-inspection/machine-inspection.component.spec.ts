@@ -209,7 +209,7 @@ describe('Factory controls', () => {
     expect((await axe.run(root)).violations).toEqual([]);
   });
 
-  it.each(['greenhouse', 'heated-greenhouse', 'water-treatment'] as const)(
+  it.each(['greenhouse', 'heated-greenhouse', 'glasshouse', 'water-treatment'] as const)(
     'directs a starved %s to piped water instead of bag ingredients',
     async (kind) => {
       inspectMachine(kind, { status: 'missing-input' });

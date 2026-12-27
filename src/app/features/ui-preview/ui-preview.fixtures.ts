@@ -1,6 +1,6 @@
 import { CANNING_JOBS } from '@content/canisters';
 import { extractionTime, FACTORY_SETTINGS, MACHINES } from '@content/factory';
-import { REGIONAL_OPENING, REVISED_OPENING } from '@content/opening';
+import { nurseryRecipe, REGIONAL_OPENING, REVISED_OPENING } from '@content/opening';
 import type { EnvironmentSummary, WaterFlow } from '@contracts/environment';
 import type { FactorySummary, MachineKind } from '@contracts/factory';
 import { isExtractor, isItemStorage, POWER_TERMINAL_ID } from '@contracts/factory';
@@ -33,6 +33,7 @@ const inspectionFixtures = [
   { id: 'depot-storage', label: 'Depot storage' },
   { id: 'deep-extractor', label: 'Deep extractor' },
   { id: 'canning-station', label: 'Canning station' },
+  { id: 'nursery', label: 'Nursery' },
   { id: 'pipe-junction', label: 'Pipe junction' },
   { id: 'water-flowing', label: 'Water treatment, full and flowing' },
   { id: 'water-stopped', label: 'Water treatment, full and stopped' },
@@ -250,7 +251,8 @@ function world(fixture: PreviewFixtureId): WorldView {
       // Only the current maps have these buildings.
       contentVersion: (fixture === 'depot-storage' ||
       fixture === 'deep-extractor' ||
-      fixture === 'canning-station'
+      fixture === 'canning-station' ||
+      fixture === 'nursery'
         ? REGIONAL_OPENING
         : REVISED_OPENING
       ).content.version,
@@ -346,6 +348,7 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
     extractor: 'extractor',
     'deep-extractor': 'deep-extractor',
     'canning-station': 'canning-station',
+    nursery: 'nursery',
     fabricator: 'medium-fabricator',
     laboratory: 'laboratory',
     generator: 'coal-generator',
@@ -428,6 +431,21 @@ export function createPreviewFixture(fixture: PreviewFixtureId): PreviewFixture 
     };
     machine.utility!.water = [{ source: 'Basin lake', volume: 64, quality: 100 }];
     machine.utility!.clean = [{ source: 'Basin lake', volume: 100, quality: 100 }];
+  } else if (kind === 'nursery') {
+    const recipe = nurseryRecipe(REGIONAL_OPENING)!;
+    machine.requested = machine.allocated = MACHINES[kind].watts;
+    machine.status = 'working';
+    machine.input.slots[0] = { item: 'planter', quantity: 6 };
+    machine.output.slots[0] = { item: 'seedling-tray', quantity: 3 };
+    machine.job = {
+      recipe: recipe.id,
+      remaining: recipe.seconds * 0.4,
+      inputs: [...recipe.inputs],
+      outputs: [...recipe.outputs],
+      outputCommitted: false,
+    };
+    machine.utility!.water = [{ source: 'Basin lake', volume: 14, quality: 100 }];
+    machine.utility!.clean = [{ source: 'Basin lake', volume: 10, quality: 100 }];
   } else if (kind === 'water-treatment') {
     const flowing = fixture === 'water-flowing';
     machine.status = flowing ? 'working' : 'blocked';

@@ -1,6 +1,6 @@
 # Exploration and regional goals
 
-**Status:** Agreed direction, 24 December 2026. [The first restoration](../plans/first-restoration.md) and the [second greenhouse tier](progression-expansion.md#heated-greenhouse) are built. All numbers are provisional playtest values.  
+**Status:** Agreed direction, 24 December 2026. [The first restoration](../plans/first-restoration.md) and the [second](progression-expansion.md#heated-greenhouse) and [third](progression-expansion.md#glasshouse) greenhouse tiers are built. All numbers are provisional playtest values.  
 **Related:** [Progression expansion](progression-expansion.md) · [World architecture and environmental restoration](world-architecture-and-environmental-restoration.md) · [Restoration catalogue](restoration-catalogue.md) · [Standalone world authoring](standalone-world-authoring.md) · [HUD layout](hud-layout.md)
 
 ## Intent
@@ -93,10 +93,10 @@ Better greenhouses need resources from further out. The table estimates how many
 | --- | --- | --- | --- |
 | Basic | 16 m | Scrap only | about 75 |
 | Second: [Heated greenhouse](progression-expansion.md#heated-greenhouse) (built) | 24 m | Copper, and the coal used to smelt it early on | about 33 |
-| Third | 36 m | Glass made from silica | about 15 |
+| Third: [Glasshouse](progression-expansion.md#glasshouse) (built) | 36 m | Glass made from silica | about 15 |
 
 - The second tier uses the existing chain: Coal power, then Ore smelting, then copper coils. Its research needs Survey kits, which also need copper.
-- The third tier needs a new Glass item, smelted from silica. Silica deposits open at 50% land health, so basic greenhouses unlock the material for better ones.
+- The third tier needs glass, smelted from silica, and its research needs Ecology kits. Silica deposits open at 50% land health, so basic greenhouses unlock the material for better ones.
 - Higher tiers also restore faster, so a larger circle does not take much longer.
 - Tiers depend on resources and never on a named place or distance.
 - These tiers replace the 20 m greenhouse range upgrade in the earlier tier 2 reach tools proposal. The proposed tier 4 restoration hub, at about 40 m, would need a longer reach or a different role.
@@ -186,14 +186,13 @@ Each step is its own piece of work and pull request.
 3. **Discovery:** regions, field notes, region health and "not found yet" in research.
 4. **Terrain Lab tools:** the map check and views (built).
 5. **Release Basin redesign**, with landmarks.
-6. **Third greenhouse tier**, using silica and glass, alongside canisters.
+6. **Third greenhouse tier**, using silica and glass (built).
 7. **Optional guide and pinned goals**, once the parts they describe exist.
 8. **Colour and sky** on restored land.
 
 ## Left to the builder
 
 - How garden plants are placed, within the current drawing budget.
-- Recipes, kit costs, and power and water use for the third tier.
 - The exact discovery distance and the wording of notes.
 - Where the shared map rules live.
 
@@ -204,4 +203,5 @@ New controls and panels use the [UI kit](../art/ui-kit.md) and follow the [layou
 - Whether 16 m feels big enough, and whether about 75 greenhouses still feels ridiculous.
 - Whether players with the guide off find copper without help.
 - Whether the heated greenhouse feels worth the trip for copper.
+- Whether the Glasshouse feels worth its Ecology kits, and whether 36 m leaves enough reason to place them carefully.
 - Whether solid garden trees get in the way of building near the first greenhouse.

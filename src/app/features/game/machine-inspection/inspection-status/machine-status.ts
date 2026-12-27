@@ -1,4 +1,5 @@
 import { CANISTER, CANNING_SETTINGS, WATER_CANISTER } from '@content/canisters';
+import { worksInJobs } from '@content/environment';
 import { FACTORY_SETTINGS } from '@content/factory';
 import type { OpeningRecipe } from '@content/opening';
 import { isItemStorage, type PowerNetworkSummary } from '@contracts/factory';
@@ -59,6 +60,14 @@ function canningWait({ input }: NonNullable<Inspection['entity']['machine']>): s
   return holds(WATER_CANISTER) ? 'its tank is full' : 'no canisters';
 }
 
+/** What a nursery needs before it can start its next tray. */
+function nurseryWait(
+  { input }: NonNullable<Inspection['entity']['machine']>,
+  name: (item: string) => string,
+): string {
+  return input.slots.some(Boolean) ? 'needs clean water' : `needs ${name('planter')}`;
+}
+
 /**
  * Reads the simulation's status into a badge and reason, such as "Output blocked · output full".
  * `name` resolves item names; `recipe` is the machine's configured recipe, when it has one, and
@@ -97,14 +106,14 @@ export function machineStatusLine(
     case 'blocked':
       return {
         label,
-        reason:
-          machine.utility && kind !== 'canning-station' ? 'water buffers full' : 'output full',
+        reason: machine.utility && !worksInJobs(kind) ? 'water buffers full' : 'output full',
         tone: 'alert',
       };
     case 'depleted':
       return { label, reason: 'deposit empty', tone: 'alert' };
     case 'missing-input': {
       if (kind === 'canning-station') return { label, reason: 'needs clean water', tone: 'alert' };
+      if (kind === 'nursery') return { label, reason: nurseryWait(machine, name), tone: 'alert' };
       const stock = new Map<string, number>();
       for (const slot of machine.input.slots)
         if (slot) stock.set(slot.item, (stock.get(slot.item) ?? 0) + slot.quantity);
@@ -123,6 +132,7 @@ export function machineStatusLine(
       return { label, reason: '', tone: 'ok' };
     default:
       if (kind === 'canning-station') return { label, reason: canningWait(machine), tone: 'idle' };
+      if (kind === 'nursery') return { label, reason: nurseryWait(machine, name), tone: 'idle' };
       return {
         label,
         reason:

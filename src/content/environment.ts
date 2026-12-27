@@ -38,6 +38,7 @@ export function fluidPorts(
   if (kind === 'water-pump') return { input: [], output: ['back', 'left', 'right'] };
   if (kind === 'water-return') return { input: ['back', 'left', 'right'], output: [] };
   if (kind === 'water-treatment') return { input: ['back', 'left', 'right'], output: ['front'] };
+  if (kind === 'nursery') return { input: ['back', 'left', 'right'], output: [] };
   if (isGreenhouse(kind) || kind === 'coal-generator') return { input: MATERIAL_PORTS, output: [] };
   if (kind === 'pipe') {
     const ports = ['back', conveyorExit(turn)] as const;
@@ -105,6 +106,7 @@ export const ENVIRONMENT_SETTINGS = Object.freeze({
 export const GREENHOUSES = Object.freeze({
   greenhouse: { reach: 16, influence: 70, water: 0.2 },
   'heated-greenhouse': { reach: 24, influence: 160, water: 0.4 },
+  glasshouse: { reach: 36, influence: 360, water: 0.8 },
 }) satisfies Partial<
   Readonly<
     Record<
@@ -124,11 +126,15 @@ export const GREENHOUSES = Object.freeze({
 export type GreenhouseKind = keyof typeof GREENHOUSES;
 
 export const isGreenhouse = (kind: unknown): kind is GreenhouseKind =>
-  kind === 'greenhouse' || kind === 'heated-greenhouse';
+  typeof kind === 'string' && Object.hasOwn(GREENHOUSES, kind);
 
 /** Buildings that only take clean water, so untreated water stays in the pipe. */
 export const needsCleanWater = (kind: unknown): boolean =>
-  isGreenhouse(kind) || kind === 'canning-station';
+  isGreenhouse(kind) || kind === 'canning-station' || kind === 'nursery';
+
+/** Water buildings that work on one item at a time, like a fabricator, rather than all the time. */
+export const worksInJobs = (kind: unknown): boolean =>
+  kind === 'canning-station' || kind === 'nursery';
 
 /** Coal and pollution balance owned by a content version, so a save keeps its own rules. */
 export interface EnergyRules {
@@ -170,8 +176,11 @@ export const UTILITIES: Readonly<Record<UtilityKind, { watts: number; litres: nu
   'water-return': { watts: 0, litres: 12 },
   // Room for two canisters, so one can be poured in while the last is still draining away.
   'canning-station': { watts: 60, litres: 200 },
+  // Two trays' worth, so the next can start while the pipe refills it.
+  nursery: { watts: 150, litres: 24 },
   greenhouse: { watts: 180, litres: 12 },
   'heated-greenhouse': { watts: 360, litres: 24 },
+  glasshouse: { watts: 720, litres: 48 },
   battery: { watts: 0, litres: 0 },
   'coal-generator': { watts: 0, litres: 24 },
   'air-scrubber': { watts: 120, litres: 0 },

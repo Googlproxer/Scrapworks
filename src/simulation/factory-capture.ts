@@ -7,7 +7,7 @@ import {
 } from '@content/factory';
 import { configurableMachine, machineRunsRecipe } from '@content/first-factory';
 import { canningJob } from '@content/canisters';
-import type { OpeningCatalogue } from '@content/opening';
+import { nurseryRecipe, type OpeningCatalogue } from '@content/opening';
 import type { ContentDefinition, ItemStack, SimulationSnapshot } from '@contracts/simulation';
 import { requireInvariant as check } from '@contracts/simulation';
 import { isTransportKind } from '@content/transport';
@@ -63,10 +63,8 @@ function stock(content: ContentDefinition, value: unknown, slots?: number): void
 }
 
 /** Validate both structural captures and untrusted durable gameplay before rebuilding physics. */
-export function assertFactorySnapshot(
-  save: SimulationSnapshot,
-  { content, recipes }: OpeningCatalogue,
-): void {
+export function assertFactorySnapshot(save: SimulationSnapshot, catalogue: OpeningCatalogue): void {
+  const { content, recipes } = catalogue;
   const machines = save.entities.filter((e) => e.machine);
   const byId = new Map(machines.map((e) => [e.id, e]));
   const claimed = new Set<string>();
@@ -231,16 +229,18 @@ export function assertFactorySnapshot(
           sameStock(job.outputs, canning.outputs),
         'Invalid canning job',
       );
-    } else
+    } else {
+      const work =
+        kind === 'nursery' ? nurseryRecipe(catalogue) : configurableMachine(kind) && recipe;
       check(
-        configurableMachine(kind) &&
-          recipe &&
-          job.recipe === recipe.id &&
-          job.remaining <= recipe.seconds &&
-          sameStock(job.inputs, recipe.inputs) &&
-          sameStock(job.outputs, recipe.outputs),
+        work &&
+          job.recipe === work.id &&
+          job.remaining <= work.seconds &&
+          sameStock(job.inputs, work.inputs) &&
+          sameStock(job.outputs, work.outputs),
         'Invalid fabrication job',
       );
+    }
   }
   if (!save.resources.factory) {
     check(!machines.length, 'Missing factory resources');

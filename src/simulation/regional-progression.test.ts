@@ -261,6 +261,42 @@ test('the heated greenhouse needs copper and Survey kits, and only regional game
   }
 });
 
+test('the glasshouse needs Ecology kits and glass from silica, and only regional games have it', () => {
+  const technology = catalogue.technologies.find(({ id }) => id === 'glasshouse')!;
+  assert.deepEqual(technology.requires, ['heated-greenhouse', 'horticulture']);
+  assert.deepEqual(technology.costs, [
+    { item: 'research-kit', quantity: 40 },
+    { item: 'survey-kit', quantity: 40 },
+    { item: 'ecology-kit', quantity: 40 },
+  ]);
+  assert.equal(technology.seconds, 2400);
+
+  const value = (items: readonly ItemStack[]) =>
+    items.reduce((total, item) => total + content.items[item.item].solidValue * item.quantity, 0);
+
+  const electric = recipe('smelt-glass'),
+    fired = recipe('fire-glass');
+  assert(electric.inputs.every(({ item }) => item === 'silica'));
+  assert.equal(value(electric.inputs), value(electric.outputs));
+  // Coal is only the smelter's fuel, so it adds nothing to the glass.
+  assert.equal(value(fired.outputs), value(fired.inputs.filter(({ item }) => item === 'silica')));
+  for (const [kind, entry] of [
+    ['smelter', electric],
+    ['coal-smelter', fired],
+  ] as const) {
+    assert(machineRunsRecipe(kind, entry, allResearch));
+    assert(!machineRunsRecipe(kind, entry, ['ore-smelting', 'electric-smelting', 'ceramics']));
+  }
+
+  const assembly = recipe('assemble-glasshouse');
+  assert(assembly.inputs.some(({ item }) => item === 'glass'));
+  // It can be built by hand like the other greenhouses, or by the Advanced Fabricator.
+  assert(assembly.handcraft && assembly.minifab);
+  assert(canFabricate(assembly, 'advanced', allResearch));
+  for (const older of [LEGACY_OPENING, REVISED_OPENING])
+    for (const item of ['glasshouse', 'glass']) assert(!Object.hasOwn(older.content.items, item));
+});
+
 test('regional coal burns a coal every 4 s and steel smelting pollutes like a generator at full output', () => {
   assert.equal(energyRules(catalogue), REGIONAL_ENERGY_RULES);
   assert.equal(REGIONAL_ENERGY_RULES.coalJoules / settings.coalWatts, 4);
@@ -444,6 +480,62 @@ test('a powered Advanced Fabricator turns frames, gearboxes and circuit boards i
   assert.equal(machine.emissions, undefined);
   assert.equal(sim.view.factory!.environment!.pollutionRate, 0);
   assert.doesNotThrow(() => assertSnapshot(saved, content));
+});
+
+test('Ecology kits come from silica, seedlings and parts, and no step gains or loses material', () => {
+  const value = (items: readonly ItemStack[]) =>
+    items.reduce((total, item) => total + content.items[item.item].solidValue * item.quantity, 0);
+
+  const steps = {
+    'smelt-ceramic': 'smelter',
+    planter: 'medium-fabricator',
+    'ecology-research-kit': 'advanced-fabricator',
+  } as const;
+  for (const [id, kind] of Object.entries(steps)) {
+    const entry = recipe(id);
+    assert.equal(value(entry.inputs), value(entry.outputs), id);
+    for (const other of [
+      'smelter',
+      'coal-smelter',
+      'basic-fabricator',
+      'medium-fabricator',
+      'advanced-fabricator',
+    ])
+      assert.equal(machineRunsRecipe(other, entry, allResearch), other === kind, `${id} ${other}`);
+  }
+  assert.equal(value(recipe('seedling-tray').inputs), value(recipe('seedling-tray').outputs));
+  assert(machineRunsRecipe('coal-smelter', recipe('fire-ceramic'), allResearch));
+  // Coal is only the smelter's fuel here, so it adds nothing to the ceramic.
+  assert.equal(
+    value(recipe('fire-ceramic').outputs) * 2,
+    value(recipe('smelt-ceramic').outputs) * 4,
+  );
+  assert(recipe('planter').handcraft && !recipe('ecology-research-kit').handcraft);
+  assert(!recipe('seedling-tray').handcraft && !recipe('seedling-tray').minifab);
+
+  const horticulture = catalogue.technologies.find(({ id }) => id === 'horticulture')!;
+  assert.deepEqual(horticulture.requires, ['greenhouse', 'ceramics']);
+  // The kit cannot be part of the price of the research that unlocks it.
+  assert(horticulture.costs.every(({ item }) => item !== 'ecology-kit'));
+});
+
+test('a powered Advanced Fabricator turns seedling trays, boards and gearboxes into Ecology kits', () => {
+  const sim = own(
+    new Simulation(landscape(), {
+      snapshot: machineSave({
+        kind: 'advanced-fabricator',
+        recipe: 'ecology-research-kit',
+        input: [
+          { item: 'seedling-tray', quantity: 2 },
+          { item: 'circuit-board', quantity: 2 },
+          { item: 'gearbox', quantity: 2 },
+        ],
+      }),
+    }),
+  );
+  run(sim, 30);
+  const { machine } = sim.capture().entities.find(({ id }) => id === 'building-1')!;
+  assert.equal(quantity(machine!.output, 'ecology-kit'), 2);
 });
 
 test('copper smelting is electric and leaves the land clean', () => {
