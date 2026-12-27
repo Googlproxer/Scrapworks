@@ -4,13 +4,11 @@ import { RendererConnection } from './renderer-connection';
 import { GameInputCoordinator } from './game-input-coordinator';
 import { OpeningUiController } from './opening-ui-controller';
 import { DeconstructionUiController } from './deconstruction-ui-controller';
+import { GameplayActions } from './gameplay-actions';
+import { InspectionController } from './inspection-controller';
+import { PlacementUiController } from './placement-ui-controller';
 import type { GameClientOptions } from '@game/client-api';
-import type {
-  ControllerAim,
-  WorldSelection,
-  PlacementFeedback,
-  WorldGuidance,
-} from '@contracts/game-client';
+import type { ControllerAim, WorldGuidance } from '@contracts/game-client';
 import {
   afterNextRender,
   computed,
@@ -26,20 +24,12 @@ import type { UiKeyInput } from '@contracts/game-client';
 import type { GameState, SceneKey } from '@contracts/game-state';
 import type { ActionFrame, ButtonControl } from '@contracts/input';
 
-import type { WorldCommand, WorldView } from '@contracts/world';
-import { POWER_TERMINAL_ID } from '@contracts/factory';
-import { validateFactoryPlacement } from '@simulation/factory-placement';
-import { machineAtCell, validatePowerConnection } from '@simulation/power-connection';
-import { buildingDistance, ConstructionIndex } from '@simulation/construction';
-import { VEHICLE_REACH, vehicleDistance, vehicleHeading } from '@content/vehicles';
+import type { WorldCommand } from '@contracts/world';
 import { OPENING_SETTINGS } from '@content/opening';
-import type { Inspection } from '@contracts/simulation';
 import { environment } from '@environments/environment';
 import { assertSavedMap } from '@core/authored-map';
 import { savedPlayer } from '@core/saved-world';
 import { SaveIncompatibleError } from '../../../persistence/save-compatibility';
-import { MACHINERY_SPATIAL } from '@content/machinery-spatial';
-import { TOOLBAR_SLOTS } from '@contracts/toolbar';
 import { ControlSettingsService } from '../controls/control-settings.service';
 import { GraphicsSettingsService } from '../graphics/graphics-settings.service';
 import {
@@ -107,8 +97,6 @@ export class GameRuntimeService {
   private readonly savePreview = signal<import('@contracts/world').WorldView | null>(null);
   public readonly preparingSave = computed(() => this.savePreview() !== null);
   private sessionBridge?: WorldSessionBridge;
-  private previewIndex?: ConstructionIndex;
-  private previewBuildings?: WorldView['buildings'];
   private pendingSaveFocus?: {
     readonly session: import('../../../session/game-session').GameSession;
     readonly craft: boolean;
@@ -157,65 +145,45 @@ export class GameRuntimeService {
   public readonly isLoading = computed(() => this.state().phase === 'loading');
   public readonly errorMessage = computed(() => this.state().errorMessage);
   public readonly world = computed(() => this.savePreview() ?? this.sessions.world());
-  private readonly buildings = computed(() => this.world()?.buildings);
-  /** Kept while the same buildings stand, so looking many up does not scan the factory each time. */
-  private readonly buildingsById = computed(
-    () => new Map(this.buildings()?.map((building) => [building.id, building])),
-  );
-  public readonly toolbar = computed(() => this.world()?.opening?.state.toolbar);
-  public readonly activePlaceable = computed(() => {
-    const toolbar = this.toolbar();
-    return toolbar?.slots[toolbar.active] ?? null;
+  private readonly placement = new PlacementUiController({
+    world: () => this.world(),
+    view: () => this.session?.readView(),
+    definition: () => this.definition,
+    submit: (command) => this.command(command),
   });
-  private readonly selectionValue = signal<WorldSelection>(null);
-  public readonly selection = this.selectionValue.asReadonly();
-  private readonly placementValue = signal<PlacementFeedback | null>(null);
+  public readonly toolbar = this.placement.toolbar;
+  public readonly activePlaceable = this.placement.active;
+  public readonly placementFeedback = this.placement.feedback;
+  public readonly placementLabel = this.placement.label;
+  private readonly inspector = new InspectionController({
+    world: () => this.world(),
+    definition: () => this.definition,
+    session: () => this.session,
+    generation: () => this.generation,
+    gameplayAllowed: () => this.gameplayAllowed(),
+    setUiFocused: (focused) => this.setUiFocused(focused),
+    pickUp: (target) => this.command({ type: 'pickup', target }),
+  });
+  public readonly selection = this.inspector.selection;
+  public readonly selectedEntityId = this.inspector.selectedEntityId;
+  public readonly selectionLabel = this.inspector.selectionLabel;
+  public readonly inspection = this.inspector.details;
+  public readonly machineInspectionId = this.inspector.machineId;
+  /** The open inspector can be read from afar, but its controls wait until the player is close. */
+  public readonly inspectionOutOfReach = this.inspector.outOfReach;
+  private readonly gameplayActions = new GameplayActions({
+    activeSlot: () => this.toolbar()?.active ?? 0,
+    selectSlot: (slot) => this.selectPlaceable(slot, false),
+    toggleFieldKit: () => this.toggleFieldKit(),
+    placing: () => !!this.placementFeedback(),
+    salvaging: () => !!this.world()?.opening?.state.salvage,
+    salvageNearby: () => this.salvageNearby(),
+    stopSalvage: () => this.command({ type: 'salvage', target: null }),
+  });
   public readonly worldGuidance = signal<WorldGuidance | null>(null);
   private readonly locatedValue = signal<string | null>(null);
   /** Building marked in the world by the problems list's Locate action. */
   public readonly locatedMachine = this.locatedValue.asReadonly();
-  public readonly placementFeedback = this.placementValue.asReadonly();
-  public readonly placementLabel = computed(() => {
-    const feedback = this.placementFeedback();
-    if (!feedback) return null;
-    if (feedback.valid) {
-      if (feedback.connection === 'cancel') return 'Choose this machine again to cancel.';
-      if (feedback.connection === 'start') return 'Choose a machine to start a power connection.';
-      if (feedback.connection === 'end')
-        return 'Choose a machine to connect; the first one again cancels.';
-      return 'Placement available';
-    }
-    return {
-      'invalid-cell': 'Point at a world cell.',
-      'out-of-bounds': 'Choose a cell inside the world.',
-      terrain: 'This terrain cannot hold a building.',
-      shoreline: 'Rotate the shoreline attachment toward lake water.',
-      'deposit-required': 'Cover one highlighted deposit with any of the extractor’s nine tiles.',
-      occupied: 'This space is occupied.',
-      clearance: 'Keep the marked clearance cells free.',
-      'player-overlap': 'Move clear of the machine’s collision body.',
-      'out-of-reach': feedback.connection
-        ? 'Move within two metres of an endpoint.'
-        : 'Stand within two metres of any highlighted footprint tile.',
-      'machine-required': 'Point at a placed machine.',
-      'same-machine': 'Choose a different machine.',
-      'cable-too-long': 'Power connections reach 12 metres, or 40 between two pylons.',
-      'already-connected': 'These machines are already connected.',
-      unavailable: 'Assign and select a carried placeable on the toolbar.',
-    }[feedback.reason ?? 'unavailable'];
-  });
-  public readonly selectedEntityId = computed(() => {
-    const selection = this.selection();
-    return selection?.kind === 'entity' ? selection.id : null;
-  });
-  public readonly selectionLabel = computed(() => {
-    const selection = this.selection();
-    return selection?.kind === 'entity'
-      ? selection.id
-      : selection
-        ? 'Cell ' + (selection.cell.column + 1) + ', ' + (selection.cell.row + 1)
-        : null;
-  });
   private readonly openingUi = new OpeningUiController({
     world: this.world,
     selectedEntityId: this.selectedEntityId,
@@ -251,21 +219,8 @@ export class GameRuntimeService {
   public readonly freeCamActive = this.freeCamActiveValue.asReadonly();
   /** True while the player holds the controls-help binding during gameplay. */
   public readonly controlsHelpHeld = signal(false);
-  private readonly inspectionValue = signal<Inspection | null>(null);
-  public readonly inspection = this.inspectionValue.asReadonly();
-  private readonly machineInspectionValue = signal<string | null>(null);
-  public readonly machineInspectionId = this.machineInspectionValue.asReadonly();
-  /** The open inspector can be read from afar, but its controls wait until the player is close. */
-  public readonly inspectionOutOfReach = computed(() => {
-    const id = this.machineInspectionId();
-    if (!id) return false;
-    const distance = this.machineDistance(id);
-    return distance === null || distance > this.inspectionReach(id) + 1e-9;
-  });
   private readonly interactionMessages = new Subject<string>();
   public readonly interactionMessages$ = this.interactionMessages.asObservable();
-  private unsubscribeInspection?: () => void;
-  private inspectionRevision = 0;
   public readonly controllers = this.inputCoordinator.controllers;
   public readonly selectedController = this.inputCoordinator.selectedController;
   /** The controller family in the player's hands, or null while they use keyboard and mouse. */
@@ -290,7 +245,6 @@ export class GameRuntimeService {
   /** What caused the current error screen, with its original stack where there is one. */
   public readonly failure = this.failureValue.asReadonly();
   private sceneError: unknown;
-  private salvageHeld = false;
   private retainingRendererSession = false;
 
   constructor() {
@@ -396,54 +350,7 @@ export class GameRuntimeService {
             );
             if (frame.context === 'gameplay' && !this.gameplayAllowed()) return;
             const revision = this.inputCoordinator.revision;
-            // An unfocused window keeps simulating but never reports the held key's release.
-            if (this.salvageHeld && frame.context !== 'gameplay') {
-              this.salvageHeld = false;
-              this.command({ type: 'salvage', target: null });
-            }
-            if (frame.context === 'gameplay') {
-              const salvage = frame.states['salvage'];
-              if (salvage?.kind === 'button' && salvage.pressed) {
-                this.salvageHeld = true;
-                this.salvageNearby();
-              }
-              if (salvage?.kind === 'button' && salvage.released) {
-                this.salvageHeld = false;
-                this.command({ type: 'salvage', target: null });
-              }
-              // Releasing the contextual button ends only the salvage it started.
-              const act = frame.states['act'];
-              if (act?.kind === 'button' && act.released && this.salvageHeld) {
-                this.salvageHeld = false;
-                this.command({ type: 'salvage', target: null });
-              }
-              const toggle = frame.states['toggleSalvage'];
-              const turn = frame.states['rotatePlacementBack'];
-              // Building turns the shared shoulder button into the other rotation.
-              const turning = turn?.kind === 'button' && turn.pressed && !!this.placementFeedback();
-              if (toggle?.kind === 'button' && toggle.pressed && !turning) {
-                if (this.world()?.opening?.state.salvage)
-                  this.command({ type: 'salvage', target: null });
-                else this.salvageNearby();
-              }
-              const inventory = frame.states['inventory'];
-              for (let slot = 0; slot < TOOLBAR_SLOTS; slot++) {
-                const action = frame.states[`slot${slot + 1}`];
-                if (action?.kind === 'button' && action.pressed) this.selectPlaceable(slot, false);
-              }
-              for (const [name, step] of [
-                ['previousSlot', -1],
-                ['nextSlot', 1],
-              ] as const) {
-                const action = frame.states[name];
-                if (action?.kind === 'button' && action.pressed)
-                  this.selectPlaceable(
-                    ((this.toolbar()?.active ?? 0) + step + TOOLBAR_SLOTS) % TOOLBAR_SLOTS,
-                    false,
-                  );
-              }
-              if (inventory?.kind === 'button' && inventory.pressed) this.toggleFieldKit();
-            }
+            this.gameplayActions.apply(frame);
             this.inputCoordinator.dispatch(
               frame,
               () => generation === this.generation && revision === this.inputCoordinator.revision,
@@ -458,10 +365,7 @@ export class GameRuntimeService {
           initialize: (definition) => {
             if (generation !== this.generation) return Promise.resolve();
             if (!this.session || this.session.failed || this.definition?.id !== definition.id) {
-              this.unsubscribeInspection?.();
-              this.unsubscribeInspection = undefined;
-              this.inspectionValue.set(null);
-              this.selectionValue.set(null);
+              this.inspector.clear();
             }
             return this.sessions.initialize(definition);
           },
@@ -540,7 +444,7 @@ export class GameRuntimeService {
         salvage: {
           start: (target) => {
             if (generation !== this.generation || !this.gameplayAllowed()) return;
-            this.salvageHeld = true;
+            this.gameplayActions.holdSalvage();
             this.command({ type: 'salvage', target });
           },
         },
@@ -551,116 +455,20 @@ export class GameRuntimeService {
           },
         },
         placement: {
-          current: () => {
-            const item = this.activePlaceable();
-            return item
-              ? {
-                  key: item,
-                  slot: this.toolbar()?.active,
-                  footprint:
-                    item === 'power-connection'
-                      ? { width: 1, depth: 1 }
-                      : MACHINERY_SPATIAL[item].footprint,
-                }
-              : null;
+          current: () => this.placement.current(),
+          place: (...site) => {
+            if (generation === this.generation && this.gameplayAllowed())
+              this.placement.place(...site);
           },
-          place: (cell, rotation, anchor) => {
-            if (generation === this.generation && this.gameplayAllowed()) {
-              if (this.activePlaceable() === 'power-connection') {
-                const view = this.session?.readView();
-                const target = view && machineAtCell(view.buildings, cell);
-                if (anchor && target)
-                  this.command({
-                    type: 'factory-connect-active',
-                    from: anchor,
-                    to: target.id,
-                    fromPort: POWER_TERMINAL_ID,
-                    toPort: POWER_TERMINAL_ID,
-                  });
-                return;
-              }
-              this.command({
-                type: 'factory-place-active',
-                cell,
-                rotation,
-              });
-            }
-          },
-          preview: (cell, rotation, anchor) => {
-            if (generation !== this.generation || !this.session || !this.definition)
-              return { valid: false, reason: 'unavailable', cells: [] };
-            const equipment = this.activePlaceable();
-            const view = this.session.readView();
-            if (!equipment) return { valid: false, reason: 'unavailable', cells: [cell] };
-            if (equipment === 'power-connection') {
-              if (!(view.inventory[equipment] > 0))
-                return { valid: false, reason: 'unavailable', cells: [cell] };
-              return validatePowerConnection(
-                this.definition,
-                view,
-                anchor ?? null,
-                machineAtCell(view.buildings, cell)?.id ?? '',
-              );
-            }
-            if (
-              this.previewIndex?.definition !== this.definition ||
-              this.previewBuildings !== view.buildings
-            ) {
-              this.previewIndex = new ConstructionIndex(this.definition, view.buildings);
-              this.previewBuildings = view.buildings;
-            }
-            const site = validateFactoryPlacement(
-              this.definition,
-              view,
-              equipment,
-              cell,
-              rotation,
-              this.previewIndex,
-            );
-            return view.inventory[equipment] > 0
-              ? site
-              : { ...site, valid: false, reason: 'unavailable', invalidCells: site.cells };
-          },
+          preview: (...site) =>
+            generation === this.generation
+              ? this.placement.preview(...site)
+              : { valid: false, reason: 'unavailable', cells: [] },
         },
       };
 
       const onDebugDrawStatus = (status: DebugDrawStatus) => {
         if (generation === this.generation) this.debugDrawStatusValue.set(status);
-      };
-
-      const onSelection = (selection: WorldSelection) => {
-        if (generation !== this.generation) return;
-        if (!this.gameplayAllowed()) return;
-        const entityId = selection?.kind === 'entity' ? selection.id : null;
-        const previousId = this.selectedEntityId();
-        this.selectionValue.set(selection);
-        if (
-          entityId &&
-          (this.world()?.buildings.some(
-            (building) => building.id === entityId && building.buildingId !== 'test-building',
-          ) ||
-            this.vehicleView(entityId))
-        ) {
-          // The player picked it in the world, so it is in view.
-          this.showMachineInspection(entityId);
-          return;
-        }
-        // World interaction stays available after removing gathering from the field kit.
-        if (
-          selection &&
-          this.gameplayAllowed() &&
-          this.world()?.ground?.some((pile) => pile.id === entityId)
-        )
-          this.command({ type: 'pickup', target: entityId! });
-        if (entityId === previousId) return;
-        this.unsubscribeInspection?.();
-        this.unsubscribeInspection = undefined;
-        this.inspectionValue.set(null);
-        if (entityId && this.session)
-          this.unsubscribeInspection = this.session.subscribeDetails(entityId, (value) => {
-            if (generation === this.generation && this.selectedEntityId() === entityId)
-              this.inspectionValue.set(value);
-          });
       };
 
       this.sessionBridge = options.session;
@@ -710,12 +518,14 @@ export class GameRuntimeService {
             this.updateInputContext();
           }
         },
-        selection: onSelection,
+        selection: (selection) => {
+          if (generation === this.generation) this.inspector.select(selection);
+        },
         debugDrawStatus: onDebugDrawStatus,
         freeCamActive: (active) => {
           if (generation === this.generation) this.freeCamActiveValue.set(active);
         },
-        placementFeedback: (feedback) => this.placementValue.set(feedback),
+        placementFeedback: (feedback) => this.placement.setFeedback(feedback),
         deconstructionFeedback: (feedback) => this.deconstruction.setFeedback(feedback),
         controllerAim: (aim) => this.controllerAimValue.set(aim),
       });
@@ -774,12 +584,9 @@ export class GameRuntimeService {
     this.renderer.invalidate();
     this.inputCoordinator.invalidate();
     for (const unsubscribe of this.tickSubscriptions) unsubscribe();
-    this.unsubscribeInspection?.();
-    this.unsubscribeInspection = undefined;
-    this.inspectionValue.set(null);
-    this.selectionValue.set(null);
+    this.inspector.clear();
     this.locatedValue.set(null);
-    this.placementValue.set(null);
+    this.placement.setFeedback(null);
     this.controllerAimValue.set(null);
     this.deconstruction.reset();
     const unsubscribe = this.unsubscribe;
@@ -1001,7 +808,7 @@ export class GameRuntimeService {
       this.interactionMessages.next('Bring this machine into view to inspect it.');
       return;
     }
-    this.showMachineInspection(id);
+    this.inspector.open(id);
   }
 
   /** Whether the world camera currently shows the building. */
@@ -1009,57 +816,12 @@ export class GameRuntimeService {
     return this.client?.isBuildingOnScreen(id) ?? false;
   }
 
-  private showMachineInspection(id: string): void {
-    if (!this.gameplayAllowed() || this.machineDistance(id) === null) return;
-    this.setUiFocused(true);
-    const revision = ++this.inspectionRevision;
-    const session = this.session;
-    this.machineInspectionValue.set(id);
-    this.unsubscribeInspection?.();
-    this.unsubscribeInspection = undefined;
-    this.selectionValue.set({ kind: 'entity', id });
-    this.inspectionValue.set(null);
-    const generation = this.generation;
-    if (session)
-      this.unsubscribeInspection = session.subscribeDetails(id, (value) => {
-        if (
-          generation === this.generation &&
-          this.session === session &&
-          revision === this.inspectionRevision &&
-          this.machineInspectionId() === id
-        )
-          this.inspectionValue.set(value);
-      });
-  }
-
   /**
    * Metres from the player to the nearest cell of a placed building, or to the chassis edge of a
    * vehicle (zero for the one being driven), or null if unknown.
    */
   public machineDistance(id: string): number | null {
-    const world = this.world();
-    if (!world) return null;
-    const vehicle = this.vehicleView(id);
-    if (vehicle)
-      return vehicle.driven
-        ? 0
-        : vehicleDistance(
-            vehicle.model,
-            vehicle.position,
-            vehicleHeading(vehicle.rotation),
-            world.player.position,
-          );
-    const building = this.buildingsById().get(id);
-    if (!building || !this.definition) return null;
-    return buildingDistance(this.definition, world.player.position, building);
-  }
-
-  private vehicleView(id: string) {
-    return this.world()?.vehicles?.find((vehicle) => vehicle.id === id);
-  }
-
-  private inspectionReach(id: string): number {
-    return this.vehicleView(id) ? VEHICLE_REACH : OPENING_SETTINGS.reach;
+    return this.inspector.distance(id);
   }
 
   /** Mark a building in the world until the player reaches it; null or the same ID clears it. */
@@ -1070,12 +832,7 @@ export class GameRuntimeService {
   }
 
   public closeMachineInspection(): void {
-    if (!this.machineInspectionId()) return;
-    ++this.inspectionRevision;
-    this.machineInspectionValue.set(null);
-    this.unsubscribeInspection?.();
-    this.unsubscribeInspection = undefined;
-    this.inspectionValue.set(null);
+    this.inspector.close();
   }
 
   public toggleFieldKit(): void {
@@ -1278,11 +1035,8 @@ export class GameRuntimeService {
       presentation.commit();
       if (this.disposed || generation !== this.generation || this.client !== client)
         throw new Error('The viewport changed while committing the saved world.');
-      this.unsubscribeInspection?.();
-      this.unsubscribeInspection = undefined;
-      this.inspectionValue.set(null);
-      this.selectionValue.set(null);
-      this.placementValue.set(null);
+      this.inspector.clear();
+      this.placement.setFeedback(null);
       this.deconstruction.reset();
       this.sessions.commit(staged, save?.runId ?? crypto.randomUUID());
       this.savePreview.set(null);
