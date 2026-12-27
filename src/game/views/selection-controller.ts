@@ -161,8 +161,12 @@ export class SelectionController extends PresentationBehavior {
         ? building.id
         : (entity?.pickedMesh?.metadata?.worldEntity as string | undefined);
     const occupied = this.cell ? this.index.buildingAt(this.cell) : undefined;
-    this.entity =
-      (picked && this.index.hasBuilding(picked) ? picked : (occupied?.id ?? picked)) ?? null;
+    // A deposit gives way to the building on it, but a buggy in front of a building does not.
+    const direct =
+      !!picked &&
+      (this.index.hasBuilding(picked) ||
+        !!this.frame.view?.vehicles?.some((vehicle) => vehicle.id === picked));
+    this.entity = (direct ? picked : (occupied?.id ?? picked)) ?? null;
     if (
       this.frame.placing &&
       this.frame.options.placement?.current?.()?.key === 'power-connection'
