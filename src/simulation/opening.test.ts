@@ -536,6 +536,21 @@ test('the MiniFab and prybar unequip into the bag and equip back from it', () =>
   assert.equal(sim.view.inventory['prybar'] ?? 0, 0);
 });
 
+test('a wound MiniFab in the bag keeps its charge through a save', () => {
+  const sim = setup((snapshot) => {
+    unlock(snapshot);
+    player(snapshot).inventory!.slots[0] = { item: 'minifab', quantity: 1 };
+  });
+  assert(command(sim, { type: 'equip', item: 'minifab' }).accepted);
+  assert(command(sim, { type: 'wind', degrees: 90 }).accepted);
+  assert(command(sim, { type: 'unequip', item: 'minifab' }).accepted);
+  const { charge } = state(sim).minifab;
+  assert(charge > 0);
+  const loaded = new Simulation(definition, { snapshot: savedCopy(sim.capture()) });
+  assert(command(loaded, { type: 'equip', item: 'minifab' }).accepted);
+  assert.equal(state(loaded).minifab.charge, charge);
+});
+
 test('the MiniFab stays equipped while a handcraft still needs room in the bag', () => {
   const recipe = OPENING_RECIPES.find(
     ({ handcraft, outputs }) => handcraft && outputs[0]?.item === 'plate',
