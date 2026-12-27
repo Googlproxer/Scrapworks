@@ -11,7 +11,7 @@ runs:
   steps:
     - name: Set up Node.js
       id: node
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version: 26
         package-manager-cache: false
@@ -31,7 +31,7 @@ runs:
 
     - name: Restore installed dependencies
       id: dependencies
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: |
           node_modules
@@ -40,7 +40,7 @@ runs:
 
     # setup-node queries Yarn for its cache directory, so enable Corepack first.
     - name: Restore Yarn download cache
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         cache: yarn
         cache-dependency-path: yarn.lock
@@ -53,7 +53,7 @@ runs:
     # Only master seeds this large cache; PRs can reuse it without duplicating it.
     - name: Save installed dependencies
       if: inputs.save-dependencies == 'true' && steps.dependencies.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: |
           node_modules

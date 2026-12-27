@@ -28,15 +28,15 @@ jobs:
           - { index: 3, candidates: 'becsy,reference,miniplex,bitecs,koota' }
           - { index: 4, candidates: 'reference,miniplex,bitecs,koota,becsy' }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24.21.0'
           package-manager-cache: false
       - run: corepack enable
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           cache: yarn
           cache-dependency-path: yarn.lock
@@ -50,7 +50,7 @@ jobs:
       - name: Summarize completed and partial evidence
         if: ${{ always() }}
         run: node tools/ecs-bench/cli.ts report --input tmp/ecs-bench/primary-${{ matrix.environment }}-${{ matrix.order.index }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}
         with:
           name: ecs-primary-${{ matrix.environment }}-${{ matrix.order.index }}-${{ github.run_id }}
@@ -64,15 +64,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24.21.0'
           package-manager-cache: false
       - run: corepack enable
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           cache: yarn
           cache-dependency-path: yarn.lock
@@ -86,7 +86,7 @@ jobs:
       - name: Summarize completed and partial evidence
         if: ${{ always() }}
         run: node tools/ecs-bench/cli.ts report --input tmp/ecs-bench/diagnostics
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}
         with:
           name: ecs-diagnostics-${{ github.run_id }}
