@@ -87,7 +87,7 @@
     "babylonjs-editor-tools": "5.5.4-alpha.5",
     "dexie": "^4.4.7",
     "miniplex": "^2.0.0",
-    "posthog-js": "^1.467.13",
+    "posthog-js": "^1.467.14",
     "rxjs": "^7.8.2",
     "tslib": "^2.9.1"
   },
@@ -128,6 +128,6 @@
     "fast-xml-parser": "5.11.2",
     "glob": "14.0.2",
     "minimatch": "11.0.1",
-    "sharp": "0.35.5"
+    "sharp": "0.35.6"
   }
 }
