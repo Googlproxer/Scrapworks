@@ -1,3 +1,4 @@
+import type { DepositView } from '@contracts/world';
 import { computed, Service, signal } from '@angular/core';
 import type { SceneKey } from '@contracts/game-state';
 import type { ControllerAim } from '@contracts/game-client';
@@ -96,6 +97,7 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
   private readonly openingUi = new OpeningUiController({
     world: this.world,
     selectedEntityId: this.selectedEntityId,
+    depositDistance: (deposit) => this.depositDistance(deposit),
     submit: () => this.command(),
     setUiFocused: () => this.setUiFocused(),
     focusViewport: () => this.focusViewport(),
@@ -129,6 +131,11 @@ export class UiPreviewRuntime implements PreviewRuntimePort {
     if (!world || !building) return null;
     const { x, z } = world.player.position;
     return Math.hypot(building.position.x - x, building.position.z - z);
+  }
+
+  public depositDistance({ position }: DepositView): number {
+    const player = this.world()?.player.position;
+    return player ? Math.hypot(position.x - player.x, position.z - player.z) : Infinity;
   }
 
   /** Previews draw no world, so every fixture building counts as visible. */

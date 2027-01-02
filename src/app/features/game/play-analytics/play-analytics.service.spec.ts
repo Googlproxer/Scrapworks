@@ -79,6 +79,7 @@ describe('PlayAnalyticsService', () => {
             isReady: ready,
             currentSceneKey: scene,
             graphicsCard: () => 'Card',
+            depositDistance: () => 1,
           }),
         },
       ],

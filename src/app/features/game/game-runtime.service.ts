@@ -24,7 +24,8 @@ import type { UiKeyInput } from '@contracts/game-client';
 import type { GameState, SceneKey } from '@contracts/game-state';
 import type { ActionFrame, ButtonControl } from '@contracts/input';
 
-import type { WorldCommand } from '@contracts/world';
+import type { DepositView, WorldCommand } from '@contracts/world';
+import { depositDistance } from '@content/deposit-collision';
 import { OPENING_SETTINGS } from '@content/opening';
 import { environment } from '@environments/environment';
 import { assertSavedMap } from '@core/authored-map';
@@ -189,6 +190,7 @@ export class GameRuntimeService {
   private readonly openingUi = new OpeningUiController({
     world: this.world,
     selectedEntityId: this.selectedEntityId,
+    depositDistance: (deposit) => this.depositDistance(deposit),
     submit: (command) => this.command(command),
     setUiFocused: (focused) => this.setUiFocused(focused),
     focusViewport: () => this.focusViewportNow(),
@@ -829,6 +831,14 @@ export class GameRuntimeService {
    */
   public machineDistance(id: string): number | null {
     return this.inspector.distance(id);
+  }
+
+  /** Metres from the player to the nearest part of a deposit. */
+  public depositDistance(deposit: DepositView): number {
+    const world = this.world();
+    return world && this.definition
+      ? depositDistance(this.definition.grid, deposit, world.player.position)
+      : Infinity;
   }
 
   /** Mark a building in the world until the player reaches it; null or the same ID clears it. */

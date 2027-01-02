@@ -5,9 +5,10 @@ import { BehaviorSubject } from 'rxjs';
 import type { ControllerAim } from '@contracts/game-client';
 import type { ActionState } from '@contracts/input';
 import type { WorldView } from '@contracts/world';
+import { worldFixture } from '../../../tests/support/world-fixture';
 import { testScenePorts } from '../../testing/game-ports';
 import { VirtualCursor } from '../input/virtual-cursor';
-import { ContextActionController, worldAction } from './context-action-controller';
+import { ContextActionController, worldAction as resolveAction } from './context-action-controller';
 import { CursorController } from './cursor-controller';
 import type { SelectionController } from './selection-controller';
 import { WorldFrame } from './world-frame';
@@ -33,8 +34,15 @@ const deposit = (id: string, x: number, extra: object = {}) => ({
   kind: 'scrap',
   position: { x, y: 0, z: 0 },
   quantity: 5,
+  footprint: { width: 1, depth: 1 },
+  rotation: 0,
   ...extra,
 });
+
+const { grid } = worldFixture();
+
+const worldAction = (world: WorldView, pointed: string | null) =>
+  resolveAction(world, pointed, grid);
 
 const pile = (id: string, x: number) => ({ id, position: { x, y: 0, z: 0 } });
 
@@ -87,7 +95,21 @@ describe('worldAction', () => {
       verb: 'pickup',
       target: 'p',
     });
-    expect(worldAction(view({ deposits: [deposit('far', 2.1)] }), null)).toBeNull();
+    expect(worldAction(view({ deposits: [deposit('far', 2.6)] }), null)).toBeNull();
+  });
+
+  it('measures reach to where a deposit stands, not to the corner of its footprint', () => {
+    const wide = { footprint: { width: 2, depth: 2 } };
+
+    const standing = (x: number, z: number) =>
+      worldAction(
+        view({ deposits: [deposit('wide', 0, { ...wide, position: { x, y: 0, z } })] }),
+        null,
+      );
+
+    // The middle is a metre further along both axes than the position.
+    expect(standing(-2.5, -2.5)).toEqual({ verb: 'salvage', target: 'wide' });
+    expect(standing(1, 1)).toBeNull();
   });
 
   it('opens the cargo of a vehicle being driven, whatever is under the cursor', () => {
@@ -122,6 +144,7 @@ describe('controller cursor and contextual button', () => {
     const cursor = new CursorProbe(new TransformNode('cursor', scene), frame);
     const action = new ActionProbe(
       new TransformNode('action', scene),
+      { grid },
       selection as SelectionController,
       frame,
     );

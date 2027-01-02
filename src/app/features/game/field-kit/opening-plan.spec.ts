@@ -51,9 +51,8 @@ it('quotes the remaining payment rather than charging the full research cost aga
 
 it('uses rebound input names in actionable salvage guidance', () => {
   const world = view();
-  world.player.position = { ...world.deposits[0].position };
   expect(
-    guideStep(world, {
+    guideStep(world, () => 1, {
       move: 'Left stick',
       salvage: 'H',
       toggle: 'Y',
@@ -63,4 +62,11 @@ it('uses rebound input names in actionable salvage guidance', () => {
       interact: 'E',
     }).reason,
   ).toContain('Hold H or use Y to gather scrap.');
+});
+
+it('asks the player to approach scrap only while the nearest deposit is out of reach', () => {
+  const instruction = (metres: number) => guideStep(view(), () => metres).instruction;
+
+  expect(instruction(2)).toContain('Salvage the scrap deposit.');
+  expect(instruction(2.4)).toContain('Approach live scrap · 3 m.');
 });

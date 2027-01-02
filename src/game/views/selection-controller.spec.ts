@@ -48,6 +48,34 @@ describe('Selection cursor', () => {
     }
   });
 
+  it('marks a deposit where it stands rather than at the corner of its footprint', () => {
+    const engine = new NullEngine(),
+      scene = new Scene(engine);
+    new FreeCamera('camera', new Vector3(0, 1000, 0), scene);
+    const definition = worldFixture();
+    const deposit = {
+      ...definition.deposits[0],
+      position: { x: -3, y: 2, z: 1 },
+      footprint: { width: 2, depth: 2 },
+    };
+    const frame = new WorldFrame({
+      ...testScenePorts(),
+      guidance: () => ({ kind: 'targets', markers: [{ entity: deposit.id }] }),
+    });
+    frame.isCurrent = () => true;
+    frame.active = true;
+    frame.view = { buildings: [], deposits: [deposit] } as unknown as WorldView;
+    const probe = new Probe(new TransformNode('scripts', scene), definition, frame);
+    try {
+      probe.late();
+      expect(scene.getMeshByName('objective-marker')!.position.asArray()).toEqual([-200, 212, 200]);
+    } finally {
+      probe.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
   it('selects a buggy rather than the building on the ground behind it', () => {
     const engine = new NullEngine(),
       scene = new Scene(engine);

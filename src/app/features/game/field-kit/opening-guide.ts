@@ -1,4 +1,4 @@
-import type { WorldView } from '@contracts/world';
+import type { DepositView, WorldView } from '@contracts/world';
 import type { OpeningMachineSummary } from '@contracts/factory';
 import { ITEM_NAMES, OPENING_SETTINGS } from '@content/opening';
 import { catalogueFor, type MaterialGoal, type OpeningDestination } from './opening-plan';
@@ -27,7 +27,12 @@ export interface GuideControls {
   readonly help?: string;
 }
 
-export function guideStep(world: WorldView | null, controls?: GuideControls): GuideObjective {
+/** The next objective. `depositDistance` gives the metres from the player to a deposit. */
+export function guideStep(
+  world: WorldView | null,
+  depositDistance: (deposit: DepositView) => number,
+  controls?: GuideControls,
+): GuideObjective {
   const opening = world?.opening;
   if (!world || !opening)
     return { title: 'Find your footing', instruction: 'Approach a live scrap deposit.' };
@@ -128,10 +133,7 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
     let target: string | undefined;
     for (const deposit of world.deposits) {
       if (deposit.kind !== 'scrap' || deposit.quantity <= 0) continue;
-      const distance = Math.hypot(
-        deposit.position.x - world.player.position.x,
-        deposit.position.z - world.player.position.z,
-      );
+      const distance = depositDistance(deposit);
       if (distance >= nearest) continue;
       nearest = distance;
       target = deposit.id;
@@ -140,7 +142,7 @@ export function guideStep(world: WorldView | null, controls?: GuideControls): Gu
     return {
       marker: { kind: 'targets', markers: [{ entity: target }] },
       instruction:
-        nearest > OPENING_SETTINGS.reach
+        nearest > OPENING_SETTINGS.reach + 1e-9
           ? `Approach live scrap · ${Math.ceil(nearest)} m.`
           : 'Salvage the scrap deposit.',
     };
