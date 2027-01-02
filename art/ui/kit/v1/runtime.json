@@ -283,6 +283,27 @@
       "bytes": 6806
     },
     {
+      "source": "art/ui/sprites/v1/png/128/canister.png",
+      "sourceSha256": "0b78183f2bbf481ab16632903dc790764baf5d64ba5bf479826ee5c32b21d5e1",
+      "target": "public/assets/ui/items/canister.webp",
+      "sha256": "a1610c6a419c55555a0188165a06092c83392bbeb1d2fe24db7ba7c8a4c79237",
+      "bytes": 5160
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/canning-station.png",
+      "sourceSha256": "bec9ac08bfec1d4139374769475d638e0747d22e42c24934bb2704f6dc57edbc",
+      "target": "public/assets/ui/items/canning-station.webp",
+      "sha256": "1917c38014e4342f6a62f7c4d0c2ce65d80fce01e6cb351fbf445185d1fa753b",
+      "bytes": 6768
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/ceramic.png",
+      "sourceSha256": "e8057da694a6a42fdfa46bcfa3db9a7767068fe69935f059359f10d25dedf6f4",
+      "target": "public/assets/ui/items/ceramic.webp",
+      "sha256": "058b785dc8d96076b589db7343968a2f4001f15ebdee81b7a7549952d21c5c86",
+      "bytes": 5238
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/circuit-board.png",
       "sourceSha256": "845ba0cf364813e33dc78118a3e0a26b647f2ab8a77acc3b37d4c37df23655c2",
       "target": "public/assets/ui/items/circuit-board.webp",
@@ -332,6 +353,27 @@
       "bytes": 4858
     },
     {
+      "source": "art/ui/sprites/v1/png/128/deep-extractor.png",
+      "sourceSha256": "f772b9423de5051d7b586fb2105bb048c0777ce69bb7ac0f7eb9c89aad61eb08",
+      "target": "public/assets/ui/items/deep-extractor.webp",
+      "sha256": "4bb6e4d269543f159491fce8d036fd17d655625aa573e0ac210f676fc2a1d366",
+      "bytes": 6208
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/depot-storage.png",
+      "sourceSha256": "9ca51ebe6a7d43478d44a725b01fb6daa219aa20383ac72774baef8261af5a3d",
+      "target": "public/assets/ui/items/depot-storage.webp",
+      "sha256": "de205c973220867cd179878d8c2834b55f2e672d47d233f3849b12083565011f",
+      "bytes": 5080
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/ecology-kit.png",
+      "sourceSha256": "74980235dd9c659021b526ff851a362abd311cb83ebe749cbf1d30e63a62d01a",
+      "target": "public/assets/ui/items/ecology-kit.webp",
+      "sha256": "aa1a7847645be99e6667671263ef0368a95013de85627739a5d3298b0c506123",
+      "bytes": 7240
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/electrical-part.png",
       "sourceSha256": "cf45cd969c9652e7225c3e7edb08b3f6019e9d3a612868c3c2c94089e186786d",
       "target": "public/assets/ui/items/electrical-part.webp",
@@ -360,11 +402,32 @@
       "bytes": 5726
     },
     {
+      "source": "art/ui/sprites/v1/png/128/glass.png",
+      "sourceSha256": "369d3cdeb48f518d5f3b2b7ff6ba8e5ec53c51cf09e4cc843b7468d0f496fc1f",
+      "target": "public/assets/ui/items/glass.webp",
+      "sha256": "e9a9f9cb8649b6e10f5aba8097fe5933e15a4feda806571fa5d15f7608878e48",
+      "bytes": 5674
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/glasshouse.png",
+      "sourceSha256": "30b63fbd703ccc47b0dbef6900c793894d4d08f9a51796f8d7858c86601039b6",
+      "target": "public/assets/ui/items/glasshouse.webp",
+      "sha256": "14a26d93e9b34d6b05608ccbf22a3ea8b758e157eb131bf620fd64fa87a75f11",
+      "bytes": 7248
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/greenhouse.png",
       "sourceSha256": "0324c2bc48a8d0f71982c092e045dfab00d5b35c41e9ded15d4a697988db0b7f",
       "target": "public/assets/ui/items/greenhouse.webp",
       "sha256": "9f349bdfd8abd2c85ab804962338f8f0aa9ec020fb133d7ce38ea03a91402fba",
       "bytes": 7530
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/heated-greenhouse.png",
+      "sourceSha256": "9c01c9c2d17733192922ae0f488a3972ba61f48adf099a137b43ea0a4d6ad543",
+      "target": "public/assets/ui/items/heated-greenhouse.webp",
+      "sha256": "f895ec7d9ecfb42ca117196d29c4740666b9c8d08fecf6910b339e0b0adf3bdc",
+      "bytes": 6544
     },
     {
       "source": "art/ui/sprites/v1/png/128/iron-ore.png",
@@ -416,6 +479,13 @@
       "bytes": 6664
     },
     {
+      "source": "art/ui/sprites/v1/png/128/nursery.png",
+      "sourceSha256": "d9d403191945d8e6a0acc6d9e1923d6dd25830aef7d8cb65b080c44bfe9c5a08",
+      "target": "public/assets/ui/items/nursery.webp",
+      "sha256": "d13da7930efa0b5a6883483cd9ff4df81342637e67d690adbc36f32e5e7bb84f",
+      "bytes": 8570
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/pipe-junction.png",
       "sourceSha256": "f9dfde873cb2dc27ead586444796a7977b46b6db5e20d1d5d9beb046c66a067f",
       "target": "public/assets/ui/items/pipe-junction.webp",
@@ -430,6 +500,13 @@
       "bytes": 5250
     },
     {
+      "source": "art/ui/sprites/v1/png/128/planter.png",
+      "sourceSha256": "a51f707e778d62325161a22ab0aaca47ccb142ba9ef853f30dd1cec6e08a5713",
+      "target": "public/assets/ui/items/planter.webp",
+      "sha256": "d60c7fa5e1aabfbe07f8c75f84575a60f7cf579b1fea8310e9bb08d5fcdc9413",
+      "bytes": 4998
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/plate.png",
       "sourceSha256": "fa8f504e4b62c739ea534cffee4a21b163c2dc85f619d493a5859aa0034d5abd",
       "target": "public/assets/ui/items/plate.webp",
@@ -442,6 +519,13 @@
       "target": "public/assets/ui/items/power-connection.webp",
       "sha256": "6a8ed3422fc9a5974c3a8666c41da493da0962e18e5d96eabd86c16ee44773e8",
       "bytes": 5868
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/power-pylon.png",
+      "sourceSha256": "800f6806417cff1a0a59d5d44c48310698d148ad579063018d768ffd5b082e32",
+      "target": "public/assets/ui/items/power-pylon.webp",
+      "sha256": "020813f44c5332e6c195052b32271e25cc01c00f6c60ffc98c1cc9779d37188f",
+      "bytes": 7468
     },
     {
       "source": "art/ui/sprites/v1/png/128/prybar.png",
@@ -465,11 +549,25 @@
       "bytes": 7252
     },
     {
+      "source": "art/ui/sprites/v1/png/128/scrap-buggy.png",
+      "sourceSha256": "3064655ae9c7812e6cfdae01fc2bfbb6de5604da1904bd326ea60eaa06c75f49",
+      "target": "public/assets/ui/items/scrap-buggy.webp",
+      "sha256": "57622088a378329065f3783a92e2537367da25b2d732d66525f15fafef2017ad",
+      "bytes": 5654
+    },
+    {
       "source": "art/ui/sprites/v1/png/128/scrap.png",
       "sourceSha256": "c0e8f5c9334cde42b0f2bee26cb605e071d1911bc496f17d1b23e45163891bc0",
       "target": "public/assets/ui/items/scrap.webp",
       "sha256": "ad853ac54ff58ddc00a6f74786ed6e02875de3aae3bf0834df370271460bad4b",
       "bytes": 5478
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/seedling-tray.png",
+      "sourceSha256": "6734608b5cf20d1cc01f91d2a70dcdd4e00803279e0454abe35e26131cdef4fd",
+      "target": "public/assets/ui/items/seedling-tray.webp",
+      "sha256": "0a988f31e1b41298c41e6524e31838a2cfad7aa402fbab2ccc256b6d19bdd964",
+      "bytes": 5220
     },
     {
       "source": "art/ui/sprites/v1/png/128/silica.png",
@@ -512,6 +610,13 @@
       "target": "public/assets/ui/items/tourmaline.webp",
       "sha256": "52ed3120f55377d0891a4dc6ce6f1be40bf353a7764788e4cfadabb8f7175fb4",
       "bytes": 5670
+    },
+    {
+      "source": "art/ui/sprites/v1/png/128/water-canister.png",
+      "sourceSha256": "1ddf0d4ff5fa2144af6713a18fdffbcb941be52af726fc2c3e6bbe18bf472139",
+      "target": "public/assets/ui/items/water-canister.webp",
+      "sha256": "5ad0c8d1e1a1c4ab1b6fda473408b21e2b1c333c23e8d0056bd13d9ec8cd007f",
+      "bytes": 5280
     },
     {
       "source": "art/ui/sprites/v1/png/128/water-clean.png",
@@ -568,55 +673,6 @@
       "target": "public/assets/ui/items/wire.webp",
       "sha256": "9126d55b43088ccbb8c7f7d4cb50bb2736430c5300a270748372f2eb56e91a6b",
       "bytes": 6298
-    },
-    {
-      "source": "art/ui/sprites/placeholders/canister.svg",
-      "sourceSha256": "fe79b5ba71fc437afec8018ccae5cfe83bfd1a37984a3f39fb5576c9fd8a3e4f",
-      "target": "public/assets/ui/items/canister.webp",
-      "sha256": "db91ed878dc9fb0f08b214d8120b90167675f897299077ea281a835d5bbbb10e",
-      "bytes": 2348
-    },
-    {
-      "source": "art/ui/sprites/placeholders/ceramic.svg",
-      "sourceSha256": "139ba884bfbd3f0e330a8be70c1fa17fd3ca81b2eb71040466c7381b9eee8f3c",
-      "target": "public/assets/ui/items/ceramic.webp",
-      "sha256": "c7ac42c27901ae6080a166f916b7301787de63b261611f5587cbcbf566489cf6",
-      "bytes": 3492
-    },
-    {
-      "source": "art/ui/sprites/placeholders/ecology-kit.svg",
-      "sourceSha256": "f1ab5cff38d13fc6f0dacf2a6cd9dad09623754732e0759ee1aadb32f7abe3d5",
-      "target": "public/assets/ui/items/ecology-kit.webp",
-      "sha256": "daf17c81983f32e44fb73062e3997a227d988678e5d9e9889b20e6ec3744ca10",
-      "bytes": 3186
-    },
-    {
-      "source": "art/ui/sprites/placeholders/glass.svg",
-      "sourceSha256": "83ae8429d3a7b50262b54c37437ca11ef2e1d317ab2b54e73bb2bf4db14649b8",
-      "target": "public/assets/ui/items/glass.webp",
-      "sha256": "cf5fc0dc5ebdd9fc492d8ec40279244b8eb69dcb3253e9b80923b070cc3e99eb",
-      "bytes": 2074
-    },
-    {
-      "source": "art/ui/sprites/placeholders/planter.svg",
-      "sourceSha256": "9c63e3fb8e96ea8b05e107208569ae7b37336c93403417d8d78e4be246685899",
-      "target": "public/assets/ui/items/planter.webp",
-      "sha256": "3fa3ac41c5b9000f2bca966401117f1062a6d4c5eb8d7a501973bb05620de229",
-      "bytes": 1820
-    },
-    {
-      "source": "art/ui/sprites/placeholders/seedling-tray.svg",
-      "sourceSha256": "d29b0c60430140ea65e9d1e3827205f84718a146773a71917149404999d76288",
-      "target": "public/assets/ui/items/seedling-tray.webp",
-      "sha256": "76e5c27e4404e9fa2488c53006dd13c2bbd1d806c6b9d599e7ff89af0ccb7d22",
-      "bytes": 3572
-    },
-    {
-      "source": "art/ui/sprites/placeholders/water-canister.svg",
-      "sourceSha256": "bd53d1e2cc88abf46ba28234849d326c24882b207dbc0f8171164312c78e3bb1",
-      "target": "public/assets/ui/items/water-canister.webp",
-      "sha256": "8e06d94df7400d72230684e70da5ecffac9de97b47ca9ee0765ee78126984a42",
-      "bytes": 2498
     }
   ]
 }
