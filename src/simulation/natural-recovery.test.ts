@@ -73,7 +73,11 @@ test('only donors at 80% cross a shared land edge, including across chunks, with
 });
 
 test('highlands take twice as long, partial edge land keeps its true area and industrial work wins', () => {
-  const slow = setup(world(25));
+  const definition = world();
+  // Ground that climbs towards the east, too steeply for a valley.
+  const heights = Array.from({ length: 4 * 6 }, (_, i) => 6 + (i % 4) * 2);
+  const elevation = [{ column: 1, row: 0, columns: 3, rows: 5, heights }];
+  const slow = setup({ ...definition, landscape: { ...definition.landscape!, elevation } });
   expect(slow.local()).toMatchObject({ habitat: 'highland', pointsPerMinute: 3 });
   for (let i = 0; i < 120; i++) slow.pulse();
   expect(slow.value()).toBe(60);

@@ -32,7 +32,7 @@ export function authoredMapKey(definition: WorldDefinition): string {
 export class PreviousWorldSaveError extends Error {}
 
 const PREVIOUS_WORLD =
-  'This save belongs to the previous Scrapworks world. Start a New Game in Reclamation Basin.';
+  'This save is from an earlier Scrapworks map that is no longer in the game. Start a New Game.';
 
 const CHANGED_MAP =
   'This save is invalid because the map has changed. Delete the old save or start a New Game.';

@@ -1,7 +1,7 @@
 import type { Garden, LandHabitat } from '@contracts/environment';
 import type { TreeCorridor, WorldDefinition, WorldPosition } from '@contracts/world';
 import { environmentCell } from './environment-grid';
-import { landSample, terrainProfile } from './land-ecology';
+import { landSample, terrainSlope } from './land-ecology';
 import { scatterFits, terrainHash, terrainSeed } from './terrain-scatter';
 import {
   assertTreeAreas,
@@ -171,7 +171,7 @@ export function treeSites(
       radius = height * 0.45;
     if (
       Math.hypot(x - world.spawn.x, z - world.spawn.z) < radius + 2 ||
-      terrainProfile(world, x, z).length > 1.065 ||
+      terrainSlope(world, x, z).length > 1.065 ||
       terrainWaterAt(world, x, z) ||
       !scatterFits({ x, z, radius }, world, nothing)
     )

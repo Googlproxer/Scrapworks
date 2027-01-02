@@ -10,6 +10,7 @@ import type { Garden } from '../../../contracts/environment';
 import type { WorldDefinition } from '../../../contracts/world';
 import { treeCorridors } from '../../../core/tree-areas';
 import { gardenAt, treeGrowth, treeSites, TRUNK_RADIUS_SHARE } from '../../../core/tree-sites';
+import { raisedPatches } from '../../../testing/high-ground';
 import { LandscapeTrees, treeObstructs } from './landscape-trees';
 
 const world: WorldDefinition = {
@@ -21,6 +22,24 @@ const world: WorldDefinition = {
   deposits: [],
   blockers: [],
   spawn: { x: 4, z: 4, y: 6 },
+};
+
+/** The same ground with 64 m of open land around it. */
+const lowland: WorldDefinition = {
+  ...world,
+  grid: { columns: 128, rows: 128, metresPerCell: 2, origin: { x: -64, z: -64 } },
+};
+
+/** Two patches from the origin eastwards, 21 m above everything else. */
+const highland: WorldDefinition = {
+  ...lowland,
+  landscape: {
+    ...lowland.landscape!,
+    elevation: raisedPatches(27, [
+      [1, 1],
+      [2, 1],
+    ]),
+  },
 };
 
 test('tree sites respect corridors, slopes, water and chunk ownership with stable seeds', () => {
@@ -37,9 +56,7 @@ test('tree sites respect corridors, slopes, water and chunk ownership with stabl
   expect(sites.length).toBeLessThan(clear.length);
   expect(sites.every((t) => Math.abs(t.z - clear[0].z) >= 2 + t.radius)).toBe(true);
   expect(treeSites(world, 64, 0).every((t) => t.x >= 64)).toBe(true);
-  expect(
-    treeSites({ ...world, landscape: { ...world.landscape!, defaultElevation: 27 } }, 0, 0),
-  ).toHaveLength(0);
+  expect(treeSites(highland, 0, 0)).toHaveLength(0);
   expect(
     treeSites(
       {
@@ -84,11 +101,6 @@ describe('painted tree areas', () => {
       [64, 64],
     ].flatMap(([x, z]) => treeSites(paint(definition, code), x, z));
 
-  const highland = {
-    ...world,
-    landscape: { ...world.landscape!, defaultElevation: 27 },
-  };
-
   test('unpainted ground keeps its trees, forests add to them and paths thin them out', () => {
     const usual = sites(world, 'n');
     expect(treeSites(paint(world, 'n'), 0, 0)).toEqual(treeSites(world, 0, 0));
@@ -103,9 +115,14 @@ describe('painted tree areas', () => {
   });
 
   test('high ground is bare until it is painted, and steep ground stays bare', () => {
-    expect(sites(highland, 'n')).toHaveLength(0);
-    expect(sites(highland, 'f')).toHaveLength(sites(world, 'f').length);
-    expect(sites(highland, 'p').length).toBeGreaterThan(0);
+    const raised = (code: string) => treeSites(paint(highland, code), 0, 0).length;
+
+    const level = treeSites(paint(lowland, 'f'), 0, 0).length;
+    expect(raised('n')).toBe(0);
+    // The cliff at its edges is too steep for trees.
+    expect(raised('f')).toBeGreaterThan(level * 0.9);
+    expect(raised('f')).toBeLessThanOrEqual(level);
+    expect(raised('p')).toBeGreaterThan(0);
     const slope: WorldDefinition = {
       ...world,
       landscape: {
@@ -170,7 +187,6 @@ describe('painted tree areas', () => {
 
 describe('gardens', () => {
   const garden: Garden = { id: 'garden:0', x: 32, z: 32, radius: 16 };
-  const highland = { ...world, landscape: { ...world.landscape!, defaultElevation: 27 } };
 
   type Point = Pick<Garden, 'x' | 'z'>;
 
@@ -184,7 +200,7 @@ describe('gardens', () => {
     expect(grove.every((tree) => tree.garden)).toBe(true);
     expect(Math.max(...grove.map((tree) => fromCentre(tree)))).toBeLessThanOrEqual(16);
     expect(Math.min(...grove.map((tree) => fromCentre(tree)))).toBeGreaterThanOrEqual(5);
-    expect(treeSites(highland, 64, 64, [garden])).toEqual([]);
+    expect(treeSites(highland, 64, 0, [garden])).toEqual([]);
   });
 
   test('trees outside a garden are the ones that grew there before', () => {
@@ -197,7 +213,7 @@ describe('gardens', () => {
   test('meadows, corridors, water and slopes stay clear inside a garden', () => {
     const count = (definition: WorldDefinition) => treeSites(definition, 0, 0, [garden]).length;
 
-    const areas = (code: string) => ({ columns: 64, rows: 64, runs: `4096${code}` });
+    const areas = (code: string) => ({ columns: 128, rows: 128, runs: `16384${code}` });
 
     const open = count(highland);
     expect(count({ ...highland, trees: { areas: areas('m') } })).toBe(0);
@@ -213,13 +229,17 @@ describe('gardens', () => {
     expect(split.length).toBeLessThan(open);
     expect(split.every((tree) => Math.abs(tree.z - 26) >= 2 + tree.radius)).toBe(true);
 
-    const runs = Array.from({ length: 32 }, (_, row) => ({ column: 0, row, length: 32 }));
+    const runs = Array.from({ length: 32 }, (_, row) => ({
+      column: 32,
+      row: row + 32,
+      length: 32,
+    }));
     const water = [{ id: 'lake', elevation: 27, runs }];
-    expect(count({ ...highland, landscape: { ...highland.landscape, water } })).toBe(0);
+    expect(count({ ...highland, landscape: { ...highland.landscape!, water } })).toBe(0);
 
     const heights = Array.from({ length: 33 * 33 }, (_, i) => (i % 33) * 2);
-    const elevation = [{ column: 0, row: 0, columns: 32, rows: 32, heights }];
-    expect(count({ ...highland, landscape: { ...highland.landscape, elevation } })).toBe(0);
+    const elevation = [{ column: 1, row: 1, columns: 32, rows: 32, heights }];
+    expect(count({ ...highland, landscape: { ...highland.landscape!, elevation } })).toBe(0);
   });
 
   test('a garden across a patch edge grows the same trees whichever patches hold it', () => {
