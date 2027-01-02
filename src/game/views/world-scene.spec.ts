@@ -50,10 +50,7 @@ describe('WorldScene with the exported character and authored scene', () => {
   let prepareScene: () => void = addFlatWorldMeshes;
 
   function flatWorld(): WorldDefinition {
-    const world = worldFixture();
-    // Match the placeholder mesh, as the world importer does for shipped deposits.
-    const collision = { shape: 'cylinder', radius: 0.25, height: 1.7 } as const;
-    return { ...world, deposits: world.deposits.map((deposit) => ({ ...deposit, collision })) };
+    return worldFixture();
   }
 
   /** The shipped scene has neither a flat ground to pick on nor a blocker mesh, so author both. */
@@ -219,7 +216,7 @@ describe('WorldScene with the exported character and authored scene', () => {
       center.x * 100 + 35,
     );
     expect(ring.scaling.x).toBe(1);
-    // Draw the exact simulation shapes around the current authored box and capsule.
+    // Draw the exact simulation shapes around the current authored box and deposit.
     const objectBounds = meshes.filter((mesh) => mesh.name.startsWith('debug:entity:'));
     expect(objectBounds).toHaveLength(definition.blockers.length + definition.deposits.length);
     for (const bounds of objectBounds) {
@@ -229,7 +226,14 @@ describe('WorldScene with the exported character and authored scene', () => {
       bounds.computeWorldMatrix(true);
       const actual = object.getBoundingInfo().boundingBox;
       const drawn = bounds.getBoundingInfo().boundingBox;
-      for (const axis of ['x', 'y', 'z'] as const) {
+      const deposit = definition.deposits.some(({ id }) => name === `entity:${id}`);
+      for (const axis of deposit ? (['x', 'z'] as const) : (['x', 'y', 'z'] as const)) {
+        if (deposit) {
+          // Only the solid middle of a deposit blocks, inside its ring of small stones.
+          expect(drawn.minimumWorld[axis]).toBeGreaterThan(actual.minimumWorld[axis]);
+          expect(drawn.maximumWorld[axis]).toBeLessThan(actual.maximumWorld[axis]);
+          continue;
+        }
         expect(drawn.minimumWorld[axis]).toBeCloseTo(actual.minimumWorld[axis]);
         expect(drawn.maximumWorld[axis]).toBeCloseTo(actual.maximumWorld[axis]);
       }

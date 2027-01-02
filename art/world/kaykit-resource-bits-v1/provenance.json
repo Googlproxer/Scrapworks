@@ -1,0 +1,57 @@
+{
+  "date": "2027-01-02",
+  "author": "Kay Lousberg",
+  "pack": "KayKit Resource Bits 1.0 FREE",
+  "source": "https://kaylousberg.itch.io/resource-bits",
+  "licence": "CC0; exact supplied notice in source/License.txt",
+  "archive": "KayKit_ResourceBits_1.0_FREE.zip",
+  "archiveSha256": "7056f1310896a4612a67703fd6d5af389fcccdeb46df0a89e2322aa8e3bcfcf7",
+  "preparation": "Mirror Z for Babylon LH, keeping topology and index order. Centre on the ground and round to millimetres. Keep the brightness of the texture atlas at each vertex, number the loose pieces, and join vertices that are equal without texture coordinates.",
+  "models": [
+    {
+      "id": "Parts_Pile_Large",
+      "sourceVertices": 3450,
+      "runtimeVertices": 3372,
+      "triangles": 2736,
+      "pieces": 28,
+      "gltfSha256": "8ab04dd81941af1e64f9722d6f5a8aaf180f3209ae2153649297b6a59bcf8437",
+      "binarySha256": "0b4f20676f7c9b7314f29aeaae2aa0fb5d11ea4ed5f11936e1e0b8c025b509fd"
+    },
+    {
+      "id": "Stone_Chunks_Large",
+      "sourceVertices": 2516,
+      "runtimeVertices": 2509,
+      "triangles": 1578,
+      "pieces": 22,
+      "gltfSha256": "441ab568aa7f3446c6f7f650f82dd2513924bc2b01b29435ae434ae44908cbeb",
+      "binarySha256": "abbcf2eb0b45b1b57b0279b288730e74ff880a547a8b7b4451fc4a9e229bd386"
+    },
+    {
+      "id": "Stone_Chunks_Small",
+      "sourceVertices": 902,
+      "runtimeVertices": 898,
+      "triangles": 554,
+      "pieces": 8,
+      "gltfSha256": "c92409d663f1af77164d74bf8b3522207249591f1f5d4e22b0f3fb5372781094",
+      "binarySha256": "58c68f4e870cac393ce76448d597707708c836f52461feccc04182ac6dcc9ef1"
+    },
+    {
+      "id": "Copper_Nuggets",
+      "sourceVertices": 748,
+      "runtimeVertices": 573,
+      "triangles": 360,
+      "pieces": 6,
+      "gltfSha256": "2179939f305e45d299c8b1b715cf2197c81f2aaff5b8d469d293856d5eb15d67",
+      "binarySha256": "a7e999688acd8b92048a936672fa8dd945e5552e0e3c3aec080e7ddc47bc97c2"
+    },
+    {
+      "id": "Copper_Nugget_Large",
+      "sourceVertices": 205,
+      "runtimeVertices": 149,
+      "triangles": 100,
+      "pieces": 1,
+      "gltfSha256": "ee4b741b900f0c82ac2ebb73f80de076900c15969318b6260b4b6eb760ab30e4",
+      "binarySha256": "82b46fd4600f60c57633ac74003340f0fb046fab0d52ba60f1b012c16c3dceae"
+    }
+  ]
+}

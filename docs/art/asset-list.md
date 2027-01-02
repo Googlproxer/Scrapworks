@@ -119,20 +119,18 @@ A packed building could share one crate model with its picture on the side, inst
 
 ## Deposits
 
-One card covers them all: [Replace placeholder deposit models](https://trello.com/c/dgiz7epk). All of them share the same placeholder shape in a different colour.
+One card covers them all: [Replace placeholder deposit models](https://trello.com/c/dgiz7epk). All of them are built from [KayKit Resource Bits](../../art/world/kaykit-resource-bits-v1/README.md) models, arranged and coloured for each resource.
 
-| Asset                              | Design                                                                     | Shape to aim for                                                        |
-| ---------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Scrap                              | Draft [sheet](../../art/concepts/m10-2026-11-12/assets/scrap-deposit.png)  | Loose pile of mixed recovered parts                                     |
-| Coal                               | Draft [sheet](../../art/concepts/m10-2026-11-12/assets/coal-deposit.png)   | Dark, blocky mound                                                      |
-| Iron ore                           | **None**                                                                   | Heavy, layered red-brown rock                                           |
-| Copper ore                         | **None**                                                                   | Rounded rock with bright copper veins                                   |
-| Silica                             | **None**                                                                   | Low, pale sandy bank                                                    |
-| Lithium salt                       | **None**                                                                   | Cracked white crust                                                     |
-| Tourmaline                         | **None**                                                                   | Upright teal crystals                                                   |
-| Sealed version (silica, lithium)   | **None**                                                                   | Closed over with dried ground. Now shown only as a grey tint            |
-
-The shapes for the five without a design are suggestions.
+| Asset | In the game now | Shape | Design |
+| --- | --- | --- | --- |
+| Scrap | Working: KayKit | Loose pile of gears, pipes and plates in steel, rust and cream | Draft [sheet](../../art/concepts/m10-2026-11-12/assets/scrap-deposit.png) |
+| Coal | Working: KayKit | Dark, blocky mound | Draft [sheet](../../art/concepts/m10-2026-11-12/assets/coal-deposit.png) |
+| Iron ore | Working: KayKit | Tall, heavy red-brown slabs | **None** |
+| Copper ore | Working: KayKit | Rounded orange nuggets on grey rock | **None** |
+| Silica | Working: KayKit | Low, pale sandy bank | **None** |
+| Lithium salt | Working: KayKit | Flat, broken white crust | **None** |
+| Tourmaline | Working: KayKit | Upright teal crystals on grey rock | **None** |
+| Sealed version (silica, lithium) | Working: KayKit | Mound of dried ground with a little of the resource showing through | **None** |
 
 ## Land, water and sky
 

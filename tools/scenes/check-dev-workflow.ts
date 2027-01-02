@@ -51,6 +51,7 @@ try {
     'tools/art',
     'art/shaders/protagonist-builtins',
     'art/world/kaykit-forest-v1/runtime',
+    'art/world/kaykit-resource-bits-v1/runtime',
     'art/ui/kit/v1/sources',
     'art/ui/kit/v1/runtime.json',
     'art/ui/sprites/v1/png/128',

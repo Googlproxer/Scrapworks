@@ -55,7 +55,7 @@ The engineer is the benchmark. The approved finish (called "I" in the [compariso
 | Smoke and other effects | Compact stylised shapes with controlled opacity, movement and fading                          |
 | Interface art           | Simple colour areas and consistent contours that stay readable when small                     |
 
-**Where it is used now:** the engineer, ground, water and trees. Machines, vehicles, deposits and belts still use plain flat colours.
+**Where it is used now:** the engineer, ground, water and trees. Machines, vehicles and belts still use plain flat colours. Deposits have flat colours with the light and dark shading of their source models.
 
 ## Colours
 
@@ -90,7 +90,7 @@ These are in the game now. Keep the meaning when the art around them changes, an
 | Selected, or too far away to act on   | `#f4ce72` yellow                |
 | Will be removed                       | `#e8574a` red                   |
 
-Deposit tints: coal `#353831`, iron `#8a5a44`, copper `#b87346`, silica `#7b7458`, lithium `#d8d2c0`, tourmaline `#5fb8c4`. Finished deposits should keep each resource recognisably close to its tint and its inventory picture.
+Deposit tints: coal `#353831`, iron `#8a5a44`, copper `#b87346`, silica `#d3c094`, lithium `#d8d2c0`, tourmaline `#5fb8c4`. Finished deposits should keep each resource recognisably close to its tint and its inventory picture.
 
 ## Camera and scale
 
@@ -173,7 +173,7 @@ Recovery should feel like the same place healing. Keep the shape of the land and
 - Leave enough clear ground for walking, building and seeing machines, even at full health.
 - Break up repetition with varied placement, rotation and uneven patches. Placement stays the same as health changes, so plants grow in place instead of moving.
 - Small rocks, grass and shrubs are real, very simple 3D shapes: folded or wedge-shaped grass and chunky shrubs. The [terrain brief](../../art/concepts/terrain-water-scatter-2026-11-12/meshy-prompts.md) suggests 24–160 triangles for rocks, 12–140 for plants and 80–220 for bank pieces. Those budgets are proposals.
-- Prefer suitable existing low-poly packs over generated models. The current plants and rocks come from the [KayKit forest pack](../../art/world/kaykit-forest-v1/README.md), and [other packs](../../art/concepts/terrain-water-scatter-2026-11-12/existing-assets.md) are listed as alternatives.
+- Prefer suitable existing low-poly packs over generated models. The current plants and rocks come from the [KayKit forest pack](../../art/world/kaykit-forest-v1/README.md), the deposits from [KayKit Resource Bits](../../art/world/kaykit-resource-bits-v1/README.md), and [other packs](../../art/concepts/terrain-water-scatter-2026-11-12/existing-assets.md) are listed as alternatives.
 - Lakes need shaped 3D banks and a basin. As water is used, the surface should drop and show damp slopes, stones and the lake floor. Water level and water clarity are separate. See the [water notes](../../art/concepts/terrain-water-scatter-2026-11-12/README.md#water-volume-and-shaped-banks).
 - Comparison pictures may show healthy land beside advanced machines. That is only a layout, not a rule.
 

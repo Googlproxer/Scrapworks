@@ -158,8 +158,8 @@ export function defaultLayoutSettings(
 }
 
 /**
- * Deposits still claim a whole 2 m tile for extractors, but movement collision
- * follows the 50 cm prototype deposit mesh rather than that tile.
+ * Part of the shipped map's identity, so importing the same map again keeps its saves. The game no
+ * longer reads it: `src/content/deposit-collision.ts` says what a deposit blocks.
  */
 export const DEPOSIT_COLLISION_CM = { shape: 'cylinder', radius: 25, height: 170 } as const;
 

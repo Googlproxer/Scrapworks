@@ -13,6 +13,7 @@ import type {
 import { assertWorldDefinition } from '@contracts/world';
 import { cellCenter, centredDeposit } from '@core/world-grid';
 import { entityCollider } from '@core/world-collision';
+import { depositCollider } from '@content/deposit-collision';
 import { validatePlacement } from '@simulation/placement';
 import { buildingColliders } from '@content/machinery-spatial';
 import { makeBuilding } from '@simulation/construction';
@@ -61,14 +62,13 @@ export class ReferenceSimulation {
   }
 
   private syncCollision(): void {
+    const { grid, blockers } = this.definition;
     const colliders: NamedCollider[] = [
-      ...this.definition.blockers,
-      ...this.state.deposits.filter((deposit) => deposit.quantity > 0),
-    ].map((entity) => ({
-      ...entityCollider(this.definition.grid, entity),
-      source: 'entity' as const,
-      id: entity.id,
-    }));
+      ...blockers.map((entity) => ({ ...entityCollider(grid, entity), id: entity.id })),
+      ...this.state.deposits
+        .filter((deposit) => deposit.quantity > 0)
+        .map((deposit) => ({ ...depositCollider(grid, deposit), id: deposit.id })),
+    ].map((collider) => ({ ...collider, source: 'entity' as const }));
     for (const building of this.state.buildings)
       colliders.push(
         ...buildingColliders(building).map((collider, part) => ({

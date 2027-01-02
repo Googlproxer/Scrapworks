@@ -7,6 +7,7 @@ import { emptyTransport } from '@content/transport';
 import type { BuildingView, WorldDefinition, WorldView } from '@contracts/world';
 import { GameSession } from '../../session/game-session';
 import { InlineSimulationPort } from '../../../tools/testing/inline-simulation-port';
+import { depositGeometry } from './deposit-shapes';
 import { EntityViews } from './entity-views';
 import { materialMarkerPoint } from './machine-geometry';
 import { powerWire } from './power-wire';
@@ -296,6 +297,28 @@ describe('EntityViews completed publication changes', () => {
     views.pulse();
     expect([...views.values()]).toHaveLength(0);
     expect(fullSync).toHaveBeenCalledTimes(2);
+  });
+
+  it('redraws a sealed deposit whole when restoration opens it', () => {
+    const deposit = {
+      id: 'dune',
+      kind: 'silica' as const,
+      quantity: 10,
+      footprint: { width: 1, depth: 1 },
+      rotation: 0 as const,
+      position: { x: 3, y: 2, z: 5 },
+    };
+    views.sync({ deposits: [{ ...deposit, sealed: true }], buildings: [] });
+    const mesh = scene.getMeshByName('entity:dune')!;
+    const sealed = mesh.getTotalIndices();
+    views.sync({ deposits: [deposit], buildings: [] });
+    const open = depositGeometry('silica');
+    expect(scene.getMeshByName('entity:dune')).toBe(mesh);
+    expect(mesh.getTotalIndices()).not.toBe(sealed);
+    expect(mesh.getTotalIndices()).toBe(open.indices!.length);
+    expect(mesh.getTotalVertices()).toBe(open.positions!.length / 3);
+    expect(mesh.subMeshes.map(({ indexCount }) => indexCount)).toEqual([open.indices!.length]);
+    expect(mesh.position.y).toBe(200);
   });
 
   it('renders a placement when a pause publication arrives before the next frame', async () => {
