@@ -175,7 +175,15 @@ The rules live in Terrain Lab's `lib/game-rules.ts`. The game does not read that
 
 ## Release Basin
 
-Release Basin needs a new layout. Its silica is about 480 to 580 m from water, everything except coal is over 300 m from the spawn, and half the start zone was highland until the habitat rule changed in January 2027. The redesign should follow the first Terrain Lab tools, so that Simon can check the layout while making it. A changed map needs a new save.
+The layout was updated in January 2027, and the map check in Terrain Lab passes every rule except "Every resource has a use", because nothing uses lithium salt or tourmaline yet.
+
+- Cinder Pond gives the silica field water within 200 m.
+- A third scrap deposit stands beside the spawn, and small scrap outposts stand near iron, copper and silica.
+- Coal has three deposits near the start and two more by Lowmere Lake.
+- Both lithium salt deposits stay far from water on purpose, so opening them needs hauled or piped water.
+- Painted forests, meadows and thinned paths show once the land is restored. The paths link the regions.
+
+Landmarks are not placed yet. Numbers still need a playtest. Moving a deposit, or changing a quantity, the terrain or the water, needs a new game.
 
 ## Suggested order
 
@@ -185,7 +193,7 @@ Each step is its own piece of work and pull request.
 2. **Second greenhouse tier**, using copper (built).
 3. **Discovery:** regions, field notes, region health and "not found yet" in research.
 4. **Terrain Lab tools:** the map check and views (built).
-5. **Release Basin redesign**, with landmarks.
+5. **Release Basin redesign** (layout built; landmarks to follow).
 6. **Third greenhouse tier**, using silica and glass (built).
 7. **Optional guide and pinned goals**, once the parts they describe exist.
 8. **Colour and sky** on restored land.

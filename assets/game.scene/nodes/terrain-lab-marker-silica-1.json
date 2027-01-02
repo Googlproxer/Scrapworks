@@ -5,9 +5,9 @@
   "type": "TransformNode",
   "isEnabled": true,
   "position": [
-    32500,
+    26100,
     0,
-    34100
+    33100
   ],
   "rotation": [
     0,
@@ -25,7 +25,7 @@
       "id": "silica-1",
       "kind": "Deposit",
       "resource": "silica",
-      "quantity": 10000,
+      "quantity": 250000,
       "footprint": {
         "width": 2,
         "depth": 2

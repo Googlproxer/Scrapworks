@@ -31,7 +31,7 @@ The active map, Release Basin (1,024 × 1,024 m), hosts the regional resources. 
 
 Every resource is an ordinary item: it stacks in the bag and buffers, extractors and salvage produce it, and it counts towards extraction history. Solid values follow the material-conservation rule, so later recipes that consume these resources must preserve value. Values are provisional until the tiered recipes exist.
 
-Map authors place deposits of any resource as `Deposit` markers ([world markers](../../tools/world/README.md)) or with the Terrain Lab layout editor ([standalone authoring](standalone-world-authoring.md)). Release Basin places two deposits of each resource, and one of coal.
+Map authors place deposits of any resource as `Deposit` markers ([world markers](../../tools/world/README.md)) or with the Terrain Lab layout editor ([standalone authoring](standalone-world-authoring.md)). Release Basin places two deposits of each ore, six of scrap and five of coal.
 
 ## Restoration-gated deposits
 
@@ -223,7 +223,7 @@ It works in existing saves that use the regional catalogue. All numbers are prov
 - Damaged land slows it in the same proportion as the first extractor.
 - The [balancing tool](balance/README.md) sets how many times faster it is than the first extractor, so it follows any change to that one.
 
-Every Release Basin deposit holds 10,000 items. At 240 a minute one lasts about 42 minutes, against 83 minutes for the first extractor. That matters most for coal, which has a single deposit on the map.
+Release Basin deposits hold 500,000 coal, 50,000 scrap at the three outposts near iron, copper and silica, and 250,000 of everything else. At 240 a minute a 250,000 deposit lasts about 17 hours, an outpost about 3.5 hours and a coal deposit about 35 hours. The first extractor takes twice as long.
 
 Both buildings work in existing saves that use the regional catalogue. All numbers are provisional.
 

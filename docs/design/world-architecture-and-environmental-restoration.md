@@ -2,7 +2,7 @@
 
 **Phase 6 implemented · 12 December 2026. Map status updated 22 December 2026.**
 
-The active map is now **Release Basin**, 1,024 × 1,024 m with three lakes, made in [Terrain Lab](standalone-world-authoring.md). It uses the systems described here. Descriptions of Reclamation Basin below, including its geography and size, record the 512 m map these systems were built on.
+The active map is now **Release Basin**, 1,024 × 1,024 m with four lakes, made in [Terrain Lab](standalone-world-authoring.md). It uses the systems described here. Descriptions of Reclamation Basin below, including its geography and size, record the 512 m map these systems were built on.
 
 Reclamation Basin supports persistent industrial and natural restoration. Regional objectives and long-range logistics remain future work. The [restoration catalogue](restoration-catalogue.md) records the active balance.
 

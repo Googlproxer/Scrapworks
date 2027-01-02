@@ -1,0 +1,40 @@
+{
+  "id": "scrap-6",
+  "name": "scrap-6",
+  "uniqueId": 910002022,
+  "type": "TransformNode",
+  "isEnabled": true,
+  "position": [
+    28900,
+    0,
+    24900
+  ],
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "scaling": [
+    1,
+    1,
+    1
+  ],
+  "metadata": {
+    "scrapworks": {
+      "version": 1,
+      "id": "scrap-6",
+      "kind": "Deposit",
+      "resource": "scrap",
+      "quantity": 50000,
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "collision": {
+        "shape": "cylinder",
+        "radius": 25,
+        "height": 170
+      }
+    }
+  }
+}
