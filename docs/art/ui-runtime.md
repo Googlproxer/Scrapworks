@@ -45,7 +45,16 @@ Run from the repository root:
 node tools/art/prepare-ui-kit.ts
 ```
 
-The [preparer](../../tools/art/prepare-ui-kit.ts) copies SVG pieces into [public/assets/ui/kit/v1/](../../public/assets/ui/kit/v1/) and transparent 128 px PNGs into [public/assets/ui/items/](../../public/assets/ui/items/). It uses LF line endings for exported SVGs and copies PNG bytes verbatim. [runtime.json](../../art/ui/kit/v1/runtime.json) records every source and target along with the exported byte count and SHA-256 checksum. Unchanged assets and manifests are retained. The normal build and development entry points run this preparation automatically.
+The [preparer](../../tools/art/prepare-ui-kit.ts) copies SVG pieces into [public/assets/ui/kit/v1/](../../public/assets/ui/kit/v1/) and converts the transparent 128 px item pictures, including the [placeholders](../../art/ui/sprites/placeholders/README.md), to WebP in [public/assets/ui/items/](../../public/assets/ui/items/). It uses LF line endings for exported SVGs. A picture is only converted again when its source changes, because another computer can encode slightly different bytes. [runtime.json](../../art/ui/kit/v1/runtime.json) records every source and target along with the exported byte count and SHA-256 checksum. Unchanged assets and manifests are retained. The normal build and development entry points run this preparation automatically.
+
+### Loading the images early
+
+[UiImagePreloader](../../src/app/shared/ui-images/ui-image-preloader.ts) loads every UI image before a panel first shows it, so nothing pops in when the field kit or a machine window first opens:
+
+1. The kit images (about 15 KB compressed) load after the first paint, beside the renderer's own download. The main menu, its dialogs and the HUD need them first.
+2. The item pictures (0.28 MB) load when the main menu is ready, just ahead of the [game data](../plans/game-data-preloading.md). Loading them while the renderer starts held the menu back by about a third of a second on a 5 Mbps connection, because the renderer is still downloading its own files then.
+
+Every image has low priority and stays referenced for the life of the page, so the browser reuses it without asking the server again. Add a new kit image to [KIT_IMAGES](../../src/app/shared/ui-images/kit-images.ts), and a new item picture to [ITEM_SPRITES](../../src/app/shared/item-sprite/item-sprites.ts); a test for each list fails when it does not match the files.
 
 Large generated originals, concept screens, atlas and other reference exports stay under `art/`. The game loads individual sprite derivatives through [ItemSprite](../../src/app/shared/item-sprite/item-sprite.ts), using `NgOptimizedImage` with fixed intrinsic dimensions and proportional CSS sizing. [RecipePreview](../../src/app/features/game/recipe-preview/recipe-preview.ts) reads the real recipe data and does not issue gameplay commands or modify content definitions.
 

@@ -33,6 +33,7 @@ import {
   MISSING_FILE_RELOAD,
   type MissingFileReload,
 } from '../../shared/loading/missing-file-reload';
+import { UiImagePreloader } from '../../shared/ui-images/ui-image-preloader';
 import { GameSessionOwner } from './game-session-owner';
 import type { SaveSnapshot } from '@contracts/save';
 
@@ -106,6 +107,7 @@ describe('GameRuntimeService', () => {
   let reloadForMissingFile: ReturnType<typeof vi.fn<MissingFileReload>>;
   let createPort: ReturnType<typeof vi.fn<() => InlineSimulationPort>>;
   let settings: { profile: ReturnType<typeof signal<BindingProfile>> };
+  let uiImages: { loadKit: ReturnType<typeof vi.fn>; loadItems: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     factory = vi.fn<(host: HTMLElement, options?: GameClientOptions) => GameClient>();
@@ -117,9 +119,11 @@ describe('GameRuntimeService', () => {
     });
     reloadForMissingFile = vi.fn(() => false);
     settings = { profile: signal<BindingProfile>(structuredClone(defaultProfile)) };
+    uiImages = { loadKit: vi.fn(), loadItems: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         GameRuntimeService,
+        { provide: UiImagePreloader, useValue: uiImages },
         { provide: SIMULATION_PORT_FACTORY, useValue: createPort },
         { provide: GAME_CLIENT_LOADER, useValue: loader },
         { provide: AFTER_PAINT, useValue: paint },
@@ -653,6 +657,19 @@ describe('GameRuntimeService', () => {
     } finally {
       fetchMap.mockRestore();
     }
+  });
+
+  it('loads the kit images before the renderer, and item pictures once the menu is ready', async () => {
+    const game = createClient();
+    factory.mockReturnValueOnce(game.client);
+    await mount(document.createElement('div'));
+    expect(uiImages.loadKit).toHaveBeenCalledOnce();
+    expect(uiImages.loadKit).toHaveBeenCalledBefore(loader);
+    expect(uiImages.loadItems).not.toHaveBeenCalled();
+    // A player who chooses at once cancels the queued game data, but still needs the pictures.
+    paint.mockImplementationOnce(() => () => undefined);
+    currentOptions().onMenuReady!();
+    expect(uiImages.loadItems).toHaveBeenCalledOnce();
   });
 
   it('adopts one worker when Continue beats the queued menu preload callback', async () => {

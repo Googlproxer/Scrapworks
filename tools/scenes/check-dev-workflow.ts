@@ -52,7 +52,9 @@ try {
     'art/shaders/protagonist-builtins',
     'art/world/kaykit-forest-v1/runtime',
     'art/ui/kit/v1/sources',
+    'art/ui/kit/v1/runtime.json',
     'art/ui/sprites/v1/png/128',
+    'art/ui/sprites/placeholders',
   ])
     await fs.cp(path.join(projectRoot, directory), path.join(fixture, directory), {
       recursive: true,

@@ -56,3 +56,7 @@ export const ITEM_SPRITES: ReadonlySet<string> = new Set([
   'wind-turbine',
   'wire',
 ]);
+
+export function itemSpriteUrl(id: string): string {
+  return `assets/ui/items/${id}.webp`;
+}
