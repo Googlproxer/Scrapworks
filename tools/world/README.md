@@ -4,7 +4,7 @@
 
 The active Game scene compiles the 1,024 m Terrain Lab basin into a version 2 world. The [Basin roadmap](../../docs/design/world-architecture-and-environmental-restoration.md) describes its separate 1 m construction grid, 2 m terrain and 4 m environmental samples. Keep the existing elevation and authored water runs authoritative. [Land suitability](../../src/core/land-ecology.ts) gives dry edges touching water shoreline priority, uses a centre rock factor of at least 0.35 for remaining highlands and treats other dry ground as valley. Each dry edge can link two neighbouring samples or contribute length to a bank. Check both sides of a chunk boundary when moving a shore.
 
-Paint tree density with the **Trees** brushes in Terrain Lab's authoring tool (`npm run author` in that repository). Its Scrapworks layout carries the painted tiles, and the importer below saves them as `metadata.treeAreas` on the world settings node. [`tree-areas.ts`](../../src/core/tree-areas.ts) describes the format. Fully restored ground then grows:
+Paint tree density with the **Trees** brushes in Terrain Lab's authoring tool (`npm run dev` in that repository). Its Scrapworks layout carries the painted tiles, and the importer below saves them as `metadata.treeAreas` on the world settings node. [`tree-areas.ts`](../../src/core/tree-areas.ts) describes the format. Fully restored ground then grows:
 
 | Area | Trees per 100 m² | Where |
 | --- | --- | --- |
