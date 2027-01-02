@@ -76,6 +76,9 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
   const authoredCollision = await modules.import<
     typeof import('../../src/core/world-collision.ts')
   >('../../src/core/world-collision.ts');
+  const { depositCollider } = await modules.import<
+    typeof import('../../src/content/deposit-collision.ts')
+  >('../../src/content/deposit-collision.ts');
   const terrain = await modules.import<typeof import('../../src/core/world-terrain.ts')>(
     '../../src/core/world-terrain.ts',
   );
@@ -105,9 +108,11 @@ export async function checkFactoryRoute(ports: RoutePorts): Promise<void> {
     ),
   ) as WorldDefinition;
   const fixedObstacles = [
-    ...authored.blockers,
-    ...authored.deposits.map((deposit) => centredDeposit(authored.grid, deposit)),
-  ].map((entity) => groundRectangle(authoredCollision.entityCollider(authored.grid, entity)));
+    ...authored.blockers.map((entity) => authoredCollision.entityCollider(authored.grid, entity)),
+    ...authored.deposits.map((deposit) =>
+      depositCollider(authored.grid, centredDeposit(authored.grid, deposit)),
+    ),
+  ].map(groundRectangle);
 
   const obstacles = async () => {
     const bodies = await page.evaluate(async (file) => {

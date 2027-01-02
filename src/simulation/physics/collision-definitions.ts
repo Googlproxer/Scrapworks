@@ -1,6 +1,7 @@
 import type { BuildingView, DepositDefinition, WorldDefinition } from '@contracts/world';
 import { cellCenter } from '@core/world-grid';
 import { entityCollider } from '@core/world-collision';
+import { depositCollider } from '@content/deposit-collision';
 import type { NamedCollider } from './world-physics';
 import { buildingColliders } from '@content/machinery-spatial';
 import { waterTiles } from '@core/world-terrain';
@@ -11,14 +12,18 @@ export function staticColliders(
   buildings: readonly BuildingView[],
   deposits: readonly DepositDefinition[],
 ): NamedCollider[] {
-  const colliders: NamedCollider[] = [
-    ...definition.blockers,
-    ...deposits.filter((deposit) => deposit.quantity > 0),
-  ].map((entity) => ({
+  const colliders: NamedCollider[] = definition.blockers.map((entity) => ({
     ...entityCollider(definition.grid, entity),
     source: 'entity',
     id: entity.id,
   }));
+  for (const deposit of deposits)
+    if (deposit.quantity > 0)
+      colliders.push({
+        ...depositCollider(definition.grid, deposit),
+        source: 'entity',
+        id: deposit.id,
+      });
   for (const building of buildings)
     colliders.push(
       ...buildingColliders(building).map((collider, part) => ({

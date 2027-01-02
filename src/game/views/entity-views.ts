@@ -133,7 +133,7 @@ export class EntityViews extends PresentationBehavior {
       this.entities.delete(id);
     }
     for (const [items, template, building] of [
-      [view.changes.deposits ?? [], this.scene.getMeshByName('player-placeholder'), false],
+      [view.changes.deposits ?? [], null, false],
       [view.changes.buildings ?? [], null, true],
     ] as const)
       for (const item of items) this.show(item, building, template);
@@ -172,7 +172,7 @@ export class EntityViews extends PresentationBehavior {
     const ids = new Set<string>();
     for (const [items, template, building] of [
       [this.definition.blockers, this.scene.getMeshByName('obstacle'), false],
-      [view.deposits, this.scene.getMeshByName('player-placeholder'), false],
+      [view.deposits, null, false],
       [view.buildings, null, true],
     ] as const) {
       for (const item of items) {

@@ -7,6 +7,7 @@ Editable art projects, source assets, references, exact prompts and provenance l
 | [characters/](characters/)         | Character identity/finish references, editable model sources and the [current v3 animated runtime derivative](characters/Protag/v3/runtime/README.md).                   |
 | [world/](world/)                   | Environmental progression concepts.                                                                                                                                      |
 | [KayKit terrain scatter](world/kaykit-forest-v1/README.md) | Selected user-supplied CC0 sources, exact provenance, compact geometry derivative and the first layered-land/scatter integration. |
+| [KayKit resource deposits](world/kaykit-resource-bits-v1/README.md) | Selected user-supplied CC0 models, exact provenance and the compact geometry that every resource deposit is built from. |
 | [machinery/](machinery/)           | Machine and production progression concepts.                                                                                                                             |
 | [branding/](branding/)             | Logo and approved gear-and-leaf favicon sources, exact prompts and preparation records.                                                                                  |
 | [ui/](ui/)                         | Cursor and menu backdrop sources; accepted UI screen concepts; [reusable UI kit](ui/kit/v1/README.md); [UI resource, tool and machine sprites](ui/sprites/v1/README.md). |

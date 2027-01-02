@@ -1,3 +1,4 @@
+import type { PhysicsSnapshot } from '../../contracts/physics.ts';
 import type { WorldDefinition } from '../../contracts/world.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -45,7 +46,7 @@ test('the deposit cylinder stops the player at its centred surface and reserves 
   const cache = new PresentationCache();
   try {
     for (let tick = 0; tick < 40; tick++) world.step({ x: 1, z: 0, sprint: true });
-    assert.ok(Math.abs(world.view.player.position.x - (-2.5 - 0.25 - PLAYER_RADIUS)) < 0.005);
+    assert.ok(Math.abs(world.view.player.position.x - (-2.5 - 0.5 - PLAYER_RADIUS)) < 0.005);
     assert.equal(
       validatePlacement(definition, world.view, { column: 6, row: 10 }, 0, true).reason,
       'occupied',
@@ -62,6 +63,33 @@ test('the deposit cylinder stops the player at its centred surface and reserves 
   } finally {
     world.dispose();
     cache.dispose();
+  }
+});
+
+test('a player saved closer to a deposit than it now allows can walk away in any direction', () => {
+  // Deposits blocked 25 cm around their centre until January 2027.
+  const beside = 0.25 + PLAYER_RADIUS + 0.01;
+  const definition = { ...shapedWorld(), spawn: { x: -5, y: 0, z: 1.5 } };
+  const saved = new Simulation(definition);
+  const before = saved.capture();
+  saved.dispose();
+  for (const [x, z] of [
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const snapshot = structuredClone(before);
+    const player = snapshot.entities.find((entity) => entity.kind === 'player')!;
+    player.transform!.position = { x: -2.5 - beside, y: 0, z: 1.5 };
+    Object.assign((snapshot.physics as PhysicsSnapshot).player, { x: -2.5 - beside, z: 1.5 });
+    const world = new Simulation(definition, { snapshot });
+    try {
+      for (let tick = 0; tick < 20; tick++) world.step({ x, z, sprint: true });
+      const { position } = world.view.player;
+      assert.ok(Math.hypot(position.x + 2.5, position.z - 1.5) > 2, JSON.stringify(position));
+    } finally {
+      world.dispose();
+    }
   }
 });
 

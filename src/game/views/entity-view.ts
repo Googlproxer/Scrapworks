@@ -1,14 +1,10 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
-import type {
-  DepositView,
-  ResourceId,
-  WorldDefinition,
-  WorldEntityDefinition,
-} from '@contracts/world';
+import type { DepositView, WorldDefinition, WorldEntityDefinition } from '@contracts/world';
 import { entityCollider, type WorldCollider } from '@core/world-collision';
 import { attachDebugDraw } from '../debug/draw/debug-draw';
 import type { DebugAttachment, DebugDrawWriter } from '../debug/draw/types';
@@ -17,20 +13,9 @@ import { isMachineKind } from '@content/factory';
 import { isTransportKind } from '@content/transport';
 import type { BuildingView } from '@contracts/world';
 import { buildingColliders } from '@content/machinery-spatial';
+import { depositCollider } from '@content/deposit-collision';
+import { depositGeometry } from './deposit-shapes';
 import { inclineSegment } from './port-marker';
-
-/** Placeholder deposit tints; scrap keeps the template's own material. */
-const DEPOSIT_COLOURS: Readonly<Partial<Record<ResourceId, string>>> = {
-  coal: '#353831',
-  'iron-ore': '#8a5a44',
-  'copper-ore': '#b87346',
-  silica: '#7b7458',
-  'lithium-salt': '#d8d2c0',
-  tourmaline: '#5fb8c4',
-};
-/** Sealed deposits read as dull, dead ground until restoration opens them. */
-const SEALED_TINT = Color3.FromHexString('#5d5953');
-const SEALED_MIX = 0.7;
 
 /** Outline the simulation's own collision shapes. */
 export function drawColliders(
@@ -70,7 +55,8 @@ export function drawColliders(
 export class EntityView {
   public readonly mesh: AbstractMesh;
   private readonly material?: StandardMaterial;
-  private readonly depositColour?: Color3;
+  /** Whether the deposit's shape was last drawn sealed; undefined until it is first drawn. */
+  private sealed?: boolean;
   private readonly debug: DebugAttachment;
   private item: WorldEntityDefinition;
 
@@ -83,15 +69,14 @@ export class EntityView {
   ) {
     this.item = item;
     const kind = (item as Partial<BuildingView>).buildingId;
-    const tint = building ? undefined : DEPOSIT_COLOURS[(item as Partial<DepositView>).kind!];
+    const deposit = !building && 'kind' in item;
     if (building) {
       this.material = new StandardMaterial(`building:${item.id}`, scene);
       this.material.diffuseColor = Color3.FromHexString(buildingColour(kind));
       this.material.specularColor = Color3.Black();
-    } else if (tint) {
-      this.depositColour = Color3.FromHexString(tint);
+    } else if (deposit) {
+      // Its colours are in the shape, so each loose gear or stone can have its own.
       this.material = new StandardMaterial(`deposit:${item.id}`, scene);
-      this.material.diffuseColor = this.depositColour;
       this.material.specularColor = Color3.Black();
     }
     this.mesh =
@@ -114,8 +99,10 @@ export class EntityView {
               },
               scene,
             )
-          : (template?.clone(`entity:${item.id}`, null) ??
-            MeshBuilder.CreateBox(`entity:${item.id}`, { size: 150 }, scene));
+          : deposit
+            ? new Mesh(`entity:${item.id}`, scene)
+            : (template?.clone(`entity:${item.id}`, null) ??
+              MeshBuilder.CreateBox(`entity:${item.id}`, { size: 150 }, scene));
     if (this.material) {
       this.mesh.material = this.material;
     }
@@ -126,7 +113,9 @@ export class EntityView {
     this.debug = attachDebugDraw(this.mesh, { category: 'collision', space: 'world' }, (draw) => {
       const colliders = this.building
         ? buildingColliders(this.item as BuildingView)
-        : [entityCollider(this.definition.grid, this.item)];
+        : deposit
+          ? [depositCollider(this.definition.grid, this.item as DepositView)]
+          : [entityCollider(this.definition.grid, this.item)];
       drawColliders(draw, colliders);
     });
   }
@@ -136,9 +125,7 @@ export class EntityView {
     return previous.buildingId === building.buildingId && previous.pipeTurn === building.pipeTurn;
   }
 
-  public sync(
-    item: WorldEntityDefinition & Partial<Pick<DepositView, 'quantity' | 'sealed'>>,
-  ): void {
+  public sync(item: WorldEntityDefinition & Partial<DepositView>): void {
     this.item = item;
     this.mesh.setEnabled(item.quantity === undefined || item.quantity > 0);
     this.mesh.rotation.y = (item.rotation * Math.PI) / 2;
@@ -148,17 +135,19 @@ export class EntityView {
       this.mesh.position.set(item.position.x * 100, item.position.y * 100, item.position.z * 100);
       return;
     }
-    if (this.material && this.depositColour)
-      this.material.diffuseColor = item.sealed
-        ? Color3.Lerp(this.depositColour, SEALED_TINT, SEALED_MIX)
-        : this.depositColour;
+    const sealed = item.sealed ?? false;
+    if (item.kind && this.sealed !== sealed) {
+      this.sealed = sealed;
+      depositGeometry(item.kind, sealed).applyToMesh(this.mesh as Mesh);
+    }
     const width = item.rotation % 2 ? item.footprint.depth : item.footprint.width;
     const depth = item.rotation % 2 ? item.footprint.width : item.footprint.depth;
     const { metresPerCell } = this.definition.grid;
     this.mesh.position.set(
       (item.position.x + ((width - 1) * metresPerCell) / 2) * 100,
+      // Deposits are shaped around the ground; other meshes stand on it.
       item.position.y * 100 -
-        this.mesh.getBoundingInfo().boundingBox.minimum.y * this.mesh.scaling.y,
+        (item.kind ? 0 : this.mesh.getBoundingInfo().boundingBox.minimum.y * this.mesh.scaling.y),
       (item.position.z + ((depth - 1) * metresPerCell) / 2) * 100,
     );
   }
