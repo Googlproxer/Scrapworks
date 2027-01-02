@@ -1,10 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="160" viewBox="0 0 256 160">
-  <title>Uneven cream title plate, nine-slice at 48 units</title>
-  <path fill="#091D2C" d="M25 12H240L256 32V120L219 160H17L6 143V36Z"/>
-  <path fill="#142C40" d="M19 1H229L246 20V108L208 146H12L0 130V24Z"/>
-  <path fill="#FFF1CF" d="M22 6H226L240 23V105L205 140H15L6 127V27Z"/>
-  <path fill="#F1E1BD" d="M25 15H221L231 28V102L200 132H19L14 123V31Z"/>
-  <path fill="#E3CDA4" d="m14 113 8 10h175l34-32v11l-31 30H19l-5-9Z"/>
-  <path fill="#FFF1CF" d="m22 6 8 4h191l5-4Z"/>
-  <path fill="#C8B28B" d="m30 27 10-3-3 3-5 2Zm169 92 12-7-3 5-7 4Z"/>
+<svg xmlns="http://www.w3.org/2000/svg">
+  <title>Uneven cream title plate, drawn whole at any size</title>
+  <!-- Each layer is one shape that fills the title. Cuts are measured in CSS px from the nearest edge, so the
+       corners keep their size while the sides stretch. Do not slice this file: titles are tilted, and a GPU
+       shows the joins between tilted slices as faint lines. -->
+  <rect width="100%" height="100%" fill="#091D2C" style="clip-path:polygon(10.42px 5px, calc(100% - 6.67px) 5px, 100% 13.33px, 100% calc(100% - 16.67px), calc(100% - 15.42px) 100%, 7.08px 100%, 2.5px calc(100% - 7.08px), 2.5px 15px)"/>
+  <rect width="100%" height="100%" fill="#142C40" style="clip-path:polygon(7.92px 0.42px, calc(100% - 11.25px) 0.42px, calc(100% - 4.17px) 8.33px, calc(100% - 4.17px) calc(100% - 21.67px), calc(100% - 20px) calc(100% - 5.83px), 5px calc(100% - 5.83px), 0 calc(100% - 12.5px), 0 10px)"/>
+  <rect width="100%" height="100%" fill="#FFF1CF" style="clip-path:polygon(9.17px 2.5px, calc(100% - 12.5px) 2.5px, calc(100% - 6.67px) 9.58px, calc(100% - 6.67px) calc(100% - 22.92px), calc(100% - 21.25px) calc(100% - 8.33px), 6.25px calc(100% - 8.33px), 2.5px calc(100% - 13.75px), 2.5px 11.25px)"/>
+  <rect width="100%" height="100%" fill="#F1E1BD" style="clip-path:polygon(10.42px 6.25px, calc(100% - 14.58px) 6.25px, calc(100% - 10.42px) 11.67px, calc(100% - 10.42px) calc(100% - 24.17px), calc(100% - 23.33px) calc(100% - 11.67px), 7.92px calc(100% - 11.67px), 5.83px calc(100% - 15.42px), 5.83px 12.92px)"/>
+  <rect width="100%" height="100%" fill="#E3CDA4" style="clip-path:polygon(5.83px calc(100% - 19.58px), 9.17px calc(100% - 15.42px), calc(100% - 24.58px) calc(100% - 15.42px), calc(100% - 10.42px) calc(100% - 28.75px), calc(100% - 10.42px) calc(100% - 24.17px), calc(100% - 23.33px) calc(100% - 11.67px), 7.92px calc(100% - 11.67px), 5.83px calc(100% - 15.42px))"/>
+  <rect width="100%" height="100%" fill="#FFF1CF" style="clip-path:polygon(9.17px 2.5px, 12.5px 4.17px, calc(100% - 14.58px) 4.17px, calc(100% - 12.5px) 2.5px)"/>
+  <rect width="100%" height="100%" fill="#C8B28B" style="clip-path:polygon(12.5px 11.25px, 16.67px 10px, 15.42px 11.25px, 13.33px 12.08px)"/>
+  <rect width="100%" height="100%" fill="#C8B28B" style="clip-path:polygon(calc(100% - 23.75px) calc(100% - 17.08px), calc(100% - 18.75px) calc(100% - 20px), calc(100% - 20px) calc(100% - 17.92px), calc(100% - 22.92px) calc(100% - 16.25px))"/>
 </svg>

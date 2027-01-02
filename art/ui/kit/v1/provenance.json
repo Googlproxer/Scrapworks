@@ -271,10 +271,8 @@
     {
       "source": "sources/title-face.svg",
       "raster": "rasters/title-face.png",
-      "sourceDimensions": [256, 160],
-      "svgSlice": 48,
-      "rasterSlice": 96,
-      "cssBorderWidth": 20
+      "rasterTool": "Playwright Chromium",
+      "stretch": "drawn whole at the size of the title, never sliced"
     },
     {
       "source": "sources/title-repair.svg",

@@ -203,8 +203,8 @@
     {
       "source": "art/ui/kit/v1/sources/title-face.svg",
       "target": "public/assets/ui/kit/v1/title-face.svg",
-      "sha256": "0125ccae0bd41d9770e2da9d8ddb47d71edd930c82205364413ab1d6871d1323",
-      "bytes": 638
+      "sha256": "5676db4091a5a58bcd802ec26c3770c5a8ceff35c16f8c93616f8a515a0c8a09",
+      "bytes": 2453
     },
     {
       "source": "art/ui/kit/v1/sources/title-repair.svg",
