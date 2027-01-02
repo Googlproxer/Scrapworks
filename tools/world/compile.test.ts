@@ -32,21 +32,35 @@ test('compiles the 1,024 m Terrain Lab basin with a grounded spawn and deposits'
   assert.ok(terrainHeight(definition, -400, -400) > 50);
   assert.equal(definition.bodies, undefined);
   assert.deepEqual(
-    definition.deposits.map(({ id, kind, position }) => [id, kind, position.x, position.z]),
+    definition.deposits.map(({ id, kind, position, quantity }) => [
+      id,
+      kind,
+      position.x,
+      position.z,
+      quantity,
+    ]),
     [
-      ['coal-1', 'coal', -83, -381],
-      ['copper-ore-1', 'copper-ore', -25, 21],
-      ['copper-ore-2', 'copper-ore', -57, 111],
-      ['iron-ore-1', 'iron-ore', -423, 83],
-      ['iron-ore-2', 'iron-ore', -405, -17],
-      ['lithium-salt-1', 'lithium-salt', 407, 43],
-      ['lithium-salt-2', 'lithium-salt', 393, -21],
-      ['scrap-1', 'scrap', -199, -331],
-      ['scrap-2', 'scrap', -211, -173],
-      ['silica-1', 'silica', 325, 341],
-      ['silica-2', 'silica', 367, 233],
-      ['tourmaline-1', 'tourmaline', -149, 355],
-      ['tourmaline-2', 'tourmaline', -211, 457],
+      ['coal-1', 'coal', -83, -381, 500_000],
+      ['coal-2', 'coal', -53, -381, 500_000],
+      ['coal-3', 'coal', -83, -411, 500_000],
+      ['coal-4', 'coal', 169, -311, 500_000],
+      ['coal-5', 'coal', 169, -351, 500_000],
+      ['copper-ore-1', 'copper-ore', -25, 21, 250_000],
+      ['copper-ore-2', 'copper-ore', -57, 111, 250_000],
+      ['iron-ore-1', 'iron-ore', -423, 83, 250_000],
+      ['iron-ore-2', 'iron-ore', -405, -17, 250_000],
+      ['lithium-salt-1', 'lithium-salt', 407, 43, 250_000],
+      ['lithium-salt-2', 'lithium-salt', 393, -21, 250_000],
+      ['scrap-1', 'scrap', -199, -331, 250_000],
+      ['scrap-2', 'scrap', -211, -173, 250_000],
+      ['scrap-3', 'scrap', -235, -295, 250_000],
+      ['scrap-4', 'scrap', -387, 33, 50_000],
+      ['scrap-5', 'scrap', -3, 49, 50_000],
+      ['scrap-6', 'scrap', 289, 249, 50_000],
+      ['silica-1', 'silica', 261, 331, 250_000],
+      ['silica-2', 'silica', 367, 233, 250_000],
+      ['tourmaline-1', 'tourmaline', -149, 355, 250_000],
+      ['tourmaline-2', 'tourmaline', -211, 457, 250_000],
     ],
   );
   for (const deposit of definition.deposits) {
@@ -129,6 +143,7 @@ test('Terrain Lab lakes fill their basins with the outer water meshes hidden und
     { id: 'lake-1', elevation: 12.2, basin: { x: -95, z: -301 }, minimumDepth: 2 },
     { id: 'lake-2', elevation: 8.2, basin: { x: 297, z: -347 }, minimumDepth: 3 },
     { id: 'lake-3', elevation: 44, basin: { x: -333, z: 361 }, minimumDepth: 1 },
+    { id: 'lake-4', elevation: 13, basin: { x: 351, z: 397 }, minimumDepth: 0.5 },
   ];
   assert.deepEqual(
     lakes.map(({ id, elevation }) => [id, elevation]),

@@ -25,7 +25,7 @@
       "id": "iron-ore-2",
       "kind": "Deposit",
       "resource": "iron-ore",
-      "quantity": 10000,
+      "quantity": 250000,
       "footprint": {
         "width": 2,
         "depth": 2

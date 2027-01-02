@@ -25,7 +25,7 @@
       "id": "scrap-1",
       "kind": "Deposit",
       "resource": "scrap",
-      "quantity": 10000,
+      "quantity": 250000,
       "footprint": {
         "width": 2,
         "depth": 2

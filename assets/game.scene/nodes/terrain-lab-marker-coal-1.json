@@ -25,7 +25,7 @@
       "id": "coal-1",
       "kind": "Deposit",
       "resource": "coal",
-      "quantity": 10000,
+      "quantity": 500000,
       "footprint": {
         "width": 2,
         "depth": 2
