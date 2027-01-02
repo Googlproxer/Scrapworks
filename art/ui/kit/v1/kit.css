@@ -140,7 +140,8 @@ a {
   display: inline-block;
 }
 .title-plate::before {
-  border-image: url('./sources/title-face.svg') 48 fill / 20px / 0 stretch;
+  border: 0;
+  background: url('./sources/title-face.svg') 0 0 / 100% 100% no-repeat;
 }
 .title-plate {
   padding-inline-end: calc(var(--scrap-title-flair) + 16px);
