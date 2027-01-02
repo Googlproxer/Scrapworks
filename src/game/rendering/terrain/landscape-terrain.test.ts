@@ -6,14 +6,23 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Garden } from '../../../contracts/environment';
 import type { WorldDefinition } from '../../../contracts/world';
+import { raisedPatches } from '../../../testing/high-ground';
 import { LandscapeTerrain } from './landscape-terrain';
 
-/** Five patches of bare high ground in a row, where only a garden grows trees and flowers. */
+/** Five patches of bare high ground in a row above a plain. Only a garden grows trees there. */
 const world: WorldDefinition = {
   version: 2,
   id: 'garden-terrain',
-  grid: { origin: { x: 0, z: 0 }, columns: 160, rows: 32, metresPerCell: 2 },
-  landscape: { defaultElevation: 27, elevationSpacing: 2, elevation: [], water: [] },
+  grid: { origin: { x: 0, z: -64 }, columns: 160, rows: 96, metresPerCell: 2 },
+  landscape: {
+    defaultElevation: 6,
+    elevationSpacing: 2,
+    elevation: raisedPatches(
+      27,
+      [0, 1, 2, 3, 4].map((column) => [column, 1]),
+    ),
+    water: [],
+  },
   terrain: [],
   spawn: { x: 32, y: 27, z: 60 },
   deposits: [],
@@ -24,11 +33,11 @@ const near = { x: 32, y: 27, z: 32 };
 const far = { x: 288, y: 27, z: 32 };
 const clear: ReadonlySet<number> = new Set();
 
-/** Every patch at the same land health. */
+/** Every high patch at the same land health, above a barren plain. */
 const land = (health: number) =>
   Object.fromEntries(
     Array.from({ length: 5 }, (_, column) => [
-      `${column},0`,
+      `${column},1`,
       Object.fromEntries(Array.from({ length: 256 }, (_, slot) => [slot, health])),
     ]),
   );
@@ -49,9 +58,9 @@ afterEach(() => {
   engine.dispose();
 });
 
-/** Two patches of ground are built each update, so give all five time to appear. */
+/** Two patches of ground are built each update, so give all fifteen time to appear. */
 const settle = (...input: Parameters<LandscapeTerrain['update']>) => {
-  for (let i = 0; i < 4; i++) terrain.update(...input);
+  for (let i = 0; i < 9; i++) terrain.update(...input);
   terrain.trees.frame(undefined, near, 0);
 };
 
@@ -71,11 +80,11 @@ describe('gardens in the landscape', () => {
   test('a new garden grows flowers and trees in its own patch and leaves the others alone', () => {
     const second: Garden = { id: 'garden:1', x: 96, z: 32, radius: 16 };
     settle(near, healthy, clear, [second]);
-    const other = scene.getMeshByName('landscape-flowers:1,0');
+    const other = scene.getMeshByName('landscape-flowers:1,1');
     const before = plants();
     expect(before.flowers).toBeGreaterThan(60);
     settle(near, healthy, clear, [second, garden]);
-    expect(scene.getMeshByName('landscape-flowers:1,0')).toBe(other);
+    expect(scene.getMeshByName('landscape-flowers:1,1')).toBe(other);
     expect(plants().flowers).toBeGreaterThan(before.flowers + 60);
     expect(plants().trees).toBeGreaterThan(before.trees + 15);
     settle(near, healthy, clear, []);
@@ -96,7 +105,7 @@ describe('gardens in the landscape', () => {
   test('plants retreat with land health and the same ones return', () => {
     settle(near, healthy, clear, [garden]);
     const grown = plants();
-    const places = matrices('landscape-flowers:0,0');
+    const places = matrices('landscape-flowers:0,1');
     settle(near, land(55), clear, [garden]);
     expect(plants().flowers).toBeGreaterThan(0);
     expect(plants().flowers).toBeLessThan(grown.flowers);
@@ -104,13 +113,13 @@ describe('gardens in the landscape', () => {
     expect(plants()).toEqual({ flowers: 0, trees: 0 });
     settle(near, healthy, clear, [garden]);
     expect(plants()).toEqual(grown);
-    expect(matrices('landscape-flowers:0,0')).toEqual(places);
+    expect(matrices('landscape-flowers:0,1')).toEqual(places);
   });
 
   test('flowers make room for a building', () => {
     settle(near, healthy, clear, [garden]);
     const { flowers } = plants();
-    const tiles = [14, 15, 16, 17].flatMap((row) =>
+    const tiles = [46, 47, 48, 49].flatMap((row) =>
       [14, 15, 16, 17].map((column) => row * world.grid.columns + column),
     );
     settle(near, healthy, new Set(tiles), [garden]);
@@ -120,7 +129,7 @@ describe('gardens in the landscape', () => {
   test('restored ground turns fully green inside a garden, near or far from the player', () => {
     /** Greenness at the garden's centre and outside it, in the same patch. */
     const greenness = () => {
-      const ground = scene.getMeshByName('environment-cells:0,0')!;
+      const ground = scene.getMeshByName('environment-cells:0,1')!;
       const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
       const colours = ground.getVerticesData(VertexBuffer.ColorKind)!;
       return [32, 56].map((x) => {
@@ -143,8 +152,8 @@ describe('gardens in the landscape', () => {
 
   test('grass on high ground grows as thickly as in a valley inside a garden', () => {
     settle(near, land(80), clear, []);
-    const bare = drawn('landscape-scatter:0,0');
+    const bare = drawn('landscape-scatter:0,1');
     settle(near, land(80), clear, [garden]);
-    expect(drawn('landscape-scatter:0,0')).toBeGreaterThan(bare);
+    expect(drawn('landscape-scatter:0,1')).toBeGreaterThan(bare);
   });
 });

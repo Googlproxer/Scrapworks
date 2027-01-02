@@ -35,7 +35,7 @@ Measured on 24 December 2026.
 - The guide leads to the first greenhouse, then shows "Restore land around your factory" permanently. Hiding it is not remembered between sessions.
 - There is no in-game map or compass, and deposits are about 2 m across.
 - Maps contain deposits, water, terrain and a spawn point. They hold no regions.
-- About half the land within 130 m of the Release Basin spawn counts as rocky highland, where unpainted ground grows no trees.
+- When this was written, about half the land within 130 m of the Release Basin spawn counted as rocky highland, where unpainted ground grows no trees. Since January 2027 highland depends on slope and height above nearby land, and none of it does.
 
 ## Approaches considered
 
@@ -159,7 +159,7 @@ Hand-made and procedural maps are checked against the same rules. Distances are 
 | Every resource on the map is used by something | No unused resources |
 | Regions can be reached on foot and by buggy | A connected route from the spawn |
 
-Highland is currently decided by a fixed elevation, about 14.6 m. That makes habitat depend on how high a map happens to sit. Before new maps are made, it should depend on slope and height relative to nearby land, or be painted by the author.
+Highland depends on slope and on height above the average of the land within 64 m, so habitat does not depend on how high a map happens to sit. Ground about 5.6 m above its surroundings is highland, less on a slope, and so is anything steeper than about 32°. Authors can paint forests onto it.
 
 ## Terrain Lab tools
 
@@ -175,7 +175,7 @@ The rules live in Terrain Lab's `shared/game-rules.ts`. The game does not read t
 
 ## Release Basin
 
-Release Basin needs a new layout. Its silica is about 480 to 580 m from water, everything except coal is over 300 m from the spawn, and half the start zone is highland. The redesign should follow the first Terrain Lab tools, so that Simon can check the layout while making it. A changed map needs a new save.
+Release Basin needs a new layout. Its silica is about 480 to 580 m from water, everything except coal is over 300 m from the spawn, and half the start zone was highland until the habitat rule changed in January 2027. The redesign should follow the first Terrain Lab tools, so that Simon can check the layout while making it. A changed map needs a new save.
 
 ## Suggested order
 
