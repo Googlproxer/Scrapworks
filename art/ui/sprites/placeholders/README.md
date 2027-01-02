@@ -12,4 +12,4 @@ Hand-drawn stand-ins for items whose finished picture does not exist yet. Most n
 | [seedling-tray.svg](seedling-tray.svg) | Seedling tray |
 | [ecology-kit.svg](ecology-kit.svg) | Ecology research kit |
 
-The game loads 128 px PNG copies from `public/assets/ui/items/`. Drawn for this repository on 25 and 27 December 2026, with the colours of the [UI kit](../../../../docs/art/ui-kit.md). Replace them when the [finished set](../v1/README.md) gains these items.
+The [preparer](../../../../tools/art/prepare-ui-kit.ts) turns each SVG here into the 128 px WebP picture the game loads from `public/assets/ui/items/`, on every build. Drawn for this repository on 25 and 27 December 2026, with the colours of the [UI kit](../../../../docs/art/ui-kit.md). Delete a placeholder when the [finished set](../v1/README.md) gains its item; the preparer refuses two sources for one picture.

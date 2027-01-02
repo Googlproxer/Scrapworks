@@ -40,6 +40,7 @@ import {
 import { GAME_CLIENT_LOADER, type GameClientFactory } from './game-client-factory';
 import { AFTER_PAINT } from '../../shared/loading/after-paint';
 import { MISSING_FILE_RELOAD } from '../../shared/loading/missing-file-reload';
+import { UiImagePreloader } from '../../shared/ui-images/ui-image-preloader';
 import type { LoadingStatus } from '@contracts/loading';
 import { SIMULATION_PORT_FACTORY } from './simulation-port-factory';
 import type { DebugDrawSettings, DebugDrawStatus } from '@contracts/debug-draw';
@@ -70,6 +71,7 @@ export class GameRuntimeService {
   private readonly loadClient = inject(GAME_CLIENT_LOADER);
   private readonly afterPaint = inject(AFTER_PAINT);
   private readonly reloadForMissingFile = inject(MISSING_FILE_RELOAD);
+  private readonly uiImages = inject(UiImagePreloader);
   private cancelPaint?: () => void;
   private pendingScene?: SceneKey;
   private readonly createSimulationPort = inject(SIMULATION_PORT_FACTORY);
@@ -310,6 +312,7 @@ export class GameRuntimeService {
     this.loadingValue.set({ task: 'Loading 3D renderer…', progress: null });
     this.cancelPaint = this.afterPaint(() => {
       if (generation !== this.generation || this.disposed) return;
+      this.uiImages.loadKit();
       try {
         void this.loadClient().then(
           (factory) => {
@@ -329,7 +332,11 @@ export class GameRuntimeService {
     try {
       const options: GameClientOptions = {
         resources: this.resources,
-        onMenuReady: () => this.preloadMenu(generation),
+        onMenuReady: () => {
+          // Earlier, these would share the connection with the menu's own files and hold it back.
+          this.uiImages.loadItems();
+          this.preloadMenu(generation);
+        },
         onError: (error) => (this.sceneError = error),
         bindings: this.settings.profile(),
         graphicsSettings: this.graphicsPreferences.settings(),

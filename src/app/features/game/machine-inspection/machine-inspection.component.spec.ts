@@ -195,7 +195,7 @@ describe('Factory controls', () => {
     expect(root.querySelector('[aria-label="Storage slots"]')?.textContent).toContain(
       'Recovered wire',
     );
-    expect(root.querySelector('img[src$="/item-storage.png"]')).not.toBeNull();
+    expect(root.querySelector('img[src$="/item-storage.webp"]')).not.toBeNull();
     const pause = [...root.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Pause transfers',
     )!;
