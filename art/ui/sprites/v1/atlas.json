@@ -2,12 +2,12 @@
   "image": "atlas.png",
   "size": {
     "width": 2048,
-    "height": 1536
+    "height": 2048
   },
   "cellSize": 256,
   "columns": 8,
   "normalizedOccupancy": 0.84,
-  "catalogueCount": 43,
+  "catalogueCount": 58,
   "supplementalIds": ["mini-fabricator", "water-clean", "water-untreated"],
   "preparation": "Ignore generator alpha=1 padding noise when finding bounds; crop padding, proportionally resize into 84% of each square and center with real alpha. Pixel colors and in-bound alpha are retained. Generated sources are unchanged.",
   "sprites": [
@@ -1312,6 +1312,441 @@
       "frame": {
         "x": 1024,
         "y": 1280,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "scrap-buggy",
+      "name": "Scrap buggy",
+      "group": "logistics",
+      "source": "sources/scrap-buggy.png",
+      "sourceSha256": "34e44d38e1233832bd81b78349e1f658395651861292951b94ccaef821d61bb8",
+      "sourceSize": {
+        "width": 528,
+        "height": 528
+      },
+      "sourceBounds": {
+        "left": 42,
+        "top": 88,
+        "width": 443,
+        "height": 351
+      },
+      "transparentFraction": 0.7107,
+      "png": {
+        "64": "png/64/scrap-buggy.png",
+        "128": "png/128/scrap-buggy.png",
+        "256": "png/256/scrap-buggy.png"
+      },
+      "frame": {
+        "x": 1280,
+        "y": 1280,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "power-pylon",
+      "name": "Power pylon",
+      "group": "power",
+      "source": "sources/power-pylon.png",
+      "sourceSha256": "e84a79503e8f5b4f8c3f96356c7594917288280254040b181b6c6c9f0056c972",
+      "sourceSize": {
+        "width": 402,
+        "height": 402
+      },
+      "sourceBounds": {
+        "left": 76,
+        "top": 32,
+        "width": 250,
+        "height": 337
+      },
+      "transparentFraction": 0.6795,
+      "png": {
+        "64": "png/64/power-pylon.png",
+        "128": "png/128/power-pylon.png",
+        "256": "png/256/power-pylon.png"
+      },
+      "frame": {
+        "x": 1536,
+        "y": 1280,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "depot-storage",
+      "name": "Depot storage",
+      "group": "logistics",
+      "source": "sources/depot-storage.png",
+      "sourceSha256": "ba41682b58cee4a79227dd1cb084abb89ed83b06cb6f06310ac558efbf3ff529",
+      "sourceSize": {
+        "width": 533,
+        "height": 533
+      },
+      "sourceBounds": {
+        "left": 43,
+        "top": 103,
+        "width": 447,
+        "height": 327
+      },
+      "transparentFraction": 0.65,
+      "png": {
+        "64": "png/64/depot-storage.png",
+        "128": "png/128/depot-storage.png",
+        "256": "png/256/depot-storage.png"
+      },
+      "frame": {
+        "x": 1792,
+        "y": 1280,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "deep-extractor",
+      "name": "Deep extractor",
+      "group": "fabrication",
+      "source": "sources/deep-extractor.png",
+      "sourceSha256": "ef26a10f9d8da567d1a01b4f2a4e38871a7c053e1ebd5c6b3f3a0f99d8134f2c",
+      "sourceSize": {
+        "width": 1103,
+        "height": 1103
+      },
+      "sourceBounds": {
+        "left": 243,
+        "top": 88,
+        "width": 616,
+        "height": 926
+      },
+      "transparentFraction": 0.6664,
+      "png": {
+        "64": "png/64/deep-extractor.png",
+        "128": "png/128/deep-extractor.png",
+        "256": "png/256/deep-extractor.png"
+      },
+      "frame": {
+        "x": 0,
+        "y": 1536,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "canning-station",
+      "name": "Canning station",
+      "group": "water",
+      "source": "sources/canning-station.png",
+      "sourceSha256": "cf81f3694ea9254b7b7db04aea6c99fd6efeaf3a1a30d12b5d85cd36a7cd6dfc",
+      "sourceSize": {
+        "width": 485,
+        "height": 485
+      },
+      "sourceBounds": {
+        "left": 39,
+        "top": 46,
+        "width": 407,
+        "height": 393
+      },
+      "transparentFraction": 0.5835,
+      "png": {
+        "64": "png/64/canning-station.png",
+        "128": "png/128/canning-station.png",
+        "256": "png/256/canning-station.png"
+      },
+      "frame": {
+        "x": 256,
+        "y": 1536,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "heated-greenhouse",
+      "name": "Heated greenhouse",
+      "group": "ecology",
+      "source": "sources/heated-greenhouse.png",
+      "sourceSha256": "da3dc9526181640327fd62d674ef2b0e3de7ec983ff1764f5cc81e60a3ea4c45",
+      "sourceSize": {
+        "width": 508,
+        "height": 508
+      },
+      "sourceBounds": {
+        "left": 41,
+        "top": 67,
+        "width": 426,
+        "height": 374
+      },
+      "transparentFraction": 0.5828,
+      "png": {
+        "64": "png/64/heated-greenhouse.png",
+        "128": "png/128/heated-greenhouse.png",
+        "256": "png/256/heated-greenhouse.png"
+      },
+      "frame": {
+        "x": 512,
+        "y": 1536,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "glasshouse",
+      "name": "Glasshouse",
+      "group": "ecology",
+      "source": "sources/glasshouse.png",
+      "sourceSha256": "0fc0f8b1c4d76ee44bd638120234e227c99ae7efbe22f41d9ba60aae482c1bdc",
+      "sourceSize": {
+        "width": 393,
+        "height": 393
+      },
+      "sourceBounds": {
+        "left": 31,
+        "top": 32,
+        "width": 330,
+        "height": 328
+      },
+      "transparentFraction": 0.516,
+      "png": {
+        "64": "png/64/glasshouse.png",
+        "128": "png/128/glasshouse.png",
+        "256": "png/256/glasshouse.png"
+      },
+      "frame": {
+        "x": 768,
+        "y": 1536,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "nursery",
+      "name": "Nursery",
+      "group": "ecology",
+      "source": "sources/nursery.png",
+      "sourceSha256": "c488fbe92b92d31cbfd11d97c8267996edf09db16c6b05cc0d752f908ac0894f",
+      "sourceSize": {
+        "width": 395,
+        "height": 395
+      },
+      "sourceBounds": {
+        "left": 32,
+        "top": 45,
+        "width": 331,
+        "height": 304
+      },
+      "transparentFraction": 0.5973,
+      "png": {
+        "64": "png/64/nursery.png",
+        "128": "png/128/nursery.png",
+        "256": "png/256/nursery.png"
+      },
+      "frame": {
+        "x": 1024,
+        "y": 1536,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "planter",
+      "name": "Planter",
+      "group": "components",
+      "source": "sources/planter.png",
+      "sourceSha256": "bc0b225bf56e462f71bc92aca68d4dc58ff78500e4742e5d42d050859f08a833",
+      "sourceSize": {
+        "width": 391,
+        "height": 391
+      },
+      "sourceBounds": {
+        "left": 31,
+        "top": 83,
+        "width": 328,
+        "height": 224
+      },
+      "transparentFraction": 0.6256,
+      "png": {
+        "64": "png/64/planter.png",
+        "128": "png/128/planter.png",
+        "256": "png/256/planter.png"
+      },
+      "frame": {
+        "x": 1280,
+        "y": 1536,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "seedling-tray",
+      "name": "Seedling tray",
+      "group": "components",
+      "source": "sources/seedling-tray.png",
+      "sourceSha256": "3008dedf7c896b1baf1cdf8b64e139af8921464d4006c35e34433a20db4d0318",
+      "sourceSize": {
+        "width": 502,
+        "height": 502
+      },
+      "sourceBounds": {
+        "left": 40,
+        "top": 105,
+        "width": 421,
+        "height": 291
+      },
+      "transparentFraction": 0.7007,
+      "png": {
+        "64": "png/64/seedling-tray.png",
+        "128": "png/128/seedling-tray.png",
+        "256": "png/256/seedling-tray.png"
+      },
+      "frame": {
+        "x": 1536,
+        "y": 1536,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "ceramic",
+      "name": "Ceramic",
+      "group": "materials",
+      "source": "sources/ceramic.png",
+      "sourceSha256": "22fa67cddad4430ca77c1f5ba2537b5be3250f0c53f638e8343b92455733f1ea",
+      "sourceSize": {
+        "width": 452,
+        "height": 452
+      },
+      "sourceBounds": {
+        "left": 36,
+        "top": 55,
+        "width": 379,
+        "height": 342
+      },
+      "transparentFraction": 0.5348,
+      "png": {
+        "64": "png/64/ceramic.png",
+        "128": "png/128/ceramic.png",
+        "256": "png/256/ceramic.png"
+      },
+      "frame": {
+        "x": 1792,
+        "y": 1536,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "glass",
+      "name": "Glass",
+      "group": "materials",
+      "source": "sources/glass.png",
+      "sourceSha256": "aee5230838b59489af5a5656cbd2e9cce61314f2be590d6169e98c8aea324ac7",
+      "sourceSize": {
+        "width": 361,
+        "height": 361
+      },
+      "sourceBounds": {
+        "left": 29,
+        "top": 38,
+        "width": 303,
+        "height": 285
+      },
+      "transparentFraction": 0.4846,
+      "png": {
+        "64": "png/64/glass.png",
+        "128": "png/128/glass.png",
+        "256": "png/256/glass.png"
+      },
+      "frame": {
+        "x": 0,
+        "y": 1792,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "canister",
+      "name": "Empty canister",
+      "group": "components",
+      "source": "sources/canister.png",
+      "sourceSha256": "5626207c2045a85938ea10d6e519d49e94c1c2edd6804f6fa365176785cae6d1",
+      "sourceSize": {
+        "width": 474,
+        "height": 474
+      },
+      "sourceBounds": {
+        "left": 93,
+        "top": 38,
+        "width": 287,
+        "height": 398
+      },
+      "transparentFraction": 0.5728,
+      "png": {
+        "64": "png/64/canister.png",
+        "128": "png/128/canister.png",
+        "256": "png/256/canister.png"
+      },
+      "frame": {
+        "x": 256,
+        "y": 1792,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "water-canister",
+      "name": "Water canister",
+      "group": "components",
+      "source": "sources/water-canister.png",
+      "sourceSha256": "ac1628408dd63afe45bc2e6ae5451fab5cb16f7e6cfbd3d2bbb09559f712e73a",
+      "sourceSize": {
+        "width": 474,
+        "height": 474
+      },
+      "sourceBounds": {
+        "left": 93,
+        "top": 38,
+        "width": 287,
+        "height": 398
+      },
+      "transparentFraction": 0.5728,
+      "png": {
+        "64": "png/64/water-canister.png",
+        "128": "png/128/water-canister.png",
+        "256": "png/256/water-canister.png"
+      },
+      "frame": {
+        "x": 512,
+        "y": 1792,
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "id": "ecology-kit",
+      "name": "Ecology research kit",
+      "group": "components",
+      "source": "sources/ecology-kit.png",
+      "sourceSha256": "6d58b4802b4d097980261194591c87043d7722a3fe89ad439747e50ce4deefed",
+      "sourceSize": {
+        "width": 470,
+        "height": 470
+      },
+      "sourceBounds": {
+        "left": 38,
+        "top": 39,
+        "width": 394,
+        "height": 391
+      },
+      "transparentFraction": 0.4866,
+      "png": {
+        "64": "png/64/ecology-kit.png",
+        "128": "png/128/ecology-kit.png",
+        "256": "png/256/ecology-kit.png"
+      },
+      "frame": {
+        "x": 768,
+        "y": 1792,
         "w": 256,
         "h": 256
       }

@@ -67,8 +67,13 @@ async function blueprintIds(file: string, array: ts.Expression): Promise<string[
   const ids: string[] = [];
   for (const entry of array.elements) {
     if (ts.isSpreadElement(entry)) continue;
-    // Regional blueprints are named constants collected into an array.
-    const blueprint = ts.isIdentifier(entry) ? await initializer(file, entry.text) : entry;
+    // Regional blueprints are named constants collected into an array; the buggy's has its own file.
+    const blueprint = ts.isIdentifier(entry)
+      ? await initializer(
+          entry.text === 'SCRAP_BUGGY_BLUEPRINT' ? 'src/content/vehicles.ts' : file,
+          entry.text,
+        )
+      : entry;
     const id = property(blueprint, 'id');
     if (!ts.isStringLiteral(id)) throw new Error('Expected literal blueprint ID');
     ids.push(id.text);
@@ -100,7 +105,10 @@ const currentIds = [
   ...new Set([
     ...literalItems(property(await initializer(opening, 'OPENING_CONTENT'), 'items')),
     ...literalItems(
-      property(property(await initializer(opening, 'REGIONAL_OPENING'), 'content'), 'items'),
+      property(
+        property(await initializer(opening, 'STARTING_REGIONAL_OPENING'), 'content'),
+        'items',
+      ),
     ),
     ...stringList(await initializer('src/contracts/world.ts', 'RESOURCE_IDS')),
     ...(await blueprintIds(

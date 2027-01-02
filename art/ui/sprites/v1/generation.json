@@ -774,6 +774,180 @@
         "png/256/laboratory.png"
       ],
       "generatedOriginal": "C:\\Users\\googl\\.codex\\generated_images\\01a29323-e23a-7fc1-bc88-9270baceb40a\\exec-aeecd1c3-f08e-455e-a9f8-87007964130e.png"
+    },
+    {
+      "id": "scrap-buggy",
+      "name": "Scrap buggy",
+      "group": "logistics",
+      "date": "2027-01-02",
+      "source": "sources/scrap-buggy.png",
+      "exports": ["png/64/scrap-buggy.png", "png/128/scrap-buggy.png", "png/256/scrap-buggy.png"],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "small open off-road buggy, cream patched body, navy roll cage, four chunky dark tyres, cargo crate at the back, one coral patch. No driver."
+    },
+    {
+      "id": "power-pylon",
+      "name": "Power pylon",
+      "group": "power",
+      "date": "2027-01-02",
+      "source": "sources/power-pylon.png",
+      "exports": ["png/64/power-pylon.png", "png/128/power-pylon.png", "png/256/power-pylon.png"],
+      "sheet": "sheets/items-2.jpg",
+      "subject": "a squat, chunky toy version of a power pylon. Four thick blue steel legs leaning in to a point, with only TWO big X braces on each side. One fat cream crossarm near the top with a big coral insulator knob on each end and a dark insulator stack on the peak. Small cream foot block. No wires."
+    },
+    {
+      "id": "depot-storage",
+      "name": "Depot storage",
+      "group": "logistics",
+      "date": "2027-01-02",
+      "source": "sources/depot-storage.png",
+      "exports": [
+        "png/64/depot-storage.png",
+        "png/128/depot-storage.png",
+        "png/256/depot-storage.png"
+      ],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "large low warehouse container made of three long storage bays side by side, each with its own ridged roof and its own cream shutter door, steel frame, coral corner braces. Clearly a building, not a treasure chest."
+    },
+    {
+      "id": "deep-extractor",
+      "name": "Deep extractor",
+      "group": "fabrication",
+      "date": "2027-01-02",
+      "source": "sources/deep-extractor.png",
+      "exports": [
+        "png/64/deep-extractor.png",
+        "png/128/deep-extractor.png",
+        "png/256/deep-extractor.png"
+      ],
+      "sheet": "sheets/deep-extractor.jpg",
+      "subject": "A tall, square drilling derrick with four vertical cream posts, a wide motor block on top and one fat drill column. See the sheet prompt."
+    },
+    {
+      "id": "canning-station",
+      "name": "Canning station",
+      "group": "water",
+      "date": "2027-01-02",
+      "source": "sources/canning-station.png",
+      "exports": [
+        "png/64/canning-station.png",
+        "png/128/canning-station.png",
+        "png/256/canning-station.png"
+      ],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "small filling machine. An upright cream tank on the left, and a filling arm reaching over an open cradle on the right that holds one cream jerrycan-shaped water canister."
+    },
+    {
+      "id": "heated-greenhouse",
+      "name": "Heated greenhouse",
+      "group": "ecology",
+      "date": "2027-01-02",
+      "source": "sources/heated-greenhouse.png",
+      "exports": [
+        "png/64/heated-greenhouse.png",
+        "png/128/heated-greenhouse.png",
+        "png/256/heated-greenhouse.png"
+      ],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "long arched, barrel-roofed greenhouse with cream ribs, thick copper heating pipes running along the side, and a short round vent on the roof. Green plants inside."
+    },
+    {
+      "id": "glasshouse",
+      "name": "Glasshouse",
+      "group": "ecology",
+      "date": "2027-01-02",
+      "source": "sources/glasshouse.png",
+      "exports": ["png/64/glasshouse.png", "png/128/glasshouse.png", "png/256/glasshouse.png"],
+      "sheet": "sheets/items-2.jpg",
+      "subject": "a tall, grand two-storey palm house. A wide lower storey and a smaller second storey set back on its roof, with a pointed cream cap. Thick cream frames, only two or three large blue panes on each side, two big simple green leaves showing in the lower panes, coral corner brackets, navy base."
+    },
+    {
+      "id": "nursery",
+      "name": "Nursery",
+      "group": "ecology",
+      "date": "2027-01-02",
+      "source": "sources/nursery.png",
+      "exports": ["png/64/nursery.png", "png/128/nursery.png", "png/256/nursery.png"],
+      "sheet": "sheets/items-2.jpg",
+      "subject": "an open plant bench. One chunky cream and blue steel table holding just THREE large terracotta pots in a row, each with one big two-leaf green seedling. One thick blue steel pipe arches over them on two posts, with three fat coral sprinkler heads. No water spray, no glass, no roof."
+    },
+    {
+      "id": "planter",
+      "name": "Planter",
+      "group": "components",
+      "date": "2027-01-02",
+      "source": "sources/planter.png",
+      "exports": ["png/64/planter.png", "png/128/planter.png", "png/256/planter.png"],
+      "sheet": "sheets/items-2.jpg",
+      "subject": "one rectangular terracotta planter box with a very thick rim, completely EMPTY, so that the bare, clean terracotta floor and inner walls are visible. No soil, no dirt, no plants. Two wide blue steel bands wrap around the box, with a coral bolt plate on each."
+    },
+    {
+      "id": "seedling-tray",
+      "name": "Seedling tray",
+      "group": "components",
+      "date": "2027-01-02",
+      "source": "sources/seedling-tray.png",
+      "exports": [
+        "png/64/seedling-tray.png",
+        "png/128/seedling-tray.png",
+        "png/256/seedling-tray.png"
+      ],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "one shallow terracotta tray filled with dark soil and six bright green two-leaf seedlings."
+    },
+    {
+      "id": "ceramic",
+      "name": "Ceramic",
+      "group": "materials",
+      "date": "2027-01-02",
+      "source": "sources/ceramic.png",
+      "exports": ["png/64/ceramic.png", "png/128/ceramic.png", "png/256/ceramic.png"],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "a small neat stack of three thick terracotta tiles, plain and solid."
+    },
+    {
+      "id": "glass",
+      "name": "Glass",
+      "group": "materials",
+      "date": "2027-01-02",
+      "source": "sources/glass.png",
+      "exports": ["png/64/glass.png", "png/128/glass.png", "png/256/glass.png"],
+      "sheet": "sheets/items-2.jpg",
+      "subject": "two thick square panes of solid mid blue glass, one leaning in front of the other, with cut corners, a visible darker blue thick edge, a thick navy outline and two bold pale diagonal highlights."
+    },
+    {
+      "id": "canister",
+      "name": "Empty canister",
+      "group": "components",
+      "date": "2027-01-02",
+      "source": "sources/canister.png",
+      "exports": ["png/64/canister.png", "png/128/canister.png", "png/256/canister.png"],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "chunky cream jerrycan with steel edges, a carrying handle and a cap. On its front, a tall vertical window that is dark navy and completely empty."
+    },
+    {
+      "id": "water-canister",
+      "name": "Water canister",
+      "group": "components",
+      "date": "2027-01-02",
+      "source": "sources/water-canister.png",
+      "exports": [
+        "png/64/water-canister.png",
+        "png/128/water-canister.png",
+        "png/256/water-canister.png"
+      ],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "exactly the same jerrycan as number 13, same size and angle, but the window is filled with bright blue water and a large blue water drop is painted beside it."
+    },
+    {
+      "id": "ecology-kit",
+      "name": "Ecology research kit",
+      "group": "components",
+      "date": "2027-01-02",
+      "source": "sources/ecology-kit.png",
+      "exports": ["png/64/ecology-kit.png", "png/128/ecology-kit.png", "png/256/ecology-kit.png"],
+      "sheet": "sheets/items-1.jpg",
+      "subject": "open carrying case in leaf green and cream, holding one young seedling in a terracotta pot and two glass sample tubes. Coral latch and handle."
     }
   ],
   "preparation": {
@@ -784,6 +958,87 @@
     "atlasMetadata": "atlas.json",
     "preview": "contact-sheet.png",
     "gallery": "index.html",
-    "generationCalls": 45
-  }
+    "generationCalls": 48,
+    "sheetTool": "../../../../tools/art/split-sprite-sheets.ts"
+  },
+  "sheets": [
+    {
+      "file": "sheets/items-1.jpg",
+      "date": "2027-01-02",
+      "tool": "gemini-nano-banana-3",
+      "columns": 5,
+      "rows": 3,
+      "cells": [
+        "scrap-buggy",
+        null,
+        "depot-storage",
+        null,
+        "canning-station",
+        "heated-greenhouse",
+        null,
+        null,
+        null,
+        "seedling-tray",
+        "ceramic",
+        null,
+        "canister",
+        "water-canister",
+        "ecology-kit"
+      ],
+      "note": "The skipped cells were redone on a later sheet.",
+      "references": [
+        "sources/extractor.png",
+        "sources/item-storage.png",
+        "sources/water-tank.png",
+        "sources/medium-fabricator.png",
+        "sources/recycler.png",
+        "sources/greenhouse.png",
+        "sources/laboratory.png",
+        "sources/water-treatment.png",
+        "sources/coal-generator.png",
+        "sources/wind-turbine.png",
+        "sources/plate.png",
+        "sources/research-kit.png",
+        "sources/survey-kit.png",
+        "sources/gearbox.png",
+        "sources/copper-coil.png",
+        "../../../concepts/scrap-buggy-v1/concept-sheet.jpg",
+        "Game screenshots of the placeholder deep extractor, canning station, Nursery, heated greenhouse and Glasshouse"
+      ],
+      "prompt": "Create ONE sprite sheet of 15 NEW inventory pictures for Scrapworks, a scrappy factory and land restoration game. The sheet will be cut up by a script, so the layout must be exact.\n\nIMAGE 1 is existing finished art from the same set. Match its style, colours, outline weight, viewing angle and lighting exactly, and match its layout: 5 columns, 3 rows, flat magenta background. Do NOT repeat any of its objects.\nIMAGE 2 shows rough shapes only, for six of the subjects: top row buggy, deep extractor, canning station; bottom row nursery, heated greenhouse, Glasshouse. Use it for the basic form. Ignore its flat colours, ground, arrows, wires, people and scenery.\n\nLAYOUT\n- 5 equal columns by 3 equal rows, 15 equal cells, exactly one object centred in each cell.\n- Every object fits well inside its cell, filling about 75% of the cell's height or width, whichever it reaches first. A wide empty magenta gap separates every object from its neighbours and from the edges. Nothing touches or crosses into another cell.\n- The whole background is one perfectly flat, solid pure magenta, #FF00FF. No grid lines, borders, tiles, gradients, glow, or shadows on the background. Magenta must also show through every open gap in an object, such as between lattice beams or inside a handle. Never use magenta, pink or purple in the objects.\n- No text, letters, numbers, labels or logos anywhere.\n\nSTYLE\nHand-painted game inventory illustration: chunky angular silhouette, broad flat colour planes with one or two hard shadow tones, restrained bevel highlights, a thick dark navy outline around the whole object. Three-quarter view from slightly above, light from the top left. Only a few large details, because each picture is shown at 48 to 64 pixels. Glass is painted as opaque pale blue with simple highlights, never see-through to the background. Not pixel art, not photoreal, no grain or fine scratches.\nPalette: warm cream #F1E1BD panels, blue steel #31495D and navy #142C40 structure, coral #F08A65 accents, leaf green #8FA653 for plants, terracotta for ceramic.\n\nSUBJECTS, left to right\nRow 1\n1. SCRAP BUGGY: small open off-road buggy, cream patched body, navy roll cage, four chunky dark tyres, cargo crate at the back, one coral patch. No driver.\n2. POWER PYLON: tall narrow steel lattice mast on a small square foot, with one cream crossarm and a stack of dark insulators at the top. A few thick beams, not many thin ones. No loose wires.\n3. DEPOT STORAGE: large low warehouse container made of three long storage bays side by side, each with its own ridged roof and its own cream shutter door, steel frame, coral corner braces. Clearly a building, not a treasure chest.\n4. DEEP EXTRACTOR: heavy, tall drilling derrick. Open four-legged steel tower with a big motor housing on top and one very thick drill column going down through the middle into a wide collar on a solid base.\n5. CANNING STATION: small filling machine. An upright cream tank on the left, and a filling arm reaching over an open cradle on the right that holds one cream jerrycan-shaped water canister.\nRow 2\n6. HEATED GREENHOUSE: long arched, barrel-roofed greenhouse with cream ribs, thick copper heating pipes running along the side, and a short round vent on the roof. Green plants inside.\n7. GLASSHOUSE: tall, grand palm house. A wide glass lower storey with a smaller glass second storey set back on its roof and a pointed cap. Mostly pale blue glass with slim cream frames. Green plants inside.\n8. NURSERY: open potting bench with no walls and no glass. Three rows of small seedlings in terracotta trays, under an open steel frame that carries misting pipes.\n9. PLANTER: one empty rectangular terracotta planter box with a thick rim, held in a blue steel frame. No plants and no soil mound.\n10. SEEDLING TRAY: one shallow terracotta tray filled with dark soil and six bright green two-leaf seedlings.\nRow 3\n11. CERAMIC: a small neat stack of three thick terracotta tiles, plain and solid.\n12. GLASS: two thick square panes of pale blue glass leaning together, with cut corners and bold diagonal highlights.\n13. EMPTY CANISTER: chunky cream jerrycan with steel edges, a carrying handle and a cap. On its front, a tall vertical window that is dark navy and completely empty.\n14. FULL WATER CANISTER: exactly the same jerrycan as number 13, same size and angle, but the window is filled with bright blue water and a large blue water drop is painted beside it.\n15. ECOLOGY RESEARCH KIT: open carrying case in leaf green and cream, holding one young seedling in a terracotta pot and two glass sample tubes. Coral latch and handle."
+    },
+    {
+      "file": "sheets/items-2.jpg",
+      "date": "2027-01-02",
+      "tool": "gemini-nano-banana-3",
+      "columns": 3,
+      "rows": 2,
+      "cells": ["power-pylon", null, "nursery", "planter", "glass", "glasshouse"],
+      "note": "The skipped deep extractor looked too much like the extractor.",
+      "references": [
+        "sources/extractor.png",
+        "sources/greenhouse.png",
+        "sources/water-tank.png",
+        "sources/frame.png",
+        "sources/basic-fabricator.png",
+        "sources/plate.png"
+      ],
+      "prompt": "Create ONE sprite sheet of 6 NEW inventory pictures for Scrapworks, a scrappy factory and land restoration game. The sheet will be cut up by a script, so the layout must be exact.\n\nThe attached image is existing finished art from the same set. Match its style exactly: its VERY THICK dark navy outlines, chunky oversized parts, big flat colour planes, cream panels with coral accents, viewing angle and lighting. Match its layout too: 3 columns, 2 rows, flat magenta background. Do NOT repeat any of its objects.\n\nLAYOUT\n- 3 equal columns by 2 equal rows, exactly one object centred in each cell, filling about 75% of the cell. A wide empty magenta gap around every object. Nothing crosses into another cell.\n- The background is one perfectly flat, solid pure magenta, #FF00FF, and it also shows through open gaps in an object. No grid lines, borders, glow, mist or shadows on it.\n- No magenta, pink, purple or lilac in the objects. No text, letters, numbers or logos.\n\nSTYLE, most important\nThese pictures are shown only 48 pixels wide, so each must read as a simple bold icon. Exaggerate like a toy: few parts, every part thick and oversized, no thin lines anywhere. Every object has one continuous thick dark navy #142C40 outline around its whole silhouette, and navy lines between its parts. Broad flat colour planes with one or two hard shadow tones. Light from the top left. Three-quarter view from slightly above. Glass is solid, opaque mid blue #6FB3C4 with a few bold pale highlights. It is never see-through and never reflects the background.\nPalette: warm cream #F1E1BD, blue steel #31495D, navy #142C40, coral #F08A65, leaf green #8FA653, terracotta #D8835A.\n\nSUBJECTS, left to right\nRow 1\n1. POWER PYLON: a squat, chunky toy version of a power pylon. Four thick blue steel legs leaning in to a point, with only TWO big X braces on each side. One fat cream crossarm near the top with a big coral insulator knob on each end and a dark insulator stack on the peak. Small cream foot block. No wires.\n2. DEEP EXTRACTOR: a heavy drilling tower. Four thick cream legs with coral corner plates, a big cream and coral motor housing on top, and one very fat blue steel drill column with bold spiral threads going down through the middle into a wide navy collar on a solid base. Taller and heavier than the small extractor in the attached image.\n3. NURSERY: an open plant bench. One chunky cream and blue steel table holding just THREE large terracotta pots in a row, each with one big two-leaf green seedling. One thick blue steel pipe arches over them on two posts, with three fat coral sprinkler heads. No water spray, no glass, no roof.\nRow 2\n4. PLANTER: one rectangular terracotta planter box with a very thick rim, completely EMPTY, so that the bare, clean terracotta floor and inner walls are visible. No soil, no dirt, no plants. Two wide blue steel bands wrap around the box, with a coral bolt plate on each.\n5. GLASS: two thick square panes of solid mid blue glass, one leaning in front of the other, with cut corners, a visible darker blue thick edge, a thick navy outline and two bold pale diagonal highlights.\n6. GLASSHOUSE: a tall, grand two-storey palm house. A wide lower storey and a smaller second storey set back on its roof, with a pointed cream cap. Thick cream frames, only two or three large blue panes on each side, two big simple green leaves showing in the lower panes, coral corner brackets, navy base."
+    },
+    {
+      "file": "sheets/deep-extractor.jpg",
+      "date": "2027-01-02",
+      "tool": "gemini-nano-banana-3",
+      "columns": 1,
+      "rows": 1,
+      "cells": ["deep-extractor"],
+      "references": [
+        "sources/frame.png",
+        "sources/water-tank.png",
+        "sources/greenhouse.png",
+        "sources/gearbox.png"
+      ],
+      "prompt": "Create ONE new inventory picture for Scrapworks, a scrappy factory and land restoration game: a single object, centred, filling about 78% of a square image.\n\nThe attached image shows four finished pictures from the same set. Match their style exactly: VERY THICK dark navy outlines, chunky oversized parts, big flat colour planes, cream panels with coral accents, viewing angle and top-left lighting. Do NOT repeat any of those objects, and draw only one object.\n\nThe background is one perfectly flat, solid pure magenta, #FF00FF, which also shows through the open gaps in the object. No shadow, glow or border on it. No magenta, pink or purple in the object. No text, letters, numbers or logos.\n\nSUBJECT: DEEP EXTRACTOR, a tall, square drilling derrick.\n- Overall shape: a TALL RECTANGULAR TOWER, about twice as tall as it is wide, like an open box standing on end. Four thick, perfectly VERTICAL cream corner posts, the same distance apart at the top and bottom. The legs must NOT lean, splay or form a tripod or an A shape.\n- Top: a wide, heavy square cream and coral motor block covering the whole top of the tower like a flat hat, with one bold dark vent. Nothing sticks out to the side.\n- Middle: one very fat, smooth blue steel drill column running straight down through the centre, wrapped by two wide coral rings. NO spiral threads and no pointed tip.\n- Sides: one thick horizontal blue steel beam half way up each side, and coral plates with one bolt at the corners. No thin lattice and no X braces.\n- Base: a broad, solid navy slab with a thick round collar where the column enters the ground.\nIt is shown only 48 pixels wide, so use few parts, each thick and oversized like a toy."
+    }
+  ]
 }
