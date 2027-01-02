@@ -239,7 +239,10 @@ test('solid recovery does not erase research/history and a genuinely completed r
 });
 
 test('salvage reaches at 2m, counts extraction once and stops on range loss or depletion', () => {
-  const sim = setup();
+  // The deposit's middle is 3.5 m along, and its nearest part half a metre closer.
+  const sim = setup((snapshot) => {
+    player(snapshot).transform!.position.x = 1;
+  });
   assert(command(sim, { type: 'salvage', target: 'scrap' }).accepted);
   run(sim, 2.95);
   assert.equal(sim.view.inventory['scrap'], 1);
@@ -257,6 +260,55 @@ test('salvage reaches at 2m, counts extraction once and stops on range loss or d
     snapshot.entities.find((entity) => entity.deposit)!.deposit!.quantity = 0;
   });
   assert.equal(command(depleted, { type: 'salvage', target: 'scrap' }).reason, 'depleted');
+});
+
+test('salvage reaches a deposit from every side of where it stands', () => {
+  // Release Basin's deposits cover two cells each way, so they stand a metre from their position.
+  const wide: WorldDefinition = {
+    ...definition,
+    deposits: [
+      {
+        ...definition.deposits[0],
+        position: { x: 9, y: 0, z: 9 },
+        footprint: { width: 2, depth: 2 },
+      },
+    ],
+  };
+
+  const salvage = (x: number, z: number) => {
+    const initial = new Simulation(wide, { contentVersion: OPENING_CONTENT.version });
+    const snapshot = initial.capture();
+    initial.dispose();
+    Object.assign(player(snapshot).transform!.position, { x, z });
+    rebuildPhysics(snapshot);
+
+    const sim = new Simulation(wide, { snapshot });
+    try {
+      const { reason } = command(sim, { type: 'salvage', target: 'scrap' });
+      run(sim, 2.95);
+      return { reason, got: sim.view.inventory['scrap'] ?? 0 };
+    } finally {
+      sim.dispose();
+    }
+  };
+
+  for (const [x, z] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [0.7, 0.7],
+    [-0.7, -0.7],
+  ]) {
+    // Two metres from the edge of the deposit's half-metre middle, just inside and just outside.
+    const length = Math.hypot(x, z);
+
+    const from = (metres: number) =>
+      salvage(10.5 + (x / length) * metres, 10.5 + (z / length) * metres);
+
+    assert.deepEqual(from(2.45), { reason: null, got: 1 });
+    assert.deepEqual(from(2.55), { reason: 'out-of-reach', got: 0 });
+  }
 });
 
 test('full bags overflow losslessly to stable merging piles; pickup is deliberate and never recredits extraction', () => {

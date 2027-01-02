@@ -31,7 +31,7 @@ Pressing Circle / B in deconstruct mode swaps to build mode, as the B key does. 
 1. Build mode places or connects; deconstruct mode removes.
 2. A driver opens the buggy's cargo.
 3. What the cursor points at: open cargo, inspect a building, pick up a pile or hold to salvage a deposit.
-4. With nothing under the cursor, the closest deposit within two metres and then the closest pile, so gathering needs no aiming.
+4. With nothing under the cursor, the closest deposit within two metres and then the closest pile, so gathering needs no aiming. Reach is measured to the nearest part of the deposit's solid middle, the smaller ring in the collision debug drawing.
 
 `worldAction` in [`context-action-controller.ts`](../../src/game/views/context-action-controller.ts) holds steps 2 to 4. A prompt never offers a press that would be refused: an out-of-reach deposit says to move closer.
 

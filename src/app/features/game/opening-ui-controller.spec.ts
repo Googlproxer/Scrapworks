@@ -18,6 +18,7 @@ describe('Opening UI controller', () => {
       world: () =>
         ({ player: { position: { x: 0, y: 0, z: 0 } }, deposits }) as unknown as WorldView,
       selectedEntityId: () => selected,
+      depositDistance: ({ position }) => position.x,
       submit,
       setUiFocused: vi.fn(),
       focusViewport: vi.fn(),

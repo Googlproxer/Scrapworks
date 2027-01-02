@@ -93,7 +93,13 @@ export class FieldKitComponent {
       help: label('controlsHelp'),
     };
   });
-  public readonly guide = computed(() => guideStep(this.runtime.world(), this.controls()));
+  public readonly guide = computed(() =>
+    guideStep(
+      this.runtime.world(),
+      (deposit) => this.runtime.depositDistance(deposit),
+      this.controls(),
+    ),
+  );
   private readonly spatialCue = computed(
     () => ({ title: this.guide().title, marker: this.guide().marker }),
     {

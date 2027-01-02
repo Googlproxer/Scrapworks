@@ -6,6 +6,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { GridCell, WorldDefinition } from '@contracts/world';
 import { cellCenter, constructionGrid, sceneToMetres, worldToCell } from '@core/world-grid';
 import { terrainHeight } from '@core/world-terrain';
+import { depositCollider } from '@content/deposit-collision';
 import { ConstructionIndex } from '@simulation/construction';
 import { isMachineKind } from '@content/factory';
 import type { WorldView } from '@contracts/world';
@@ -93,8 +94,11 @@ export class SelectionController extends PresentationBehavior {
     const markers = hint?.kind === 'targets' ? hint.markers : [];
     for (const [index, marker] of markers.entries()) {
       const building = view?.buildings.find((item) => item.id === marker.entity);
-      const entity =
-        building ?? view?.deposits.find((item) => item.id === marker.entity && item.quantity > 0);
+      const deposit = view?.deposits.find((item) => item.id === marker.entity && item.quantity > 0);
+      // A deposit stands at its footprint's centre, not at its own position.
+      const middle = deposit && depositCollider(this.definition.grid, deposit).center;
+      const ground =
+        building?.position ?? (deposit && middle && { ...middle, y: deposit.position.y });
       const port =
         marker.port && marker.port !== 'power' && building
           ? materialMarkerPoint(building, marker.port)
@@ -103,12 +107,7 @@ export class SelectionController extends PresentationBehavior {
         port ??
         (marker.port === 'power' && building
           ? powerTerminal(building)
-          : entity &&
-            new Vector3(
-              entity.position.x * 100,
-              entity.position.y * 100 + 9,
-              entity.position.z * 100,
-            ));
+          : ground && new Vector3(ground.x * 100, ground.y * 100 + 9, ground.z * 100));
       if (!point) {
         this.guideRings[index]?.setEnabled(false);
         continue;
@@ -116,7 +115,8 @@ export class SelectionController extends PresentationBehavior {
       const ring = this.guideRings[index] ?? this.createGuideRing(index);
       ring.position.copyFrom(point);
       ring.position.y += 3;
-      const scale = marker.port ? 0.68 : building ? 2.6 : 1.7;
+      // Wide enough to show around a machine or a deposit's model.
+      const scale = marker.port ? 0.68 : 2.6;
       ring.scaling.setAll(scale);
       ring.setEnabled(true);
     }

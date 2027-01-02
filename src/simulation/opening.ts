@@ -23,11 +23,10 @@ import type { OpeningContext, SimulationEntity } from './opening-context';
 import { MiniFabWork, signature } from './minifab-work';
 import { planTestingCheckpoint } from './testing-checkpoint';
 import { WATER_CANISTER } from '@content/canisters';
+import { depositDistance } from '@content/deposit-collision';
 import { depositSealed, isResourceId } from '@content/resources';
 
 const copy = (items: readonly ItemStack[]): ItemStack[] => items.map((item) => ({ ...item }));
-
-const distance = (a: WorldPosition, b: WorldPosition): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 const pileDistance = (a: WorldPosition, b: WorldPosition): number =>
   Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -173,9 +172,6 @@ export class OpeningSystem {
       mini = state.minifab;
     const target =
       'target' in command && command.target ? this.context.get(command.target) : undefined;
-    const near =
-      target?.transform &&
-      distance(target.transform.position, this.player.transform!.position) <= settings.reach;
     switch (command.type) {
       case 'toolbar-swap': {
         const { from, to } = command;
@@ -208,7 +204,7 @@ export class OpeningSystem {
           break;
         }
         if (state.handcraft) return this.result('busy');
-        if (!target?.deposit || !near) return this.result('out-of-reach');
+        if (!target?.deposit || !this.salvageable(target)) return this.result('out-of-reach');
         if (!target.deposit.quantity) return this.result('depleted');
         if (depositSealed(target.deposit)) return this.result('needs-restoration');
         if (state.salvage?.target !== target.id)
@@ -553,16 +549,20 @@ export class OpeningSystem {
       });
   }
 
+  /** Whether the player stands close enough to the deposit to work on it. */
+  private salvageable({ id, transform }: SimulationEntity): boolean {
+    const { grid, deposits } = this.context.definition;
+    const authored = deposits.find((deposit) => deposit.id === id);
+    if (!authored || !transform) return false;
+    const deposit = { ...authored, position: transform.position };
+    return depositDistance(grid, deposit, this.player.transform!.position) <= settings.reach + 1e-9;
+  }
+
   private salvage(delta: number): void {
     const task = this.state.salvage;
     if (!task) return;
     const target = this.context.get(task.target);
-    if (
-      !target?.deposit?.quantity ||
-      !target.transform ||
-      distance(target.transform.position, this.player.transform!.position) > settings.reach ||
-      this.state.handcraft
-    ) {
+    if (!target?.deposit?.quantity || !this.salvageable(target) || this.state.handcraft) {
       this.state.salvage = null;
       this.events.push({ kind: 'salvage-attention', reason: 'range-or-depleted' });
       return;

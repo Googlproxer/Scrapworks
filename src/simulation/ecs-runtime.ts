@@ -268,6 +268,7 @@ export class Simulation {
     this.playerMotor = new PlayerMotor(player.transform, this.physics);
     this.groundWear = new GroundWear(this.definition, this.resources);
     this.context = {
+      definition: this.definition,
       catalogue,
       resumed: !!options.snapshot,
       player,

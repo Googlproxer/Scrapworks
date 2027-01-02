@@ -10,7 +10,10 @@ describe('Field manual', () => {
     const world = createPreviewFixture('workshop').world;
     const fixture = TestBed.createComponent(ManualPanelComponent);
     fixture.componentRef.setInput('world', world);
-    fixture.componentRef.setInput('objective', guideStep(world));
+    fixture.componentRef.setInput(
+      'objective',
+      guideStep(world, () => 1),
+    );
     fixture.componentRef.setInput('actionLabel', 'Research');
     const destinations: OpeningDestination[] = [];
     fixture.componentInstance.navigate.subscribe((target) => destinations.push(target));
@@ -25,7 +28,7 @@ describe('Field manual', () => {
     const objective = root.querySelector<HTMLElement>('[data-manual-objective]')!;
     expect(objective.hidden).toBe(false);
     expect(objective.textContent).toContain(
-      guideStep(createPreviewFixture('workshop').world).title,
+      guideStep(createPreviewFixture('workshop').world, () => 1).title,
     );
     // The objective appears once: every reference entry stays hidden until chosen.
     expect([...root.querySelectorAll<HTMLElement>('.topic-entry')].every((e) => e.hidden)).toBe(

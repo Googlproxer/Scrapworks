@@ -83,7 +83,7 @@ export class PlayAnalyticsService {
       const { count, seconds } = this.frames;
       this.frames = { count: 0, seconds: 0 };
       return {
-        guideStep: guideStep(world).title,
+        guideStep: guideStep(world, (deposit) => this.runtime.depositDistance(deposit)).title,
         framesPerSecond: seconds > 0 ? count / seconds : null,
       };
     });

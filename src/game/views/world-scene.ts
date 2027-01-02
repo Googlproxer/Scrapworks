@@ -93,7 +93,7 @@ export class WorldScene {
         new DeconstructionController(this.owner, definition, this.selection, this.frame, batches),
       );
       const contextAction = own(
-        new ContextActionController(this.owner, this.selection, this.frame),
+        new ContextActionController(this.owner, definition, this.selection, this.frame),
       );
       const vehicles = own(new VehicleController(this.owner, this.frame));
       const tracks = own(new GroundWearViews(this.owner, definition, this.frame));

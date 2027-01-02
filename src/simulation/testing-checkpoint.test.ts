@@ -207,6 +207,7 @@ test('a capacity failure or disabled tool leaves research and bag intact', () =>
     dirty: 0,
   };
   const opening = new OpeningSystem({
+    definition: worldFixture(),
     catalogue: REVISED_OPENING,
     player,
     resources,

@@ -1,6 +1,7 @@
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { ControllerAim, ControllerPrompt } from '@contracts/game-client';
-import type { WorldPosition, WorldView } from '@contracts/world';
+import type { GridDefinition, WorldDefinition, WorldPosition, WorldView } from '@contracts/world';
+import { depositDistance } from '@content/deposit-collision';
 import { OPENING_SETTINGS } from '@content/opening';
 import { actionPressed } from '../input/action-state';
 import { PresentationBehavior } from '../lifecycle/presentation-behavior';
@@ -20,7 +21,11 @@ interface WorldAction {
  * Whatever the cursor points at comes first, then what lies within the player's reach, so gathering
  * needs no aiming.
  */
-export function worldAction(view: WorldView, pointed: string | null): WorldAction | null {
+export function worldAction(
+  view: WorldView,
+  pointed: string | null,
+  grid: GridDefinition,
+): WorldAction | null {
   const driven = view.vehicles?.find((vehicle) => vehicle.driven);
   if (driven) return { verb: 'cargo', target: driven.id };
 
@@ -40,23 +45,23 @@ export function worldAction(view: WorldView, pointed: string | null): WorldActio
   const { position } = view.player;
   const deposit = nearest(
     view.deposits.filter((entry) => entry.quantity > 0 && !entry.sealed),
-    (at) => Math.hypot(at.x - position.x, at.z - position.z),
+    (entry) => depositDistance(grid, entry, position),
   );
   if (deposit) return { verb: 'salvage', target: deposit };
-  const pile = nearest(view.ground ?? [], (at) =>
+  const pile = nearest(view.ground ?? [], ({ position: at }) =>
     Math.hypot(at.x - position.x, at.y - position.y, at.z - position.z),
   );
   return pile ? { verb: 'pickup', target: pile } : null;
 }
 
-function nearest(
-  entries: readonly { readonly id: string; readonly position: WorldPosition }[],
-  distance: (position: WorldPosition) => number,
+function nearest<T extends { readonly id: string; readonly position: WorldPosition }>(
+  entries: readonly T[],
+  distance: (entry: T) => number,
 ): string | null {
   let best: string | null = null;
-  let bestDistance: number = OPENING_SETTINGS.reach;
+  let bestDistance: number = OPENING_SETTINGS.reach + 1e-9;
   for (const entry of entries) {
-    const away = distance(entry.position);
+    const away = distance(entry);
     if (away > bestDistance) continue;
     best = entry.id;
     bestDistance = away;
@@ -65,13 +70,16 @@ function nearest(
 }
 
 /** Says why a deposit cannot be salvaged from here, so the prompt never offers a refused press. */
-function promptFor(view: WorldView, { verb, target }: WorldAction): ControllerPrompt {
+function promptFor(
+  view: WorldView,
+  { verb, target }: WorldAction,
+  grid: GridDefinition,
+): ControllerPrompt {
   const deposit = verb === 'salvage' && view.deposits.find((entry) => entry.id === target);
   if (!deposit) return { action: 'act', verb };
   if (deposit.sealed) return { action: 'act', verb: 'sealed' };
-  const { position } = view.player;
-  const away = Math.hypot(deposit.position.x - position.x, deposit.position.z - position.z);
-  return { action: 'act', verb: away > OPENING_SETTINGS.reach ? 'approach' : verb };
+  const away = depositDistance(grid, deposit, view.player.position);
+  return { action: 'act', verb: away > OPENING_SETTINGS.reach + 1e-9 ? 'approach' : verb };
 }
 
 /** Performs the contextual button's world action and publishes the cursor with its prompts. */
@@ -80,6 +88,7 @@ export class ContextActionController extends PresentationBehavior {
 
   public constructor(
     node: TransformNode,
+    private readonly definition: Pick<WorldDefinition, 'grid'>,
     private readonly selection: SelectionController,
     private readonly frame: WorldFrame,
   ) {
@@ -92,7 +101,10 @@ export class ContextActionController extends PresentationBehavior {
       this.publish(null);
       return;
     }
-    const action = placing || deconstructing ? null : worldAction(view, this.selection.entity);
+    const action =
+      placing || deconstructing
+        ? null
+        : worldAction(view, this.selection.entity, this.definition.grid);
     this.publish(this.aim(view, action));
     if (!action || !actionPressed(input, 'act')) return;
     if (action.verb === 'salvage') options.salvage?.start(action.target);
@@ -106,7 +118,7 @@ export class ContextActionController extends PresentationBehavior {
     const vehicle = placing || deconstructing ? null : reachableVehicle(view);
     const prompts: ControllerPrompt[] = [];
     if (modePrompt) prompts.push(modePrompt);
-    else if (action) prompts.push(promptFor(view, action));
+    else if (action) prompts.push(promptFor(view, action, this.definition.grid));
     if (vehicle) prompts.push({ action: 'drive', verb: vehicle.driven ? 'leave' : 'enter' });
     return {
       x: controller.cursor.x,
